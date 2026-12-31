@@ -29,7 +29,17 @@ describe('service fees on the order (story 08-03)', () => {
   let provider: PaymentProvider;
   /** `Pricing`, its rates changed by the test (story 08-12 will read them from the database). */
   let rates: Rates = N1;
-  const pricing = { current: () => Promise.resolve({ ...rates }) };
+  /** What the next read of the rates waits on, once: see `holdNextOrder`. */
+  let gate: (() => Promise<void>) | undefined;
+  /** Lets a held order go: by the test, or after it when an expectation failed first. */
+  let letGo = () => {};
+  const pricing = {
+    current: async () => {
+      const read = { ...rates };
+      await gate?.();
+      return read;
+    },
+  };
   const mail = new FakeMailSender();
   const world = cartWorld(PREFIX, () => app, () => prisma);
   const { http } = world;
@@ -45,6 +55,8 @@ describe('service fees on the order (story 08-03)', () => {
 
   afterEach(() => {
     rates = N1;
+    gate = undefined;
+    letGo();
     vi.restoreAllMocks();
   });
 
@@ -110,6 +122,25 @@ describe('service fees on the order (story 08-03)', () => {
   const pay = (cookie: string, ref: string) => http().post(`/v1/orders/${ref}/payments`).set('Cookie', cookie).send({ operator: 'MTN', msisdn: PAYER }).expect(202);
   const parcel = async (cookie: string, ref: string) => (await http().get(`/v1/seller/orders/${ref}`).set('Cookie', cookie).expect(200)).body;
   const parcelRow = async (cookie: string) => (await http().get('/v1/seller/orders').set('Cookie', cookie).expect(200)).body.toAccept[0];
+
+  /** Holds the next order inside its transaction, under the cart's lock, its rates read, until `release`. */
+  function holdNextOrder() {
+    let entered = () => {};
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    const released = new Promise<void>((resolve) => (letGo = resolve));
+    gate = () => {
+      gate = undefined;
+      entered();
+      return released;
+    };
+    return { inside, release: () => letGo() };
+  }
+  /** Until `n` connections of this database wait on a lock: the other calls are really queued. */
+  const queued = (n: number) =>
+    vi.waitFor(async () => {
+      const [row] = await prisma.$queryRaw<[{ n: number }]>`SELECT count(*)::int AS "n" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      expect(row.n).toBe(n);
+    }, { timeout: 4000 });
 
   it('AC 2: 10 % + 3 % on 13 000 F delivered for 1 000 F: the order holds the rates and fees, and the payment asks 15 690 F', async () => {
     const { reader, owner } = await aicha('n1');
@@ -211,9 +242,17 @@ describe('service fees on the order (story 08-03)', () => {
   it('two « Payer » of the same key at the same moment, the rates moving: one order, one hold, one total', async () => {
     const { reader, shop } = await aicha('race');
     const body = await bodyOf(reader.cookie);
-    const answers = await Promise.all([post(reader.cookie, body), post(reader.cookie, body), post(reader.cookie, body)]);
-    expect(answers.map((a) => a.status).sort((a, b) => a - b)).toEqual([200, 200, 201]);
-    expect(new Set(answers.map((a) => `${a.body.ref} ${a.body.totalXaf}`)).size).toBe(1);
+    const hold = holdNextOrder();
+    const first = post(reader.cookie, body).then((answer) => answer);
+    await hold.inside;
+    // The rates move while the first is in flight: a repeat that looked at them would answer 409.
+    rates = CHEAPER;
+    const others = [post(reader.cookie, body), post(reader.cookie, body)].map((call) => call.then((answer) => answer));
+    await queued(2);
+    hold.release();
+    const answers = await Promise.all([first, ...others]);
+    expect(answers.map((a) => a.status)).toEqual([201, 200, 200]);
+    expect(new Set(answers.map((a) => `${a.body.ref} ${a.body.totalXaf}`))).toEqual(new Set([`${answers[0]!.body.ref} 15690`]));
     expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(1);
     expect(await held(shop.id)).toBe(2);
   });
@@ -222,11 +261,17 @@ describe('service fees on the order (story 08-03)', () => {
     const { reader } = await aicha('two-tabs');
     const fresh = await bodyOf(reader.cookie);
     const stale = { ...fresh, idempotencyKey: randomUUID(), serviceFeeXaf: 1430 };
-    const [a, b] = await Promise.all([post(reader.cookie, stale), post(reader.cookie, fresh)]);
-    expect(b.status).toBe(201);
-    // The stale one is refused: for the fee when it went first, for its emptied cart otherwise.
+    // The stale one goes first, the fresh one queued behind it: only the fee can refuse it.
+    const hold = holdNextOrder();
+    const first = post(reader.cookie, stale).then((answer) => answer);
+    await hold.inside;
+    const second = post(reader.cookie, fresh).then((answer) => answer);
+    await queued(1);
+    hold.release();
+    const [a, b] = await Promise.all([first, second]);
     expect(a.status).toBe(409);
-    expect(['SERVICE_FEE_CHANGED', 'CART_EMPTY']).toContain(a.body.error.code);
+    expect(a.body.error).toMatchObject({ code: 'SERVICE_FEE_CHANGED', details: { serviceFeeXaf: 1690 } });
+    expect(b.status).toBe(201);
     expect((await prisma.order.findMany({ where: { buyerId: reader.id }, select: { totalXaf: true } }))).toEqual([{ totalXaf: 15_690 }]);
   });
 
