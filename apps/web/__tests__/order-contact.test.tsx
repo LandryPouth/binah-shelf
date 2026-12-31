@@ -44,6 +44,7 @@ function order(over: Partial<Order> = {}): Order {
     items: [{ listingId: null, quantity: 1, unitPriceXaf: 6500, title: "Les Impatientes", author: "Djaïli Amadou Amal", editionLabel: null, isbn: null, language: "fr", condition: "GOOD", photoUrl: null }],
     booksXaf: 6500,
     deliveryFeeXaf: 1500,
+    serviceFeeXaf: 0,
     totalXaf: 8000,
     holdExpiresAt: "2026-12-12T09:15:00.000Z",
     createdAt: "2026-12-12T09:00:00.000Z",
@@ -98,7 +99,7 @@ function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
     handoverBlocked: false,
     items: [{ id: "0b6f3c1e-0000-4000-8000-000000000001", title: "Kirikou", language: "fr", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: null }],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: null, phone: BUYER_PHONE, nthOrder: 1 },
-    money: { booksXaf: 3500, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 350, payoutXaf: 5150 },
+    money: { booksXaf: 3500, deliveryFeeXaf: 2000, shopFeeXaf: 0, payoutXaf: 5500 },
     ...over,
   };
   return { timeline: timelineOf(merged), ...merged };

@@ -61,8 +61,10 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
         const slot = (res.body.options?.pickup.slots[0]?.key as string | undefined) ?? '2026-01-01-am';
         // The books total the page shows (review round 1 of 07-04: another total now is CART_CHANGED).
         const booksXaf = (res.body.cart?.booksXaf as number | undefined) ?? 0;
-        // And the lines it lists (review round 2: another cart at the same total is CART_CHANGED too).
-        return { test: http().post('/v1/orders').set('Cookie', cookie).send(pickupBody(slot, idempotencyKey, booksXaf, cartKeyOfView(res.body.cart))) };
+        // And the lines it lists (review round 2: another cart at the same total is CART_CHANGED too),
+        // and the service fee it shows (story 08-03: another fee now is SERVICE_FEE_CHANGED).
+        const serviceFeeXaf = (res.body.cart?.serviceFeeXaf as number | undefined) ?? 0;
+        return { test: http().post('/v1/orders').set('Cookie', cookie).send(pickupBody(slot, idempotencyKey, booksXaf, cartKeyOfView(res.body.cart), serviceFeeXaf)) };
       });
     return {
       expect: (status: number): Promise<request.Response> => ready.then(({ test }) => test.expect(status)),
@@ -105,9 +107,9 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
   return { http, reader, shop, copy, orderPickup, cleanUp };
 }
 
-/** The body of a pickup order on `slot` (story 07-04), with the books total and the cart's lines the page showed. */
-export function pickupBody(slot: string, idempotencyKey: string = randomUUID(), booksXaf = 0, cartKey = '') {
-  return { idempotencyKey, mode: 'CUSTOMER_PICKUP', feeXaf: 0, booksXaf, cartKey, acceptTerms: true, pickupSlot: slot, recipient: { name: 'Aïcha N.', phone: '6 90 12 34 56' } };
+/** The body of a pickup order on `slot` (story 07-04), with the books total, the cart's lines and the service fee the page showed. */
+export function pickupBody(slot: string, idempotencyKey: string = randomUUID(), booksXaf = 0, cartKey = '', serviceFeeXaf = 0) {
+  return { idempotencyKey, mode: 'CUSTOMER_PICKUP', feeXaf: 0, booksXaf, serviceFeeXaf, cartKey, acceptTerms: true, pickupSlot: slot, recipient: { name: 'Aïcha N.', phone: '6 90 12 34 56' } };
 }
 
 /** `cartKey` of a cart as `GET /v1/cart` or `GET /v1/checkout` answers it, the way the page writes it (`-`: no language). */

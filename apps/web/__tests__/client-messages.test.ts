@@ -218,3 +218,33 @@ describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1
     expect(callers.sort()).toEqual(Object.keys(SAYS_RULES).sort());
   });
 });
+
+describe("the service fee's words reach the pages that show them (story 08-03)", () => {
+  const web = join(__dirname, "..");
+  // The client components that read `serviceFee.*`, or render the line that does, and the page each one is on.
+  const SHOWS_FEE: Record<string, string> = {
+    "components/cart/cart-view.tsx": "app/[locale]/(reader)/cart/page.tsx",
+    "components/cart/order-view.tsx": "app/[locale]/(reader)/orders/[ref]/page.tsx",
+    "components/checkout/checkout-view.tsx": "app/[locale]/(reader)/checkout/page.tsx",
+  };
+
+  it("the segment each page really wraps them in carries the serviceFee group", () => {
+    for (const [component, page] of Object.entries(SHOWS_FEE)) {
+      const source = readFileSync(join(web, page), "utf8");
+      expect(source, page).toContain(`"@/${component.replace(".tsx", "")}"`);
+      const segment = /<ClientMessages segment="(\w+)">/.exec(source)?.[1] as keyof typeof CLIENT_NAMESPACES;
+      expect(CLIENT_NAMESPACES[segment], `${page}: ${segment}`).toContain("serviceFee");
+    }
+  });
+
+  it("a new component that shows the fee is named here, with its page", () => {
+    const readers = ["components", "app"]
+      .flatMap((dir) =>
+        (readdirSync(join(web, dir), { recursive: true }) as string[])
+          .filter((file) => file.endsWith(".tsx"))
+          .map((file) => `${dir}/${file.split("\\").join("/")}`),
+      )
+      .filter((file) => file !== "components/orders/service-fee-line.tsx" && /orders\/service-fee-line|["(]serviceFee[."]/.test(readFileSync(join(web, file), "utf8")));
+    expect(readers.sort()).toEqual(Object.keys(SHOWS_FEE).sort());
+  });
+});

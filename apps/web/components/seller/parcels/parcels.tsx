@@ -84,7 +84,7 @@ export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow;
         <span className="block truncate font-serif text-[22px] leading-[1.1] text-ink">{row.titles.map((title, index) => format.copyTitle(title, row.languages?.[index])).join(", ")}</span>
         <span className="mt-1 block text-[13px] text-muted">
           <span className="sr-only">{t("copies", { count: row.itemCount })} · </span>
-          {who} · <span className="font-mono">{row.ref}</span> · <span>{format.price(row.totalXaf)}</span>
+          {who} · <span className="font-mono">{row.ref}</span> · <span>{t("forYou", { amount: format.price(row.payoutXaf) })}</span>
         </span>
         {/* Under the wide layout the board drops the mode column; its words stay, under the row's line. */}
         <span className="mt-1 block text-[13px] text-ink-2 desktop:hidden">

@@ -5090,7 +5090,7 @@
             }
           },
           "409": {
-            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf`, or the lines and their copies’ languages are not those of `cartKey` (`details.booksXaf`): nothing written, the cart kept",
+            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf`, or the lines and their copies’ languages are not those of `cartKey` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept",
             "content": {
               "application/json": {
                 "schema": {
@@ -16307,6 +16307,18 @@
             "description": "Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API",
             "example": 13000
           },
+          "serviceFeeXaf": {
+            "type": "number",
+            "minimum": 0,
+            "description": "« Frais de service » the reader pays on those books at the rates of now (story 08-03), whole CFA francs: what `POST /v1/orders` sends back as `serviceFeeXaf`",
+            "example": 1690
+          },
+          "totalBeforeDeliveryXaf": {
+            "type": "number",
+            "minimum": 0,
+            "description": "`booksXaf + serviceFeeXaf`: the total before delivery",
+            "example": 14690
+          },
           "count": {
             "type": "number",
             "minimum": 0,
@@ -16325,6 +16337,8 @@
           "store",
           "items",
           "booksXaf",
+          "serviceFeeXaf",
+          "totalBeforeDeliveryXaf",
           "count",
           "suggestions"
         ]
@@ -16995,6 +17009,13 @@
             "example": 13000,
             "description": "The books total the page showed (the cart’s `booksXaf`): another total now (a line or a price changed) is 409 CART_CHANGED, never charged"
           },
+          "serviceFeeXaf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "example": 1690,
+            "description": "The service fee the page showed (the cart’s `serviceFeeXaf`): another fee now is 409 SERVICE_FEE_CHANGED, never charged"
+          },
           "cartKey": {
             "type": "string",
             "maxLength": 4300,
@@ -17046,6 +17067,7 @@
           "mode",
           "feeXaf",
           "booksXaf",
+          "serviceFeeXaf",
           "cartKey",
           "acceptTerms"
         ]
@@ -17396,9 +17418,15 @@
             "type": "number",
             "example": 0
           },
+          "serviceFeeXaf": {
+            "type": "number",
+            "example": 1690,
+            "description": "« Frais de service » this reader pays (story 08-03), as computed when the order was placed; 0 on an order of before"
+          },
           "totalXaf": {
             "type": "number",
-            "example": 13000
+            "example": 14690,
+            "description": "`booksXaf + deliveryFeeXaf + serviceFeeXaf`: what the reader pays"
           },
           "holdExpiresAt": {
             "format": "date-time",
@@ -17476,6 +17504,7 @@
           "items",
           "booksXaf",
           "deliveryFeeXaf",
+          "serviceFeeXaf",
           "totalXaf",
           "holdExpiresAt",
           "createdAt",
@@ -17608,9 +17637,10 @@
             "example": "Nlongkak",
             "description": "Delivery: the buyer’s district; null for a pickup"
           },
-          "totalXaf": {
+          "payoutXaf": {
             "type": "number",
-            "example": 9000
+            "example": 9000,
+            "description": "« Pour vous » (story 08-03): what the shop receives of the order, never the reader’s total"
           },
           "mode": {
             "allOf": [
@@ -17675,7 +17705,7 @@
           "languages",
           "buyer",
           "district",
-          "totalXaf",
+          "payoutXaf",
           "mode",
           "handoverLabel",
           "delay",
@@ -17906,32 +17936,23 @@
           "deliveryFeeXaf": {
             "type": "number",
             "example": 2000,
-            "description": "The delivery fee, 0 for a pickup; no commission on it (rule A1)"
+            "description": "The delivery fee, 0 for a pickup; no fee on it (rule A1)"
           },
-          "commissionRateBps": {
+          "shopFeeXaf": {
             "type": "number",
-            "nullable": true,
-            "example": 1000,
-            "description": "Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`"
-          },
-          "commissionXaf": {
-            "type": "number",
-            "nullable": true,
-            "example": 1180,
-            "description": "The commission on the books at the copied rate, rounded half up; null when the rate is"
+            "example": 0,
+            "description": "The part of the service fee this shop bears (story 08-03), as kept on the order; 0: no line to show"
           },
           "payoutXaf": {
             "type": "number",
-            "nullable": true,
-            "example": 12620,
-            "description": "« Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is"
+            "example": 13800,
+            "description": "« Pour vous, après la remise »: `booksXaf + deliveryFeeXaf − shopFeeXaf`"
           }
         },
         "required": [
           "booksXaf",
           "deliveryFeeXaf",
-          "commissionRateBps",
-          "commissionXaf",
+          "shopFeeXaf",
           "payoutXaf"
         ]
       },

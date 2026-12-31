@@ -14,6 +14,7 @@ import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
 import { PayOrder } from "@/components/payments/pay-order";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
+import { ServiceFeeLine } from "@/components/orders/service-fee-line";
 import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
@@ -130,6 +131,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
           <dl className="mt-3 text-[14.5px]">
             <Line label={t("booksTotal")} value={format.price(order.booksXaf)} />
             <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : format.price(order.deliveryFeeXaf)} />
+            <ServiceFeeLine fee={order.serviceFeeXaf} />
             <Line label={t("total")} value={format.price(order.totalXaf)} strong />
           </dl>
           <Handover order={order} />

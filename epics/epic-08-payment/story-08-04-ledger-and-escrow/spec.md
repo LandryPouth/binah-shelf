@@ -11,7 +11,7 @@ MMGate keeps one balance for everything, so the escrow is ours. Every franc of a
 - New module `apps/api/src/ledger` with `ledger/public` (`post(tx, { origin, lines })`, `balance(account)`, `orderMoney(orderId)`); `LedgerEntry` (append-only: `id`, `transactionId`, `account` (`PROVIDER_CASH`, `ESCROW_HELD`, `SHOP_AVAILABLE`, `SHOP_PAID_OUT`, `PLATFORM_REVENUE`, `PROVIDER_FEES`, `REFUNDS_PENDING`, `SUSPENSE`), `orderId?`, `storeId?`, `amountXaf` (signed), `originKind`, `originId`, `createdAt`). Each `post` is balanced (Σ = 0, else it throws). No UPDATE or DELETE grant path; a spec proves only `ledger` writes it.
 - At `SUCCEEDED` + `markPaid ok` (08-01's job, same transaction): `PROVIDER_CASH +total`, `ESCROW_HELD[order] −…` (double entry: cash in, held liability) — origin the provider operation.
 - A late or unmatched success (`orderOutcome` not ok): `PROVIDER_CASH +amount`, `SUSPENSE` (refunded by 08-07).
-- Release job (cron lock, every 10 min): orders `HANDED_OVER` (or confirmed by 09-03) for ≥ 24 h (`ESCROW_RELEASE_HOURS`, default 24), no open dispute (`disputes/public.openOn(orderId)`), not yet released → one `EscrowRelease` row (unique per order) and entries: held → `SHOP_AVAILABLE[store]` (books + delivery − shopFee), held → `PLATFORM_REVENUE` (buyerFee + shopFee). Journal `ESCROW_RELEASED`. A release is never undone; later money goes through refunds (08-07).
+- Release job (cron lock, every 10 min): orders `HANDED_OVER` (or confirmed by 09-03) for ≥ 24 h (`ESCROW_RELEASE_HOURS`, default 24), no open dispute (`disputes/public.openOn(orderId)`), not yet released → one `EscrowRelease` row (unique per order) and entries: held → `SHOP_AVAILABLE[store]` (`shopShareXaf` of 08-03: books + delivery − shopFee), held → `PLATFORM_REVENUE` (buyerFee + shopFee). After a partial refund (08-07), what remains: the shop's share less the refunded books and plus their part of the shop's fee, and the fees less their refunded parts, all from `refundedFees` (08-03), never prorated here. Journal `ESCROW_RELEASED`. A release is never undone; later money goes through refunds (08-07).
 - Dispute freeze: a dispute open at the release time skips the order; when it closes, the next run releases what remains after 08-07's refund.
 - Not handed over: an order `PAID`/`ACCEPTED`/`READY_FOR_HANDOVER` 7 days after `paidAt` raises one owner alert (guichet « À traiter » + email, `ORDER_NOT_HANDED_OVER_7D`), never a release; the refund itself is 08-07's.
 - `GET /v1/orders/{ref}` and the seller's parcel page gain a money line from `orderMoney`: « Paiement retenu » / « Libéré le … » (no amounts beyond the order's own).
@@ -28,7 +28,8 @@ MMGate keeps one balance for everything, so the escrow is ours. Every franc of a
 
 ## Edge Cases
 
-- An order created before 08-03 (no fee columns): its shop share uses `sellerPayoutXaf` with its copied commission; revenue = commission.
+- An order created before 08-03 is an ordinary order: that story filled its fees (reader 0, shop = its 10 %). 13 000 F of books and 1 000 F of delivery then release 12 700 F to the shop and 1 300 F to revenue.
+- A shop that pays a part (13 000 + 1 000, reader's fee 845, shop's fee 845): 13 155 F to the shop, 1 690 F to revenue, 14 845 F held before.
 - Clock: 24 h is computed from `handedOverAt` (UTC), the job's next run after it.
 - A shop suspended after handover (10-03): release still happens (the books were handed over); payouts may be held by the owner (08-06).
 

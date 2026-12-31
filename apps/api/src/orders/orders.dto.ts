@@ -105,7 +105,8 @@ export class OrderDto {
   @ApiProperty({ type: [OrderItemDto] }) items: OrderItemDto[];
   @ApiProperty({ example: 13000 }) booksXaf: number;
   @ApiProperty({ example: 0 }) deliveryFeeXaf: number;
-  @ApiProperty({ example: 13000 }) totalXaf: number;
+  @ApiProperty({ example: 1690, description: '« Frais de service » this reader pays (story 08-03), as computed when the order was placed; 0 on an order of before' }) serviceFeeXaf: number;
+  @ApiProperty({ example: 14690, description: '`booksXaf + deliveryFeeXaf + serviceFeeXaf`: what the reader pays' }) totalXaf: number;
   @ApiProperty({ description: 'The copies are held until then, unless paid (15 minutes after the order)' }) holdExpiresAt: Date;
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: OrderHandoverDto, nullable: true, description: 'Null for an order of story 07-01 (collected at the shop, no snapshot)' }) handover: OrderHandoverDto | null;

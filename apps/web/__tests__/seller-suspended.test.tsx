@@ -116,7 +116,7 @@ const PARCEL = {
   readyAt: null,
   items: [{ id: "0b6f3c1e-0000-4000-8000-000000000009", title: "Ville cruelle", author: "Mongo Beti", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 2500, photoUrl: null, shelfRef: null, pickedAt: null }],
   buyer: { name: "Aïcha Ndongo", district: "Bastos", addressLine: null, landmark: null, phone: "+237690123434", nthOrder: 1 },
-  money: { booksXaf: 2500, deliveryFeeXaf: 0, commissionRateBps: 1000, commissionXaf: 250, payoutXaf: 2250 },
+  money: { booksXaf: 2500, deliveryFeeXaf: 0, shopFeeXaf: 0, payoutXaf: 2500 },
   timeline: timelineOf({ status: "ACCEPTED", paidAt: "2026-12-23T15:02:00.000Z", acceptedAt: "2026-12-23T15:40:00.000Z" }),
 };
 const ROW = {
@@ -126,7 +126,7 @@ const ROW = {
   titles: ["Ville cruelle"],
   buyer: "Aïcha N.",
   district: "Bastos",
-  totalXaf: 2500,
+  payoutXaf: 2500,
   mode: "CUSTOMER_PICKUP",
   handoverLabel: "Samedi · 9 h – 12 h",
   delay: null,

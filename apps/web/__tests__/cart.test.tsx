@@ -64,6 +64,8 @@ const cart: Cart = {
     },
   ],
   booksXaf: 13000,
+  serviceFeeXaf: 0,
+  totalBeforeDeliveryXaf: 13000,
   count: 2,
   suggestions: [],
 };
@@ -92,6 +94,7 @@ const order: Order = {
   ],
   booksXaf: 13000,
   deliveryFeeXaf: 0,
+  serviceFeeXaf: 0,
   totalXaf: 13000,
   // 13 h 32 UTC is 14 h 32 in Douala.
   holdExpiresAt: "2026-12-07T13:32:00.000Z",
@@ -201,6 +204,45 @@ describe("/cart then the order page (story 07-01)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("the service fee (story 08-03): its line, « Total estimé » with it, « dont … de frais » in the phone's bar, and what it is behind the « i »", async () => {
+    const { onError } = renderSegment("cart", <CartView cart={{ ...cart, serviceFeeXaf: 1690, totalBeforeDeliveryXaf: 14_690 }} shop={null} />);
+    const summary = screen.getByRole("complementary");
+    const row = (term: string) => within(summary).getByText(term).closest("dt")!.nextElementSibling!.textContent!.replace(/\s/g, " ");
+    expect(row("2 livres")).toBe("13 000 F");
+    expect(row("Frais de service")).toBe("1 690 F");
+    expect(row("Total estimé")).toBe("14 690 F");
+    const bar = document.querySelector('[data-slot="cart-bar"]')!.textContent!.replace(/\s/g, " ");
+    expect(bar).toContain("14 690 F");
+    expect(bar).toContain("dont 1 690 F de frais");
+
+    fireEvent.click(within(summary).getByRole("button", { name: "À quoi servent les frais de service ?" }));
+    const why = await screen.findByText(/Ils se calculent sur le prix des livres, jamais sur la livraison\./);
+    // The panel is a dialog to a screen reader: it has the line's name.
+    expect(screen.getByRole("dialog", { name: "Frais de service" })).toContainElement(why);
+    fireEvent.keyDown(why, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(/jamais sur la livraison/)).toBeNull());
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("a fee of zero shows no line and no « dont » (story 08-03)", () => {
+    renderSegment("cart", <CartView cart={cart} shop={null} />);
+    expect(screen.queryByText("Frais de service")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/de frais/);
+  });
+
+  it("the order page shows the order's own service fee (story 08-03), none for an order with none", () => {
+    const { unmount, onError } = renderSegment("orders", <OrderView order={{ ...order, serviceFeeXaf: 1690, totalXaf: 14_690 }} readerName="Aïcha N." />);
+    const summary = screen.getByRole("complementary");
+    expect(within(summary).getByText("Frais de service").closest("dt")!.nextElementSibling!.textContent!.replace(/\s/g, " ")).toBe("1 690 F");
+    expect(within(summary).getByText("Total").nextElementSibling!.textContent!.replace(/\s/g, " ")).toBe("14 690 F");
+    fireEvent.click(within(summary).getByRole("button", { name: "À quoi servent les frais de service ?" }));
+    expect(screen.getByText(/^Ils couvrent le paiement Mobile Money/)).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
+    unmount();
+    renderSegment("orders", <OrderView order={order} readerName="Aïcha N." />);
+    expect(screen.queryByText("Frais de service")).toBeNull();
+  });
+
   it("the order page's ref: read as the URL gives it, a malformed one is no order (review round 1)", () => {
     expect(orderRefOf("BNH-0712-0001")).toBe("BNH-0712-0001");
     expect(orderRefOf("bnh-0712-0001")).toBe("BNH-0712-0001");
@@ -211,12 +253,12 @@ describe("/cart then the order page (story 07-01)", () => {
   });
 
   it("an empty cart is board Etats' « Votre panier attend son premier livre. »", () => {
-    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] }} shop={null} />);
+    renderSegment("cart", <CartView cart={{ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] }} shop={null} />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre panier attend son premier livre." })).toBeInTheDocument();
   });
 
   it("the order page: « En attente de paiement », the books, the total, the hold's end in Douala time, the pickup address", () => {
-    renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />);
+    renderSegment("orders", <OrderView order={order} readerName="Aïcha N." />);
     // Story 07-05: the status is the row's pill (board Commandes), under the title.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Commande BNH-0712-0001");
     expect(screen.getByText("En attente de paiement")).toBeInTheDocument();

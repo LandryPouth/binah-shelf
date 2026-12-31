@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { ORDER_EXPIRY_SWEEP_JOB, OrderExpiry } from '../src/orders/public/index.js';
+import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 
@@ -12,6 +13,9 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'reader-orders-e2e-';
 const MINUTE = 60_000;
 const TEN_YEARS = 10 * 365 * 24 * 60;
+
+/** The rates of an order written straight in the table: the suite's (10 % + 3 %, on the reader). */
+const RATES = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
 
 describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry, cancel and back to the cart', () => {
   let app: INestApplication;
@@ -71,7 +75,9 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
         mode: 'CUSTOMER_PICKUP',
         booksXaf: 4300,
         deliveryFeeXaf: 0,
-        totalXaf: 4300,
+        ...RATES,
+        ...serviceFees({ booksXaf: 4300, rates: RATES }),
+        totalXaf: 4859,
         holdExpiresAt: new Date(createdAt.getTime() + 15 * MINUTE),
         idempotencyKey: randomUUID(),
         createdAt,
@@ -100,7 +106,7 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
       titles: ['Le Pauvre Christ de Bomba'],
       covers: [{ title: 'Le Pauvre Christ de Bomba', author: 'Mongo Beti', photoUrl: null }],
       count: 1,
-      totalXaf: 4300,
+      totalXaf: 4859,
     });
     expect(res.body.nextCursor).toBeNull();
     expect(res.body.counts).toEqual({ all: 3, active: 2, received: 0 });

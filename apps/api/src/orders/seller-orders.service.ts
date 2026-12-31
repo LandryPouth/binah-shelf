@@ -3,6 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import type { QueuedNotification } from '../notifications/public/index.js';
+import { shopShareXaf } from '../pricing/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { transition } from './order-transitions.js';
@@ -39,7 +40,9 @@ const ROW_SELECT = {
   ref: true,
   status: true,
   mode: true,
-  totalXaf: true,
+  booksXaf: true,
+  deliveryFeeXaf: true,
+  shopFeeXaf: true,
   recipientName: true,
   district: true,
   delayLabel: true,
@@ -70,7 +73,7 @@ function rowDto(row: Row): SellerOrderRowDto {
     buyer: buyerLabel(row.recipientName ?? row.buyer.name),
     // Only a delivery names the buyer's district; a pickup has none of its own.
     district: row.mode === 'CUSTOMER_PICKUP' ? null : row.district,
-    totalXaf: row.totalXaf,
+    payoutXaf: shopShareXaf(row),
     mode: row.mode,
     handoverLabel: row.mode === 'CUSTOMER_PICKUP' ? row.pickupSlot : row.delayLabel,
     delay: row.mode === 'CUSTOMER_PICKUP' ? null : row.delay,

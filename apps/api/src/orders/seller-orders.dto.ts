@@ -16,7 +16,7 @@ export class SellerOrderRowDto {
   languages: (string | null)[];
   @ApiProperty({ example: 'Joël T.', description: 'The recipient’s first name and the initial of their last name' }) buyer: string;
   @ApiProperty({ type: String, nullable: true, example: 'Nlongkak', description: 'Delivery: the buyer’s district; null for a pickup' }) district: string | null;
-  @ApiProperty({ example: 9000 }) totalXaf: number;
+  @ApiProperty({ example: 9000, description: '« Pour vous » (story 08-03): what the shop receives of the order, never the reader’s total' }) payoutXaf: number;
   @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
   @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised; pickup: the half-day chosen' }) handoverLabel: string | null;
   // The same facts as data (story 16-04): the page words them in its language, the label above only as a fallback.

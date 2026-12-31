@@ -229,6 +229,7 @@ const order: Order = {
   items: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1, unitPriceXaf: 6000, title: "Les Impatientes", author: "Djaïli Amadou Amal", editionLabel: null, isbn: null, language: "fr", condition: "GOOD", photoUrl: null }],
   booksXaf: 6000,
   deliveryFeeXaf: 1000,
+  serviceFeeXaf: 0,
   totalXaf: 7000,
   holdExpiresAt: "2026-12-12T13:32:00.000Z",
   createdAt: "2026-12-12T13:17:00.000Z",

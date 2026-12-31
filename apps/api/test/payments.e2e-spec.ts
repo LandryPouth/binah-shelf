@@ -91,11 +91,11 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     const sent = vi.spyOn(provider, 'collect');
 
     const asked = await pay(order.cookie, order.ref, '+237 6 71 73 14 30').expect(202);
-    expect(asked.body).toEqual({ paymentId: expect.any(String), state: 'WAITING_PHONE', failure: null, operator: 'MTN', msisdn: PAYS, amountXaf: 14_000, orderEnded: false, dial: null, duplicate: null });
+    expect(asked.body).toEqual({ paymentId: expect.any(String), state: 'WAITING_PHONE', failure: null, operator: 'MTN', msisdn: PAYS, amountXaf: 15_820, orderEnded: false, dial: null, duplicate: null });
     const [accepted] = await operations(order.id);
     expect(accepted).toMatchObject({ kind: 'COLLECT', state: 'ACCEPTED', idoper: expect.any(String), raw: { kind: 'accepted' }, settledAt: null });
     // Our operation's id goes with the call, the order's total and nothing the client chose.
-    expect(sent.mock.calls).toEqual([[{ msisdn: PAYS, amountXaf: 14_000, partnerRef: accepted!.id }]]);
+    expect(sent.mock.calls).toEqual([[{ msisdn: PAYS, amountXaf: 15_820, partnerRef: accepted!.id }]]);
     expect(await statusOf(order.id)).toBe('PENDING_PAYMENT');
 
     await pollIn(6_000);
@@ -304,7 +304,7 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     await prisma.$transaction(async (tx) => {
       // What « Payer » holds and writes before it commits.
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id}::uuid FOR UPDATE`;
-      const intent = await tx.paymentIntent.create({ data: { orderId: order.id, purpose: 'COLLECTION', amountXaf: 14_000, operator: 'MTN', msisdn: PAYS } });
+      const intent = await tx.paymentIntent.create({ data: { orderId: order.id, purpose: 'COLLECTION', amountXaf: 15_820, operator: 'MTN', msisdn: PAYS } });
       await tx.providerOperation.create({ data: { intentId: intent.id, kind: 'COLLECT', state: 'SENDING' } });
       answer = cancel(order.cookie, order.ref).then((res) => ({ status: res.status }));
       await new Promise((resolve) => setTimeout(resolve, 400));

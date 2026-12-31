@@ -97,7 +97,7 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
         // The recipient of the fixture's pickup body, first name and initial only.
         buyer: 'Aïcha N.',
         district: null,
-        totalXaf: 9000,
+        payoutXaf: 9000,
         mode: 'CUSTOMER_PICKUP',
         handoverLabel: expect.any(String),
         // The half-day as data (story 16-04): the seller's page writes it in its own language.

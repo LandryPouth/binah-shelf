@@ -7,7 +7,7 @@ import { CopyLanguage } from "@/components/catalog/copy-language";
 import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useHandoverWords } from "@/components/orders/handover-words";
@@ -238,9 +238,8 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
 
 function Money({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
-  const format = useFormatter();
   const price = useFormat().price;
-  const { booksXaf, deliveryFeeXaf, commissionRateBps, commissionXaf, payoutXaf } = parcel.money;
+  const { booksXaf, deliveryFeeXaf, shopFeeXaf, payoutXaf } = parcel.money;
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
   return (
     <section aria-labelledby="parcel-money" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
@@ -252,16 +251,14 @@ function Money({ parcel }: { parcel: SellerParcel }) {
         <dd className="text-right font-mono text-ink">{price(booksXaf)}</dd>
         <dt className="text-ink-2">{t(`money.${pickup ? "pickup" : "delivery"}`)}</dt>
         <dd className="text-right font-mono text-ink">{price(deliveryFeeXaf)}</dd>
-        {commissionRateBps === null || commissionXaf === null || payoutXaf === null ? (
-          <dt className="col-span-2 text-muted">{t("money.noRate")}</dt>
-        ) : (
+        {shopFeeXaf > 0 ? (
           <>
-            <dt className="text-ink-2">{t("money.commission", { rate: format.number(commissionRateBps / 10_000, { style: "percent", maximumFractionDigits: 2 }) })}</dt>
-            <dd className="text-right font-mono text-ink">− {price(commissionXaf)}</dd>
-            <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
-            <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
+            <dt className="text-ink-2">{t("money.shopFee")}</dt>
+            <dd className="text-right font-mono text-ink">− {price(shopFeeXaf)}</dd>
           </>
-        )}
+        ) : null}
+        <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
+        <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
       </dl>
     </section>
   );

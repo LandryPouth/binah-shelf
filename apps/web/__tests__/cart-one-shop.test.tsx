@@ -81,6 +81,9 @@ function cartOf(items: CartLine[], extra: Partial<Cart> = {}): Cart {
     store: STORE,
     items,
     booksXaf: items.reduce((sum, item) => sum + item.copy.priceXaf * item.quantity, 0),
+    // No service fee here (story 08-03 is tested in cart.test.tsx).
+    serviceFeeXaf: 0,
+    totalBeforeDeliveryXaf: items.reduce((sum, item) => sum + item.copy.priceXaf * item.quantity, 0),
     count: items.reduce((sum, item) => sum + item.quantity, 0),
     suggestions: [],
     ...extra,

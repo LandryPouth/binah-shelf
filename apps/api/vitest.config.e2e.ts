@@ -19,6 +19,9 @@ export default defineConfig({
       // A random handover-code key per run (story 09-01): production-mode tests boot the API, which
       // refuses to start without one; never a literal key in the source.
       HANDOVER_CODE_SECRET: randomBytes(32).toString('hex'),
+      // The rates of « Frais de service » (story 08-03), never those of apps/api/.env: 10 % + 3 %, on the reader.
+      COMMISSION_RATE_BPS: '1000',
+      PROVIDER_FEE_BPS: '300',
       // The suite signs in many times from one address within a minute.
       LOGIN_IP_LIMIT: '1000',
       // The suite places many orders from one address (the per-reader cap of pending orders still applies).

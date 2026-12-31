@@ -1,5 +1,4 @@
 import type { City, PublicStoreList, PublicStoreListItem } from "@binah/openapi-client";
-import { COMMISSION_RATE_PERCENT } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { EmptyState } from "@binah/ui/components/states";
@@ -155,7 +154,7 @@ function StoreEntry({ store }: { store: PublicStoreListItem }) {
   );
 }
 
-/** « Vous tenez une librairie ou un stand ? » → `/sell`, at the rate of rule A1 (not the board's 5 %). */
+/** « Vous tenez une librairie ou un stand ? » → `/sell`: free to publish, no rate (story 08-03). */
 function SellCall() {
   const t = useTranslations("stores.list.call");
   return (
@@ -164,7 +163,7 @@ function SellCall() {
         <h2 id="stores-call" className="font-serif text-[30px] leading-tight font-normal text-ink desktop:text-[40px]">
           {t("title")}
         </h2>
-        <p className="mt-2 text-ink-2">{t("body", { rate: COMMISSION_RATE_PERCENT })}</p>
+        <p className="mt-2 text-ink-2">{t("body")}</p>
       </div>
       <Link href={routes.sell} className={buttonVariants({ variant: "ink", className: "h-12 self-start px-[22px] text-[14.5px] no-underline desktop:self-auto" })}>
         {t("action")}
