@@ -14,7 +14,7 @@ Since 08-03 each order carries its « Frais de service », at rates only a redep
 - `PUT /v1/admin/settings/pricing` `{ commissionRateBps, providerFeeBps, buyerShareBps, reason, basedOnId }`, `basedOnId` being the `id` read by the form (null by default). In one transaction, under one advisory lock: read the current rates; if their id is not `basedOnId`, 409 `PRICING_STALE` with the current ones in `details`; if the three values are the same, 409 `PRICING_UNCHANGED`; else insert the row (`position` + 1) and the journal line `PRICING_CHANGED` (the three values before and after, the reason). The answer is that of the GET.
 - Both routes are `@Roles('ADMIN')`: 404 for anyone else, and the guichet's second factor, as every admin route.
 - The journal shows these rates in percent. `COMMISSION_RATE_CHANGED`, which nothing ever wrote, is replaced by `PRICING_CHANGED`.
-- `GET /v1/pricing`, public: `{ shopRateBps }`, the shop's part of the total rate (`round((commission + provider) × (10 000 − reader's share) / 10 000)`), nothing else. `/sell`, the listing studio's preview and the sellers' help follow it: 0, the texts of 08-03; above 0, the rate the shop pays; not readable, a sentence that promises nothing.
+- `GET /v1/pricing`, public: `{ shopRateBps }`, the shop's part of the total rate (`round((commission + provider) × (10 000 − reader's share) / 10 000)`), nothing else. `/sell`, the listing studio's preview and the sellers' help follow it, at every visit: 0, the texts of 08-03, worded to stay true when there is no fee at all (« S’il y a des frais de service, le lecteur les paie en plus »); above 0, the rate the shop pays; not readable, a sentence that promises nothing.
 
 ## Numbers
 
@@ -42,7 +42,7 @@ Since 08-03 each order carries its « Frais de service », at rates only a redep
 - The answer to a save is lost and he saves again: 409 `PRICING_STALE`, whose « rates of now » are the ones he wanted.
 - Commission and provider's fee at 0: no fee for anyone. Allowed; the confirmation shows it.
 - The admin's account is deleted later: the row and the line stay, the name reads « Compte supprimé ».
-- A seller page read up to a minute after a change may still show the old split; the order and the parcel are always exact.
+- A seller page already open when the rates change shows the old split until it is loaded again; the order and the parcel are always exact.
 
 ## UX
 

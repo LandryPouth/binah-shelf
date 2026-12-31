@@ -203,10 +203,12 @@ describe("help messages (story 10-01)", () => {
   });
 
   it.each<[number | null, "fr" | "en", RegExp]>([
-    [0, "fr", /^Rien : vous recevez le prix de vos livres et vos frais de livraison en entier\./],
+    [0, "fr", /^Rien : vous recevez le prix de vos livres et vos frais de livraison en entier\. S’il y a des frais de service, le lecteur les paie en plus\./],
+    [0, "en", /^Nothing: you receive the price of your books and your delivery fee in full\. If there is a service fee, the reader pays it on top\./],
     [650, "fr", /^6,5\s% du prix de vos livres, jamais sur la livraison\./],
     [650, "en", /^6\.5% of the price of your books, never on delivery\./],
-    [null, "fr", /^Votre part des frais de service est écrite sur chaque commande\.$/],
+    [null, "fr", /^Votre part éventuelle des frais de service est écrite sur chaque commande\.$/],
+    [null, "en", /^Any part of the service fee that you pay is written on each order\.$/],
   ])("story 08-12, AC 7: « Que me coûte une vente ? » with a shop share of %j in %s", async (shopRateBps, locale, answer) => {
     page.shopRateBps = shopRateBps;
     await show({ locale });
@@ -235,6 +237,6 @@ describe("help messages (story 10-01)", () => {
     // Story 09-04: the answer sends the reader to the order's « Un souci avec cette commande ? ».
     expect(fr.help.faq.items.problem.a).toContain("Un souci avec cette commande ?");
     const t = createTranslator({ locale: "fr", messages: fr, namespace: "help" });
-    expect(t("sellers.items.commission.a")).toContain("Le lecteur paie des frais de service en plus.");
+    expect(t("sellers.items.commission.a")).toContain("le lecteur les paie en plus.");
   });
 });

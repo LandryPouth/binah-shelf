@@ -27,7 +27,7 @@ describe("/sell", () => {
     renderWithIntl(await SellRoute());
     expect(screen.getByRole("heading", { level: 1, name: "Votre rayon, ouvert à tout le pays." })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Votre prix, versé en entier." })).toBeInTheDocument();
-    expect(screen.getByText(/Le lecteur paie des frais de service en plus du prix de vos livres/)).toBeInTheDocument();
+    expect(screen.getByText(/S’il y a des frais de service, le lecteur les paie en plus du prix de vos livres/)).toBeInTheDocument();
     const example = screen.getByText("Vous vendez « Les Impatientes »").closest("dl")!;
     expect(example).toHaveTextContent("Vous vendez « Les Impatientes »");
     expect(example).toHaveTextContent(loose("7 500 F"));
@@ -58,7 +58,7 @@ describe("/sell", () => {
     renderWithIntl(await SellRoute());
     expect(screen.getByRole("heading", { name: loose("Vos frais : 6,5 % des livres remis.") })).toBeInTheDocument();
     expect(screen.getByText(/Votre part des frais de service est retirée du prix de vos livres/)).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/versé en entier|Le lecteur paie|Frais à votre charge/);
+    expect(document.body).not.toHaveTextContent(/versé en entier|le lecteur les paie|Le lecteur paie|Frais à votre charge/);
     expect(screen.queryByText("Vous vendez « Les Impatientes »")).toBeNull();
   });
 
@@ -67,8 +67,8 @@ describe("/sell", () => {
     const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
     renderWithIntl(await SellRoute());
     expect(screen.getByRole("heading", { name: loose("Publier est gratuit, sans abonnement.") })).toBeInTheDocument();
-    expect(screen.getByText("Votre part des frais de service est écrite sur chaque commande.")).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/versé en entier|Le lecteur paie|Frais à votre charge|%/);
+    expect(screen.getByText("Votre part éventuelle des frais de service est écrite sur chaque commande.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/versé en entier|le lecteur les paie|Le lecteur paie|Frais à votre charge|%/);
   });
 
   it("the home's seller line says when the money comes, no rate (story 08-03)", async () => {

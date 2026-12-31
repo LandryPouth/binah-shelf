@@ -1584,13 +1584,13 @@
       "eyebrow": "Pricing",
       "title": "Your price,",
       "titleEnd": "paid in full.",
-      "lead": "Publishing is free, with no subscription. The reader pays a service fee on top of the price of your books, and sees it before ordering.",
+      "lead": "Publishing is free, with no subscription. If there is a service fee, the reader pays it on top of the price of your books, and sees it before ordering.",
       "sharedTitle": "Your fees:",
       "sharedTitleEnd": "{rate} of the books handed over.",
       "sharedLead": "Publishing is free, with no subscription. Your part of the service fee is taken from the price of your books, never from delivery.",
       "unknownTitle": "Publishing is free,",
       "unknownTitleEnd": "with no subscription.",
-      "unknownLead": "Your part of the service fee is written on each order.",
+      "unknownLead": "Any part of the service fee that you pay is written on each order.",
       "example": "An example sale",
       "sold": "You sell “{title}”",
       "fee": "Fees you pay",
@@ -2078,10 +2078,10 @@
       "photo": "Photo of the copy",
       "noPrice": "Price to set",
       "receive": "You will receive",
-      "note": "Your full price, after the handover. The reader pays a service fee on top.",
+      "note": "Your full price, after the handover. If there is a service fee, the reader pays it on top.",
       "receiveLess": "Your price less {rate}",
       "sharedNote": "After the handover. Your part of the service fee is taken from the price of your books.",
-      "unknownNote": "Your part of the service fee is written on each order.",
+      "unknownNote": "Any part of the service fee that you pay is written on each order.",
       "cover": "Edition cover"
     },
     "errors": {
@@ -3775,9 +3775,9 @@
       "items": {
         "commission": {
           "q": "What does a sale cost me?",
-          "a": "Nothing: you receive the price of your books and your delivery fee in full. The reader pays a service fee on top. This split is set when the order is placed and never changes afterwards.",
+          "a": "Nothing: you receive the price of your books and your delivery fee in full. If there is a service fee, the reader pays it on top. This split is set when the order is placed and never changes afterwards.",
           "shared": "{rate} of the price of your books, never on delivery. This split is set when the order is placed and never changes afterwards.",
-          "unknown": "Your part of the service fee is written on each order."
+          "unknown": "Any part of the service fee that you pay is written on each order."
         },
         "stock": {
           "q": "Who manages my stock?",
