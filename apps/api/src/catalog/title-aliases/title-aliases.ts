@@ -412,7 +412,7 @@ export async function titleSuggestions(tx: Tx, bookId: string, language: string)
         AND NOT EXISTS (SELECT 1 FROM own WHERE own."searchTitle" = b."searchTitle")
         AND NOT EXISTS (
           SELECT 1 FROM "BookTitleAlias" t
-          WHERE t."bookId" = me."id" AND t."searchTitle" = b."searchTitle" AND t."removedAt" IS NOT NULL)
+          WHERE t."bookId" IN (${booksOfWork(bookId)}) AND t."searchTitle" = b."searchTitle" AND t."removedAt" IS NOT NULL)
       ORDER BY b."searchTitle", b."createdAt"
     )
     SELECT "title", "kind", "searchTitle" FROM (SELECT * FROM own UNION ALL SELECT * FROM catalogue) s
