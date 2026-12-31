@@ -1,6 +1,7 @@
 import { type INestApplication, Logger } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -350,6 +351,8 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
 
   it('a first write that fails after the provider accepted: written again, the IDOPER kept, the payment goes on', async () => {
     const order = await pending('write-fails');
+    // Its own at each run: an interrupted run leaves its rows, and an IDOPER already followed is refused.
+    const idoper = `SIM-${randomUUID()}`;
     const real = prisma.$transaction.bind(prisma) as (...args: unknown[]) => Promise<unknown>;
     let failures = 0;
     vi.spyOn(provider, 'collect').mockImplementation(async () => {
@@ -358,11 +361,11 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
         failures++;
         return Promise.reject(new Error('the database is away'));
       }) as never).mockImplementation(real as never);
-      return { kind: 'accepted', idoper: 'SIM-pays-write-fails' };
+      return { kind: 'accepted', idoper };
     });
     expect((await pay(order.cookie, order.ref, PAYS).expect(202)).body.state).toBe('WAITING_PHONE');
     expect(failures).toBe(1);
-    expect(await operations(order.id)).toMatchObject([{ state: 'ACCEPTED', idoper: 'SIM-pays-write-fails' }]);
+    expect(await operations(order.id)).toMatchObject([{ state: 'ACCEPTED', idoper }]);
   });
 
   it('what only the owner can settle is reported once each: a timed-out request, one never answered, one without an end after 24 h', async () => {
@@ -503,7 +506,8 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
   });
 
   it('an IDOPER beside an error code is followed, never a failure to retry; an error without one is unknown', async () => {
-    const answers: unknown[] = [{ ETAT: 500, IDOPER: 'SIM-pays-odd-code' }, { ETAT: 500 }];
+    const idoper = `SIM-${randomUUID()}`;
+    const answers: unknown[] = [{ ETAT: 500, IDOPER: idoper }, { ETAT: 500 }];
     const mmgate = new MmgateProvider('fake-partner-tok-7q', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify(answers.shift()) }));
     vi.spyOn(provider, 'collect').mockImplementation((request) => mmgate.collect(request));
     const named = await pending('odd-code');
@@ -511,7 +515,7 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     const nameless = await pending('error-code');
     expect((await pay(nameless.cookie, nameless.ref, PAYS).expect(202)).body.state).toBe('CHECKING');
     const [followed] = await operations(named.id);
-    expect(followed).toMatchObject({ state: 'ACCEPTED', idoper: 'SIM-pays-odd-code', raw: { kind: 'accepted', etat: 500 } });
+    expect(followed).toMatchObject({ state: 'ACCEPTED', idoper, raw: { kind: 'accepted', etat: 500 } });
     const [lost] = await operations(nameless.id);
     expect(lost).toMatchObject({ state: 'UNKNOWN', idoper: null });
     expect(paymentReports()).toEqual([
@@ -681,10 +685,11 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     const mmgate = new MmgateProvider(token, 'https://mmgate.example', () => failure());
     const said: unknown[] = [];
     for (const level of ['log', 'warn', 'error', 'debug', 'verbose', 'fatal'] as const) vi.spyOn(Logger.prototype, level).mockImplementation((...line: unknown[]) => void said.push(line));
+    // The readers are made together: one after the other, they took most of the test's 20 s.
+    const orders = await Promise.all(failures.map((_, i) => Promise.all([pending(`token-read-${i}`), pending(`token-ask-${i}`)])));
     for (const [i, next] of failures.entries()) {
-      const read = await pending(`token-read-${i}`);
+      const [read, asked] = orders[i]!;
       await pay(read.cookie, read.ref, PAYS).expect(202);
-      const asked = await pending(`token-ask-${i}`);
       failure = next;
       const collect = vi.spyOn(provider, 'collect').mockImplementation((request) => mmgate.collect(request));
       const status = vi.spyOn(provider, 'status').mockImplementation((idoper) => mmgate.status(idoper));
