@@ -55,17 +55,17 @@ After R2, the shop receives 9 000 + 1 000 − 585 = 9 415 F and we keep 1 170 F:
 
 ## Acceptance Criteria
 
-- [ ] 1. Given the tables above, When the three functions run, Then every line gives these amounts, `reader pays − shop receives = total fee`, and for any split of an order's books the refunded parts are never negative and sum to the stored fees.
-- [ ] 2. Given 10 % + 3 % and 100 %, When Aïcha orders 13 000 F of books delivered for 1 000 F, Then the order holds the three rates, `buyerFeeXaf` 1 690, `shopFeeXaf` 0, `totalXaf` 15 690, and paying it asks the simulated provider for 15 690.
-- [ ] 3. Given a reader's share of 50 % (a test double of `Pricing`), When the same order is placed, Then N2 is stored, she reads 845 F and 14 845 F, and the shop reads 13 155 F.
-- [ ] 4. Given an order placed, then other rates, When it is paid, read or listed, Then its rates, fees and total are those of its creation.
-- [ ] 5. Given she saw 1 690 F and the rates now give 1 430 F, When she taps « Payer », Then 409 `SERVICE_FEE_CHANGED` with 1 430, no order nor hold, her cart unchanged; the page says so and shows the new fee and total, and her next « Payer » places the order. Given the first call had made the order, When its key is sent again, Then the same order comes back.
-- [ ] 6. Given `serviceFeeXaf` missing, negative, or a body with `totalXaf`, When sent, Then 400 and nothing is written.
-- [ ] 7. Given orders of before this story (paid at 10 %, paid with no rate, awaiting payment, cancelled), When the migration runs, Then each has the values of the backfill, the same total and the same shop's share; and one awaiting payment can then be paid for its old total. Given no order has a reader's fee, When the rollback file runs, Then the old columns and CHECK are back and the migration applies again; Given one has, Then the rollback stops with a clear message and changes nothing.
-- [ ] 8. Given the reader's screens of plan.md, When rendered with N1, Then each shows « Frais de service 1 690 F » or « dont 1 690 F de frais » and a total that includes it; When the fee is 0, Then there is no such line; and the explanation opens by touch and by keyboard.
-- [ ] 9. Given the shop's list, parcel page and new-order email for N1 and N2, When read, Then they give 14 000 F and 13 155 F, never 15 690 F nor 14 845 F; the parcel shows « Frais de service à votre charge − 845 F » for N2 and no such line for N1.
-- [ ] 10. Given `fr.json` and `en.json`, When searched, Then no text denies a fee, no seller text gives a commission rate or takes one off a price, and the help says that the split is fixed at the order.
-- [ ] 11. Given a bad `COMMISSION_RATE_BPS` or `PROVIDER_FEE_BPS` (3 050, 1 025, 1 505, 15, « 10% »), When the API starts, Then it refuses and names the variable.
+- [x] 1. Given the tables above, When the three functions run, Then every line gives these amounts, `reader pays − shop receives = total fee`, and for any split of an order's books the refunded parts are never negative and sum to the stored fees.
+- [x] 2. Given 10 % + 3 % and 100 %, When Aïcha orders 13 000 F of books delivered for 1 000 F, Then the order holds the three rates, `buyerFeeXaf` 1 690, `shopFeeXaf` 0, `totalXaf` 15 690, and paying it asks the simulated provider for 15 690.
+- [x] 3. Given a reader's share of 50 % (a test double of `Pricing`), When the same order is placed, Then N2 is stored, she reads 845 F and 14 845 F, and the shop reads 13 155 F.
+- [x] 4. Given an order placed, then other rates, When it is paid, read or listed, Then its rates, fees and total are those of its creation.
+- [x] 5. Given she saw 1 690 F and the rates now give 1 430 F, When she taps « Payer », Then 409 `SERVICE_FEE_CHANGED` with 1 430, no order nor hold, her cart unchanged; the page says so and shows the new fee and total, and her next « Payer » places the order. Given the first call had made the order, When its key is sent again, Then the same order comes back.
+- [x] 6. Given `serviceFeeXaf` missing, negative, or a body with `totalXaf`, When sent, Then 400 and nothing is written.
+- [x] 7. Given orders of before this story (paid at 10 %, paid with no rate, awaiting payment, cancelled), When the migration runs, Then each has the values of the backfill, the same total and the same shop's share; and one awaiting payment can then be paid for its old total. Given no order has a reader's fee, When the rollback file runs, Then the old columns and CHECK are back and the migration applies again; Given one has, Then the rollback stops with a clear message and changes nothing.
+- [x] 8. Given the reader's screens of plan.md, When rendered with N1, Then each shows « Frais de service 1 690 F » or « dont 1 690 F de frais » and a total that includes it; When the fee is 0, Then there is no such line; and the explanation opens by touch and by keyboard.
+- [x] 9. Given the shop's list, parcel page and new-order email for N1 and N2, When read, Then they give 14 000 F and 13 155 F, never 15 690 F nor 14 845 F; the parcel shows « Frais de service à votre charge − 845 F » for N2 and no such line for N1.
+- [x] 10. Given `fr.json` and `en.json`, When searched, Then no text denies a fee, no seller text gives a commission rate or takes one off a price, and the help says that the split is fixed at the order.
+- [x] 11. Given a bad `COMMISSION_RATE_BPS` or `PROVIDER_FEE_BPS` (3 050, 1 025, 1 505, 15, « 10% »), When the API starts, Then it refuses and names the variable.
 - [x] 12. Given the screens of plan.md at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then each shows what its line lists, with shadcn components only and no horizontal overflow.
 
 ## Edge Cases

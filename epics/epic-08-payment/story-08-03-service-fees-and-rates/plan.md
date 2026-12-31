@@ -201,3 +201,12 @@ pnpm run test
 - [x] P3-c components/orders/service-fee-line.tsx — the popover has no accessible name — fix: name it from the label.
 - [x] P3-d docs/project-context.md and dossier-technique.md decision 12 are stale — fix: update both.
 - [x] P3-e tasks.md, the terms to-do — raising `TERMS_VERSION` is not a choice, the published terms promise it — fix: « raise it », merged with 08-01's line, then `node scripts/launch-checklist.mjs`.
+
+### Round 2 — PASS (Opus, money, the whole diff again on develop alone)
+
+No P0, P1 or P2. Round 1's fixes hold. 16 deliberate breaks, 16 seen red.
+
+- [~] P3-1 `Order_amounts` — the database does not tie the fee to the order's rates; only a direct SQL write or a second writer could disagree — left to 08-04, which writes money next to it.
+- [~] P3-2 `home.seller.payout`, `sell.*.lead` — « après chaque remise » is loose: the money is released 24 h after, and paid once a day at 10 h from 500 F — left to 08-06, which owns the payout and its texts, before payment opens.
+- [~] P3-3 the migration locks `Order` for its whole backfill (11.8 s on 200 001 rows) — accepted: nobody orders yet. Not a form to reuse on a table with traffic.
+- [~] P3-4 the published terms still say 10 % — the owner's step, already in Human to-do with `TERMS_VERSION`.
