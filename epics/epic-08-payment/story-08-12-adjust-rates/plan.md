@@ -117,17 +117,15 @@ e2e: 1 to 6, 8 (4 with two calls at once; 5 with a transaction held open). Migra
 
 ## Acceptance Traceability
 
-API: `apps/api/test/pricing-settings.e2e-spec.ts` (« e2e »), `apps/api/test/migrations/pricing-setting.e2e-spec.ts` (« migration »). Web: `apps/web/__tests__/`.
-
-1. e2e « AC 1 »; `admin-pricing` « AC 1 ».
-2. e2e « AC 2 » (row, journal line, 715 F each, the earlier order unchanged; a failure after the journal line leaves neither); `admin-pricing` « AC 2 and 9 ».
-3. e2e « AC 3 » (400 per value; 409 `PRICING_UNCHANGED` from env and from a row); migration (the CHECKs).
-4. e2e « AC 4 » (one after the other; at the same moment, from env and from a row); `admin-pricing` « AC 4 » (the form refilled).
-5. e2e « AC 5 » (change saved after, then before, the order reads its rates).
-6. e2e « AC 6 ».
-7. `sell`, `help-page`, `seller-rates` (asked at every visit, as the visitor), `listing-studio` (the studio passes the rate to its preview), `studio-page-removed` (the studio page gives it the rate). In a browser on the dev server: `/sell` and the help show a new rate on the first visit; `next build` lists `/sell`, `/help` and the studio as rendered per request.
-8. e2e « AC 8 ».
-9. `admin-pricing` (percent with « , » and « . », labels, bounds and error per field, confirmation, stale form, drawer), `admin-nav` (strip under 1101 px, bar from 1101 px, one line a tab), `admin-journal`. Screens: review round 1 looked at them. After its fixes, measured in `/fr` and `/en`: the desk's bar at 390, 901, 918, 1024, 1100, 1101 and 1440 px (no overflow, no wrapped tab), the help at 390 and 1440 px (no overflow). **Not looked at again after the fixes**: the form, the confirmation, the drawer and the studio.
+1. `apps/api/test/pricing-settings.e2e-spec.ts::AC 1: no change saved…`; `apps/web/__tests__/admin-pricing.test.tsx::AC 1: the env values…`
+2. `apps/api/test/pricing-settings.e2e-spec.ts::AC 2: 8 %, 3 %, 50 %…`, `::AC 2: the change fails once the journal line is written…`; `apps/web/__tests__/admin-pricing.test.tsx::AC 2 and 9…`
+3. `apps/api/test/pricing-settings.e2e-spec.ts::AC 3: %s is refused (400)…`, `::AC 3: the same three values…`; `apps/api/test/migrations/pricing-setting.e2e-spec.ts::refuses %s written directly`
+4. `apps/api/test/pricing-settings.e2e-spec.ts::AC 4: two forms opened on the same rates…`, `::AC 4: two saves at the same moment…`; `apps/web/__tests__/admin-pricing.test.tsx::AC 4: refused as stale…`
+5. `apps/api/test/pricing-settings.e2e-spec.ts::AC 5: a change saved after the order read its rates…`, `::AC 5: a change saved before the order reads its rates…`, `::an order reads its rates on its own transaction`, `::the rates cannot be read…`
+6. `apps/api/test/pricing-settings.e2e-spec.ts::AC 6: a reader, a seller and a visitor get 404…`
+7. `apps/web/__tests__/sell.test.tsx::story 08-12, AC 7…`; `apps/web/__tests__/help-page.test.tsx::story 08-12, AC 7…`; `apps/web/__tests__/seller-rates.test.tsx::the shop pays a share…`, `::the rate unknown…`, `::asks the public route afresh…`; `apps/web/__tests__/listing-studio.test.tsx::AC 7: the studio passes the shop's share…`; `apps/web/__tests__/studio-page-removed.test.tsx::the studio gets the shop's share…`
+8. `apps/api/test/pricing-settings.e2e-spec.ts::AC 8: a bad env value stops the API…`
+9. `apps/web/__tests__/admin-pricing.test.tsx::AC 9: the form holds the current rates…`, `::reads %j as %i`; `apps/web/__tests__/admin-nav.test.tsx::below 1101 px the four links stay reachable…`; screens: review round 2 at `b8c9aa1c` (settings, form errors, confirmation, stale form, `/sell`, help and studio, fr and en, phone and desktop widths, not every state in every pair; its overflow probe printed nothing).
 
 ## Commands
 
@@ -138,6 +136,8 @@ pnpm run test
 ```
 
 ## Rollback
+
+Deploy: migrate first, then the servers; save no rate until every old server has stopped (an old one charges the env values, whatever is saved).
 
 Revert, then the rollback file: it drops `PricingSetting`. The rates become the env values again: **first copy the current ones into `COMMISSION_RATE_BPS` and `PROVIDER_FEE_BPS`**; a reader's share other than 100 % is lost. Orders are not touched. The journal keeps every change.
 
@@ -153,3 +153,12 @@ Revert, then the rollback file: it drops `PricingSetting`. The rates become the 
 - [x] P3-5 `pricing-settings.service.ts:65` — writing the journal line outside the transaction keeps every test green — fix: make the transaction fail after `record`; expect neither row nor line. **Fixed:** e2e « AC 2: the change fails once the journal line is written »; seen failing with the line written outside the transaction.
 - [x] P3-6 08-03 `plan.md:190` (« stop charging »: env at 0 and restart) and `COMMISSION_RATE_BPS` in the launch checklist mislead once a rate is saved in « Réglages » — fix: one sentence in each. **Fixed:** a sentence in 08-03’s plan.md and tasks.md and in 07-06’s Human to-do (checklist regenerated).
 - [~] P3-7 `basedOnId: null` does not see an env default changed by a redeploy while the form is open — accepted: only before the first save, during a redeploy, by the only admin; the journal keeps the true values.
+
+### Round 2 — PASS (Opus, full diff at b8c9aa1c, screens included, 31/12/2026)
+
+- [x] P2-1 `pricing.service.ts:20` — no test protects "never silently charge something else": falling back to the env rates when the table cannot be read stays green — fix: an e2e where the read fails, 500 and no order **Fixed:** e2e « the rates cannot be read: « Payer » is 500 with no order »; seen failing with a fallback on the env values.
+- [x] P3-1 `pricing.service.ts:20` — ordering by `createdAt` instead of `position` stays green — fix: a test with two rows whose `createdAt` order is the reverse **Fixed:** e2e « the current rates are those of the highest `position` »; seen failing ordered by `createdAt`.
+- [x] P3-2 `orders.service.ts:281` (`current(tx)`), `apps/web/lib/pricing-server.ts` (3 s timeout) — neither is tested — fix: assert the transaction client and the `signal` **Fixed:** e2e « an order reads its rates on its own transaction » and `seller-rates` « gives up after 3 s »; seen failing with `this.prisma` and with no signal.
+- [x] P3-3 `messages/{fr,en}.json` `help.faq.items.fees.a` — false when the reader pays nothing — fix: "S’il y en a à votre charge, …", and the same in English **Fixed:** the two sentences are conditional, fr and en. Test `help-page`.
+- [x] P3-4 `plan.md` `## Rollback` — the deploy order is not written: migrate first; save no rate until every old server has stopped **Fixed:** written in `## Rollback` and in tasks.md « Rollback Notes ».
+- [x] P3-5 the legal terms name "10 % au lancement" — fix: a `## Human to-do` line, the owner decides (changing the terms asks every account to accept again) **Fixed:** a line in tasks.md « Human to-do » (checklist regenerated); the terms are unchanged.

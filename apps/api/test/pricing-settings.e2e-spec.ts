@@ -334,6 +334,38 @@ describe('the rates set in the guichet (story 08-12)', () => {
     expect(await feesOf(made.body.ref)).toEqual({ ...PILOT, buyerFeeXaf: 715, shopFeeXaf: 715, totalXaf: 13_715 });
   });
 
+  it('the current rates are those of the highest `position`, whatever `createdAt` says', async () => {
+    const owner = await admin('order-of-rows');
+    await prisma.pricingSetting.create({ data: { position: 1, ...ENV, reason: 'premier changement', createdById: owner.id, createdAt: new Date('2026-12-31T12:00:00Z') } });
+    await prisma.pricingSetting.create({ data: { position: 2, ...PILOT, reason: 'second changement', createdById: owner.id, createdAt: new Date('2026-12-30T12:00:00Z') } });
+    expect(await app.get(Pricing).current(prisma)).toEqual(PILOT);
+  });
+
+  it('an order reads its rates on its own transaction', async () => {
+    const { reader } = await aicha('own-transaction');
+    const body = await bodyOf(reader.cookie);
+    const current = vi.spyOn(app.get(Pricing), 'current');
+    await order(reader.cookie, body).expect(201);
+    expect(current).toHaveBeenCalledOnce();
+    expect(current.mock.calls[0]![0]).not.toBe(prisma);
+  });
+
+  it('the rates cannot be read: « Payer » is 500 with no order, never the env values in their place', async () => {
+    const { reader } = await aicha('unreadable');
+    const body = await bodyOf(reader.cookie);
+    const pricing = app.get(Pricing);
+    const current = pricing.current.bind(pricing);
+    // The real `current`, on a client whose table cannot be read: the order's transaction itself
+    // stays usable, so only `current` can refuse it.
+    const read = vi.fn(async () => {
+      throw new Error('PricingSetting unreadable');
+    });
+    vi.spyOn(pricing, 'current').mockImplementation(() => current({ pricingSetting: { findFirst: read } } as never));
+    await order(reader.cookie, body).expect(500);
+    expect(read).toHaveBeenCalledOnce();
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+  });
+
   it('AC 6: a reader, a seller and a visitor get 404; an admin without the second factor 403', async () => {
     const reader = await world.reader('plain');
     const seller = await world.reader('seller');

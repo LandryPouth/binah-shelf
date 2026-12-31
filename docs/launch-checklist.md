@@ -142,6 +142,7 @@ main :
 #### 08-12 · Régler les taux dans le guichet ([story](../epics/epic-08-payment/story-08-12-adjust-rates/))
 
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
+- [ ] (before: deploy) The legal terms say the commission is « 10 % au lancement »: decide whether they stay true once you change it in « Réglages » (changing the terms asks every account to accept again).
 
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 

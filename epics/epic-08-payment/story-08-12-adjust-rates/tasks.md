@@ -26,6 +26,7 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/pricing`; one e2e file a
 ## Human to-do
 
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
+- [ ] (before: deploy) The legal terms say the commission is « 10 % au lancement »: decide whether they stay true once you change it in « Réglages » (changing the terms asks every account to accept again).
 
 ## Test Exemption
 
@@ -38,11 +39,11 @@ No test is removed or weakened; four titles changed, which the proof scan reads 
 
 The owner sets the commission, the provider's fee and the reader's share in « Guichet · Réglages » (`/admin/settings`). `PricingSetting` is append-only (migration `20261231210000_pricing_setting`); an order reads the three rates from one row inside its own transaction; a change is journaled (`PRICING_CHANGED`) under one lock and refused when stale. `/sell`, the listing preview and the help follow the shop's share from `GET /v1/pricing`.
 
-Review round 1 (PASS): P2-1 and P3-1 to P3-6 fixed (plan.md, « Review findings »), P3-7 accepted. The shop's rate is now asked at every view; with no fee at all, no seller text says one is paid; the desk's tabs move into the bar from 1101 px.
+Reviews: round 1 PASS (P2-1, P3-1 to P3-6 fixed, P3-7 accepted), round 2 PASS (six findings fixed: five by tests and notes, P3-3 by one help sentence in fr and en). No behaviour of the payment or pricing code changed after round 2.
 
-Tested: see « Checks » below. No full suite and no `ai-flow verify` yet.
+Checked after round 2's fixes: `pricing-settings` e2e 33 passed on `binah_s0812_test`; 7 web files around the seller texts 83 passed; typecheck, lint (0 errors) and `launch-checklist --check` passed. Each new test was seen failing with its rule broken. `ai-flow verify` is run at close, on the commit that holds these lines; this text does not state its outcome.
 
-Left open: `ai-flow verify` at close; the form, confirmation, drawer and studio not looked at again after the fixes; the human to-do above.
+Not checked: the two reworded help sentences (« Que sont les frais de service ? ») were not looked at on a screen; `/en` at 390 px has no round 2 shot of the form with errors nor of the confirmation. The human to-dos above stay open.
 
 ### Checks
 
@@ -61,5 +62,7 @@ Before the review (at `67aabf8b`):
 - Only the seller-text tests were seen failing before the code (step 4).
 
 ### Rollback Notes
+
+Deploy: migrate first, then the servers; save no rate until every old server has stopped (an old one charges the env values, whatever is saved).
 
 Revert, then `apps/api/prisma/rollbacks/20261231210000_pricing_setting.down.sql`: it prints the current rates, drops `PricingSetting` and forgets the migration. **First copy those rates into `COMMISSION_RATE_BPS` and `PROVIDER_FEE_BPS`**; a reader's share other than 100 % is lost. Orders are not touched; the journal keeps every change.

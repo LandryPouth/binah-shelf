@@ -48,6 +48,16 @@ describe("getShopRateBps", () => {
     expect(GET.mock.calls[0]![1]).not.toHaveProperty("next");
   });
 
+  it("gives up after 3 s: a slow API never holds the page", async () => {
+    const signal = new AbortController().signal;
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(signal);
+    const GET = vi.fn(async (..._args: unknown[]) => ({ data: { shopRateBps: 650 } }));
+    await getShopRateBps(answering(GET));
+    expect(timeout).toHaveBeenCalledWith(3_000);
+    expect((GET.mock.calls[0]![1] as RequestInit).signal).toBe(signal);
+    timeout.mockRestore();
+  });
+
   it("asks as the visitor: every view shares no limit with the others at the web server's address", async () => {
     expect(await getShopRateBps()).toBe(650);
     expect(clients.visitor).toHaveBeenCalledOnce();

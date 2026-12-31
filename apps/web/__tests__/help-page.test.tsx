@@ -216,6 +216,11 @@ describe("help messages (story 10-01)", () => {
     expect(screen.getByText(answer)).toBeInTheDocument();
   });
 
+  it("story 08-12: « Que sont les frais de service ? » promises no line to a reader who pays none", () => {
+    expect(fr.help.faq.items.fees.a).toContain("S’il y en a à votre charge, vous les voyez dans votre panier, puis avant de payer.");
+    expect(en.help.faq.items.fees.a).toContain("If any of it is yours to pay, you see it in your cart, then before you pay.");
+  });
+
   it("fr and en hold the same keys for help, ideas and adminIdeas", () => {
     for (const namespace of ["help", "ideas", "adminIdeas"] as const)
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());

@@ -3735,7 +3735,7 @@
         },
         "fees": {
           "q": "Que sont les frais de service ?",
-          "a": "Ils couvrent le paiement Mobile Money et le service Binah Shelf. Ils se calculent sur le prix des livres, jamais sur la livraison. Vous les voyez dans votre panier, puis avant de payer."
+          "a": "Ils couvrent le paiement Mobile Money et le service Binah Shelf. Ils se calculent sur le prix des livres, jamais sur la livraison. S’il y en a à votre charge, vous les voyez dans votre panier, puis avant de payer."
         },
         "delivery": {
           "q": "Combien coûte la livraison ?",

@@ -3735,7 +3735,7 @@
         },
         "fees": {
           "q": "What is the service fee?",
-          "a": "It covers the Mobile Money payment and the Binah Shelf service. It is worked out on the price of the books, never on delivery. You see it in your cart, then before you pay."
+          "a": "It covers the Mobile Money payment and the Binah Shelf service. It is worked out on the price of the books, never on delivery. If any of it is yours to pay, you see it in your cart, then before you pay."
         },
         "delivery": {
           "q": "How much does delivery cost?",

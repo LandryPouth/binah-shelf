@@ -27,15 +27,15 @@ Since 08-03 each order carries its « Frais de service », at rates only a redep
 
 ## Acceptance Criteria
 
-- [ ] 1. Given no change saved, When the owner opens « Réglages », Then he reads the env values, « Par défaut », and the example of the table.
-- [ ] 2. Given he saves 8 %, 3 % and 50 % with « tarif pilote », Then one row and one `PRICING_CHANGED` line (before, after, reason) exist, the page shows them with the date and « Vous », and the next order of 13 000 F has a reader's fee of 715 F and a shop's fee of 715 F; an order placed before keeps its own.
-- [ ] 3. Given 30.5 %, 7.3 %, a provider's fee of 15.1 % or 2.55 %, a share of 52 %, a reason of 9 characters, or the same three values, When saved, Then 400 or 409 `PRICING_UNCHANGED`, no row and no line; and the database refuses the same values written directly.
-- [ ] 4. Given two forms opened on the same rates, When both are saved, one after the other or at the same time, Then one succeeds and the other gets 409 `PRICING_STALE`: her form shows the rates of now, and nothing is overwritten.
-- [ ] 5. Given a change saved while an order is being placed, When both end, Then the order has the three old rates or the three new ones, never a mix; and a reader who saw the old fee gets 409 `SERVICE_FEE_CHANGED` (08-03) if hers is no longer the same.
-- [ ] 6. Given a reader, a seller or someone signed out, When they call the admin routes, Then 404; Given an admin without the second factor, Then 403 `SECOND_FACTOR_REQUIRED`.
-- [ ] 7. Given a reader's share of 100 %, then 50 % (10 % + 3 %), When a seller opens `/sell`, the listing studio and the help, Then they read that they receive their whole price, then that 6,5 % of the books is theirs to pay; and no page promises the whole price when the rates cannot be read.
-- [ ] 8. Given a bad env value and a saved change, When the API starts, Then it refuses.
-- [ ] 9. Given « Réglages », its form, its confirmation and the seller texts at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then each shows what plan.md lists, with shadcn components only and no horizontal overflow; the tab is reachable on a phone's strip; every field has a label and its own error, and « 8,5 » and « 8.5 » are both read.
+- [x] 1. Given no change saved, When the owner opens « Réglages », Then he reads the env values, « Par défaut », and the example of the table.
+- [x] 2. Given he saves 8 %, 3 % and 50 % with « tarif pilote », Then one row and one `PRICING_CHANGED` line (before, after, reason) exist, the page shows them with the date and « Vous », and the next order of 13 000 F has a reader's fee of 715 F and a shop's fee of 715 F; an order placed before keeps its own.
+- [x] 3. Given 30.5 %, 7.3 %, a provider's fee of 15.1 % or 2.55 %, a share of 52 %, a reason of 9 characters, or the same three values, When saved, Then 400 or 409 `PRICING_UNCHANGED`, no row and no line; and the database refuses the same values written directly.
+- [x] 4. Given two forms opened on the same rates, When both are saved, one after the other or at the same time, Then one succeeds and the other gets 409 `PRICING_STALE`: her form shows the rates of now, and nothing is overwritten.
+- [x] 5. Given a change saved while an order is being placed, When both end, Then the order has the three old rates or the three new ones, never a mix; and a reader who saw the old fee gets 409 `SERVICE_FEE_CHANGED` (08-03) if hers is no longer the same.
+- [x] 6. Given a reader, a seller or someone signed out, When they call the admin routes, Then 404; Given an admin without the second factor, Then 403 `SECOND_FACTOR_REQUIRED`.
+- [x] 7. Given a reader's share of 100 %, then 50 % (10 % + 3 %), When a seller opens `/sell`, the listing studio and the help, Then they read that they receive their whole price, then that 6,5 % of the books is theirs to pay; and no page promises the whole price when the rates cannot be read.
+- [x] 8. Given a bad env value and a saved change, When the API starts, Then it refuses.
+- [x] 9. Given « Réglages », its form, its confirmation and the seller texts at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then each shows what plan.md lists, with shadcn components only and no horizontal overflow; the tab is reachable on a phone's strip; every field has a label and its own error, and « 8,5 » and « 8.5 » are both read.
 
 ## Edge Cases
 
