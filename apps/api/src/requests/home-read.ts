@@ -15,15 +15,22 @@ type Db = Pick<Prisma.TransactionClient, 'bookRequest' | '$queryRaw'>;
 export type FoundRequest = { requestId: string; title: string; bookId: string | null; shops: number; priceXaf: number };
 
 /**
+ * How many of a reader's found requests the home reads at most, newest first: each one's offers are a query
+ * of their own. Past it, an older one with a copy is left to « Mes demandes ».
+ */
+const FOUND_READ_MAX = 20;
+
+/**
  * The reader's latest found request (11-04), not hidden, that still has something to show; null when
  * none. Of a request with a book, the shops and price are those of the offers that still fit, read
  * now, as « Mes demandes » says them (story 15-12): none left, the one found before it is read.
  */
 export async function latestFoundRequest(db: Db, userId: string): Promise<FoundRequest | null> {
-  // Few rows: a found request closes 60 days after it was found. Read newest first, until one has a copy.
+  // Newest first, until one has a copy.
   const rows = await db.bookRequest.findMany({
     where: { userId, status: 'FOUND', hiddenAt: null, foundAt: { not: null } },
     orderBy: [{ foundAt: 'desc' }, { id: 'desc' }],
+    take: FOUND_READ_MAX,
     select: { id: true, title: true, bookId: true, city: true, acceptedCondition: true, foundShops: true, foundPriceXaf: true },
   });
   for (const row of rows) {

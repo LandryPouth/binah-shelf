@@ -106,7 +106,7 @@
 
 ### The migration on a live database
 
-- **No column is added or computed again** (`binah_work_author` and `binah_work_key` do not change), so no table is rewritten and **readers are never blocked**. 15-11's migration blocks them about 12 s for 20 000 books; this one does not.
+- **No column is added or computed again** (`binah_work_author` and `binah_work_key` do not change), so no table is rewritten and the pairs' migration (`20261231180000`) **never blocks readers**. 15-11's migration blocks them about 12 s for 20 000 books; this one does not. `20261231175000` adds two columns and fills them in one transaction: reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates (review round 3).
 - **The enum value alone first**: `ALTER TYPE … ADD VALUE` cannot be used in the transaction that adds it, so `OWNER` has its own migration, before this one.
 - `SET LOCAL lock_timeout = '5s'`, then, one statement each, in this order, all `IN EXCLUSIVE MODE`: `"BookEdition"`, `"Listing"`, `"Store"`, `"Book"`, `"BookTitleAlias"`, `"BookTitleAliasVoucher"`.
   - `EXCLUSIVE` and not `SHARE ROW EXCLUSIVE`: only the former waits for `SELECT … FOR UPDATE / FOR SHARE / FOR KEY SHARE` (table lock `ROW SHARE`), which a write takes before it writes. So no write that locked under the old key is still running when the key changes. Plain reads (`ACCESS SHARE`) pass.
@@ -465,3 +465,12 @@ Checkpoint B:
 - [x] P3-5 the deploy window: a draft published by the old code after the migration has no vote — fix: a one-off `UPDATE` in the deploy note (`## Human to-do`). Written: the one-off `UPDATE` in `tasks.md`, « Human to-do ».
 - [x] P3-6 breaks no test catches: `releaseClaims` counting draft votes (`title-aliases.ts:364`), a removal in a third language announcing a separation (`:453`), the sweep without its keys or its second check (`request-sweeps.service.ts:150`, `:152`) — fix: one test each. One test each: `apps/api/test/works.e2e-spec.ts::review 2 P3-6` (draft votes), `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P3-6` (third language; the sweep's keys and second check), each seen failing with its line broken.
 - [x] Criterion 13: about 14 ms more on 126 (11 %), 38 ms under load; 200 ms fails on a busy machine without a regression — fix: the test runs alone, as the p95 test does, limit unchanged. Done: the test is `apps/api/test/works-speed.e2e-spec.ts`, run alone by the `test` script after `search.e2e-spec.ts`; 200 ms and 1 s unchanged.
+
+### Round 3 — PASS (Opus, changes since round 2 at 984fbc8c, 31/12/2026)
+
+No P0, P1 or P2.
+
+- [ ] Speed (criterion 13), the slow six-word searches: `whyFound` (`src/catalog/search.service.ts`) wrote every one-letter-typo pattern as its own `LIKE` and parameter, three times, and Postgres spent the extra time planning. Measured on `sixWords` #0: 633 parameters without the story, 1 170 with it, 651 patched; planning min 13.6 / 17.2 / 12.8 ms; whole call median 45.8 / 58.8 / 44.2 ms; buffers 1 648 / 1 654 / 1 654, no disk read. 3 664 answers compared with the patch, 0 differ. The cut planned in « Speed » (the « why » read restricted to works whose two keys differ) was measured and does not help. Fix: one array per word (`LIKE ANY`), and a `CASE` the planner does not estimate.
+- [ ] P3-1: a request found by the previous code during the deploy window records no printing (`foundBookIds` empty), so removing a link could open it again. Fix: a one-off `UPDATE` in the deploy note (`tasks.md`, « Human to-do »).
+- [ ] P3-2: the header of `20261231175000` and the deploy note say readers pass; reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Fix: the words.
+- [ ] P3-3: `src/requests/home-read.ts` reads the found requests one by one with no bound. Fix: one read, or a bound, the order rule of round 2's P3-3 kept, with a test.

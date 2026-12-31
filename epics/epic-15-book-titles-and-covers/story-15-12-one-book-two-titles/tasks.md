@@ -47,8 +47,9 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 ## Human to-do
 
 - [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
-- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
+- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass, except that reads of `BookRequest` and `BookTitleAliasVoucher` wait for the two updates of `20261231175000_title_vouchers_and_found_books`). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
 - [ ] (after: deploy) Once, when the new API serves, on the production database: a draft the previous code published during the deploy, after the migration, has no vote for its title. `UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c JOIN "Listing" l ON l."id" = c."listingId" WHERE c."aliasId" = v."aliasId" AND c."storeId" = v."storeId" AND v."publishedAt" IS NULL AND l."publishedAt" IS NOT NULL;` (run again if it is cancelled by a deadlock).
+- [ ] (after: deploy) Once, beside the line above: a request the previous code found during the deploy records no printing, so removing a link could open it again. `UPDATE "BookRequest" SET "foundBookIds" = ARRAY["bookId"] WHERE "status" = 'FOUND' AND "bookId" IS NOT NULL AND cardinality("foundBookIds") = 0;` Trade-off: a request found in that window only through the other title then stays found.
 
 ## Test Exemption
 
@@ -94,11 +95,11 @@ Built on start commit `34b5b701`, then merged with 15-13 (`b5f55f23`, which carr
 | filteredBroad | **126** | **111** | pairedTitle | 53 | 42 |
 | wordsInLanguage | 85 | 131 | sellerEditionsTwoLetters | 25 | 41 |
 
-Every run of both versions had a line over 100 ms. One more run timed the two query by query, in turn, on one fixture (load 8, 40 times each): the branch’s p50 is at most 7 ms above the other’s, except `sixWords` (60 against 45) and `suggestSixWords` (47 against 34). The lines without words run no code of this story, so their gaps are the noise. The two six-word lines are **not explained**: no `EXPLAIN` taken.
+Every run of both versions had a line over 100 ms. One more run timed the two query by query, in turn, on one fixture (load 8, 40 times each): the branch’s p50 is at most 7 ms above the other’s, except `sixWords` (60 against 45) and `suggestSixWords` (47 against 34). The lines without words run no code of this story, so their gaps are the noise. The two six-word lines are **explained** (review round 3): `whyFound` wrote every one-letter-typo pattern as its own `LIKE` and parameter, three times, and Postgres spent the extra time planning. `sixWords` #0: 633 parameters without the story, 1 170 with it, 651 patched; planning min 13.6 / 17.2 / 12.8 ms; whole call median 45.8 / 58.8 / 44.2 ms; buffers 1 648 / 1 654 / 1 654, no disk read. 3 664 answers compared with the patch, 0 differ. The cut planned in `plan.md`, « Speed » (the « why » read restricted to works whose two keys differ) was measured and does not help.
 
 **Browser** (criterion 14, Playwright, private database, 390 and 1440 px, `/fr` and `/en`): the live search by either title, and the results by either title and by the English ISBN, give the pair as one result under the site’s title (« une vie de boy » also lists the school edition, another book), with the « why » line when the other title was typed; the page by either address shows the four copies, the other title once without a link, one canonical per language; with only the English copy in stock the French card says « Anglais », the filter « Français » gives nothing, « Anglais » gives « The Red River », and the phone's bar says « The Red River · Anglais »; the « Houseboy » copy added from its row (both widths) and from the phone's bar is the one stored and shown in the cart; « Retirer ce titre » as admin, then two results, each with its own copies, address and canonical. Servers stopped.
 
 **Open.**
 
-- Criterion 13, the reads: a run on a quiet machine, and the explanation of the six-word lines if the gap stays.
+- Criterion 13, the reads: a run on a quiet machine (the six-word lines are explained and fixed, above).
 - `binah-heavy ai-flow verify --story`, and a production build.

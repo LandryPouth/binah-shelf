@@ -6,8 +6,9 @@ import { configureApp } from '../src/app.setup.js';
 import { buildOpenApiDocument } from '../src/openapi/document.js';
 import type { SearchFilters, SearchSort } from '../src/catalog/search-filters.js';
 import { decodeCursor, readSearchQuery } from '../src/catalog/search-query.js';
-import { SearchService } from '../src/catalog/search.service.js';
+import { SearchService, wordMatches, wordMatchesFew } from '../src/catalog/search.service.js';
 import { SellerEditionsService } from '../src/catalog/seller-editions.service.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
 import { createWork } from './fixtures/works.js';
@@ -169,6 +170,36 @@ describe('GET /v1/search', () => {
     // « boi » is 3 letters: no fuzzy match, so « boy » is not found by it.
     const res = await search('boi');
     expect(res.items.map((i) => i.title)).not.toContain('Une vie de boy');
+  });
+
+  it('the « why » line’s word rule answers as the search’s own, whatever the word (story 15-12)', async () => {
+    // One, two, three and many letters (both sides of each bound), the LIKE wildcards and escape, accents.
+    const words = [
+      'a', 'bo', 'é', '%', '_', 'a%', '_o', 'boy', 'b_y', 'oyono', 'oy%no', 'oy_no', 'beyala', 'aabbcc', 'négres', 'medaille',
+      'r%c_t\\x', 'harmattan', 'abcdefghijklmnopqrstuvwxyzabcd', 'abcdefghijklmnopqrstuvwxyzabcde',
+    ];
+    for (const word of words) {
+      const letters = Array.from(word);
+      const edits = new Set([word]);
+      for (let i = 0; i <= letters.length; i++) {
+        const [head, tail] = [letters.slice(0, i).join(''), letters.slice(i).join('')];
+        edits.add(`${head}q${tail}`); // a letter too many
+        if (i === letters.length) continue;
+        edits.add(`${head}q${letters.slice(i + 1).join('')}`); // a wrong letter
+        edits.add(head + letters.slice(i + 1).join('')); // a missing letter
+        edits.add(`q${head}${letters.slice(i + 1).join('')}q`); // two edits
+        if (i < letters.length - 1) edits.add(head + letters[i + 1]! + letters[i]! + letters.slice(i + 2).join('')); // swapped
+      }
+      const texts = [...edits].flatMap((edit) => [edit, `${edit} fin`, `un ${edit}`, `l'${edit}`, `saint-${edit}`, `x${edit}x`, edit.toUpperCase()]);
+      texts.push('', 'rien du tout', 'negres', 'nègres', 'a100c et d', '\\', word.replace(/[%_]/g, 'z'));
+      const rows = await prisma.$queryRaw<Array<{ text: string; search: boolean; why: boolean }>>(Prisma.sql`
+        SELECT t."text", ${wordMatches(word, Prisma.sql`t."text"`)} AS "search", ${wordMatchesFew(word, Prisma.sql`t."text"`)} AS "why"
+        FROM unnest(${texts}::text[]) AS t("text")`);
+      expect(rows).toHaveLength(texts.length);
+      expect(rows.filter((row) => row.search !== row.why), word).toEqual([]);
+      // Both answers are met for each word: the comparison says something.
+      expect(new Set(rows.map((row) => row.why)), word).toEqual(new Set([true, false]));
+    }
   });
 
   it('a 1-2 character query matches word starts only', async () => {

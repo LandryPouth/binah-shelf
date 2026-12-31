@@ -368,6 +368,17 @@ describe('one book, two titles (story 15-12)', () => {
     expect(await lateTile()).toBeNull();
   });
 
+  it('criterion 15: with the book’s own copy at the lowest price, the message names no other title', async () => {
+    const made = await pair({ linked: false, city: 'DOUALA' });
+    await copy(made.fr, (await shop('DOUALA')).id, 2000);
+    const request_ = await ask(made.fr, 'DOUALA');
+    await source(made.fr, made.en, 'en');
+    await found();
+    expect(await stored(request_.id)).toMatchObject({ status: 'FOUND', foundShops: 4, foundPriceXaf: 2000 });
+    const sweeps = app.get(RequestSweeps);
+    for (const language of ['fr', 'en'] as const) expect((await sweeps.foundMessage(request_.id, language))![0]).toBe(made.fr.title);
+  });
+
   it('the sweep reads the copies again under the work’s key: two titles separated meanwhile find nothing', async () => {
     const { fr, en, author } = await pair({ linked: false });
     const douala = await shop('DOUALA');
@@ -618,6 +629,34 @@ describe('one book, two titles (story 15-12)', () => {
     expect((await tile())?.bookSlug).toBe(older.fr.slug);
     await soldOut(older.fr);
     await soldOut(older.en);
+    expect(await tile()).toBeNull();
+  });
+
+  it('review 3 P3-3: the home reads the twenty latest found requests, no further', async () => {
+    const made = await pair();
+    const gone = await book(`Sold out ${made.tag}`, 'fr', made.author);
+    const reader = await world.reader(`bound-${letters(4)}`);
+    const day = 86_400_000;
+    const foundAgo = (of: Made, minutes: number) =>
+      prisma.bookRequest.create({
+        data: {
+          userId: reader.id,
+          title: of.title,
+          city: 'YAOUNDE',
+          bookId: of.id,
+          status: 'FOUND',
+          foundAt: new Date(Date.now() - minutes * 60_000),
+          foundShops: 2,
+          foundPriceXaf: 2500,
+          foundBookIds: [of.id],
+          expiresAt: new Date(Date.now() + 30 * day),
+        },
+      });
+    const tile = async () => ((await http().get('/v1/me/home').set('Cookie', reader.cookie).expect(200)).body as { tiles: { foundRequest: { bookSlug: string } | null } }).tiles.foundRequest;
+    await foundAgo(made.fr, 100);
+    for (let minutes = 1; minutes <= 19; minutes++) await foundAgo(gone, minutes);
+    expect((await tile())?.bookSlug).toBe(made.fr.slug);
+    await foundAgo(gone, 20);
     expect(await tile()).toBeNull();
   });
 

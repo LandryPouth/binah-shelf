@@ -88,7 +88,7 @@ const WORD_STARTS = ['', '% ', "%'", '%-'];
  * common for the index to help. Either way only the stored text is compared (the story's
  * p95 test on 20 000 books bounds it).
  */
-function wordMatches(word: string, column: Prisma.Sql = SEARCH_TEXT): Prisma.Sql {
+export function wordMatches(word: string, column: Prisma.Sql = SEARCH_TEXT): Prisma.Sql {
   const length = Array.from(word).length;
   const patterns =
     length <= PREFIX_MAX_LENGTH
@@ -108,6 +108,19 @@ function wordMatches(word: string, column: Prisma.Sql = SEARCH_TEXT): Prisma.Sql
   // ~4n one-edit variants only on the books that kept one (review round 2: 30 LIKEs per
   // book on every search was the cost).
   return Prisma.sql`(${anyOf(anchors.map((anchor) => `%${anchor}%`))} AND ${anyOf(patterns)})`;
+}
+
+/**
+ * The same answer as `wordMatches`, for the few rows of one page (`whyFound`): one array per word, not a
+ * LIKE and a parameter per pattern. No index is wanted there, and the anchors only spare LIKEs (every
+ * pattern holds one of them).
+ */
+export function wordMatchesFew(word: string, column: Prisma.Sql): Prisma.Sql {
+  const patterns =
+    Array.from(word).length <= PREFIX_MAX_LENGTH
+      ? WORD_STARTS.map((start) => `${start}${escapeLike(word)}%`)
+      : oneEditPatterns(word).map((pattern) => `%${pattern}%`);
+  return Prisma.sql`${column} LIKE ANY (${patterns}::text[])`;
 }
 
 /** No query (story 06-02: a filter alone): every book. Read from `b` (Book); the sellers' edition search (story 04-02) reads it too. */
@@ -393,19 +406,21 @@ function whyFound(query: SearchQuery, normalised: Normalised): Prisma.Sql {
   const words = normalised.words.filter((word) => word.length > 0);
   const title = Prisma.sql`q."searchTitle"`;
   // The words the author matches are left aside (« houseboy oyono » says why); the others, one at least, are the title's.
-  const byAuthor = words.map((word) => wordMatches(word, Prisma.sql`q."searchAuthor"`));
+  const byAuthor = words.map((word) => wordMatchesFew(word, Prisma.sql`q."searchAuthor"`));
   const titled =
     query.kind === 'isbn'
       ? Prisma.sql`TRUE`
       : words.length === 0
         ? Prisma.sql`FALSE`
-        : Prisma.sql`${Prisma.join(words.map((word, i) => Prisma.sql`(${byAuthor[i]!} OR ${wordMatches(word, title)})`), ' AND ')}
+        : Prisma.sql`${Prisma.join(words.map((word, i) => Prisma.sql`(${byAuthor[i]!} OR ${wordMatchesFew(word, title)})`), ' AND ')}
             AND NOT (${Prisma.join(byAuthor, ' AND ')})`;
   return Prisma.sql`SELECT x."matchedTitle", x."matchedLanguage"
               FROM (
                 SELECT q."title" AS "matchedTitle", q."language" AS "matchedLanguage", s."ownTier" AS "tier", 0 AS "kind", s."id"
                 FROM page_scored s JOIN "Book" q ON q."id" = s."id"
-                WHERE s."workId" = p."workId" AND q."workKey" IS DISTINCT FROM b."workKey" AND q."language" IS NOT NULL AND ${titled}
+                WHERE s."workId" = p."workId"
+                  -- A CASE: the planner estimates none of its patterns (a third of the planning of a six-word search).
+                  AND CASE WHEN q."workKey" IS DISTINCT FROM b."workKey" AND q."language" IS NOT NULL THEN ${titled} ELSE FALSE END
                 UNION ALL
                 SELECT s."aliasTitle", s."aliasLanguage", s."aliasTier", 1, s."id"
                 FROM page_scored s

@@ -8,8 +8,9 @@
 -- "BookRequest"."foundBookIds": the printings of the copies a request was found with. The sweep opens a
 -- request again once one of them left the work of the book asked for, never because a copy was sold.
 --
--- Its own migration: each ADD COLUMN takes its table for itself, for the instant of a catalogue change
--- (no rewrite), so that 20261231180000, which holds its locks longer, never blocks a reader.
+-- Its own migration, so that 20261231180000, which holds its locks longer, never blocks a reader. Here
+-- each ADD COLUMN takes its table for itself (no rewrite) and keeps it until COMMIT: reads of
+-- "BookRequest" and "BookTitleAliasVoucher" wait for the two updates below.
 -- Cancelled or refused by lock_timeout, nothing is applied: `prisma migrate resolve --rolled-back
 -- 20261231175000_title_vouchers_and_found_books`, then deploy again.
 -- Rollback: prisma/rollbacks/20261231175000_title_vouchers_and_found_books.down.sql.
