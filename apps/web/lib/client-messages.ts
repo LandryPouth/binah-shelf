@@ -34,10 +34,10 @@ export const CLIENT_NAMESPACES = {
   keepHeart: ["shelf"],
   /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   addToCart: ["cart", "shelf", "states.rateLimited", "errors"],
-  /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
+  /** /cart (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "serviceFee", "states.rateLimited", "errors"],
-  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
-  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08); the order page's « Frais de service » and its explanation (story 08-03). */
+  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited", "serviceFee"],
   /** /orders/<ref>/dispute (story 09-04): the form, the thread, its actions and toasts; a refusal's sentence from `errors`. */
   orderDispute: ["disputes", "errors"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */

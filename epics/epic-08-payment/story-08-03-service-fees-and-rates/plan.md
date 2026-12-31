@@ -184,3 +184,16 @@ pnpm run test
 - Update: stop the API, migrate, start the new API and the new web together. The old API cannot place an order on the new table.
 - Going back: stop the API, run the rollback file (`psql -v ON_ERROR_STOP=1 -1 -f …`), start the old code. The file first refuses if any order has `buyerFeeXaf > 0`: the old rule « total = books + delivery » would be false for it, and removing the column would lose what its reader paid. It puts `commissionRateBps` back to nullable and leaves its values.
 - Once a fee has been charged, there is no way back: correct forward. To stop charging at once: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart; new orders have no fee for anyone.
+
+## Review findings
+
+### Round 1 — FAIL (Opus, money and situations)
+
+- [x] P1-1 apps/web/lib/client-messages.ts:41 — `serviceFee` is missing from the `orders` segment: /orders/<ref> shows the fee with no label, the « i » has no name and opens an empty panel — fix: add it; the order page's tests render with the page's own segment; a guard in `client-messages.test.ts`.
+- [ ] P2-1 prisma/rollbacks/20261231120000_order_service_fees.down.sql, docs/deployment.md — the runbook's `psql -f` has no `ON_ERROR_STOP` nor `-1`: « Rollback refused » is printed, then the columns are dropped — fix: the file is safe by itself, and the runbook says `-v ON_ERROR_STOP=1 -1`.
+- [ ] P2-2 « stop the API, migrate, start API and web together » is not how we deploy (the pre-deploy migrates while the old API serves) — fix: write the real order of steps and accept the window, payment not being open.
+- [ ] P3-a service-fees.e2e-spec.ts, « two « Payer » with different keys » stays green without the fee comparison — fix: the stale call goes first, deterministically.
+- [ ] P3-b service-fees.e2e-spec.ts, « two « Payer » of the same key…, the rates moving » — the rates never move — fix: make them move.
+- [ ] P3-c components/orders/service-fee-line.tsx — the popover has no accessible name — fix: name it from the label.
+- [ ] P3-d docs/project-context.md and dossier-technique.md decision 12 are stale — fix: update both.
+- [ ] P3-e tasks.md, the terms to-do — raising `TERMS_VERSION` is not a choice, the published terms promise it — fix: « raise it », merged with 08-01's line, then `node scripts/launch-checklist.mjs`.
