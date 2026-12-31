@@ -19,11 +19,23 @@
 
 ## Human to-do
 
+- [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
 - [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login): the API refuses to start in production without them.
 - [ ] (before: deploy) Get MMGate v1's exact paths and answers for `INSERIDENTITE` / `VERIFIDENTITE` and our partner code, then fill `MMGATE_IDENTITY_CONTRACT` (`payments/provider/holder-names.ts`): until then no holder is read, so no shop number is ever verified and nobody can be paid.
 - [ ] (before: deploy) Submit the Meta template `payout_number_changing` (params: shop, date, link) and set `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING`: the WhatsApp variables are all-or-none, so the API with WhatsApp configured refuses to start without it.
 - [ ] (before: deploy) The payout emails say « Répondez à cet email » / « Reply to this email »: the address of `EMAIL_FROM` needs a mailbox somebody reads (or forwards), else a shop's « ce n'est pas moi » is lost.
 - [ ] (before: deploy) Legal review of the new processing: the shop's payout number, the holder's name and the owner's name recorded at the shop's approval (register and processors updated; the public privacy page was not changed).
+
+## Test Exemption
+
+Renamed, not removed (the assertions are kept or added to, none weakened):
+
+- `apps/web/__tests__/onboarding.test.tsx` « the first « Continuer » of step 2 creates the draft… steps 3 and 4 are « à venir » » → « …step 3 is « à venir », step 4 says when the payout number is set »: the setting exists since 08-05, the test now also asserts step 4's sentence and badge.
+- `apps/api/test/payout-number.e2e-spec.ts` « AC6: … an unapproved or suspended shop reads and writes nothing, but its change may be cancelled » → « …reads but writes nothing, except cancelling its change »: the old title was false since review 1 (the shop reads), the body is unchanged.
+
+Changed expectation: `apps/web/__tests__/admin-desk.test.tsx` « a note written before « Valider »… » and « « Demander un complément » sends the note… » now expect `ownerName` in the approval's body besides the note: the request gained that field (review 2, P3-4).
+
+Changed helper: `apps/web/__tests__/admin-shops.test.tsx` `lists()` counts the reads of the shop list only, not the new read of the payout numbers; its expectations are unchanged.
 
 ## Result
 

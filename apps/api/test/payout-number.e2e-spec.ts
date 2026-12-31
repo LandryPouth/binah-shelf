@@ -19,6 +19,7 @@ const REASON = 'Appel à la boutique : le numéro est bien celui de la propriét
 /** What « Recevoir le code » sends besides the number (review round 1): the account's password. */
 const PROOF = { current: READER_PASS };
 const DAY = 24 * HOUR;
+const BLOCK_REASON = 'La boutique a appelé : ce numéro n’est pas le sien.';
 
 /** The codes as they left, by number: the only place a test reads one. */
 class CodesBox extends PhoneCodeSender {
@@ -120,6 +121,8 @@ describe('a shop’s verified payout number (story 08-05)', () => {
   });
   const desk = (cookie: string) => ({
     list: () => http().get('/v1/admin/payout-numbers').set('Cookie', cookie),
+    payable: (...storeIds: string[]) => http().get('/v1/admin/payout-numbers/payable').query({ storeId: storeIds }).set('Cookie', cookie),
+    block: (id: string, body: object = { reason: BLOCK_REASON }) => http().post(`/v1/admin/payout-numbers/${id}/block`).set('Cookie', cookie).send(body),
     decide: (id: string, body: object) => http().post(`/v1/admin/payout-numbers/${id}/decision`).set('Cookie', cookie).send(body),
   });
 
@@ -144,6 +147,44 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     let done = () => {};
     const promise = new Promise<void>((resolve) => (done = resolve));
     return { promise, done };
+  }
+
+  /** A transaction that holds the shop's lock until `release()`, after running `last` in it. */
+  async function holdLock(storeId: string, last: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<unknown> = async () => {}) {
+    const taken = signal();
+    const go = signal();
+    const done = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockOf(storeId)}))`;
+        taken.done();
+        await go.promise;
+        await last(tx);
+      },
+      { timeout: 15_000 },
+    );
+    await taken.promise;
+    /** The requests queued behind this shop's lock. */
+    const waiters = async () => {
+      const [row] = await prisma.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS "n" FROM pg_locks
+        WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+          AND ((classid::bigint << 32) | objid::bigint) = hashtext(${lockOf(storeId)})::bigint`;
+      return row!.n;
+    };
+    return {
+      release: () => (go.done(), done),
+      /** Sends `request` and waits until it queues behind the lock, or answers without it: `answered()` tells which. */
+      async queued(request: PromiseLike<{ status: number; body: any }>) {
+        const before = await waiters();
+        let answered = false;
+        const response = Promise.resolve(request).then((r) => {
+          answered = true;
+          return r;
+        });
+        await vi.waitFor(async () => expect(answered || (await waiters()) > before).toBe(true), { timeout: 10_000, interval: 25 });
+        return { answered: () => answered, response };
+      },
+    };
   }
 
   /** Submit and type the code: the row's id, at the holder's question (or still being checked). */
@@ -338,7 +379,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     expect(await rowsOf(shop.id)).toEqual([]);
   });
 
-  it('AC6: anonymous 401; a reader 403; another shop 404 or its own page; an unapproved or suspended shop reads and writes nothing, but its change may be cancelled', async () => {
+  it('AC6: anonymous 401; a reader 403; another shop 404 or its own page; an unapproved or suspended shop reads but writes nothing, except cancelling its change', async () => {
     const { owner, shop } = await sellerShop('roles');
     const { owner: stranger } = await sellerShop('roles-other', 'Autre Personne');
     const reader = await world.reader('roles-reader');
@@ -712,6 +753,236 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     await expect(prisma.payoutNumber.create({ data: { ...base, status: 'SCHEDULED' } })).rejects.toThrow(/PayoutNumber_payable_only_verified/);
     await expect(prisma.payoutNumber.create({ data: { ...whole, status: 'SCHEDULED', activeFrom: new Date(now.getTime() + 71 * HOUR) } })).rejects.toThrow(/PayoutNumber_change_protected/);
     expect((await rowsOf(shop.id)).map((r) => r.id)).toEqual([id]);
+  });
+
+  // Review round 2.
+
+  it('R2 P2-1: the admin blocks a change then the number paid: nobody is paid, journaled once, the shop told, and only a new code and the admin bring it back', async () => {
+    const { owner, shop } = await sellerShop('block');
+    const admin = await adminAccount('block');
+    const [before, after] = [freshNumber(), freshNumber()];
+    const first = await confirmed(owner.cookie, before);
+    const changed = await confirmed(owner.cookie, after);
+    expect((await desk(admin.cookie).payable(shop.id).expect(200)).body.items).toEqual([
+      expect.objectContaining({ id: first.id, storeId: shop.id, status: 'ACTIVE', operator: 'MTN', phoneMasked: masked(before), holderName: 'NGONO MARIE' }),
+      expect.objectContaining({ id: changed.id, status: 'SCHEDULED', phoneMasked: masked(after) }),
+    ]);
+
+    mail.sent.length = 0;
+    await desk(admin.cookie).block(changed.id, { reason: 'court' }).expect(400);
+    expect((await desk(admin.cookie).block(changed.id).expect(200)).body).toEqual({ id: changed.id, status: 'REFUSED' });
+    // Asked again: the same answer, no second line, no second email.
+    expect((await desk(admin.cookie).block(changed.id).expect(200)).body).toEqual({ id: changed.id, status: 'REFUSED' });
+    await age(changed.id, 73 * HOUR);
+    expect(await ready(shop.id)).toMatchObject({ payoutNumberId: first.id });
+    expect((await actions(shop.id)).filter((a) => a === 'PAYOUT_NUMBER_BLOCKED')).toHaveLength(1);
+    await vi.waitFor(() => expect(mail.sent.filter((m) => m.to === owner.email)).toHaveLength(1));
+    expect(mail.sent[0]!.text).not.toContain(after);
+
+    await desk(admin.cookie).block(first.id).expect(200);
+    expect(await ready(shop.id)).toBeNull();
+    const rows = await rowsOf(shop.id);
+    expect(rows.map((r) => [r.status, r.holderName, r.decisionReason])).toEqual([
+      ['REFUSED', null, BLOCK_REASON],
+      ['REFUSED', null, BLOCK_REASON],
+    ]);
+    const line = (await journal(shop.id)).find((l) => l.action === 'PAYOUT_NUMBER_BLOCKED')!;
+    expect(line).toMatchObject({ reason: BLOCK_REASON });
+    expect(JSON.stringify(line)).not.toContain(after);
+    expect((await desk(admin.cookie).payable(shop.id).expect(200)).body.items).toEqual([]);
+    const seen = (await seller(owner.cookie).read().expect(200)).body;
+    expect(seen).toMatchObject({ active: null, pending: null, refused: { blocked: true, reason: BLOCK_REASON }, notice: { blockedAt: expect.any(String) } });
+    await vi.waitFor(() => expect(mail.sent.filter((m) => m.to === owner.email)).toHaveLength(2));
+
+    // The blocked number again: the password, a new code, and the admin, whatever the names say.
+    await prisma.phoneVerification.updateMany({ where: { userId: owner.id }, data: { createdAt: new Date(Date.now() - 2 * 60_000) } });
+    await seller(owner.cookie).submit(before, {}).expect(400);
+    const again = await proven(owner.cookie, before);
+    expect((await seller(owner.cookie).answer(again.id, true).expect(200)).body.pending).toMatchObject({ step: 'REVIEW' });
+    expect(await ready(shop.id)).toBeNull();
+    const listed = (await desk(admin.cookie).list().expect(200)).body.items.find((i: { id: string }) => i.id === again.id);
+    // It takes over from an earlier number, blocked or not: 72 h, and no old number to name.
+    expect(listed).toMatchObject({ reason: 'REFUSED_BEFORE', change: true, currentPhoneMasked: null });
+    expect((await desk(admin.cookie).decide(again.id, { confirm: true, reason: REASON }).expect(200)).body.status).toBe('SCHEDULED');
+    expect(await ready(shop.id)).toBeNull();
+  });
+
+  it('R2 P2-1: a block is the admin’s alone, and only of a number that is paid or about to be', async () => {
+    const { owner, shop } = await sellerShop('block-roles');
+    const reader = await world.reader('block-reader');
+    const admin = await adminAccount('block-roles');
+    const halfAdmin = await adminAccount('block-half', false);
+    const first = await confirmed(owner.cookie, freshNumber());
+
+    // The guichet is a 404 to anyone but an admin, signed out included (story 10-07).
+    await http().get(`/v1/admin/payout-numbers/payable?storeId=${shop.id}`).expect(404);
+    await http().post(`/v1/admin/payout-numbers/${first.id}/block`).send({ reason: BLOCK_REASON }).expect(404);
+    for (const cookie of [reader.cookie, owner.cookie]) {
+      await desk(cookie).payable(shop.id).expect(404);
+      await desk(cookie).block(first.id).expect(404);
+    }
+    await desk(halfAdmin.cookie).payable(shop.id).expect(403);
+    await desk(halfAdmin.cookie).block(first.id).expect(403);
+    await desk(admin.cookie).payable('not-an-id').expect(400);
+    await desk(admin.cookie).block(randomUUID()).expect(404);
+    await desk(admin.cookie).block('not-an-id').expect(404);
+    expect(await ready(shop.id)).toMatchObject({ payoutNumberId: first.id });
+    expect(await actions(shop.id)).toEqual(['PAYOUT_NUMBER_SET']);
+
+    const next = (await seller(owner.cookie).submit(freshNumber()).expect(200)).body.pending.id as string;
+    await desk(admin.cookie).block(next).expect(409).expect((r) => expect(r.body.error.code).toBe('PAYOUT_NUMBER_STALE'));
+  });
+
+  it('R2 P2-1: a block runs under the shop’s lock: against the seller’s cancel, one of the two wins', async () => {
+    const { owner, shop } = await sellerShop('block-lock');
+    const admin = await adminAccount('block-lock');
+    await confirmed(owner.cookie, freshNumber());
+    const changed = await confirmed(owner.cookie, freshNumber());
+
+    const held = await holdLock(shop.id);
+    const block = await held.queued(desk(admin.cookie).block(changed.id));
+    expect(block.answered()).toBe(false);
+    const cancel = await held.queued(seller(owner.cookie).cancel(changed.id));
+    await held.release();
+    const statuses = [(await block.response).status, (await cancel.response).status];
+    expect([...statuses].sort()).toEqual([200, 409]);
+    const row = await prisma.payoutNumber.findUniqueOrThrow({ where: { id: changed.id } });
+    expect(row.status).toBe(statuses[0] === 200 ? 'REFUSED' : 'CANCELLED');
+    expect((await actions(shop.id)).filter((a) => a === 'PAYOUT_NUMBER_BLOCKED' || a === 'PAYOUT_NUMBER_CANCELLED')).toHaveLength(1);
+  });
+
+  it('R2 P2-1: a shop that is not approved has no payable number', async () => {
+    const { owner, shop } = await sellerShop('not-approved');
+    const { id } = await confirmed(owner.cookie, freshNumber());
+    for (const status of ['PENDING', 'SUSPENDED'] as const) {
+      await prisma.store.update({ where: { id: shop.id }, data: { status, suspendedAt: status === 'SUSPENDED' ? new Date() : null } });
+      expect(await ready(shop.id)).toBeNull();
+    }
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED', suspendedAt: null } });
+    expect(await ready(shop.id)).toMatchObject({ payoutNumberId: id });
+  });
+
+  it('R2 P2-2: the cancel has its own limit: the other writes cannot use it up, an unknown or stale id neither', async () => {
+    const { owner, shop } = await sellerShop('cancel-limit');
+    const saved = { writes: process.env.PAYOUT_NUMBER_ACCOUNT_LIMIT, cancels: process.env.PAYOUT_CANCEL_ACCOUNT_LIMIT };
+    process.env.PAYOUT_CANCEL_ACCOUNT_LIMIT = '2';
+    try {
+      const submit = async () => (await seller(owner.cookie).submit(freshNumber()).expect(200)).body.pending.id as string;
+      const one = await submit();
+      await seller(owner.cookie).cancel(one).expect(200);
+      const two = await submit();
+      // The other writes' budget used up.
+      process.env.PAYOUT_NUMBER_ACCOUNT_LIMIT = '1';
+      await seller(owner.cookie).resend(two).expect(429).expect((r) => expect(r.body.error).toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'perUserPayoutNumber' } }));
+      // Neither an unknown id nor one with nothing left to cancel counts.
+      for (let i = 0; i < 3; i++) await seller(owner.cookie).cancel(randomUUID()).expect(404);
+      for (let i = 0; i < 3; i++) await seller(owner.cookie).cancel(one).expect(409);
+      await seller(owner.cookie).cancel(two).expect(200);
+      const three = await prisma.payoutNumber.create({ data: { storeId: shop.id, operator: 'MTN', msisdn: freshNumber() } });
+      await seller(owner.cookie).cancel(three.id).expect(429).expect((r) => expect(r.body.error).toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'perUserPayoutCancel' } }));
+      expect((await prisma.payoutNumber.findUniqueOrThrow({ where: { id: three.id } })).status).toBe('CODE_SENT');
+    } finally {
+      process.env.PAYOUT_NUMBER_ACCOUNT_LIMIT = saved.writes;
+      if (saved.cancels === undefined) delete process.env.PAYOUT_CANCEL_ACCOUNT_LIMIT;
+      else process.env.PAYOUT_CANCEL_ACCOUNT_LIMIT = saved.cancels;
+    }
+  });
+
+  it('R2 P3-1: an account deleted while a number is submitted leaves no row', async () => {
+    const { owner, shop } = await sellerShop('submit-deleted');
+    // What a deletion leaves once committed: the submit, waiting for the lock, must see it.
+    const held = await holdLock(shop.id, (tx) => tx.user.update({ where: { id: owner.id }, data: { deletedAt: new Date() } }));
+    const submit = await held.queued(seller(owner.cookie).submit(freshNumber()));
+    await held.release();
+    expect((await submit.response).status).toBe(401);
+    expect(await rowsOf(shop.id)).toEqual([]);
+    await prisma.user.update({ where: { id: owner.id }, data: { deletedAt: null } });
+  });
+
+  it('R2 P3-2: a new number waits for the shop’s lock', async () => {
+    const { owner, shop } = await sellerShop('submit-lock');
+    const held = await holdLock(shop.id);
+    const submit = await held.queued(seller(owner.cookie).submit(freshNumber()));
+    expect(submit.answered()).toBe(false);
+    expect(await rowsOf(shop.id)).toEqual([]);
+    await held.release();
+    expect((await submit.response).status).toBe(200);
+  });
+
+  it('R2 P3-2: the code step takes the shop’s lock before it touches the code’s row', async () => {
+    const { owner, shop } = await sellerShop('verify-lock');
+    const msisdn = freshNumber();
+    const id = (await seller(owner.cookie).submit(msisdn).expect(200)).body.pending.id as string;
+    // NOWAIT: it fails if the waiting code step already holds the code's row.
+    const held = await holdLock(shop.id, (tx) => tx.$queryRaw`SELECT "id" FROM "PhoneVerification" WHERE "context" = ${`payout:${id}`} FOR UPDATE NOWAIT`);
+    const verify = await held.queued(seller(owner.cookie).verify(id, codeFor(msisdn)));
+    expect(verify.answered()).toBe(false);
+    await held.release();
+    expect((await verify.response).status).toBe(200);
+  });
+
+  it('R2 P3-2: a change confirmed while a number is being submitted is seen under the lock', async () => {
+    const { owner, shop } = await sellerShop('submit-allowed');
+    await confirmed(owner.cookie, freshNumber());
+    const waiting = await proven(owner.cookie, freshNumber());
+    // What a concurrent « Oui » commits.
+    const now = new Date();
+    const held = await holdLock(shop.id, (tx) =>
+      tx.payoutNumber.update({ where: { id: waiting.id }, data: { status: 'SCHEDULED', change: true, confirmedByShopAt: now, confirmedAt: now, activeFrom: new Date(now.getTime() + 73 * HOUR) } }),
+    );
+    const submit = await held.queued(seller(owner.cookie).submit(freshNumber()));
+    await held.release();
+    const res = await submit.response;
+    expect([res.status, res.body.error?.code]).toEqual([409, 'PAYOUT_NUMBER_CHANGE_PENDING']);
+  });
+
+  it('R2 P3-2: a shop suspended while its code is being checked proves nothing, and the code is not spent', async () => {
+    const { owner, shop } = await sellerShop('verify-suspended');
+    const msisdn = freshNumber();
+    const id = (await seller(owner.cookie).submit(msisdn).expect(200)).body.pending.id as string;
+    const held = await holdLock(shop.id, (tx) => tx.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } }));
+    const verify = await held.queued(seller(owner.cookie).verify(id, codeFor(msisdn)));
+    await held.release();
+    expect((await verify.response).status).toBe(403);
+    expect((await prisma.payoutNumber.findUniqueOrThrow({ where: { id } })).status).toBe('CODE_SENT');
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED', suspendedAt: null } });
+    await seller(owner.cookie).verify(id, codeFor(msisdn)).expect(200);
+  });
+
+  it('R2 P3-2: the hourly job asks nothing for a shop that is not approved', async () => {
+    const { owner, shop } = await sellerShop('job-suspended');
+    const msisdn = freshNumber('9');
+    const { id } = await proven(owner.cookie, msisdn);
+    await prisma.payoutNumber.update({ where: { id }, data: { nextHolderCheckAt: new Date('2000-01-01') } });
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    const asked = vi.spyOn(app.get<HolderNames>(HOLDER_NAMES), 'holderName');
+    await app.get(PayoutHolderChecks).check();
+    expect(asked.mock.calls.filter(([number]) => number === msisdn)).toEqual([]);
+  });
+
+  it('R2 P3-3: with no name recorded at approval, the admin is told that, not that the names differ', async () => {
+    const { owner, shop } = await sellerShop('no-record');
+    const admin = await adminAccount('no-record');
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerNameAtApproval: null } });
+    const { id } = await proven(owner.cookie, freshNumber());
+    await seller(owner.cookie).answer(id, true).expect(200);
+    const listed = (await desk(admin.cookie).list().expect(200)).body.items.find((i: { id: string }) => i.id === id);
+    expect(listed).toMatchObject({ approvedName: null, reason: 'NAME_UNRECORDED' });
+  });
+
+  it('R2 P3-5: a holder’s name left unanswered 7 days is void at « Oui »; just under, it counts', async () => {
+    const { owner, shop } = await sellerShop('expired');
+    const { id } = await proven(owner.cookie, freshNumber());
+    const readAt = (ago: number) => prisma.payoutNumber.update({ where: { id }, data: { holderCheckedAt: new Date(Date.now() - ago) } });
+    await readAt(7 * DAY + 60_000);
+    await seller(owner.cookie).answer(id, true).expect(409).expect((r) => expect(r.body.error.code).toBe('PAYOUT_NUMBER_EXPIRED'));
+    expect((await rowsOf(shop.id))[0]).toMatchObject({ status: 'CANCELLED', holderName: null, cancelledAt: expect.any(Date) });
+    expect(await ready(shop.id)).toBeNull();
+
+    const again = await proven(owner.cookie, freshNumber());
+    await prisma.payoutNumber.update({ where: { id: again.id }, data: { holderCheckedAt: new Date(Date.now() - 7 * DAY + 60_000) } });
+    await seller(owner.cookie).answer(again.id, true).expect(200);
+    expect(await ready(shop.id)).toMatchObject({ payoutNumberId: again.id });
   });
 
   it('a deleted owner’s numbers: unnamed, masked, nobody can be paid to them', async () => {

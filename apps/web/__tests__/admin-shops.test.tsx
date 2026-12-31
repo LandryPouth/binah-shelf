@@ -48,11 +48,14 @@ const PAGE = { ...BAOBAB, id: "0b0b0b0b-0000-4000-8000-000000000002", name: "Pag
 type Call = { url: string; method: string; body: unknown };
 const calls: Call[] = [];
 let listed: unknown[] = [BAOBAB, PAGE];
+/** The numbers paid or about to be, of the shops listed (story 08-05). */
+let payable: unknown[] = [];
 let actionReply: () => Response = () => Response.json({ id: BAOBAB.id, status: "SUSPENDED", suspendedAt: "2026-12-24T09:30:00.000Z" });
 
 beforeEach(() => {
   calls.length = 0;
   listed = [BAOBAB, PAGE];
+  payable = [];
   actionReply = () => Response.json({ id: BAOBAB.id, status: "SUSPENDED", suspendedAt: "2026-12-24T09:30:00.000Z" });
   for (const fn of Object.values(toast)) fn.mockReset();
   router.refresh.mockReset();
@@ -61,6 +64,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: string, init?: RequestInit) => {
       calls.push({ url: input, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body as string) : undefined });
+      if (input.includes("/payout-numbers/payable")) return Response.json({ items: payable });
       if ((init?.method ?? "GET") === "GET") return Response.json({ items: listed, nextCursor: null });
       return actionReply();
     }),
@@ -69,7 +73,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const page = async () => renderWithIntl(await AdminPage());
-const lists = () => calls.filter((c) => c.method === "GET").map((c) => c.url);
+const lists = () => calls.filter((c) => c.method === "GET" && c.url.includes("/admin/shops")).map((c) => c.url);
 
 describe("« Toutes les boutiques » (story 10-03)", () => {
   it("search and suspend", async () => {
@@ -196,5 +200,53 @@ describe("« Toutes les boutiques » (story 10-03)", () => {
     expect(suspensionReasonFits("abcde")).toBe(true);
     expect(suspensionReasonFits("x".repeat(300))).toBe(true);
     expect(suspensionReasonFits("x".repeat(301))).toBe(false);
+  });
+});
+
+describe("« Bloquer ce numéro » in « Toutes les boutiques » (story 08-05, review 2)", () => {
+  const paid = { id: "n-1", storeId: BAOBAB.id, status: "ACTIVE", operator: "MTN", phoneMasked: "+237 6•• •• •• 21", holderName: "NGONO MARIE", activeFrom: "2026-12-01T09:00:00.000Z" };
+  const coming = { ...paid, id: "n-2", status: "SCHEDULED", phoneMasked: "+237 6•• •• •• 08", holderName: null, activeFrom: "2027-01-03T09:30:00.000Z" };
+
+  it.each([1440, 390])("each number paid or about to be, on its shop's row only; blocking asks a reason, at %i px", async (width) => {
+    setViewport(width);
+    const user = userEvent.setup();
+    payable = [paid, coming];
+    actionReply = () => Response.json({ id: paid.id, status: "REFUSED" });
+    await page();
+    const row = (await screen.findByText("Librairie Le Baobab")).closest("li")!;
+    await waitFor(() => expect(row).toHaveTextContent("Numéro payé : MTN · +237 6•• •• •• 21 · NGONO MARIE"));
+    expect(row).toHaveTextContent("Numéro prévu le 3 janv. 2027 : MTN · +237 6•• •• •• 08");
+    expect(screen.getByText("Page 237").closest("li")).not.toHaveTextContent("+237");
+    expect(calls.filter((c) => c.url.includes("payable")).at(-1)!.url).toBe(`/api/v1/admin/payout-numbers/payable?storeId=${BAOBAB.id}&storeId=${PAGE.id}`);
+
+    await user.click(within(row).getByRole("button", { name: "Bloquer le numéro +237 6•• •• •• 21 de Librairie Le Baobab" }));
+    const ask = await screen.findByRole("alertdialog", { name: /^Bloquer ce numéro\s\?$/ });
+    expect(ask).toHaveTextContent("Rien ne sera versé au +237 6•• •• •• 21.");
+    await user.type(within(ask).getByRole("textbox", { name: "Raison" }), "court");
+    await user.click(within(ask).getByRole("button", { name: "Bloquer" }));
+    expect(within(ask).getByRole("alert")).toHaveTextContent("10 caractères au moins");
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+
+    await user.type(within(ask).getByRole("textbox", { name: "Raison" }), " : la boutique a appelé");
+    const reads = lists().length;
+    await user.click(within(ask).getByRole("button", { name: "Bloquer" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Le numéro de Librairie Le Baobab est bloqué."));
+    expect(calls.filter((c) => c.method === "POST")).toEqual([{ url: "/api/v1/admin/payout-numbers/n-1/block", method: "POST", body: { reason: "court : la boutique a appelé" } }]);
+    await waitFor(() => expect(lists().length).toBeGreaterThan(reads));
+  });
+
+  it("a number that moved meanwhile: said, and the list is read again", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    payable = [paid];
+    actionReply = () => Response.json({ error: { code: "PAYOUT_NUMBER_STALE" } }, { status: 409 });
+    await page();
+    await user.click(await screen.findByRole("button", { name: /^Bloquer le numéro/ }));
+    const ask = await screen.findByRole("alertdialog");
+    await user.type(within(ask).getByRole("textbox", { name: "Raison" }), "La boutique a appelé.");
+    await user.click(within(ask).getByRole("button", { name: "Bloquer" }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(messages.adminDesk.shops.payout.errors.moved));
+    await waitFor(() => expect(lists()).toHaveLength(2));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

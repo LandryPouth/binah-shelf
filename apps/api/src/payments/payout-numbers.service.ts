@@ -5,16 +5,17 @@ import { ApiError } from '../common/errors/api-error.js';
 import { normalizeCameroonPhone, operatorOf } from '../common/phone/cameroon-phone.js';
 import type { PayoutNumber, Prisma } from '../generated/prisma/client.js';
 import type { PayoutNumberReview } from '../generated/prisma/enums.js';
-import { accountAuthors, IdentityProof, type JwtClaims, type SessionUser } from '../identity/public/index.js';
+import { accountAuthors, IdentityProof, type JwtClaims, lockActiveAccount, type SessionUser } from '../identity/public/index.js';
 import { PurposeCodes } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop, shopContacts } from '../shops/public/index.js';
 import { databaseNow } from './database-clock.js';
 import { PayoutHolderChecks } from './payout-holder-checks.service.js';
 import { nameReview } from './payout-name.js';
-import { confirmNumber, CONFIRMED_NOTICE_MS, e164Of, effective, IN_PROGRESS, lockStore, maskedNumber, PAYOUT_NUMBER_CANCELLED, promoteDue } from './payout-number.js';
+import { PayoutCancelLimit } from './payout-cancel-limit.js';
+import { confirmNumber, CONFIRMED_NOTICE_MS, e164Of, effective, HOLDER_ANSWER_MS, IN_PROGRESS, isBlocked, lockStore, maskedNumber, PAYOUT_NUMBER_CANCELLED, promoteDue } from './payout-number.js';
 import type { PayoutNumberViewDto, PayoutStep } from './payout-number.dto.js';
-import { payoutNumberId, payoutNumberNotFound, payoutNumberStale } from './payout-number.errors.js';
+import { payoutNumberExpired, payoutNumberId, payoutNumberNotFound, payoutNumberStale } from './payout-number.errors.js';
 import { PayoutNumberNotices } from './payout-number-notices.js';
 import { HOLDER_NAMES, type HolderNames } from './provider/holder-names.js';
 
@@ -47,6 +48,7 @@ export class PayoutNumbers {
     private readonly audit: AuditService,
     private readonly notices: PayoutNumberNotices,
     private readonly identity: IdentityProof,
+    private readonly cancels: PayoutCancelLimit,
     @Inject(HOLDER_NAMES) private readonly holders: HolderNames,
   ) {}
 
@@ -75,6 +77,8 @@ export class PayoutNumbers {
     await this.codes.send(user, contextOf(id), phoneE164);
     await this.prisma.$transaction(async (tx) => {
       await lockStore(tx, shop.id);
+      // A deletion that committed while this waited: no row, so no number of a deleted account is kept.
+      if (!(await lockActiveAccount(tx, user.id))) throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
       await ownApprovedShop(tx, user.id, { lock: 'update' });
       await promoteDue(tx, shop.id);
       await this.allowed(tx, shop.id, msisdn);
@@ -124,13 +128,18 @@ export class PayoutNumbers {
   /** « Titulaire : … — c’est bien vous ? » */
   async answer(user: SessionUser, id: string, confirm: boolean): Promise<PayoutNumberViewDto> {
     const shop = await ownApprovedShop(this.prisma, user.id);
-    const deliver = await this.prisma.$transaction(async (tx) => {
+    const answered = await this.prisma.$transaction(async (tx) => {
       await lockStore(tx, shop.id);
       await ownApprovedShop(tx, user.id, { lock: 'update' });
       await promoteDue(tx, shop.id);
       const row = await this.ownRow(tx, shop.id, id);
       if (row.status !== 'AWAITING_SHOP') throw payoutNumberStale();
       const now = await databaseNow(tx);
+      // A « Oui » to a name read long ago proves nothing now: the row is void, and stays void (committed).
+      if (confirm && row.holderCheckedAt!.getTime() <= now.getTime() - HOLDER_ANSWER_MS) {
+        await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'CANCELLED', holderName: null, cancelledAt: now } });
+        return 'expired' as const;
+      }
       if (!confirm) {
         await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'NEEDS_OWNER', reviewReason: 'SHOP_REJECTED' } });
         return null;
@@ -143,11 +152,16 @@ export class PayoutNumbers {
       const confirmed = await confirmNumber(tx, this.audit, row, user.id, { confirmedByShopAt: now }, now);
       return this.notices.confirmed(tx, confirmed);
     });
-    deliver?.();
+    if (answered === 'expired') throw payoutNumberExpired();
+    answered?.();
     return this.view(shop.id, true);
   }
 
-  /** The number on its way is dropped; a change not yet due never takes effect. */
+  /**
+   * The number on its way is dropped; a change not yet due never takes effect. This safety write has
+   * its own limit, counted only when there is something to drop: a stolen session cannot use it up
+   * with the other writes, nor with ids that name nothing.
+   */
   async cancel(user: SessionUser, id: string): Promise<PayoutNumberViewDto> {
     const shop = await ownShop(this.prisma, user.id);
     await this.prisma.$transaction(async (tx) => {
@@ -156,6 +170,7 @@ export class PayoutNumbers {
       const row = await this.ownRow(tx, shop.id, id);
       if (row.status === 'ACTIVE') throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NUMBER_ALREADY_ACTIVE', 'Ce numéro est déjà actif : saisissez-en un autre pour le changer.');
       if (!IN_PROGRESS.includes(row.status)) throw payoutNumberStale();
+      this.cancels.take(user.id);
       // On the database's clock once more: never a number whose 72 h ended since.
       const cancelled = await tx.$executeRaw`
         UPDATE "PayoutNumber" SET "status" = 'CANCELLED', "holderName" = NULL,
@@ -174,7 +189,8 @@ export class PayoutNumbers {
    * them (« Non », a name, a refusal) goes back to them, whatever the names say now.
    */
   private async reviewReason(tx: Prisma.TransactionClient, userId: string, row: PayoutNumber): Promise<PayoutNumberReview | null> {
-    const earlier = await tx.payoutNumber.findMany({ where: { storeId: row.storeId, msisdn: row.msisdn, id: { not: row.id }, reviewReason: { not: null } }, select: { status: true } });
+    // Refused at a decision, or blocked: `REFUSED` either way.
+    const earlier = await tx.payoutNumber.findMany({ where: { storeId: row.storeId, msisdn: row.msisdn, id: { not: row.id }, OR: [{ reviewReason: { not: null } }, { status: 'REFUSED' }] }, select: { status: true } });
     if (earlier.some((other) => other.status === 'REFUSED')) return 'REFUSED_BEFORE';
     if (earlier.length > 0) return 'FLAGGED_BEFORE';
     const account = (await accountAuthors(tx, [userId])).get(userId);
@@ -200,14 +216,18 @@ export class PayoutNumbers {
     const rows = await this.prisma.payoutNumber.findMany({ where: { storeId }, orderBy: { createdAt: 'desc' }, take: 20 });
     const now = await databaseNow(this.prisma);
     const { active, pending } = effective(rows, now);
-    // The last number approved, when it is recent: said on the seller's pages (a mail may be lost).
-    const recent = await this.prisma.payoutNumber.findFirst({
-      where: { storeId, status: { in: ['SCHEDULED', 'ACTIVE', 'REPLACED'] }, confirmedAt: { gt: new Date(now.getTime() - CONFIRMED_NOTICE_MS) } },
-      orderBy: { confirmedAt: 'desc' },
-    });
+    // The last number approved or blocked, when it is recent: said on the seller's pages (a mail may be lost).
+    const since = new Date(now.getTime() - CONFIRMED_NOTICE_MS);
+    const [approved, blocked] = await Promise.all([
+      this.prisma.payoutNumber.findFirst({ where: { storeId, status: { in: ['SCHEDULED', 'ACTIVE', 'REPLACED'] }, confirmedAt: { gt: since } }, orderBy: { confirmedAt: 'desc' } }),
+      this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'REFUSED', confirmedAt: { not: null }, decidedAt: { gt: since } }, orderBy: { decidedAt: 'desc' } }),
+    ]);
+    const recent = blocked && (!approved || blocked.decidedAt! >= approved.confirmedAt!) ? blocked : approved;
     // Older rows than the latest attempts never hold the active or the pending one, but be sure.
     const current = active ?? (await this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'ACTIVE' } }));
-    const last = rows[0];
+    // The latest refusal or block, while no number was typed since.
+    const refused = rows.filter((row) => row.status === 'REFUSED').sort((a, b) => b.decidedAt!.getTime() - a.decidedAt!.getTime())[0];
+    const stands = refused && !rows.some((row) => row.createdAt > refused.decidedAt!);
     return {
       active: current && {
         id: current.id,
@@ -225,12 +245,13 @@ export class PayoutNumbers {
         holderName: pending.holderName,
         activeFrom: pending.activeFrom?.toISOString() ?? null,
       },
-      refused: last?.status === 'REFUSED' ? { phoneMasked: maskedNumber(last.msisdn), reason: last.decisionReason ?? '', decidedAt: last.decidedAt!.toISOString() } : null,
+      refused: stands ? { phoneMasked: maskedNumber(refused.msisdn), reason: refused.decisionReason ?? '', decidedAt: refused.decidedAt!.toISOString(), blocked: isBlocked(refused) } : null,
       notice: recent && {
         change: recent.change,
         phoneMasked: maskedNumber(recent.msisdn),
         confirmedAt: recent.confirmedAt!.toISOString(),
         activeFrom: recent.activeFrom!.toISOString(),
+        blockedAt: isBlocked(recent) ? recent.decidedAt!.toISOString() : null,
       },
       canEdit,
       holderCheckOpen: this.holders.available,

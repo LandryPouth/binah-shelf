@@ -2,6 +2,7 @@ import type { AuditService } from '../audit/public/index.js';
 import type { PayoutNumber, Prisma } from '../generated/prisma/client.js';
 import type { PaymentOperator, PayoutNumberStatus } from '../generated/prisma/enums.js';
 import { maskPhone } from '../phone-verification/public/index.js';
+import { approvedShop } from '../shops/public/index.js';
 
 /*
  * A shop's payout number (story 08-05): the rules every writer of `PayoutNumber` shares. The states
@@ -12,6 +13,13 @@ export const PAYOUT_NUMBER_SET = 'PAYOUT_NUMBER_SET';
 export const PAYOUT_NUMBER_CHANGED = 'PAYOUT_NUMBER_CHANGED';
 export const PAYOUT_NUMBER_DECIDED = 'PAYOUT_NUMBER_DECIDED';
 export const PAYOUT_NUMBER_CANCELLED = 'PAYOUT_NUMBER_CANCELLED';
+export const PAYOUT_NUMBER_BLOCKED = 'PAYOUT_NUMBER_BLOCKED';
+
+/** A holder's name left unanswered this long is void: the number is typed again (review 2). */
+export const HOLDER_ANSWER_MS = 7 * 24 * 3600_000;
+
+/** A number the admin blocked: refused after it had been confirmed. One refused at its decision never was. */
+export const isBlocked = (row: Pick<PayoutNumber, 'status' | 'confirmedAt'>) => row.status === 'REFUSED' && row.confirmedAt !== null;
 
 /** Rule A7: a change takes effect 72 h after it is confirmed. */
 export const CHANGE_PROTECTION_MS = 72 * 3600_000;
@@ -55,7 +63,7 @@ export function effective(rows: readonly PayoutNumber[], now: Date): { active: P
   return { active, pending };
 }
 
-/** A confirmed number is said on the seller's pages this long, whatever became of its email. */
+/** A confirmed or blocked number is said on the seller's pages this long, whatever became of its email. */
 export const CONFIRMED_NOTICE_MS = 7 * 24 * 3600_000;
 
 /** What 08-06 pays to. */
@@ -64,8 +72,9 @@ export type ReadyPayoutNumber = { payoutNumberId: string; operator: PaymentOpera
 /**
  * The number the shop may be paid on now, on the database's clock, or null: the only way another
  * module reads one. Null means « pay nothing ». A change not yet due leaves the old number; a number
- * waiting for its code, its holder check or the admin is never answered. It says nothing of the
- * shop itself (suspended, closed): the caller decides that.
+ * waiting for its code, its holder check or the admin is never answered, nor one the admin blocked,
+ * nor any of a shop that is not approved (pending, suspended): its row is locked `FOR SHARE`, so a
+ * suspension waits for the caller's transaction.
  *
  * It takes the shop's lock, so a cancel still being written is waited for. Pass the transaction that
  * records the payout: the number then cannot move before it commits. Keep that transaction short
@@ -80,10 +89,12 @@ export async function payoutNumberReady(db: Pick<Prisma.TransactionClient, '$que
   if (level?.isolation !== 'read committed') throw new Error(`payoutNumberReady: READ COMMITTED only, not ${level?.isolation}`);
   await lockStore(db, storeId);
   const [row] = await db.$queryRaw<ReadyPayoutNumber[]>`
-    SELECT "id" AS "payoutNumberId", "operator"::text AS "operator", "msisdn" FROM "PayoutNumber"
-    WHERE "storeId" = ${storeId}::uuid AND "status" IN ('ACTIVE', 'SCHEDULED')
-      AND "activeFrom" <= clock_timestamp() AT TIME ZONE 'UTC' AND "msisdn" ~ '^6[0-9]{8}$'
-    ORDER BY "activeFrom" DESC LIMIT 1`;
+    SELECT p."id" AS "payoutNumberId", p."operator"::text AS "operator", p."msisdn" FROM "PayoutNumber" p
+    JOIN "Store" s ON s."id" = p."storeId" AND ${approvedShop()}
+    WHERE p."storeId" = ${storeId}::uuid AND p."status" IN ('ACTIVE', 'SCHEDULED')
+      AND p."activeFrom" <= clock_timestamp() AT TIME ZONE 'UTC' AND p."msisdn" ~ '^6[0-9]{8}$'
+    ORDER BY p."activeFrom" DESC LIMIT 1
+    FOR SHARE OF s`;
   return row ?? null;
 }
 

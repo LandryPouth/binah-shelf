@@ -91,18 +91,18 @@ export class SellerPayoutNumberController {
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_FOUND })
-  @ApiConflictResponse({ type: ApiErrorDto, description: STALE })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `${STALE}; PAYOUT_NUMBER_EXPIRED: « Oui » 7 days after the name was read, the number is void` })
   answer(@CurrentUser() user: SessionUser, @Param('id') id: string, @Body() body: PayoutAnswerDto): Promise<PayoutNumberViewDto> {
     return this.numbers.answer(user, id, body.confirm);
   }
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @PerUserLimit('perUserPayoutNumber')
   @ApiOkResponse({ type: PayoutNumberViewDto, description: 'The number on its way dropped; also while the shop is suspended or not approved' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: 'SHOP_NOT_APPROVED: the session’s user owns no shop' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_FOUND })
   @ApiConflictResponse({ type: ApiErrorDto, description: `PAYOUT_NUMBER_ALREADY_ACTIVE: its 72 h ended; ${STALE}` })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel)' })
   cancel(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<PayoutNumberViewDto> {
     return this.numbers.cancel(user, id);
   }

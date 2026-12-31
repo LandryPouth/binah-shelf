@@ -13,6 +13,7 @@ import { PaymentPoller } from './payment-poller.service.js';
 import { PaymentSettlement } from './payment-settlement.service.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
+import { PayoutCancelLimit } from './payout-cancel-limit.js';
 import { PayoutHolderChecks } from './payout-holder-checks.service.js';
 import { PayoutNumberNotices } from './payout-number-notices.js';
 import { PayoutNumberOwnerModule } from './payout-number-owner.module.js';
@@ -46,6 +47,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
     PaymentPoller,
     { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() },
     PayoutNumbers,
+    PayoutCancelLimit,
     PayoutHolderChecks,
     PayoutNumberNotices,
     { provide: HOLDER_NAMES, useFactory: (provider: PaymentProvider) => createHolderNames(provider.name), inject: [PAYMENT_PROVIDER] },
@@ -64,6 +66,7 @@ export class PaymentsModule implements OnModuleInit {
     this.hooks.registerLock((tx, userId) => lockPayoutNumbers(tx, userId));
     this.hooks.register((tx, userId) => forgetPayoutNumbers(tx, userId));
     this.ownerPayoutNumbers.onConfirmed((tx, row) => this.payoutNotices.confirmed(tx, row));
+    this.ownerPayoutNumbers.onBlocked((tx, row) => this.payoutNotices.blocked(tx, row));
     // Read under the order's lock, which « Payer » takes too before it writes its operation.
     this.cancelGuards.register(async (tx, orderId) => (await tx.providerOperation.count({ where: { kind: 'COLLECT', state: { not: 'CANCELLED' }, intent: { orderId, purpose: 'COLLECTION' } } })) > 0);
   }

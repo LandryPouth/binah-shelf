@@ -166,8 +166,42 @@ describe("« Réglages » › Versements (story 08-05)", () => {
   });
 
   it("a number approved lately is said, with the way to say it was not you", () => {
-    show(view({ active: ACTIVE, notice: { change: false, phoneMasked: ACTIVE.phoneMasked, confirmedAt: "2026-12-30T09:00:00.000Z", activeFrom: "2026-12-30T09:00:00.000Z" } }));
+    show(view({ active: ACTIVE, notice: { change: false, phoneMasked: ACTIVE.phoneMasked, confirmedAt: "2026-12-30T09:00:00.000Z", activeFrom: "2026-12-30T09:00:00.000Z", blockedAt: null } }));
     expect(screen.getByText(/^Le numéro de versement \+237 6•• •• •• 21 a été enregistré le 30 déc\. 2026\.$/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Contactez-nous" })).toHaveAttribute("href", expect.stringContaining("/help#contact"));
+  });
+
+  const BLOCKED = { change: false, phoneMasked: ACTIVE.phoneMasked, confirmedAt: "2026-12-20T09:00:00.000Z", activeFrom: "2026-12-20T09:00:00.000Z", blockedAt: "2026-12-30T09:00:00.000Z" };
+
+  it("a blocked number: said with the reason, once, and the form is offered again", () => {
+    show(view({ refused: { phoneMasked: ACTIVE.phoneMasked, reason: "La boutique a appelé", blocked: true }, notice: BLOCKED }));
+    expect(screen.getByText("Binah Shelf a bloqué le numéro +237 6•• •• •• 21 : rien n’y sera versé. Raison : La boutique a appelé")).toBeInTheDocument();
+    expect(screen.queryByText(/a été bloqué le/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Numéro Mobile Money (MTN ou Orange)")).toBeInTheDocument();
+  });
+
+  it("a block said by the notice while another number is on its way; no old number is promised", async () => {
+    show(view({ notice: BLOCKED, pending: pending("SCHEDULED", { activeFrom: "2027-01-03T09:30:00.000Z" }) }));
+    expect(screen.getByText("Le numéro de versement +237 6•• •• •• 21 a été bloqué le 30 déc. 2026 : rien n’y sera versé.")).toBeInTheDocument();
+    expect(screen.getByText("Une question ?")).toBeInTheDocument();
+    expect(screen.queryByText(/ancien numéro/)).not.toBeInTheDocument();
+    expect(screen.getByText("MTN MoMo · +237 6•• •• •• 08. D’ici là, aucun numéro n’est payé.")).toBeInTheDocument();
+    click("Annuler le changement");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Aucun numéro ne sera payé tant que vous n’en aurez pas saisi un autre.");
+  });
+
+  it("a « Oui » too late: said, and the page is read again", async () => {
+    show(view({ pending: pending("CONFIRM", { holderName: "NGONO MARIE" }) }));
+    refusal("PAYOUT_NUMBER_EXPIRED", 409);
+    reply(view({}));
+    click("Oui, c’est mon compte");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cette vérification a expiré");
+    expect(await screen.findByLabelText("Numéro Mobile Money (MTN ou Orange)")).toBeInTheDocument();
+  });
+
+  it("French keeps the question mark and a masked number on one line", () => {
+    show(view({ active: ACTIVE, pending: pending("CONFIRM", { holderName: "NGONO MARIE" }) }));
+    expect(screen.getByText(/c’est bien vous/).textContent).toContain("c’est bien vous\u00a0?");
+    expect(screen.getByText(/toujours au/).textContent).toContain("+237\u00a06••\u00a0••\u00a0••\u00a021");
   });
 });

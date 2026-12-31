@@ -14,6 +14,7 @@ export type DeskError =
   | "ownerGone"
   | "own"
   | "phoneInUse"
+  | "ownerNameChanged"
   | "closed"
   | "sameAsOtherBook"
   | "signedOut"
@@ -39,6 +40,8 @@ async function refusal(res: Response): Promise<DeskError> {
       return "own";
     case "PHONE_IN_USE":
       return "phoneInUse";
+    case "OWNER_NAME_CHANGED":
+      return "ownerNameChanged";
     case "CALLBACK_CLOSED":
       return "closed";
     case "FACTS_SAME_AS_OTHER_BOOK":
@@ -80,10 +83,13 @@ export function reasonFits(value: string): boolean {
   return length >= SHOP_REVIEW_RULES.reasonMin && length <= SHOP_REVIEW_RULES.reasonMax;
 }
 
-/** « Valider », with the optional note. */
-export async function approveShop(id: string, send: typeof fetch = fetch, note = ""): Promise<DeskOutcome> {
+/**
+ * « Valider », with the optional note and `ownerName`, the applicant's name as the desk showed it:
+ * the approval records that name (story 08-05), and refuses if it moved.
+ */
+export async function approveShop(id: string, send: typeof fetch = fetch, note = "", ownerName?: string): Promise<DeskOutcome> {
   const tidy = tidyReason(note);
-  return outcome(await call(shop(id, "/approve"), "POST", tidy ? { note: tidy } : {}, send));
+  return outcome(await call(shop(id, "/approve"), "POST", { ...(tidy && { note: tidy }), ...(ownerName !== undefined && { ownerName }) }, send));
 }
 
 /** « Refuser », with its reason (10–500 characters). */

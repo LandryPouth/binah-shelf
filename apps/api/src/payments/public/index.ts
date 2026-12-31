@@ -11,7 +11,7 @@ export { payoutNumberReady, type ReadyPayoutNumber } from '../payout-number.js';
 // For the admin desk: the numbers waiting for its decision, and their DTOs.
 export { PayoutNumberOwnerModule } from '../payout-number-owner.module.js';
 export { OwnerPayoutNumbers } from '../owner-payout-numbers.service.js';
-export { DecidedPayoutNumberDto, DecidePayoutNumberDto, OwnerPayoutNumberDto, OwnerPayoutNumberListDto } from '../payout-number.dto.js';
+export { BlockPayoutNumberDto, DecidedPayoutNumberDto, DecidePayoutNumberDto, OwnerPayoutNumberDto, OwnerPayoutNumberListDto, PayablePayoutNumberListDto, PayablePayoutNumbersQueryDto } from '../payout-number.dto.js';
 // For the e2e of story 08-05 only: the holder's name port and the job that asks it again.
 export { HOLDER_NAMES, type HolderNames } from '../provider/holder-names.js';
 export { PayoutHolderChecks } from '../payout-holder-checks.service.js';

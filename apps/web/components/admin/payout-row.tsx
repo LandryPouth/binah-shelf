@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
+import { unbroken } from "@/lib/format";
 import { decidePayoutNumber, PAYOUT_REASON_MAX, payoutReasonFits } from "@/lib/admin-payouts";
 import { actionClass, KindAndWait, rowClass, type Wait } from "./desk-row";
 
@@ -45,9 +46,9 @@ export function PayoutRow({ item, wait }: { item: OwnerPayoutNumber; wait: Wait 
       <span className="text-[13.5px] text-ink-2">
         <span className="block font-medium text-ink">{t(`reasons.${item.reason}`)}</span>
         <span className="block font-mono">
-          {t(`operators.${item.operator}`)} · {formatCameroonPhone(item.phone)}
+          {t(`operators.${item.operator}`)} · {unbroken(formatCameroonPhone(item.phone))}
         </span>
-        <span className="block text-muted">{item.change ? t("replaces", { number: item.currentPhoneMasked ?? "—" }) : t("first")}</span>
+        <span className="block text-muted">{!item.change ? t("first") : item.currentPhoneMasked ? t("replaces", { number: unbroken(item.currentPhoneMasked) }) : t("replacesNone")}</span>
       </span>
       <span className="flex flex-wrap gap-2 wide:justify-end">
         <a
@@ -94,7 +95,7 @@ function DecisionOverlay({ item, confirm, onClose, onDone }: { item: OwnerPayout
         if (!next) onClose();
       }}
       title={confirm ? t("confirmTitle", named) : t("refuseTitle", named)}
-      description={!confirm ? t("refuseDescription") : item.change ? t("confirmChange") : t("confirmFirst")}
+      description={!confirm ? t("refuseDescription") : !item.change ? t("confirmFirst") : item.currentPhoneMasked ? t("confirmChange") : t("confirmChangeNoOld")}
       cancelLabel={t("cancel")}
       confirmLabel={confirm ? t("confirm") : t("refuse")}
       destructive={!confirm}

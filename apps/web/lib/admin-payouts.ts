@@ -1,9 +1,9 @@
-import type { ApiClient, OwnerPayoutNumber } from "@binah/openapi-client";
+import type { ApiClient, OwnerPayoutNumber, PayablePayoutNumber } from "@binah/openapi-client";
 import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-client";
 
 /**
  * « Versements » of the guichet (story 08-05): the payout numbers a shop could not confirm alone,
- * and the admin's decision. The read is `@Roles('ADMIN')` with the visitor's cookies (the layout's
+ * the admin's decision, and the block of a number paid or about to be. The read is `@Roles('ADMIN')` with the visitor's cookies (the layout's
  * gate is UX only, RULES.md); the API checks again every rule checked here.
  */
 
@@ -55,4 +55,44 @@ export async function decidePayoutNumber(id: string, confirm: boolean, reason: s
   if (await refusedByAdminGate(res)) return { ok: false, error: "refused" };
   const code = ((await res.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code;
   return { ok: false, error: (code && ERRORS[code]) || "failed" };
+}
+
+/** The most shops one read names (the API's bound). */
+const PAYABLE_PAGE = 100;
+
+export type PayableOutcome = { ok: true; items: PayablePayoutNumber[] } | { ok: false; error: "refused" | "failed" };
+
+/** The numbers of these shops that are paid or about to be: `GET /v1/admin/payout-numbers/payable`. */
+export async function fetchPayableNumbers(storeIds: string[], send: typeof fetch = fetch): Promise<PayableOutcome> {
+  const items: PayablePayoutNumber[] = [];
+  for (let start = 0; start < storeIds.length; start += PAYABLE_PAGE) {
+    const query = new URLSearchParams(storeIds.slice(start, start + PAYABLE_PAGE).map((id) => ["storeId", id]));
+    let res: Response;
+    try {
+      res = await fetchWithSession(`/api/v1/admin/payout-numbers/payable?${query}`, { credentials: "same-origin", cache: "no-store" }, send);
+    } catch {
+      return { ok: false, error: "failed" };
+    }
+    if (!res.ok) return { ok: false, error: (await refusedByAdminGate(res)) ? "refused" : "failed" };
+    items.push(...((await res.json()) as { items: PayablePayoutNumber[] }).items);
+  }
+  return { ok: true, items };
+}
+
+/** « Bloquer le numéro », with its reason: `POST /v1/admin/payout-numbers/{id}/block`. */
+export async function blockPayoutNumber(id: string, reason: string, send: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: "refused" | "moved" | "failed" }> {
+  let res: Response;
+  try {
+    res = await fetchWithSession(
+      `/api/v1/admin/payout-numbers/${encodeURIComponent(id)}/block`,
+      { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: tidy(reason) }) },
+      send,
+    );
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+  if (res.ok) return { ok: true };
+  if (await refusedByAdminGate(res)) return { ok: false, error: "refused" };
+  const code = ((await res.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code;
+  return { ok: false, error: code && ERRORS[code] === "moved" ? "moved" : "failed" };
 }

@@ -29,6 +29,7 @@ const phoneInUse = () =>
   new ApiError(HttpStatus.CONFLICT, 'PHONE_IN_USE', 'Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.');
 const notFound = () => new ApiError(HttpStatus.NOT_FOUND, 'APPLICATION_NOT_FOUND', 'Cette demande de boutique est introuvable.');
 const notPending = () => new ApiError(HttpStatus.CONFLICT, 'NOT_PENDING', 'Cette demande n’attend plus de validation.');
+const ownerRenamed = () => new ApiError(HttpStatus.CONFLICT, 'OWNER_NAME_CHANGED', 'Le nom du compte a changé : relisez le dossier avant de valider.');
 const ownerGone = () => new ApiError(HttpStatus.CONFLICT, 'OWNER_GONE', 'Le compte qui a demandé cette boutique n’existe plus.');
 /** Décidé par l'humain le 02/12: an admin never decides on, nor ticks, their own application. */
 const ownApplication = () =>
@@ -221,11 +222,11 @@ export class ShopReviewService {
    * its number, nothing changed; the index Store_phone_approved_key settles two approvals at once.
    * The owner is emailed after the commit, without awaiting it; a failed email never undoes it.
    */
-  async approve(id: string, admin: SessionUser, note: string | null = null): Promise<ReviewedShopDto> {
+  async approve(id: string, admin: SessionUser, note: string | null = null, seenName?: string): Promise<ReviewedShopDto> {
     let decided: { shop: ReviewedShopDto; owner: MailRecipient | null };
     try {
       // Once more if it crossed a copy's write (story 05-06: both lock the shop, then the books).
-      decided = await onceMoreIfCrossed(() => this.approveOnce(id, admin, note || null));
+      decided = await onceMoreIfCrossed(() => this.approveOnce(id, admin, note || null, seenName));
     } catch (error) {
       if (isPhoneClash(error)) throw phoneInUse();
       throw error;
@@ -348,10 +349,12 @@ export class ShopReviewService {
     return { phone: shop.phone, ownerId: shop.ownerId!, owner, ownerName: shop.owner?.name ?? null, ownerDeleted: Boolean(shop.owner?.deletedAt) };
   }
 
-  private approveOnce(id: string, admin: SessionUser, note: string | null) {
+  private approveOnce(id: string, admin: SessionUser, note: string | null, seenName: string | undefined) {
     return this.prisma.$transaction(async (tx) => {
       const pending = await this.pendingOf(tx, id, admin);
       if (pending.ownerDeleted) throw ownerGone();
+      // The name recorded below is the one the admin read (story 08-05, review 2).
+      if (seenName !== undefined && seenName !== pending.ownerName) throw ownerRenamed();
       if (pending.phone) {
         const taken = await tx.store.findFirst({
           // A suspended shop keeps its number (story 10-03).

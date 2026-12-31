@@ -12,7 +12,7 @@ import { PasswordField } from "@/components/auth/fields";
 import { CodeBoxes } from "@/components/onboarding/code-boxes";
 import { PayoutNotice } from "@/components/seller/payout-notice";
 import { errorText } from "@/lib/api-errors";
-import { useFormat } from "@/lib/format";
+import { unbroken, useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { answerPayoutHolder, cancelPayoutNumber, type PayoutResult, readPayoutNumber, resendPayoutCode, submitPayoutNumber, verifyPayoutCode } from "@/lib/payout-number";
 import { PROVIDER_LABELS, type SocialProvider, socialHref } from "@/lib/social";
@@ -22,7 +22,7 @@ const ACTION = "h-11 px-5 text-[14.5px]";
 const NOTE = "max-w-[60ch] text-[14.5px] text-ink-2";
 
 /** Refusals after which the page's state is out of date: it is read again. */
-const MOVED = new Set(["PAYOUT_NUMBER_STALE", "PAYOUT_NUMBER_NOT_FOUND", "PAYOUT_NUMBER_ALREADY_ACTIVE", "PAYOUT_NUMBER_CHANGE_PENDING"]);
+const MOVED = new Set(["PAYOUT_NUMBER_STALE", "PAYOUT_NUMBER_NOT_FOUND", "PAYOUT_NUMBER_ALREADY_ACTIVE", "PAYOUT_NUMBER_CHANGE_PENDING", "PAYOUT_NUMBER_EXPIRED"]);
 
 /**
  * « Réglages » › Versements (story 08-05, board Vendeur-reglages): the number the shop is paid on,
@@ -48,6 +48,8 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState<"change" | "cancel" | null>(null);
   const { active, pending, refused, notice, canEdit, holderCheckOpen } = payout;
+  // A block the line below already says is not said twice.
+  const saidBelow = !pending && refused?.blocked && notice?.blockedAt;
   // « Google », « Facebook » or « Google ou Facebook ».
   const providers = formatter.list(
     proof.providers.map((provider) => PROVIDER_LABELS[provider]),
@@ -110,13 +112,13 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
         {t("title")}
       </h2>
       <p className={NOTE}>{canEdit ? t("hint") : t("readOnly")}</p>
-      {notice ? <PayoutNotice notice={notice} /> : null}
+      {notice && !saidBelow ? <PayoutNotice notice={notice} /> : null}
 
       {active ? (
         <div data-slot="payout-active" className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-4">
           <div className="min-w-0">
             <p className="font-medium text-ink">
-              {t(`operators.${active.operator}`)} · <span className="font-mono">{active.phoneMasked}</span>
+              {t(`operators.${active.operator}`)} · <span className="font-mono">{unbroken(active.phoneMasked)}</span>
             </p>
             {active.holderName ? <p className="text-[14px] break-words text-ink-2">{active.holderName}</p> : null}
             {active.checkedAt ? <p className="text-[13.5px] text-muted">{t("checkedOn", { date: format.date(active.checkedAt) })}</p> : null}
@@ -129,11 +131,11 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
         </div>
       ) : null}
 
-      {!pending && refused ? <p className={NOTE}>{t("refused", { number: refused.phoneMasked, reason: refused.reason })}</p> : null}
+      {!pending && refused ? <p className={NOTE}>{refused.blocked ? t("blocked", { number: unbroken(refused.phoneMasked), reason: refused.reason }) : t("refused", { number: unbroken(refused.phoneMasked), reason: refused.reason })}</p> : null}
 
       {idle && pending ? (
         <div data-slot="payout-waiting" className="flex flex-col items-start gap-3">
-          <p className="text-[18px] text-ink">{t("pendingNumber", { number: pending.phoneMasked })}</p>
+          <p className="text-[18px] text-ink">{t("pendingNumber", { number: unbroken(pending.phoneMasked) })}</p>
           <Button type="button" variant="outline" className={ACTION} disabled={busy} onClick={() => void drop(pending.id)}>
             {t("drop")}
           </Button>
@@ -142,7 +144,7 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
 
       {canEdit && pending?.step === "CODE" ? (
         <div data-slot="payout-code" className="flex flex-col items-start gap-4">
-          <p className={NOTE}>{t("code.sent", { number: pending.phoneMasked })}</p>
+          <p className={NOTE}>{t("code.sent", { number: unbroken(pending.phoneMasked) })}</p>
           <CodeBoxes
             id="payout-code"
             label={t("code.label")}
@@ -169,7 +171,7 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
       {canEdit && pending?.step === "CONFIRM" ? (
         <div data-slot="payout-holder" className="flex flex-col items-start gap-4">
           <p className="text-[18px] break-words text-ink">{t("holder.question", { name: pending.holderName ?? "" })}</p>
-          <p className={NOTE}>{t("holder.number", { number: pending.phoneMasked })}</p>
+          <p className={NOTE}>{t("holder.number", { number: unbroken(pending.phoneMasked) })}</p>
           <div className="flex flex-wrap gap-2.5">
             <Button type="button" variant="ink" className={ACTION} disabled={busy} onClick={() => void answer(pending.id, true)}>
               {t("holder.yes")}
@@ -186,10 +188,10 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
           <p className="text-[18px] text-ink">{pending.step === "REVIEW" ? t("review.title") : t("checking.title")}</p>
           <p className={NOTE}>
             {pending.step === "REVIEW"
-              ? t("review.description", { number: pending.phoneMasked })
+              ? t("review.description", { number: unbroken(pending.phoneMasked) })
               : holderCheckOpen
-                ? t("checking.description", { number: pending.phoneMasked })
-                : t("closed.description", { number: pending.phoneMasked })}
+                ? t("checking.description", { number: unbroken(pending.phoneMasked) })
+                : t("closed.description", { number: unbroken(pending.phoneMasked) })}
           </p>
           <Button type="button" variant="link" className="h-11 px-0 text-[14.5px]" disabled={busy} onClick={() => void drop(pending.id)}>
             {t("drop")}
@@ -200,14 +202,16 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
       {pending?.step === "SCHEDULED" ? (
         <div data-slot="payout-scheduled" className="flex flex-col items-start gap-3">
           <p className="text-[18px] text-ink">{t("scheduled.title", { date: format.dateTime(pending.activeFrom ?? "") })}</p>
-          <p className={NOTE}>{t("scheduled.description", { operator: t(`operators.${pending.operator}`), number: pending.phoneMasked })}</p>
+          <p className={NOTE}>{active
+              ? t("scheduled.description", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })
+              : t("scheduled.noneMeanwhile", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })}</p>
           <Button type="button" variant="outline" className={ACTION} disabled={busy} onClick={() => setAsking("cancel")}>
             {t("scheduled.cancel")}
           </Button>
         </div>
       ) : null}
 
-      {pending && active && pending.step !== "SCHEDULED" ? <p className="text-[13.5px] text-muted">{t("oldStillPaid", { number: active.phoneMasked })}</p> : null}
+      {pending && active && pending.step !== "SCHEDULED" ? <p className="text-[13.5px] text-muted">{t("oldStillPaid", { number: unbroken(active.phoneMasked) })}</p> : null}
 
       {showForm ? (
         <form data-slot="payout-form" className="flex max-w-md flex-col items-start gap-3" onSubmit={submit}>
@@ -277,7 +281,7 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
         open={asking === "cancel"}
         onOpenChange={(open) => setAsking(open ? "cancel" : null)}
         title={t("cancelAsk.title")}
-        description={t("cancelAsk.description", { number: active?.phoneMasked ?? "" })}
+        description={active ? t("cancelAsk.description", { number: unbroken(active.phoneMasked) }) : t("cancelAsk.none")}
         cancelLabel={t("cancelAsk.back")}
         confirmLabel={t("scheduled.cancel")}
         destructive

@@ -103,6 +103,18 @@ describe("« Versements » of the guichet (story 08-05)", () => {
     for (const text of ["Compte : Paul Mbarga", "Nom à la validation de la boutique : Brice Mballa", "Le nom du compte a changé depuis la validation"]) expect(row).toHaveTextContent(text);
   });
 
+  it("no name recorded at approval: said as such; a change with no number still paid names none", async () => {
+    show([{ ...ITEM, approvedName: null, reason: "NAME_UNRECORDED", currentPhoneMasked: null }]);
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent("Aucun nom de référence pour le titulaire");
+    expect(row).not.toHaveTextContent("Le titulaire diffère");
+    expect(row).toHaveTextContent("Payé 72 h après la confirmation : aucun numéro n’est payé aujourd’hui");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer le numéro de Librairie Le Baobab" }));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask).toHaveTextContent("Ce numéro sera payé dans 72 h.");
+    expect(ask).not.toHaveTextContent("L’ancien est prévenu");
+  });
+
   it("an admin's own shop: said, nothing decided", async () => {
     answer = () => Response.json({ error: { code: "OWN_SHOP" } }, { status: 403 });
     show();

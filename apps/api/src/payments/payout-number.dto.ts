@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { ArrayMaxSize, IsBoolean, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 import { CharLength } from '../common/validation/char-length.js';
 import { PaymentOperator, PayoutNumberReview, PayoutNumberStatus } from '../generated/prisma/enums.js';
 import { PASSWORD_MAX } from '../identity/public/index.js';
@@ -65,6 +65,7 @@ export class RefusedPayoutNumberDto {
   @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked!: string;
   @ApiProperty() reason!: string;
   @ApiProperty({ format: 'date-time' }) decidedAt!: string;
+  @ApiProperty({ description: 'The admin blocked a number that was paid or about to be' }) blocked!: boolean;
 }
 
 export class ConfirmedPayoutNoticeDto {
@@ -72,6 +73,7 @@ export class ConfirmedPayoutNoticeDto {
   @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked!: string;
   @ApiProperty({ format: 'date-time' }) confirmedAt!: string;
   @ApiProperty({ format: 'date-time' }) activeFrom!: string;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time', description: 'When the admin blocked it: nothing is paid to it' }) blockedAt!: string | null;
 }
 
 /** The shop's own payout number. Every number is masked. */
@@ -79,10 +81,14 @@ export class PayoutNumberViewDto {
   @ApiProperty({ type: ActivePayoutNumberDto, nullable: true, description: 'The number paid now' }) active!: ActivePayoutNumberDto | null;
   @ApiProperty({ type: PendingPayoutNumberDto, nullable: true, description: 'The number on its way' }) pending!: PendingPayoutNumberDto | null;
   @ApiProperty({ type: RefusedPayoutNumberDto, nullable: true, description: 'The last number typed, when the admin refused it' }) refused!: RefusedPayoutNumberDto | null;
-  @ApiProperty({ type: ConfirmedPayoutNoticeDto, nullable: true, description: 'The last number approved, for 7 days: said on the seller’s pages' }) notice!: ConfirmedPayoutNoticeDto | null;
+  @ApiProperty({ type: ConfirmedPayoutNoticeDto, nullable: true, description: 'The last number approved or blocked, for 7 days: said on the seller’s pages' }) notice!: ConfirmedPayoutNoticeDto | null;
   @ApiProperty({ description: 'False while the shop is not approved: only the cancel is left' }) canEdit!: boolean;
   @ApiProperty({ description: 'False while no operator can be asked for a holder’s name' }) holderCheckOpen!: boolean;
 }
+
+/** Why a number waits for the admin, as they read it: the stored reasons, and « no name recorded ». */
+export const PAYOUT_REVIEW_REASONS = [...Object.values(PayoutNumberReview), 'NAME_UNRECORDED'] as const;
+export type PayoutReviewReason = (typeof PAYOUT_REVIEW_REASONS)[number];
 
 export class OwnerPayoutNumberDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -93,7 +99,7 @@ export class OwnerPayoutNumberDto {
   @ApiProperty({ enum: PaymentOperator, enumName: 'PayoutOperator' }) operator!: PaymentOperator;
   @ApiProperty({ example: '+237677123421', description: 'Whole: the admin calls it' }) phone!: string;
   @ApiProperty({ type: String, nullable: true }) holderName!: string | null;
-  @ApiProperty({ enum: PayoutNumberReview, enumName: 'PayoutReviewReason' }) reason!: PayoutNumberReview;
+  @ApiProperty({ enum: PAYOUT_REVIEW_REASONS, enumName: 'PayoutReviewReason' }) reason!: PayoutReviewReason;
   @ApiProperty({ description: 'It would take over from an earlier number, 72 h after a confirmation' }) change!: boolean;
   @ApiProperty({ type: String, nullable: true, example: '+237 6•• •• •• 21' }) currentPhoneMasked!: string | null;
   @ApiProperty({ format: 'date-time' }) askedAt!: string;
@@ -114,6 +120,41 @@ export class DecidePayoutNumberDto {
   @CharLength(PAYOUT_REASON_MIN, PAYOUT_REASON_MAX)
   @Matches(PLAIN_TEXT, { message: '$property must not hold a hidden character' })
   reason!: string;
+}
+
+export class BlockPayoutNumberDto {
+  @ApiProperty({ minLength: PAYOUT_REASON_MIN, maxLength: PAYOUT_REASON_MAX, example: 'La boutique a appelé : ce numéro n’est pas le sien.' })
+  @Transform(tidy)
+  @IsString()
+  @CharLength(PAYOUT_REASON_MIN, PAYOUT_REASON_MAX)
+  @Matches(PLAIN_TEXT, { message: '$property must not hold a hidden character' })
+  reason!: string;
+}
+
+/** The most shops one read of the numbers to block names: a page of « Toutes les boutiques » is smaller. */
+export const PAYABLE_SHOPS_MAX = 100;
+
+export class PayablePayoutNumbersQueryDto {
+  @ApiProperty({ type: [String], format: 'uuid', maxItems: PAYABLE_SHOPS_MAX })
+  // One id alone arrives as a string.
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? [value] : value))
+  @ArrayMaxSize(PAYABLE_SHOPS_MAX)
+  @IsUUID(undefined, { each: true })
+  storeId!: string[];
+}
+
+export class PayablePayoutNumberDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'SCHEDULED'], enumName: 'PayablePayoutStatus', description: 'Paid now, or about to be (72 h)' }) status!: 'ACTIVE' | 'SCHEDULED';
+  @ApiProperty({ enum: PaymentOperator, enumName: 'PayoutOperator' }) operator!: PaymentOperator;
+  @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked!: string;
+  @ApiProperty({ type: String, nullable: true }) holderName!: string | null;
+  @ApiProperty({ format: 'date-time' }) activeFrom!: string;
+}
+
+export class PayablePayoutNumberListDto {
+  @ApiProperty({ type: [PayablePayoutNumberDto] }) items!: PayablePayoutNumberDto[];
 }
 
 export class DecidedPayoutNumberDto {

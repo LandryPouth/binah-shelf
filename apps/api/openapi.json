@@ -6841,7 +6841,7 @@
             }
           },
           "409": {
-            "description": "PAYOUT_NUMBER_STALE: no longer at this step",
+            "description": "PAYOUT_NUMBER_STALE: no longer at this step; PAYOUT_NUMBER_EXPIRED: « Oui » 7 days after the name was read, the number is void",
             "content": {
               "application/json": {
                 "schema": {
@@ -6912,6 +6912,16 @@
           },
           "409": {
             "description": "PAYOUT_NUMBER_ALREADY_ACTIVE: its 72 h ended; PAYOUT_NUMBER_STALE: no longer at this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10712,7 +10722,7 @@
             }
           },
           "409": {
-            "description": "NOT_PENDING (already reviewed, or not sent); OWNER_GONE (account deleted); PHONE_IN_USE",
+            "description": "NOT_PENDING (already reviewed, or not sent); OWNER_GONE (account deleted); PHONE_IN_USE; OWNER_NAME_CHANGED: not the applicant’s name the desk showed (`ownerName`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11848,6 +11858,151 @@
           },
           "404": {
             "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payout-numbers/payable": {
+      "get": {
+        "operationId": "AdminPayoutNumbersController_payable",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The numbers of these shops that are paid or about to be, masked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayablePayoutNumberListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: at most 100 shop ids, each a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payout-numbers/{id}/block": {
+      "post": {
+        "operationId": "AdminPayoutNumbersController_block",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockPayoutNumberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "REFUSED: nothing is paid to it; journaled with the reason, the shop told. Asked again, the same",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecidedPayoutNumberDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NUMBER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_STALE: neither paid nor about to be",
             "content": {
               "application/json": {
                 "schema": {
@@ -19287,12 +19442,17 @@
           "decidedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "The admin blocked a number that was paid or about to be"
           }
         },
         "required": [
           "phoneMasked",
           "reason",
-          "decidedAt"
+          "decidedAt",
+          "blocked"
         ]
       },
       "ConfirmedPayoutNoticeDto": {
@@ -19313,13 +19473,20 @@
           "activeFrom": {
             "type": "string",
             "format": "date-time"
+          },
+          "blockedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the admin blocked it: nothing is paid to it"
           }
         },
         "required": [
           "change",
           "phoneMasked",
           "confirmedAt",
-          "activeFrom"
+          "activeFrom",
+          "blockedAt"
         ]
       },
       "PayoutNumberViewDto": {
@@ -19357,7 +19524,7 @@
           },
           "notice": {
             "nullable": true,
-            "description": "The last number approved, for 7 days: said on the seller’s pages",
+            "description": "The last number approved or blocked, for 7 days: said on the seller’s pages",
             "type": "object",
             "allOf": [
               {
@@ -22682,6 +22849,11 @@
             "type": "string",
             "maxLength": 500,
             "example": "Boutique vue sur place le 2 décembre."
+          },
+          "ownerName": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "The applicant’s name as the desk shows it, compared as sent: the approval records it for payouts (story 08-05)"
           }
         }
       },
@@ -23821,7 +23993,8 @@
           "NAME_MISMATCH",
           "REFUSED_BEFORE",
           "FLAGGED_BEFORE",
-          "NAME_CHANGED"
+          "NAME_CHANGED",
+          "NAME_UNRECORDED"
         ]
       },
       "OwnerPayoutNumberDto": {
@@ -23914,22 +24087,88 @@
           "items"
         ]
       },
-      "DecidePayoutNumberDto": {
+      "PayablePayoutStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "SCHEDULED"
+        ],
+        "description": "Paid now, or about to be (72 h)"
+      },
+      "PayablePayoutNumberDto": {
         "type": "object",
         "properties": {
-          "confirm": {
-            "type": "boolean",
-            "description": "true: this number may be paid; false: refused"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Paid now, or about to be (72 h)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayablePayoutStatus"
+              }
+            ]
+          },
+          "operator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutOperator"
+              }
+            ]
+          },
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true
+          },
+          "activeFrom": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "storeId",
+          "status",
+          "operator",
+          "phoneMasked",
+          "holderName",
+          "activeFrom"
+        ]
+      },
+      "PayablePayoutNumberListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayablePayoutNumberDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "BlockPayoutNumberDto": {
+        "type": "object",
+        "properties": {
           "reason": {
             "type": "string",
             "minLength": 10,
             "maxLength": 500,
-            "example": "Appel à la boutique : le numéro est bien celui de la propriétaire."
+            "example": "La boutique a appelé : ce numéro n’est pas le sien."
           }
         },
         "required": [
-          "confirm",
           "reason"
         ]
       },
@@ -23965,6 +24204,25 @@
         "required": [
           "id",
           "status"
+        ]
+      },
+      "DecidePayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "true: this number may be paid; false: refused"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Appel à la boutique : le numéro est bien celui de la propriétaire."
+          }
+        },
+        "required": [
+          "confirm",
+          "reason"
         ]
       }
     }

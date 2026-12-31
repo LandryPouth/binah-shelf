@@ -2375,7 +2375,8 @@
       "scheduled": {
         "title": "New number active on {date}",
         "description": "{operator} · {number}. Until then, payouts still go to the old number.",
-        "cancel": "Cancel the change"
+        "cancel": "Cancel the change",
+        "noneMeanwhile": "{operator} · {number}. Until then, no number is paid."
       },
       "refused": "The number {number} was refused: {reason}",
       "oldStillPaid": "Meanwhile, payouts still go to {number}.",
@@ -2389,7 +2390,8 @@
       "cancelAsk": {
         "title": "Cancel the change?",
         "description": "Payouts will keep going to {number}.",
-        "back": "Go back"
+        "back": "Go back",
+        "none": "No number will be paid until you enter another one."
       },
       "password": {
         "label": "Current password",
@@ -2408,8 +2410,11 @@
         "change": "The payout number {number} was confirmed on {date}: it is paid from {activeFrom}.",
         "notYou": "Not you?",
         "contact": "Contact us",
-        "see": "See my payouts"
-      }
+        "see": "See my payouts",
+        "blocked": "The payout number {number} was blocked on {date}: nothing will be paid to it.",
+        "question": "A question?"
+      },
+      "blocked": "Binah Shelf blocked the number {number}: nothing will be paid to it. Reason: {reason}"
     }
   },
   "myAccount": {
@@ -2723,7 +2728,8 @@
       "closed": "This call back has already been handled.",
       "sameAsOtherBook": "This title and author are already another book in the catalogue: correct them differently.",
       "signedOut": "Your session has expired: please sign in again.",
-      "failed": "The action did not go through. Please try again."
+      "failed": "The action did not go through. Please try again.",
+      "ownerNameChanged": "The account’s name changed: read the file again before approving."
     },
     "sheets": {
       "kind": "Sheet to correct",
@@ -2823,6 +2829,22 @@
         "notFound": "This shop cannot be found: the list is read again.",
         "signedOut": "Your session has expired: sign in again.",
         "failed": "The request did not go through. Try again."
+      },
+      "payout": {
+        "active": "Number paid: {operator} · {number}",
+        "scheduled": "Number due on {date}: {operator} · {number}",
+        "holder": "{name}",
+        "block": "Block the number",
+        "blockNamed": "Block the number {number} of {shop}",
+        "title": "Block this number?",
+        "description": "Nothing will be paid to {number}. The shop is told and reads the reason. This number is paid again only after a new code and your confirmation. Another number of the shop, paid or due, stays.",
+        "confirm": "Block",
+        "blockedToast": "The number of {shop} is blocked.",
+        "errors": {
+          "moved": "This number changed meanwhile.",
+          "failed": "The number was not blocked. Try again.",
+          "read": "The payout numbers could not be read. Reload the page."
+        }
       }
     },
     "reports": {
@@ -2866,9 +2888,10 @@
       "reasons": {
         "SHOP_REJECTED": "The shop does not know this holder",
         "NAME_MISMATCH": "The holder differs from the name at approval",
-        "REFUSED_BEFORE": "Number refused before",
+        "REFUSED_BEFORE": "Number refused or blocked before",
         "FLAGGED_BEFORE": "Number already held back for this shop",
-        "NAME_CHANGED": "Account name changed since the approval"
+        "NAME_CHANGED": "Account name changed since the approval",
+        "NAME_UNRECORDED": "No name on record to check the holder against"
       },
       "operators": {
         "MTN": "MTN",
@@ -2903,7 +2926,9 @@
       },
       "approved": "Name when the shop was approved: {name}",
       "approvedNone": "No name recorded when the shop was approved",
-      "nameChanged": "The account’s name changed since the approval"
+      "nameChanged": "The account’s name changed since the approval",
+      "replacesNone": "Paid 72 h after confirmation: no number is paid today",
+      "confirmChangeNoOld": "This number is paid in 72 h."
     }
   },
   "adminCatalogue": {
@@ -3274,6 +3299,7 @@
     "PAYOUT_NUMBER_ALREADY_ACTIVE": "This number is already active. Enter another one to change it.",
     "PAYOUT_NUMBER_ALREADY_DECIDED": "This number has already been decided.",
     "PAYOUT_NUMBER_CHANGE_PENDING": "A change is already planned. Cancel it before entering another number.",
+    "PAYOUT_NUMBER_EXPIRED": "This check has expired. Enter the number again.",
     "PAYOUT_NUMBER_NOT_FOUND": "This number cannot be found.",
     "PAYOUT_NUMBER_OPERATOR_UNKNOWN": "This number is neither MTN nor Orange. Enter your Mobile Money number.",
     "PAYOUT_NUMBER_STALE": "This number has moved on. Reload the page.",
@@ -3367,7 +3393,8 @@
     "TERMS_NOT_ACCEPTED": "Accept the terms of use to continue: open “My account”.",
     "TERMS_REQUIRED": "Tick the box to accept the terms of use.",
     "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version.",
-    "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying."
+    "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying.",
+    "OWNER_NAME_CHANGED": "The account’s name changed. Read the file again before approving."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -4086,6 +4113,7 @@
       "PAYOUT_NUMBER_CHANGED": "Payout number change",
       "PAYOUT_NUMBER_DECIDED": "Payout number decided",
       "PAYOUT_NUMBER_CANCELLED": "Payout number change cancelled",
+      "PAYOUT_NUMBER_BLOCKED": "Payout number blocked",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",

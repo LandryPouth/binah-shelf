@@ -306,6 +306,19 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     expect((await prisma.store.findUniqueOrThrow({ where: { id } })).ownerNameAtApproval).toBe(owner.name);
   });
 
+  it('the approval records only the name the admin saw: renamed meanwhile, 409 and nothing approved (story 08-05, review 2)', async () => {
+    const owner = await account('seen-name');
+    const admin = await account('seen-name-desk', 'ADMIN');
+    const id = await pending(owner, 'Nom Vu');
+    const shown = (await detail(id, admin.cookie).expect(200)).body.owner.name as string;
+    await http().patch('/v1/me').set('Cookie', owner.cookie).send({ name: 'Paul Mbarga' }).expect(200);
+    expect((await approve(id, admin.cookie, { ownerName: shown }).expect(409)).body.error.code).toBe('OWNER_NAME_CHANGED');
+    expect(await status(id)).toBe('PENDING');
+    expect(decisionMails(owner.email)).toHaveLength(0);
+    await approve(id, admin.cookie, { ownerName: 'Paul Mbarga' }).expect(200);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id } })).ownerNameAtApproval).toBe('Paul Mbarga');
+  });
+
   it('an owner whose account is in English hears the decision in English, under /en/ (story 12-02)', async () => {
     const owner = await account('english');
     await prisma.user.update({ where: { id: owner.id }, data: { locale: 'en' } });

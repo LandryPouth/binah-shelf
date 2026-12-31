@@ -49,13 +49,15 @@ What the code already gives: `payments` with its own provider port and `database
 - Writes of one shop run one at a time (advisory lock `payout-number:<store>`), with every update
   conditional on the state it leaves. A due `SCHEDULED` is promoted by the next write; reads and
   `payoutNumberReady` compute it from the database clock, so no job is needed for the 72 h.
+- Review 2: `SCHEDULED` / `ACTIVE` also move to `REFUSED` when the admin blocks the number, and
+  `AWAITING_SHOP` to `CANCELLED` at a « Oui » 7 days after the name was read.
 - The code: `phone-verification`'s codes, with a `context` (`payout:<row id>`): same limits (3 an
   hour an account, 5 a number, 60 s), 3 tries, spent once and in the same transaction as the row's
   move; it never counts as the account's verified phone.
 - `payoutNumberReady(db, storeId)` (`payments/public`): `{ payoutNumberId, operator, msisdn }` or
-  null. It says nothing of the shop's status (suspended or not): 08-06 decides that. It takes the
-  shop's advisory lock, so a cancel still being written is waited for; 08-06 passes the short
-  transaction that records the payout.
+  null, also null for a shop that is not `APPROVED` (review 2; its row is locked `FOR SHARE`, so a
+  suspension waits for the payout's transaction). It takes the shop's advisory lock, so a cancel
+  still being written is waited for; 08-06 passes the short transaction that records the payout.
 
 ## Screens' texts
 
@@ -138,6 +140,27 @@ Review round 1 (31/12, theft and money):
   thief who has the password and a SIM in the owner's recorded name is paid at once on a first
   number (a 72 h wait on the first is the owner's question, not added).
 
+Review round 2 (31/12):
+
+- « Bloquer le numéro » (admin, under a shop's row in « Toutes les boutiques »): the number paid or
+  about to be becomes `REFUSED`, an existing state, so no migration: nothing reads it as payable,
+  and typed again it goes to the admin (`REFUSED_BEFORE`) after a new code. A blocked row is a
+  `REFUSED` one with a `confirmedAt`. Journal `PAYOUT_NUMBER_BLOCKED`; the reason is read by the
+  shop; an email to the account and the 7-day notice tell it; no WhatsApp goes to the blocked
+  number. Asked again it answers the same. An admin may block a number of their own shop (it only
+  stops money). Blocking one number leaves the shop's other one, paid or due.
+- After a block of the only number, the next one is a change (the shop had a number before): it
+  waits 72 h and no number is paid meanwhile.
+- The cancel has its own limit (30 an hour, `PayoutCancelLimit`), counted only when there is a
+  number to drop: the other writes, unknown ids and stale ones use none of it.
+- A holder's name left unanswered 7 days is void, checked at « Oui » (`PAYOUT_NUMBER_EXPIRED`).
+  « Non » after 7 days still goes to the admin.
+- « No name recorded at approval » is its own reason on the desk (`NAME_UNRECORDED`), derived from
+  the stored `NAME_MISMATCH`: no new enum value.
+- The approval takes `ownerName`, the name the desk showed, and answers 409 `OWNER_NAME_CHANGED`
+  if it moved. Optional in the API, so a web server of the previous version still approves during a
+  deploy; the desk always sends it.
+
 - v1 identity accepted by the owner (decision 7) with a dedicated server user; switch to a v2 route when MMGate offers one.
 - Name comparison is a help, not a gate: the shop's explicit « Oui » plus the owner's decision on a mismatch.
 
@@ -162,6 +185,7 @@ Paths from the repo's root.
 5. Production with mmgate and no v1 account refuses to start: `apps/api/src/payments/payments.boot.spec.ts::production with mmgate and no v1 account refuses to build`
 6. Another shop or a reader 403/404: `apps/api/test/payout-number.e2e-spec.ts::AC6: anonymous 401`
 7. « Versements » 390/1440 fr/en, shadcn only: `apps/web/__tests__/payout-settings.test.tsx` (behaviour, fr) and `scripts/check-native-elements.mjs` ; the look at both widths and in `/en` is the browser check, not done yet
+8. Review round 2: `apps/api/test/payout-number.e2e-spec.ts::R2 P2-1` (block, access, lock, shop not approved), `::R2 P2-2`, `::R2 P3-1`, `::R2 P3-2` (five), `::R2 P3-3`, `::R2 P3-5` ; `apps/api/test/shop-review.e2e-spec.ts::the approval records only the name the admin saw` ; web `admin-shops.test.tsx::« Bloquer ce numéro »`, `payout-settings.test.tsx::a blocked number`, `admin-desk.test.tsx::the applicant renamed`
 
 ## Commands
 
@@ -185,6 +209,12 @@ while both run it can take a live payout code for the account's own phone code (
 shows as the account's verified phone; its holder did receive the code, and no payout number moves).
 It lasts the overlap of the deploy only. A shop approved by an old instance records no name: its
 numbers go to the admin.
+
+While both run, an old instance also cannot send the `PAYOUT_NUMBER_CHANGING` warning (review 2):
+its sweep finds no switch for that kind, so for an owner who consented to messages the send throws
+and the row goes back to the queue, ending `FAILED` after 5 claims (`SKIPPED` for one who did not).
+A new instance's sweep sends it only if it claims the row first. The email and the 7-day notice on
+the seller's pages do not depend on it.
 
 ## Review findings
 
@@ -220,3 +250,31 @@ numbers go to the admin.
   Fixed: Human to-do line (a mailbox behind `EMAIL_FROM`).
 - [x] P3-9 an old instance ignores `context` during a rolling deploy — write it in Rollback.
   Fixed: written in Rollback.
+
+### Round 2 — PASS (Opus, full diff: money, access, races, screens; HEAD bb4fb5b4)
+
+- [x] P2-1 `owner-payout-numbers.service.ts` `decide`, `admin/payout-numbers.controller.ts` — the team cannot stop a SCHEDULED or ACTIVE number, yet every warning says "contact us" — fix: a journaled admin "block this number" (SCHEDULED to CANCELLED, ACTIVE to REPLACED), under the shop lock; and `payoutNumberReady` answers "not ready" for a shop that is not APPROVED
+  - « Bloquer le numéro » under the shop’s row in « Toutes les boutiques » (dialog with a reason): `SCHEDULED`/`ACTIVE` → `REFUSED` (not the proposed `CANCELLED`/`REPLACED`, which read as harmless history; `REFUSED` sends a re-entry to the admin), journaled, idempotent, under the shop’s lock; email and 7-day notice; `payoutNumberReady` null for a shop not `APPROVED`.
+- [x] P2-2 `payout-numbers.controller.ts` `:id/cancel` — the safety cancel shares its 30-an-hour budget with every other write: a stolen session can use it up — fix: cancel gets its own limit, and an unknown id does not use it up
+  - the cancel has its own 30 an hour (`PayoutCancelLimit`, `PAYOUT_CANCEL_ACCOUNT_LIMIT`), counted only when there is a number to drop.
+- [x] P2-3 `plan.md` Known limits, `tasks.md` Left open — "should a first number wait 72 h" sits in prose — fix: one `## Human to-do` line
+  - `## Human to-do` line `(before: next-story)` in `tasks.md`; launch checklist regenerated.
+- [x] P3-1 `submit` — racing the account deletion leaves a CODE_SENT row with its full number — fix: refuse a deleted account inside the transaction
+  - `submit` takes `lockActiveAccount` in its transaction: a deleted account gets 401 and no row.
+- [x] P3-2 five rules no test protects: shop lock in `submit`; lock before the code row in `verify`; `allowed()` under the lock in `submit`; approved-shop check inside `verify`'s transaction; `store: APPROVED` in the hourly job — fix: one test each, seen red
+  - five `R2 P3-2` tests, each seen red with its rule removed (the lock before the code row also with the lock moved after it). The tests wait until the request is queued in `pg_locks`: a fixed delay let two of them pass without their rule.
+- [x] P3-3 `payout-name.ts` `nameReview` — "differs from the name at approval" beside "no name recorded" — fix: a separate reason
+  - the desk says `NAME_UNRECORDED` when the stored mismatch has no approved name (derived, no migration).
+- [x] P3-4 `shop-review.service.ts:365` — the approval may record a name the admin never saw — fix: send the displayed name, 409 if it moved
+  - the approval takes the shown `ownerName`, 409 `OWNER_NAME_CHANGED` if it moved; the desk says so and reads the file again.
+- [x] P3-5 an AWAITING_SHOP row never expires — fix: void it after 7 days, checked at "Oui"
+  - a « Oui » 7 days after the name was read cancels the row and answers `PAYOUT_NUMBER_EXPIRED`.
+- [x] P3-6 no `## Test Exemption` for the renamed test, `onboarding.test.tsx:408`
+  - `## Test Exemption` in `tasks.md`.
+- [x] P3-7 the AC6 test title is now false
+  - the title says « reads but writes nothing, except cancelling its change ».
+- [x] P3-8 rolling deploy note: an old instance fails its outbox sweep on a PAYOUT_NUMBER_CHANGING row
+  - written under `## Rollback`, from develop’s sweep code (not run against an old instance).
+- [x] P3-9 typography: no-break space before "?", masked and full numbers never break across lines
+  - no-break space before « ? » in the French payout texts and mail; numbers inserted through `unbroken()`.
+

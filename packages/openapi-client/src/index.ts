@@ -204,3 +204,4 @@ export type Payment = components['schemas']['PaymentDto'];
 export type PayoutNumberView = components['schemas']['PayoutNumberViewDto'];
 export type PendingPayoutNumber = components['schemas']['PendingPayoutNumberDto'];
 export type OwnerPayoutNumber = components['schemas']['OwnerPayoutNumberDto'];
+export type PayablePayoutNumber = components['schemas']['PayablePayoutNumberDto'];

@@ -64,6 +64,27 @@ export class PayoutNumberNotices implements OnModuleInit {
     };
   }
 
+  /**
+   * In the block's transaction: nothing to queue (the number blocked may be the thief's, so no
+   * WhatsApp goes to it). What is returned emails the owner's account after the commit; the seller's
+   * pages say it for 7 days, read from the database.
+   */
+  async blocked(tx: Prisma.TransactionClient, row: PayoutNumber): Promise<() => void> {
+    const shop = (await shopContacts(tx, [row.storeId])).get(row.storeId);
+    const to = shop?.ownerEmail;
+    if (!shop || !to) return () => {};
+    return () => {
+      const locale = recipientLocale(shop.ownerLocale);
+      deliverLater(
+        this.mail,
+        this.logger,
+        () => composeMail(to, locale, { key: 'payoutNumberBlocked', params: { shop: shop.name, number: maskedNumber(row.msisdn) }, link: webLink(SETTINGS_PATH, locale, { query: QUERY }) }),
+        'Payout number mail not sent',
+        { storeSlug: shop.slug },
+      );
+    };
+  }
+
   /** The number the change replaces, as E.164: where the warning goes. */
   private async numberBefore(refId: string): Promise<string | null> {
     const row = await this.prisma.payoutNumber.findUnique({ where: { id: refId }, select: { replaces: { select: { msisdn: true } } } });
