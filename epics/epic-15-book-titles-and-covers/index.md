@@ -11,7 +11,7 @@
   - **Book data.** `BookEdition` has no cover, and no open book data source is used. *(repo-observed)*
   - **Titles.** A title exists in one language only: `Book.title`, normalised into `searchText` / `searchTitle`. A reader who types « Houseboy » on the French site does not find « Une vie de boy ». Translating titles by machine is wrong, since a published title is a name, not a sentence (« Les Impatientes » is « The Impatient », not « The Impatient Women »). *(research report « Titres de livres bilingues », 12/12/2026)*
 - Source: owner decisions of 12/12/2026 and 13/12/2026, including the main photo (see below); research report `~/dev/saas/reports/Titres de livres bilingues.md` and its notes. *(user-stated)*
-- Actors: readers (search in either language, see the real cover), sellers (use the edition's cover, or film their copy and choose its main photo, give the book's title in the other language, list and change a copy in one studio whose draft saves itself), the system (finds sure title links in open sources, links catalogue books whose title and author match), the owner as admin (only removes, after the fact and rarely: a wrong title, a cover on a publisher's request).
+- Actors: readers (search in either language, see the real cover), sellers (use the edition's cover, or film their copy and choose its main photo, give the book's title in the other language, list and change a copy in one studio whose draft saves itself), the system (finds sure title links in open sources, links catalogue books whose title and author match), the owner as admin (removes, after the fact and rarely: a wrong title, a cover on a publisher's request; since 31/12, may link two titles, decision 6).
 - Success signal:
   - a search card for a book whose edition has an Open Library cover shows that cover, not the cheapest copy's photo;
   - a copy with no ISBN, or with no valid cover, cannot be published without a photo;
@@ -66,6 +66,7 @@
    - « l'admin de la plateforme ne doit pas vraiment faire beaucoup de travail, ce sont les vendeurs qui doivent faire tout ça, comme les titres, ou le système qui doit être assez intelligent pour le faire ou le faciliter ».
    - Titles: the system publishes a sure link from an open source (two precise editions) by itself; the seller may give the other-language title in the listing form, with suggestions, published at once and guarded by 14-02; two catalogue books are linked when the other title and the author match. No `verified` flag: the source sets the weight; a title typed by one seller weighs less and leaves with their listing.
    - The admin only removes, after the fact, from the book page: a wrong title, or a cover on a publisher's request (rare). No `/admin/titles` page.
+   - **Amended — Decision (owner, 2026-12-31):** the owner may also **link** two titles, from the book page (story 15-12): a link given by the owner alone is sure. The other title is picked among the catalogue's books by the same author, never typed. Still no page, no queue and nothing to validate.
 7. **13/12/2026 — photos, covers, sources:**
    - A published copy has **between 1 and 6 pictures in all**, a kept edition cover counting as one: one photo or the kept cover at least; the cover + 5 photos, or 6 photos, at most. `PHOTOS_MAX = 6` stays.
    - No « Photo de l'édition » label: the seller vouches for the copy's condition.
@@ -158,9 +159,9 @@ Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (
   - A printing left without copies stays while the book lives through another one: its address keeps answering.
   - On the page, a choice of language (`?language=`), also opened from a filtered search.
 - **s12 — One book, two titles, one result** · `STRICT` · after s13
-  - Criterion 7 of 15-11's card: « Une vie de boy » / « Houseboy » is one result and one page, under the title of the site's language, when the link is sure: an open source, or two different shops; the same compared author; one French and one English title, one partner each.
+  - Criterion 7 of 15-11's card: « Une vie de boy » / « Houseboy » is one result and one page, under the title of the site's language, when the link is sure: the owner, an open source, or two different shops; the same compared author; one French and one English title, one partner each.
   - The pairs are computed by the same triggers; `workId` keeps its meaning; nothing is merged. The lock of a work is keyed on its compared author.
-  - « Retirer ce titre » separates the two books again, for good. Copies, carts and orders never change.
+  - « Retirer ce titre » separates the two books again; only the owner can join them again (« Réunir avec un autre titre »). Copies, carts and orders never change; a request that only the other title answered opens again.
 - **s14 — A book once on the home and the shelves** · `STANDARD` · after s12, to plan
   - The home, the idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language), « Demandes » (the tab of the books the shop has had): one card per work, with the page's price and shops. Sitemap: canonical addresses only. The cover follows the language of the title shown.
   - Decided in s12's `plan.md`, « The split ».
@@ -181,7 +182,7 @@ Migrations, all additive:
 - s8 adds `CoverCandidate`;
 - s11 adds `Book.workAuthor`, `workKey`, `workId`, `workRayon`, `WorkStockSummary`, `WorkOfferSummary` and their triggers;
 - s13 adds none;
-- s12 adds functions, triggers and one index, no column; it queues the catalogue's editions once for s5's lookup;
+- s12 adds the source `OWNER` (a migration of its own), then functions, triggers and one index, no column; it queues the catalogue's editions once for s5's lookup;
 - s14 adds none;
 - s15 adds `OrderItem.language`;
 - s4 adds none.
@@ -197,7 +198,7 @@ Shared files:
 
 ## Context Strategy
 
-- Default execution mode: `STANDARD` (s8 included). Only s7 (a server-held lock on shared facts, an admin write route, a report route), s11 and s12 (triggers on `Book`, on its other titles and on the summaries behind every search) and s13 (which book a seller's copy is) are `STRICT`. The others are not:
+- Default execution mode: `STANDARD` (s8 included). Only s7 (a server-held lock on shared facts, an admin write route, a report route), s11 and s12 (s12 also has an admin write route; triggers on `Book`, on its other titles and on the summaries behind every search) and s13 (which book a seller's copy is) are `STRICT`. The others are not:
   - no money, no access rule beyond the existing admin role, and no personal data;
   - s1's server-side fetch and s5's job go to fixed hosts with a validated ISBN, which the review checks;
   - s6's draft routes are checked for ownership like today's copy routes.
