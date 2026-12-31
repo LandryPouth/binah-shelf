@@ -297,8 +297,8 @@ export class SellerRequestsService {
       // Then the book the publish would join, as `answerWithCopy` will read it: a book grouped with no
       // other (« Collectif ») shares its title and author with books the copy may join instead, or with
       // a new one the publish would make in another language (story 15-13).
-      const { title, author, fromEditionId, isbn, publisher, publishedYear, pages } = draft;
-      const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages }, fromEditionId) : null;
+      const { title, author, fromEditionId, isbn, publisher, publishedYear, pages, language } = draft;
+      const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages, language }, fromEditionId) : null;
       if (
         !(await isWork(tx, request.bookId, title, author)) ||
         (joined && (joined.bookId === null ? !joined.grouped : joined.bookId !== request.bookId && !(await sameWork(tx, request.bookId, joined.bookId))))
