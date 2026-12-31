@@ -4,6 +4,7 @@ import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PaymentOrderOutcome, ProviderOperationState } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { databaseNow } from './database-clock.js';
 import { dialUntilOf } from './dial-code.js';
 import { type OperationStep, stepAfterCollect, storedAnswer } from './operation-step.js';
 import { nextPollAt, SENDING_STALE_AFTER_MS } from './poll-schedule.js';
@@ -118,7 +119,8 @@ export class OperationBook {
         if (orange) await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { operator: 'ORANGE' } });
         return isOrange && !code;
       } else if (step.to === 'CANCELLED') {
-        await this.fail(tx, operation, raw, now);
+        // The database's time: the wait after a 600 is counted from it (story 08-11).
+        await this.fail(tx, operation, raw, await databaseNow(tx));
       } else {
         await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'UNKNOWN', raw, nextPollAt: null } });
       }
@@ -158,6 +160,32 @@ export class OperationBook {
       subjectType: 'Order',
       subjectId: operation.orderId,
       after: { orderRef: operation.orderRef, amountXaf: operation.amountXaf, operator: operation.operator, operationId: operation.id, ...more },
+    });
+  }
+
+  /**
+   * « Payer quand même » (story 08-11), by the reader, in the transaction of the operation it let go:
+   * the refused one of this order, the other order's request, when there was one. Never the number.
+   */
+  journalConfirmed(
+    tx: Prisma.TransactionClient,
+    actorId: string,
+    order: { id: string; ref: string; totalXaf: number },
+    confirmed: { operationId: string; refusedOperationId?: string; other: { orderRef: string; state: string } | null },
+  ): Promise<void> {
+    const { operationId, refusedOperationId, other } = confirmed;
+    return this.audit.record(tx, {
+      actorId,
+      action: 'PAYMENT_DUPLICATE_CONFIRMED',
+      subjectType: 'Order',
+      subjectId: order.id,
+      after: {
+        orderRef: order.ref,
+        amountXaf: order.totalXaf,
+        operationId,
+        ...(refusedOperationId ? { refusedOperationId } : {}),
+        ...(other ? { otherOrderRef: other.orderRef, otherState: other.state } : {}),
+      },
     });
   }
 
