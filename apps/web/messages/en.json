@@ -2396,7 +2396,8 @@
         "title": "New number active on {date}",
         "description": "{operator} · {number}. Until then, payouts still go to the old number.",
         "cancel": "Cancel the change",
-        "noneMeanwhile": "{operator} · {number}. Until then, no number is paid."
+        "noneMeanwhile": "{operator} · {number}. Until then, no number is paid.",
+        "notApproved": "{operator} · {number}. Nothing is paid while your shop is not approved."
       },
       "refused": "The number {number} was refused: {reason}",
       "oldStillPaid": "Meanwhile, payouts still go to {number}.",
@@ -2411,7 +2412,8 @@
         "title": "Cancel the change?",
         "description": "Payouts will keep going to {number}.",
         "back": "Go back",
-        "none": "No number will be paid until you enter another one."
+        "none": "No number will be paid until you enter another one.",
+        "notApproved": "Nothing is paid while your shop is not approved."
       },
       "password": {
         "label": "Current password",
@@ -2420,7 +2422,7 @@
         "social": "To enter a number, you need to have signed in with {providers} less than 10 minutes ago.",
         "again": "Sign in again with {provider}"
       },
-      "readOnly": "For now your shop cannot change anything here: you can only cancel a number that is waiting.",
+      "readOnly": "While your shop is not approved, nothing is paid to it and you cannot change anything here: you can only cancel a number that is waiting.",
       "pendingNumber": "Number waiting: {number}",
       "closed": {
         "description": "Binah Shelf cannot check the account holder with the operator yet. {number} is saved: it will be checked as soon as that is possible."
@@ -2428,6 +2430,7 @@
       "notice": {
         "set": "The payout number {number} was saved on {date}.",
         "change": "The payout number {number} was confirmed on {date}: it is paid from {activeFrom}.",
+        "changeNotApproved": "The payout number {number} was confirmed on {date}. Nothing is paid while your shop is not approved.",
         "notYou": "Not you?",
         "contact": "Contact us",
         "see": "See my payouts",

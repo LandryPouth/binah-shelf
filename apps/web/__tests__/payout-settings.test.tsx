@@ -1,6 +1,7 @@
 import type { PayoutNumberView } from "@binah/openapi-client";
 import { setViewport } from "@binah/ui/test/viewport";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PayoutSettings } from "@/components/seller/settings/payout-settings";
 import enMessages from "../messages/en.json";
@@ -159,6 +160,34 @@ describe("« Réglages » › Versements (story 08-05)", () => {
     show(view({ canEdit: false, active: ACTIVE, pending: pending("CODE") }));
     expect(screen.queryByLabelText("Code à 6 chiffres")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Abandonner ce numéro"]);
+  });
+
+  it.each([
+    ["fr", messages, /toujours|continueront|payé à partir|reste payé/, /rien (ne lui est|n’est) versé/i],
+    ["en", enMessages, /still go|keep going|is paid from|still paid/, /nothing is paid/i],
+  ] as const)("a shop not approved is never told payouts go to a number (review 4, P3-1), %s", async (locale, words, goes, nothing) => {
+    const notice = { change: true, phoneMasked: "+237 6•• •• •• 08", confirmedAt: "2026-12-30T09:00:00.000Z", activeFrom: "2027-01-03T09:30:00.000Z", blockedAt: null };
+    const showIn = (payout: PayoutNumberView) =>
+      render(
+        <NextIntlClientProvider locale={locale} messages={words}>
+          <PayoutSettings payout={payout} proof={PASSWORD} />
+        </NextIntlClientProvider>,
+      );
+    for (const step of ["SCHEDULED", "REVIEW", "HOLDER_CHECK", "CODE", "CONFIRM"]) {
+      const { container, unmount } = showIn(view({ canEdit: false, active: ACTIVE, notice, pending: pending(step, step === "SCHEDULED" ? { activeFrom: notice.activeFrom } : {}) }));
+      expect(container.textContent).toMatch(nothing);
+      expect(container.textContent).not.toMatch(goes);
+      unmount();
+    }
+    // The cancel's question, with a number that was paid and without one.
+    for (const active of [ACTIVE, null]) {
+      const { unmount } = showIn(view({ canEdit: false, active, pending: pending("SCHEDULED", { activeFrom: notice.activeFrom }) }));
+      fireEvent.click(screen.getByRole("button", { name: words.sellerSettings.payout.scheduled.cancel }));
+      const ask = await screen.findByRole("alertdialog");
+      expect(ask.textContent).toMatch(nothing);
+      expect(ask.textContent).not.toMatch(goes);
+      unmount();
+    }
   });
 
   it("while no operator can be asked, the page promises no retry", () => {

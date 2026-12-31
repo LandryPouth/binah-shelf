@@ -226,7 +226,10 @@ describe("the payout number on the seller's pages (story 08-05)", () => {
     answers["/v1/seller/store/suspension"] = { status: 200, data: { since: "2026-12-24T09:30:00.000Z", reason: REASON } };
     answers["/v1/seller/payout-number"] = { status: 200, data: PAYOUT };
     renderWithIntl(await SellerPage());
-    expect(screen.getByText(/^Le numéro de versement \+237 6•• •• •• 08 a été confirmé le 30 déc\. 2026/)).toBeInTheDocument();
+    const said = screen.getByText(/^Le numéro de versement \+237 6•• •• •• 08 a été confirmé le 30 déc\. 2026/);
+    // Nothing is paid to a shop not approved: no date of payment is promised (08-05, review 4).
+    expect(said.textContent).toContain("Rien n’est versé tant que votre boutique n’est pas approuvée.");
+    expect(said.textContent).not.toContain("payé à partir");
     expect(screen.getByRole("link", { name: "Voir mes versements" })).toHaveAttribute("href", "/seller/settings?tab=payout");
   });
 

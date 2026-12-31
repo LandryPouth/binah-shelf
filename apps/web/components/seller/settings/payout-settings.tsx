@@ -30,7 +30,8 @@ const MOVED = new Set(["PAYOUT_NUMBER_STALE", "PAYOUT_NUMBER_NOT_FOUND", "PAYOUT
  * read at the operator (« c'est bien vous ? »), then paid at once (the first) or in 72 h (a change).
  * The API decides everything; this only shows where the number stands. Numbers are masked. A new
  * number asks for the password, as deleting the account does (an account without one: a Google or
- * Facebook sign-in of less than 10 minutes). A shop that may not write (`canEdit` false) only drops.
+ * Facebook sign-in of less than 10 minutes). A shop that is not approved (`canEdit` false) only drops,
+ * and no sentence says a number is paid: nothing is.
  */
 export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumberView; proof: { hasPassword: boolean; providers: SocialProvider[] } }) {
   const t = useTranslations("sellerSettings.payout");
@@ -112,7 +113,7 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
         {t("title")}
       </h2>
       <p className={NOTE}>{canEdit ? t("hint") : t("readOnly")}</p>
-      {notice && !saidBelow ? <PayoutNotice notice={notice} /> : null}
+      {notice && !saidBelow ? <PayoutNotice notice={notice} unpaid={!canEdit} /> : null}
 
       {active ? (
         <div data-slot="payout-active" className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-4">
@@ -208,16 +209,18 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
       {pending?.step === "SCHEDULED" ? (
         <div data-slot="payout-scheduled" className="flex flex-col items-start gap-3">
           <p className="text-[18px] text-ink">{t("scheduled.title", { date: format.dateTime(pending.activeFrom ?? "") })}</p>
-          <p className={NOTE}>{active
-              ? t("scheduled.description", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })
-              : t("scheduled.noneMeanwhile", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })}</p>
+          <p className={NOTE}>{!canEdit
+              ? t("scheduled.notApproved", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })
+              : active
+                ? t("scheduled.description", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })
+                : t("scheduled.noneMeanwhile", { operator: t(`operators.${pending.operator}`), number: unbroken(pending.phoneMasked) })}</p>
           <Button type="button" variant="outline" className={ACTION} disabled={busy} onClick={() => setAsking("cancel")}>
             {t("scheduled.cancel")}
           </Button>
         </div>
       ) : null}
 
-      {pending && active && pending.step !== "SCHEDULED" ? <p className="text-[13.5px] text-muted">{t("oldStillPaid", { number: unbroken(active.phoneMasked) })}</p> : null}
+      {canEdit && pending && active && pending.step !== "SCHEDULED" ? <p className="text-[13.5px] text-muted">{t("oldStillPaid", { number: unbroken(active.phoneMasked) })}</p> : null}
 
       {showForm ? (
         <form data-slot="payout-form" className="flex max-w-md flex-col items-start gap-3" onSubmit={submit}>
@@ -287,7 +290,7 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
         open={asking === "cancel"}
         onOpenChange={(open) => setAsking(open ? "cancel" : null)}
         title={t("cancelAsk.title")}
-        description={active ? t("cancelAsk.description", { number: unbroken(active.phoneMasked) }) : t("cancelAsk.none")}
+        description={!canEdit ? t("cancelAsk.notApproved") : active ? t("cancelAsk.description", { number: unbroken(active.phoneMasked) }) : t("cancelAsk.none")}
         cancelLabel={t("cancelAsk.back")}
         confirmLabel={t("scheduled.cancel")}
         destructive

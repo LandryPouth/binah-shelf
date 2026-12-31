@@ -164,6 +164,18 @@ Review round 2 (31/12):
 - v1 identity accepted by the owner (decision 7) with a dedicated server user; switch to a v2 route when MMGate offers one.
 - Name comparison is a help, not a gate: the shop's explicit « Oui » plus the owner's decision on a mismatch.
 
+Review round 4 (01/01/2027):
+
+- Which blocks the shop reads (`blockedNumbers`): every block of the last 30 days, plus the latest
+  older one while no number is paid (« paid » is the active number the page shows); a number
+  confirmed again since its block is left out; latest first, at most 20. It replaces « since the
+  last number confirmed and kept ». « Confirmed again » is any later confirmation of that number,
+  even of a change the shop cancelled since.
+- Past the ceiling of cancel misses, 429 answers only an id that names no number of this shop; a
+  number of the shop with nothing left to drop answers its 409, from one read, with no lock.
+- A shop not approved is told nothing is paid: no sentence of « Versements », of the cancel's
+  question or of the notice (the seller's home too) says a number is paid or from when.
+
 ## Security Questions (for the STRICT review)
 
 - Can the v1 password leak through logs, Sentry, errors or tests' snapshots?
@@ -302,3 +314,16 @@ the seller's pages do not depend on it.
   Fixed: A suspended shop’s paid number reads « Numéro non payé tant que la boutique est suspendue ». Test: web `admin-shops.test.tsx::a suspended shop’s number is not said paid` (seen failing first).
 - [x] P3-9 `payout-numbers.controller.ts` `:id/cancel` — ids that do not count have no per-account limit — fix: a high ceiling of their own, which never stops a cancel that has a number to drop
   Fixed: 300 an hour for ids with nothing to drop (`PAYOUT_CANCEL_MISS_LIMIT`): past it such an id costs one read, no transaction, no lock; a number with something to drop is always dropped (within its own 30). Test: `test/payout-number.e2e-spec.ts::R3 P3-9` (seen failing first).
+
+### Round 4 — PASS (Opus, changes since a0c3b86e at 7eca148d, 01/01/2027)
+
+- [x] P2-1 `payout-numbers.service.ts` `view`, `payout-settings.tsx` — block A then confirm C: nothing says why A was blocked; and a block stays for good once a change that waited at the block is paid — fix: the blocks of the last 30 days, plus the latest older one while no number is paid; e2e for both
+  Fixed: the rule under « Decisions », written once more on `blocks()`. Tests: `test/payout-number.e2e-spec.ts::R4 P2-1` (four: confirmed at the desk after the block, read 30 days, the latest older one while nothing is paid and suspended, confirmed again), seen failing first; `::R3 P2-1` now expects both blocks to stay after another number is confirmed.
+- [x] P3-1 `payout-settings.tsx` — a shop that is not approved is told its payouts still go to a number — fix: say nothing is paid while the shop is not approved
+  Fixed: `canEdit` false: « Versements » says nothing is paid while the shop is not approved, drops « still go to the old number », and the cancel’s question and the confirmed-change notice (home too) say the same, fr and en. Tests: web `payout-settings.test.tsx::a shop not approved is never told payouts go to a number (review 4, P3-1)` (fr, en), `seller-suspended.test.tsx::a number approved lately is said on the home of a suspended shop`, seen failing first.
+- [x] P3-2 `payout-numbers.service.ts` `cancel` — past the miss ceiling, cancelling a change already paid answers 429 — fix: 429 for unknown ids only, else the true 409 from a plain read
+  Fixed: `pastCeiling` reads the shop’s row (and its scheduled one) with no transaction nor lock: 409 for one that can no longer be cancelled, 429 for an id of no number of this shop. Test: `test/payout-number.e2e-spec.ts::R4 P3-2`, seen failing first; `::R3 P3-9` now expects 409 for the shop’s own dropped number.
+- [x] P3-3 `payout-numbers.service.ts` `view` — the block list has no limit — fix: `take: 20`
+  Fixed: at most 20, latest first. Test: `test/payout-number.e2e-spec.ts::R4 P3-3`, seen failing first (21 read).
+- [x] P3-4 `tasks.md` — AC4's masking check and AC7's board comparison are only in prose — fix: Human to-do lines, launch checklist
+  Fixed: the masking check joined to the contract line (before: deploy), a line for the board (later), `docs/launch-checklist.md` regenerated. Check: `node scripts/launch-checklist.mjs --check`.

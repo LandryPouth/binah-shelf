@@ -21,10 +21,11 @@
 
 - [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
 - [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login): the API refuses to start in production without them.
-- [ ] (before: deploy) Get MMGate v1's exact paths and answers for `INSERIDENTITE` / `VERIFIDENTITE` and our partner code, then fill `MMGATE_IDENTITY_CONTRACT` (`payments/provider/holder-names.ts`): until then no holder is read, so no shop number is ever verified and nobody can be paid.
+- [ ] (before: deploy) Get MMGate v1's exact paths and answers for `INSERIDENTITE` / `VERIFIDENTITE` and our partner code, then fill `MMGATE_IDENTITY_CONTRACT` (`payments/provider/holder-names.ts`): until then no holder is read, so no shop number is ever verified and nobody can be paid. Then check the masking again against those real paths (AC4: `holder-names.spec.ts`, `holder-names.sentry.spec.ts`): today it is proven for the route shape of the study only, and the password travels in the URL.
 - [ ] (before: deploy) Submit the Meta template `payout_number_changing` (params: shop, date, link) and set `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING`: the WhatsApp variables are all-or-none, so the API with WhatsApp configured refuses to start without it.
 - [ ] (before: deploy) The payout emails say « Répondez à cet email » / « Reply to this email »: the address of `EMAIL_FROM` needs a mailbox somebody reads (or forwards), else a shop's « ce n'est pas moi » is lost.
 - [ ] (before: deploy) Legal review of the new processing: the shop's payout number, the holder's name and the owner's name recorded at the shop's approval (register and processors updated; the public privacy page was not changed).
+- [ ] (later) Compare « Versements » at 390 and 1440 px with board Vendeur-reglages(-mobile) (AC7): no test proves the match, and the spec’s 72 h rules already differ from the board.
 - [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
 
 ## Test Exemption
@@ -39,6 +40,8 @@ Changed expectation: `apps/web/__tests__/admin-desk.test.tsx` « a note written 
 Changed helper: `apps/web/__tests__/admin-shops.test.tsx` `lists()` counts the reads of the shop list only, not the new read of the payout numbers; its expectations are unchanged.
 
 Changed by review 3 (none weakened): the words of a block gained « pour cette boutique », so the expected strings of `payout-settings.test.tsx` (« a blocked number », « a block said by the notice ») and of the dialog in `admin-shops.test.tsx` gained them; the API's view gained `blockedNumbers`, added to the fixtures of `payout-settings.test.tsx` and `seller-suspended.test.tsx` and to AC1's exact shape; `payout-number.e2e-spec.ts::08-06’s read waits for a write` reads inside a transaction, the bare client being refused now, with the same assertions.
+
+Changed by review 4 (a rule changed, not a weakening): `payout-number.e2e-spec.ts::R3 P2-1` expected no block after another number was confirmed and now expects both (the new rule of `blockedNumbers`; « confirmed again » is covered by `::R4 P2-1`), its title says so; `::R3 P3-9` expected 429 for the shop’s own dropped number past the ceiling and now expects its 409.
 
 ## Result
 
@@ -93,6 +96,17 @@ suite, no verify. In a browser (dev servers, own database): « Versements » in 
 cases at 390 and 1440 px, `/fr` and `/en`, and the suspended shop's admin row (390 px in fr, 1440 px
 in en); no sideways scroll, no console error. Spec: AC1, 2, 3, 5 and 6 ticked; AC4 waits for MMGate
 v1's contract and AC7 has no test of the board match.
+
+Review round 4 (01/01/2027): the P2 and 4 P3 are fixed, ticked with their tests under « Review
+findings » in plan.md; `payoutNumberReady`, its locks and the rules of the paid number did not
+change. Seen failing first: the six `R4` e2e on the previous service (the two older-block ones and
+the limit again after their test data was corrected), the two changed `R3` cases, the three web
+cases on the old screens. Run after: the payout, shop review and account-emails e2e 78/78, API unit
+290/290 (`src/payments`), web 81/81 on 4 files, typecheck, lint, lint:deps (the lint run includes
+api:check and the script checks), launch checklist. In a browser (dev servers, own database,
+simulated provider): an approved shop with an older block, and a suspended shop with a change
+waiting (page, cancel dialog, home notice), at 390 and 1440 px in `/fr` and `/en`; no sideways
+scroll, no console error.
 
 Left open:
 

@@ -5492,7 +5492,7 @@ export interface components {
             pending: components["schemas"]["PendingPayoutNumberDto"] | null;
             /** @description The last number typed, when the admin refused it */
             refused: components["schemas"]["RefusedPayoutNumberDto"] | null;
-            /** @description Every number blocked since the shop last had another one confirmed, latest first: the shop reads each reason */
+            /** @description The blocks of the last 30 days, and the latest older one while no number is paid; a number confirmed again since its block is left out. Latest first, at most 20: the shop reads each reason */
             blockedNumbers: components["schemas"]["BlockedPayoutNumberDto"][];
             /** @description The last number approved or blocked, for 7 days: said on the seller’s pages */
             notice: components["schemas"]["ConfirmedPayoutNoticeDto"] | null;

@@ -2537,7 +2537,8 @@
         "title": "Nouveau numéro actif le {date}",
         "description": "{operator} · {number}. D’ici là, vos versements vont toujours à l’ancien numéro.",
         "cancel": "Annuler le changement",
-        "noneMeanwhile": "{operator} · {number}. D’ici là, aucun numéro n’est payé."
+        "noneMeanwhile": "{operator} · {number}. D’ici là, aucun numéro n’est payé.",
+        "notApproved": "{operator} · {number}. Rien n’est versé tant que votre boutique n’est pas approuvée."
       },
       "refused": "Le numéro {number} a été refusé : {reason}",
       "oldStillPaid": "En attendant, vos versements vont toujours au {number}.",
@@ -2552,7 +2553,8 @@
         "title": "Annuler le changement ?",
         "description": "Vos versements continueront d’aller au {number}.",
         "back": "Revenir",
-        "none": "Aucun numéro ne sera payé tant que vous n’en aurez pas saisi un autre."
+        "none": "Aucun numéro ne sera payé tant que vous n’en aurez pas saisi un autre.",
+        "notApproved": "Rien n’est versé tant que votre boutique n’est pas approuvée."
       },
       "password": {
         "label": "Mot de passe actuel",
@@ -2561,7 +2563,7 @@
         "social": "Pour saisir un numéro, il faut vous être connecté avec {providers} depuis moins de 10 minutes.",
         "again": "Me reconnecter avec {provider}"
       },
-      "readOnly": "Pour le moment, votre boutique ne peut rien modifier ici : vous pouvez seulement annuler un numéro en attente.",
+      "readOnly": "Tant que votre boutique n’est pas approuvée, rien ne lui est versé et vous ne pouvez rien modifier ici : vous pouvez seulement annuler un numéro en attente.",
       "pendingNumber": "Numéro en attente : {number}",
       "closed": {
         "description": "Binah Shelf ne peut pas encore vérifier le titulaire auprès de l’opérateur. Le {number} est enregistré : il sera vérifié dès que ce sera possible."
@@ -2569,6 +2571,7 @@
       "notice": {
         "set": "Le numéro de versement {number} a été enregistré le {date}.",
         "change": "Le numéro de versement {number} a été confirmé le {date} : il est payé à partir du {activeFrom}.",
+        "changeNotApproved": "Le numéro de versement {number} a été confirmé le {date}. Rien n’est versé tant que votre boutique n’est pas approuvée.",
         "notYou": "Ce n’est pas vous ?",
         "contact": "Contactez-nous",
         "see": "Voir mes versements",

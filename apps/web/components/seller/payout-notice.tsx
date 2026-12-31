@@ -11,9 +11,10 @@ const LINK = "rounded-sm font-medium text-accent underline-offset-4 hover:underl
 /**
  * A payout number approved or blocked in the last 7 days (story 08-05), on the seller's home and on
  * « Versements »: the email and the WhatsApp notice may be lost, this is read from the database.
- * The API decides how long it shows. `toSettings`: with the way to « Versements ».
+ * The API decides how long it shows. `toSettings`: with the way to « Versements ». `unpaid`: the shop
+ * is not approved, so no date of payment is said.
  */
-export function PayoutNotice({ notice, toSettings = false }: { notice: NonNullable<PayoutNumberView["notice"]>; toSettings?: boolean }) {
+export function PayoutNotice({ notice, toSettings = false, unpaid = false }: { notice: NonNullable<PayoutNumberView["notice"]>; toSettings?: boolean; unpaid?: boolean }) {
   const t = useTranslations("sellerSettings.payout.notice");
   const format = useFormat();
   const number = unbroken(notice.phoneMasked);
@@ -23,7 +24,9 @@ export function PayoutNotice({ notice, toSettings = false }: { notice: NonNullab
         {notice.blockedAt
           ? t("blocked", { number, date: format.date(notice.blockedAt) })
           : notice.change
-            ? t("change", { number, date: format.date(notice.confirmedAt), activeFrom: format.dateTime(notice.activeFrom) })
+            ? unpaid
+              ? t("changeNotApproved", { number, date: format.date(notice.confirmedAt) })
+              : t("change", { number, date: format.date(notice.confirmedAt), activeFrom: format.dateTime(notice.activeFrom) })
             : t("set", { number, date: format.date(notice.confirmedAt) })}
       </p>
       <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink-2">

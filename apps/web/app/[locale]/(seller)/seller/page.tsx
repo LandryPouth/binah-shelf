@@ -41,7 +41,7 @@ export default async function SellerStorefrontPage() {
   const t = await getTranslations("storefront");
   // A payout number approved lately is said here too (story 08-05); the page stands without it.
   const payout = await getMyPayoutNumber(client).catch(() => null);
-  const notice = payout?.kind === "payout" && payout.payout.notice ? <div className="pt-6"><PayoutNotice notice={payout.payout.notice} toSettings /></div> : null;
+  const notice = payout?.kind === "payout" && payout.payout.notice ? <div className="pt-6"><PayoutNotice notice={payout.payout.notice} toSettings unpaid={!payout.payout.canEdit} /></div> : null;
   if (mine.kind === "none") {
     // Story 10-03: a suspended shop says since when and why, and how to reach the team.
     const suspension = await getMySuspension(client);

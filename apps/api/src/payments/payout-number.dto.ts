@@ -87,7 +87,7 @@ export class PayoutNumberViewDto {
   @ApiProperty({ type: ActivePayoutNumberDto, nullable: true, description: 'The number paid now' }) active!: ActivePayoutNumberDto | null;
   @ApiProperty({ type: PendingPayoutNumberDto, nullable: true, description: 'The number on its way' }) pending!: PendingPayoutNumberDto | null;
   @ApiProperty({ type: RefusedPayoutNumberDto, nullable: true, description: 'The last number typed, when the admin refused it' }) refused!: RefusedPayoutNumberDto | null;
-  @ApiProperty({ type: [BlockedPayoutNumberDto], description: 'Every number blocked since the shop last had another one confirmed, latest first: the shop reads each reason' }) blockedNumbers!: BlockedPayoutNumberDto[];
+  @ApiProperty({ type: [BlockedPayoutNumberDto], description: 'The blocks of the last 30 days, and the latest older one while no number is paid; a number confirmed again since its block is left out. Latest first, at most 20: the shop reads each reason' }) blockedNumbers!: BlockedPayoutNumberDto[];
   @ApiProperty({ type: ConfirmedPayoutNoticeDto, nullable: true, description: 'The last number approved or blocked, for 7 days: said on the seller’s pages' }) notice!: ConfirmedPayoutNoticeDto | null;
   @ApiProperty({ description: 'False while the shop is not approved: only the cancel is left' }) canEdit!: boolean;
   @ApiProperty({ description: 'False while no operator can be asked for a holder’s name' }) holderCheckOpen!: boolean;
