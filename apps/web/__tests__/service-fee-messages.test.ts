@@ -11,11 +11,12 @@ function sentences(node: unknown, path = ""): [string, string][] {
 /**
  * Story 08-03, criterion 10: no screen still says no fee is added, nor names a commission taken
  * from the shop. Two sentences keep the word and stay true: « no commission on delivery » (the fee
- * is never on delivery) and the journal's label of a rate change (story 08-12). The legal terms
+ * is never on delivery) and the guichet's own words for our commission and its rate change (story
+ * 08-12: the owner sets it there, it says nothing of who pays it). The legal terms
  * (`legal.`, story 13-03) are left out: changing them asks every account to accept them again, the
  * owner's decision.
  */
-const KEPT = ["help.faq.items.delivery.a", "journal.actions.COMMISSION_RATE_CHANGED"];
+const KEPT = ["help.faq.items.delivery.a", "adminSettings.commission", "adminSettings.example.commission", "journal.fields.commissionRateBps"];
 
 describe("the catalogues after the service fee", () => {
   it.each([

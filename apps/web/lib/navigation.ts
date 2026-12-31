@@ -53,6 +53,8 @@ export const routes = {
   adminIdeas: "/admin/ideas",
   /** The desk's « Traduction » (story 12-05). */
   adminTranslation: "/admin/translation",
+  /** The desk's « Réglages » (story 08-12): the rates of « Frais de service ». */
+  adminSettings: "/admin/settings",
   /** The desk's « Journal » (story 10-02). */
   adminJournal: "/admin/journal",
   /** The desk's « Commandes »: an order by its ref, its handover confirmed by hand (story 09-03). */
