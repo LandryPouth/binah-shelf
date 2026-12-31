@@ -439,6 +439,8 @@ export type CopyFacts = {
   photoIsCover: boolean;
   title: string;
   author: string;
+  /** The language of the copy's printing (story 15-15); null: not given. */
+  language: string | null;
   publisher: string | null;
   format: string | null;
   publishedYear: number | null;
@@ -460,7 +462,7 @@ export function copyFacts(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."storeId", l."priceXaf", GREATEST(${AVAILABLE}, 0)::int AS "available",
            (${PUBLISHED} AND ${approvedShop()}) AS "public",
-           l."condition"::text AS "condition", ${COPY_PICTURE}, b."title", b."author",
+           l."condition"::text AS "condition", ${COPY_PICTURE}, b."title", b."author", b."language",
            e."publisher", e."format"::text AS "format", e."publishedYear", e."isbn",
            s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict",
            s."city"::text AS "storeCity"

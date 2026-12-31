@@ -2994,8 +2994,7 @@
     "gather": {
       "title": "Gather the books",
       "hint": "Tick each book once you have it in hand. {picked} of {total}.",
-      "row": "{title}, in hand",
-      "shelf": "{condition} · {shelf}"
+      "row": "{title}, in hand"
     },
     "ready": {
       "pickup": "Parcel ready for pickup",
@@ -3081,7 +3080,7 @@
     "CALLBACK_CLOSED": "This callback is already handled, or replaced by a newer request.",
     "CALLBACK_NOT_FOUND": "This callback request cannot be found.",
     "CALLBACK_NOT_NEEDED": "A callback is for when WhatsApp could not deliver the code to this number.",
-    "CART_CHANGED": "Your cart changed: its books now come to {booksXaf, number} FCFA. Check the total before paying.",
+    "CART_CHANGED": "Your cart changed: its books now come to {booksXaf, number} FCFA. Check your books and the total before paying.",
     "CART_EMPTY": "Your cart is empty.",
     "CART_OTHER_SHOP": "Your cart already holds another shop’s books. An order is placed with one shop only.",
     "CHECK_NOT_APPLICABLE": "This check does not apply to this kind of shop.",
@@ -4998,5 +4997,11 @@
     "changed": "The terms have changed. Reload the page to read the new version.",
     "reload": "Reload the page",
     "deleteFailed": "Account deletion could not be opened. Try again."
+  },
+  "copyLanguage": {
+    "label": "Language:",
+    "unknown": "Language not given",
+    "notGiven": "not given",
+    "summary": "{count, plural, one {Language: {languages}} other {Languages: {languages}}}"
   }
 }

@@ -40,7 +40,7 @@ const SUMMARY_SELECT = {
   totalXaf: true,
   createdAt: true,
   holdExpiresAt: true,
-  items: { select: { title: true, author: true, photoUrl: true, quantity: true, storeName: true, storeDistrict: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] },
+  items: { select: { title: true, language: true, author: true, photoUrl: true, quantity: true, storeName: true, storeDistrict: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] },
 } as const satisfies Prisma.OrderSelect;
 
 /**
@@ -100,6 +100,7 @@ export class ReaderOrdersService {
           mode: row.mode,
           store: { slug: slugs.get(row.storeId) ?? '', name: shop?.storeName ?? '', district: shop?.storeDistrict ?? '', address: null },
           titles: row.items.map((item) => item.title),
+          languages: row.items.map((item) => item.language),
           covers: row.items.slice(0, COVERS_MAX).map(({ title, author, photoUrl }) => ({ title, author, photoUrl: photoUrl && removed.has(photoUrl) ? null : photoUrl })),
           count: row.items.reduce((sum, item) => sum + item.quantity, 0),
           totalXaf: row.totalXaf,
@@ -152,14 +153,14 @@ export class ReaderOrdersService {
   async backToCart(buyerId: string, ref: string, now: Date = new Date()): Promise<BackToCartDto> {
     const order = await this.prisma.order.findFirst({
       where: { ref, buyerId },
-      select: { id: true, status: true, holdExpiresAt: true, items: { select: { listingId: true, quantity: true, title: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] } },
+      select: { id: true, status: true, holdExpiresAt: true, items: { select: { listingId: true, quantity: true, title: true, language: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] } },
     });
     if (!order) throw orderNotFound();
     let status = order.status;
     if (await this.prisma.$transaction((tx) => this.expiry.expireIn(tx, order, now))) status = 'PAYMENT_EXPIRED';
     if (status !== 'PAYMENT_EXPIRED' && status !== 'CANCELLED') throw notRestorable();
     const { added, unavailable } = await this.cart.restore(buyerId, order.items);
-    return { added, unavailable: unavailable.map((item) => ({ listingId: item.listingId, title: item.title })) };
+    return { added, unavailable: unavailable.map((item) => ({ listingId: item.listingId, title: item.title, language: item.language })) };
   }
 
   /**

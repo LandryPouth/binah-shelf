@@ -163,6 +163,24 @@ describe('disputes (story 09-04)', () => {
     expect(await journal(o.id, 'DISPUTE_OPENED')).toBe(1);
   });
 
+  it('story 15-15: the dispute names each book’s language as ordered, to the reader and to the shop, whatever is corrected since', async () => {
+    const { owner, shop } = await sellerShop('language');
+    const aicha = await world.reader('language-aicha');
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    for (const copy of [english, unknown]) await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', aicha.cookie).send({ quantity: 1 }).expect(200);
+    const ref = (await world.orderPickup(aicha.cookie).expect(201)).body.ref as string;
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true } });
+    orderIds.push(id);
+    expect((await payments.markPaid(id)).ok).toBe(true);
+    await prisma.order.update({ where: { id }, data: { status: 'HANDED_OVER', acceptedAt: new Date(Date.now() - DAY), readyAt: new Date(Date.now() - HOUR), handedOverAt: new Date() } });
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr', title: 'Un autre titre' } });
+    for (const view of [await reader(aicha.cookie, ref).read().expect(200), await shopSide(owner.cookie, ref).read().expect(200)]) {
+      const books = view.body.items.map((item: { title: string; language: string | null }) => [item.title, item.language]);
+      expect(books.sort()).toEqual([['Deep Work', 'en'], ['Sans langue', null]]);
+    }
+  });
+
   it('AC2: a reason needing a photo without one: 422 DISPUTE_PHOTO_REQUIRED; NOT_HANDED_OVER and MISSING_BOOK open without; an unknown reason or OTHER: 400', async () => {
     const { shop } = await sellerShop('ac2');
     const reading = await world.reader('ac2-reader');

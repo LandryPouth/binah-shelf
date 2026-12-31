@@ -88,7 +88,7 @@ export class ShelfService {
     const byId = new Map(unseen.map((row) => [row.listingId, row]));
     const drops = (await this.catalog.copies(unseen.map((row) => row.listingId), db)).flatMap((copy) => {
       const fromXaf = dropFrom(copy, byId.get(copy.listingId));
-      return fromXaf === null ? [] : [{ listingId: copy.listingId, title: copy.book.title, fromXaf, priceXaf: copy.priceXaf }];
+      return fromXaf === null ? [] : [{ listingId: copy.listingId, title: copy.book.title, language: copy.language, fromXaf, priceXaf: copy.priceXaf }];
     });
     return { count, drops };
   }
