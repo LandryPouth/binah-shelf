@@ -14,6 +14,21 @@
 - The choice of language is computed by the web from the offers' `language` (15-11): no new field.
 - `replace`, not `push`: each choice would else add a step before leaving the page.
 
+While coding (31/12):
+
+- **15-11 moved after this plan** (the code wins): its final review added `bookJoined`, the studio's « un autre livre » warning, which read « the oldest book of this title and author ». It now makes the same choice as the publish (`choosePrinting`), and says whether a new printing would be grouped, so a « Collectif » request is warned about when the publish would make another book. Its 409 known limit on « Corriger » is solved by task 5.
+- **A language typed is part of the suggestion**, also over a suggestion that has none (the plan said « when both are known »): a change draft opens with `fromEditionId` = the copy's own edition, so a copy of no language edited to French would never move to the French printing. A language left out keeps the suggestion.
+- **The suggestion is read again once the works are locked**: its printing's only copy may take another language while the publish waits, and the copy typed « en » would land on it. Its edition is still locked first (the one lock order).
+- **Relabelling excludes a source's or the owner's language** (`mayRelabel`): with the ISBN taken out of the form, `setOwnWork` would keep that language and drop the typed one without a word. The copy moves to a printing of the language typed instead. With the ISBN typed, the ISBN still wins (no change).
+- **The author respelt by the one holder is written** (« Newport, Cal » → « Cal Newport »): before this story such a correction moved the copy to a new book; by the work's key it now stays, and the correction would be lost. Shared, catalogue's or source facts: kept.
+- Among printings of no language, the copy's own is preferred (edge case « becomes French for all »).
+- A catalogue printing keeps every printing of its work, empty shop ones included, also when the last copy of the whole work goes (« or is the catalogue's »).
+- Language and rayon changed together on a shared printing: the copy moves, no 409 on the rayon; the printing joined keeps a rayon it has, takes the typed one when it has none (as any join). The 409 on the rayon is when the copy stays.
+- Page: under a chosen language the rows and button names still say the language (the book's offers differ). The language links keep `?listing=` only where that copy shows, else it would cancel the choice. The links keep the address's slug. They are `Link`s with the shadcn `buttonVariants`, as `EmptyState`.
+- JSON-LD `inLanguage`: the known languages of the offers (an array from two), with no offer the printing's.
+- **15-11 tests adjusted beyond the list below** (fixtures only, assertions kept): `works.e2e` criterion 11 types `fr` and `en` (two untyped publishes now join one printing); `seller-requests.e2e` criterion 12 types the offered language (`request-world.ts` takes it), and gains the untyped case: a third printing, the request still found.
+- `generate:api` not run (it builds the API): no DTO or controller changed.
+
 ### Assumptions (owner absent)
 
 - Assumption (owner absent): a seller may correct their copy's language even when other shops sell the book; only their copy moves.

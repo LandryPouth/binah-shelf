@@ -874,6 +874,14 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
         await typedBook(other, title, 'Cal Newport', { language: 'fr' });
         await change(me, copy.id, { title, author: 'Newport, Cal', language: 'fr' });
         expect(await bookOf(copy.id)).toMatchObject({ id: before.id, author: 'Cal Newport' });
+        // Alone, with an ISBN: the same correction keeps the printing and carries the ISBN.
+        const isbn = freshIsbn();
+        const lone = titled();
+        const withIsbn = await typedBook(me, lone, 'Newport Cal', { isbn, language: 'en' });
+        const printed = await bookOf(withIsbn.id);
+        await change(me, withIsbn.id, { title: lone, author: 'Cal Newport', isbn, language: 'en' });
+        expect(await bookOf(withIsbn.id)).toMatchObject({ id: printed.id, author: 'Cal Newport', slug: printed.slug });
+        expect(await prisma.bookEdition.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ bookId: printed.id });
       });
 
       it('a copy held in a checkout does not change printing', async () => {
