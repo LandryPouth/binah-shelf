@@ -1,11 +1,11 @@
 # Tasks — Story 08-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
-- [ ] Epic 07 and 09-01 landed (`ai-flow status`); read spec.md, plan.md, `docs/plans/payment-mmgate.md` §3–4, boards Checkout-payer-mobile and Paiement
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] Epic 07 and 09-01 landed (`ai-flow status`); read spec.md, plan.md, `docs/plans/payment-mmgate.md` §3–4, boards Checkout-payer-mobile and Paiement
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
 
@@ -55,6 +55,11 @@
 - Found, not caused here: `seed:demo` stops at its book requests (`prisma.bookRequest.create()` is refused, `prisma/seed-demo.ts:1325`); the readers' requests are not seeded on a new database. Not fixed.
 - Review round 4: PASS, 0 P0/P1/P2, 5 P3, all handled (plan.md). The two code fixes (lost review alert, Orange's 64) and the refusal notice have tests seen failing first. Targeted runs: API unit (`common`, `payments`) 824 passed; e2e `payments`, `mark-paid` 52 passed; web 54 passed; `packages/shared` phone 3 passed.
 - `origin/develop` merged (48 commits): journal kinds, `audit.ts` and docs/deployment.md keep both sides; Prisma client, `openapi.json` and the client regenerated. Targeted runs after it: API unit (`common`, `payments`, `admin`) 832 passed, e2e `payments`, `mark-paid`, `migrations/payments` 53 passed, web config tests with `CI=true` 13 passed, typecheck green. Two dispute sentences of 09-05 reworded (plan.md Decisions).
+- Closure, 30-31/12: `origin/develop` merged again (#161, #167), no conflict. First full verify red on one file: `test/identity/account-emails-logs.e2e-spec.ts` boots the API in production mode, which refuses the simulated provider; the test now replaces the provider (commit f63d0da9), never reaching MMGate. Full verify then green on f63d0da9 (`.coding-flow/runs/2026-12-30T21-36-44-885Z-verify.json`). `develop` has gained #168 to #170 since, no conflict (`git merge-tree`); the merged result is left to the PR's CI.
+
+### Rollback Notes
+
+Revert the story's commits, then `prisma/rollbacks/20261218300000_payments.down.sql` (drops both tables and their enums; orders are untouched, proved by `test/migrations/payments.e2e-spec.ts`). With real payments in the tables, export them first: they are the only record of the IDOPERs.
 
 ## Test Exemption
 
@@ -64,7 +69,3 @@ Renamed or reworded with the behaviour they describe, none removed:
 - `apps/web/__tests__/orders.test.tsx` and `order-timeline.test.tsx`: the expired order's words, « Réservation terminée » (plan.md Decisions, round 3).
 - `apps/web/__tests__/disputes.test.tsx` (09-05): the decided dispute's sentence, « Tout remboursement décidé est dû au lecteur » (plan.md Decisions, round 4).
 - `apps/api/src/payments/provider/normalise.spec.ts` « 600 with an IDOPER »: a duplicate, no longer followed (round 3).
-
-### Rollback Notes
-
-Revert the story's commits, then `prisma/rollbacks/20261218300000_payments.down.sql` (drops both tables and their enums; orders are untouched, proved by `test/migrations/payments.e2e-spec.ts`). With real payments in the tables, export them first: they are the only record of the IDOPERs.
