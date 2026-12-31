@@ -20,7 +20,8 @@ The release after 24 h, the freeze by a dispute, the 7-day alert and the line on
   - no UPDATE, DELETE or TRUNCATE on either table (triggers);
   - at commit, each transaction has exactly `lineCount` lines (2 or more) and they sum to 0 (deferred constraint triggers): a line added later to an old transaction is refused too;
   - at commit, the money held, set aside or to be refunded for one order is never below 0;
-  - each line has the order or the shop its account needs, and an amount other than 0 (CHECKs).
+  - each line has the order or the shop its account needs, and an amount other than 0 (CHECKs);
+  - an order's two fees are its two rates on its books, half up: `buyerFeeXaf + shopFeeXaf = (booksXaf × (commissionRateBps + providerFeeBps) + 5 000) / 10 000`, in integers (CHECK `Order_fees_match_rates`, added by the money review of 08-03: the release and the refunds pay from these columns).
 - `OrderEscrow` (in `payments`), one row per order whose payment is held: `orderId` (key), `storeId`, `operationId` (unique), `heldAt`, `refundedBooksXaf` (0), `refundBookedAt?`, `closedAt?`, `closedAs?` (`RELEASED`, `REFUNDED`), `lateAlertAt?`. It is a work list, never a balance: no amount held is stored. This story writes the first four columns; 08-13 and 08-07 write the others.
 - Booking, in the transaction where `PaymentSettlement` writes `SUCCEEDED`, after `markPaidIn`:
   - outcome `PAID`: cash in, held for the order, and its `OrderEscrow` row;
@@ -86,6 +87,7 @@ Whole francs, debit +, credit −. Every row sums to 0. N1 and N2 are 08-03's or
 - [ ] 11. Given an order paid before this story, or by the dev script `order:mark-paid`, Then it has no line and no `OrderEscrow` row, and nothing fails.
 - [ ] 12. Given each scenario above, When it ends, Then the balances recomputed from the orders and the payments alone equal the ledger's (`expectLedger`, plan.md).
 - [ ] 13. Given the rollback file run by a plain `psql -f`, Then it refuses and changes nothing once either table or `OrderEscrow` has a row; on empty tables it removes everything and the migration applies again.
+- [ ] 14. Given an order whose two fees are not its rates on its books (one franc off, or a rate changed alone), When it is written in plain SQL, Then it is refused; every order the migration of 08-03 filled, `providerFeeBps = 0` included, is accepted as it is.
 
 ## Edge Cases
 

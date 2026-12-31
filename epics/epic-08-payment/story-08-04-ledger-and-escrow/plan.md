@@ -46,6 +46,8 @@ Avoid: a stored balance; a sign written by a caller; an entry in a second transa
   - `BEFORE UPDATE OR DELETE`, per row, and `BEFORE TRUNCATE`, per statement, on both tables: raise;
   - `AFTER INSERT`, `DEFERRABLE INITIALLY DEFERRED`, on `LedgerTransaction` and on `LedgerEntry`: the transaction's lines are counted and summed; for `ESCROW_HELD`, `SUSPENSE` and `REFUNDS_PENDING`, the order's sum on that account must not be above 0 (credit side).
 - `lineCount` closes the hole a sum leaves: a balanced pair added later to an old transaction.
+- A debit on one of the three accounts locks the order's row (`FOR NO KEY UPDATE`) before it sums: two transactions taking the same money queue, and the second reads what the first committed (READ COMMITTED, the API's isolation everywhere). Without the lock both would pass. A credit cannot take an account below 0 and locks nothing.
+- `Order_fees_match_rates` (money review of 08-03): the one rule of this migration about an existing table.
 - Honest limit: the owner of a table can disable its triggers. They stop code, a script and a hand in `psql`, not someone who means it. A test refuses `DISABLE TRIGGER` and `session_replication_role` in `apps/api/src`.
 - Indexes: `LedgerEntry(transactionId)`, `(account, orderId)`, `(account, storeId)`; `OrderEscrow(orderId)` where `closedAt IS NULL` (the work list).
 - Foreign keys to `Order`, `Store` and `ProviderOperation` are `RESTRICT`, on delete and update. `originId` has none (it names several tables): `expectLedger` checks it.
@@ -125,6 +127,13 @@ The clean-up of those files deletes orders: the same fixture gets `forgetLedger(
 - A transaction row apart from its lines: the origin is unique once, not per line.
 - Not in the journal: `PAYMENT_SUCCEEDED` and `PAYMENT_UNMATCHED` already say it.
 
+While coding (31/12/2026):
+- `Order_fees_match_rates` is added by this story's migration (asked by the money review of 08-03). The backfill of 08-03 satisfies it by construction: it wrote `shopFeeXaf` with the same rounding, `buyerFeeXaf = 0` and `providerFeeBps = 0`; the migration test replays it on old orders. Not `NOT VALID` then validated: the file is one transaction, the lock would be held as long.
+- `REFUND_SETTLED` comes from the disbursement, not the refund (spec.md, index.md).
+- `balanceOf` refuses an `orderId` or `storeId` key given without a value: ignored as a filter, it would answer every shop's money for one (08-06 would pay it out).
+- `post` needs no runtime test of « am I in a transaction »: outside one, the header commits alone and the database refuses it.
+- The triggers run at the API's isolation level, READ COMMITTED. Under REPEATABLE READ the « below 0 » sum would read an old snapshot: nothing asks for another level.
+
 ## Lines to change in `index.md` (when this plan is accepted)
 
 - Escrow (G4): the accounts and sign of this story; step 1 `PROVIDER_CASH` debit, `ESCROW_HELD` credit; step 5 `SHOP_AVAILABLE` → `PAYOUT_IN_FLIGHT` → `PROVIDER_CASH`; the invariant becomes « balance of `PROVIDER_CASH` = `SOLDE`, but for the operations in flight ».
@@ -144,19 +153,20 @@ Unit: lines (sum, helpers, bounds), sources (who writes). e2e: 1 to 5 and 8 to 1
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
-10.
-11.
-12.
-13.
+1. `apps/api/test/ledger.e2e-spec.ts`::AC 1 (N1 and N2); `expectLedger` after every test.
+2. `apps/api/test/ledger.e2e-spec.ts`::AC 2 (expired hold, released hold, swept order, cancelled, shop suspended).
+3. `apps/api/test/ledger.e2e-spec.ts`::AC 3 (a success for an order already paid; paid by something else first).
+4. `apps/api/test/ledger.e2e-spec.ts`::AC 4 (two instances at once; answer lost after the commit; operation followed again).
+5. `apps/api/test/ledger.e2e-spec.ts`::AC 5.
+6. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 6; `apps/api/src/ledger/ledger-writes.spec.ts`::never updates, deletes nor truncates them; nothing switches a trigger off.
+7. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 7 (five tests: balance and line count, lines added later, never below 0, two sessions at once, missing order or shop or 0 F).
+8. `apps/api/test/ledger.e2e-spec.ts`::AC 8 (same origin in turn and at once); `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 8 (the unique origin).
+9. `apps/api/test/ledger.e2e-spec.ts`::AC 9; `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 9.
+10. `apps/api/test/ledger.e2e-spec.ts`::AC 10 (seven tests: expiry, sweep, cancellation, cancel asked, suspension, new « Payer », account deleted).
+11. `apps/api/test/ledger.e2e-spec.ts`::AC 11; `apps/api/test/migrations/ledger.e2e-spec.ts`::applies over the orders 08-03 filled, and books nothing.
+12. `apps/api/test/fixtures/ledger-world.ts`::expectLedger, run after every test of `apps/api/test/ledger.e2e-spec.ts` and at the end of `payments`, `payments-orange`, `payments-duplicate`, `service-fees`; `apps/api/test/ledger.e2e-spec.ts`::AC 12 sees a payment with no entry.
+13. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 13 (empty tables; escrow row; entries).
+14. `apps/api/test/migrations/ledger.e2e-spec.ts`::an order's two fees are its rates on its books; applies over the orders 08-03 filled.
 
 ## Commands
 
@@ -168,6 +178,6 @@ pnpm run test
 
 ## Rollback
 
-- **Migration's lock:** new tables only; no existing row is read or rewritten. The foreign keys take a short lock that stops writes on `Order`, `Store` and `ProviderOperation`. The file sets `lock_timeout` to 5 s first and resets it last: behind a long transaction it fails and leaves nothing, rather than queue every order. Then `docs/deployment.md`, « Si une migration échoue ».
+- **Migration's lock:** new tables, and one CHECK on `Order` that reads its rows (none is rewritten) and stops reads and writes of `Order` for that scan: a small table while payment has never been open. The foreign keys take a short lock that stops writes on `Order`, `Store` and `ProviderOperation`. The file sets `lock_timeout` to 5 s first and resets it last: behind a long transaction it fails and leaves nothing, rather than queue every order. Then `docs/deployment.md`, « Si une migration échoue ».
 - **Code only:** close payment first, then revert. The tables stay readable. The old code books nothing: never leave payment open on it.
-- **Tables:** API stopped, then the rollback file. One `DO` block: it locks the three tables, refuses if one has a row, else drops tables, functions and types and removes its `_prisma_migrations` row. One block, so a refusal changes nothing under a plain `psql -f`. After the first payment there is no way back: correct forward.
+- **Tables:** API stopped, then the rollback file. One `DO` block: it locks the three tables, refuses if one has a row, else drops tables, functions, types and `Order_fees_match_rates` and removes its `_prisma_migrations` row. One block, so a refusal changes nothing under a plain `psql -f`. After the first payment there is no way back: correct forward.

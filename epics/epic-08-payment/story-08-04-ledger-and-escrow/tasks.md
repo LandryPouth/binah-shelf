@@ -1,24 +1,24 @@
 # Tasks — Story 08-04
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] 08-03 landed; read spec.md, plan.md, the epic's « Escrow », 08-03's « Numbers »
-- [ ] Copy « Lines to change in `index.md` » into the index; create the folders of 08-13 to 08-15
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] 08-03 landed; read spec.md, plan.md, the epic's « Escrow », 08-03's « Numbers »
+- [x] Copy « Lines to change in `index.md` » into the index; create the folders of 08-13 to 08-15 (08-13 only: 08-14 has its folder on its own branch, 08-15 is its index line)
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
 Tests first in each step: see them fail for the right reason, then the code.
 
-- [ ] 1. **The database.** `test/migrations/ledger.e2e-spec.ts` (frame of `migrations/payments.e2e-spec.ts`): AC 6, 7, 9, 13. Then the SQL, the rollback file, `schema.prisma`, `prisma generate` (through `heavy`). The timestamp is later than every merged migration
-- [ ] 2. **The ledger.** `ledger-lines.spec.ts`, then the module: helpers, `post`, `balanceOf`, `totals`. `ledger-writes.spec.ts`. AC 8 in `test/ledger.e2e-spec.ts`, two calls at once included
-- [ ] 3. **Boundaries.** The two rules, the widened `payments-boundaries`; `pnpm run lint:deps`, and see it refuse an import from `orders`
-- [ ] 4. **The booking.** `expectLedger` and `forgetLedger`, then AC 1 to 5, 10, 11; then `escrow-facts.ts`, `collection-booking.ts` and the call in `PaymentSettlement`
-- [ ] 5. **Existing payment files** (`payments`, `payments-orange`, `payments-duplicate`, `service-fees`): clean-up through `forgetLedger`, `expectLedger` at the end. No assertion touched
-- [ ] 6. **Mutations** of the Test Plan, noted in Result
-- [ ] 7. **Docs**: legal register (three tables), `docs/architecture.md` (module `ledger`), `docs/deployment.md` (the check before the migration)
+- [x] 1. **The database.** `test/migrations/ledger.e2e-spec.ts` (frame of `migrations/payments.e2e-spec.ts`): AC 6, 7, 9, 13. Then the SQL, the rollback file, `schema.prisma`, `prisma generate` (through `heavy`). The timestamp is later than every merged migration
+- [x] 2. **The ledger.** `ledger-lines.spec.ts`, then the module: helpers, `post`, `balanceOf`, `totals`. `ledger-writes.spec.ts`. AC 8 in `test/ledger.e2e-spec.ts`, two calls at once included
+- [x] 3. **Boundaries.** The two rules, the widened `payments-boundaries`; `pnpm run lint:deps`, and see it refuse an import from `orders`
+- [x] 4. **The booking.** `expectLedger` and `forgetLedger`, then AC 1 to 5, 10, 11; then `escrow-facts.ts`, `collection-booking.ts` and the call in `PaymentSettlement`
+- [x] 5. **Existing payment files** (`payments`, `payments-orange`, `payments-duplicate`, `service-fees`): clean-up through `forgetLedger`, `expectLedger` at the end. No assertion touched
+- [x] 6. **Mutations** of the Test Plan, noted in Result
+- [x] 7. **Docs**: legal register (three tables), `docs/architecture.md` (module `ledger`), `docs/deployment.md` (the check before the migration)
 
 Targeted runs: `cd apps/api && pnpm exec vitest run src/ledger src/payments src/legal-register.spec.ts`; one e2e file at a time through `binah-heavy`.
 
@@ -34,4 +34,23 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/ledger src/payments src/
 
 ## Result
 
+Every payment received is booked in the settlement's own transaction: held (`ESCROW_HELD`, one `OrderEscrow` row) when the order becomes paid, set aside (`SUSPENSE`) otherwise. The database keeps both tables unchangeable and balanced at commit; the `ledger` module is the only way in.
+
+Run on 31/12/2026, targeted only (no full suite, no `verify`):
+
+- e2e, 13 files in one run (ledger, ledger migration, payments, payments-orange, payments-duplicate, service-fees, and seven files that place or read orders): 220 passed, 3 failed, all three wrong tests of `ledger.e2e-spec.ts` (an earlier order read to success by the next one's read; a spy keeping calls; a Prisma error message). After the fix, the two ledger files: 39 of 39.
+- unit, `src/ledger src/payments src/orders src/legal-register.spec.ts`: 345 of 345.
+- `typecheck`, `lint` (warnings older than this story), `CI=true lint:deps` (1932 modules, no violation; a probe import of `ledger/public` from `orders` was refused).
+
+Mutations seen red:
+
+- booking call removed: 18 tests of `ledger.e2e-spec.ts` (AC 1 to 5, 10, 12);
+- unique origin: AC 8; each of the four append-only and truncate triggers: AC 6; the balance trigger on transactions: AC 7 (balance, line count); on lines: three AC 7 tests;
+- order row lock: AC 7 (two sessions); the accounts' CHECK: AC 7 (missing order or shop); the fee CHECK: its own test;
+- the rollback's refusal, whole, or for the escrow alone: AC 13.
+
+Left open: no full `verify`; `generate:api` not run (no route or DTO changed); the schema was not compared with a migrated database (`prisma migrate diff`), the DDL comes from the schema-to-schema diff; no review, no evidence.
+
 ### Rollback Notes
+
+See plan.md, « Rollback ». The rollback file also drops `Order_fees_match_rates`. The private e2e databases of this story applied the first text of the append-only trigger function (same refusals, another SQLSTATE); the migration test runs the final SQL on a scratch database.

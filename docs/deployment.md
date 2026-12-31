@@ -453,6 +453,16 @@ MMGate demande d'abord de le coder. En préview (mode développement), le fourni
 le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent
 que le paiement n'est pas ouvert : l'ouvrir est un changement de conditions.
 
+Avant la migration `20261231200000_ledger` (story 08-04, le grand livre) : le paiement est
+fermé, et les deux requêtes suivantes répondent `0`. La première compte les encaissements déjà
+réussis (le grand livre ne reprend pas le passé) ; la seconde les commandes dont les frais ne
+suivent pas leurs taux (la migration échouerait, sans rien laisser).
+
+```sql
+SELECT count(*) FROM "ProviderOperation" WHERE "kind" = 'COLLECT' AND "state" = 'SUCCEEDED';
+SELECT count(*) FROM "Order" WHERE "buyerFeeXaf"::bigint + "shopFeeXaf" <> ("booksXaf"::bigint * ("commissionRateBps" + "providerFeeBps") + 5000) / 10000;
+```
+
 ## Changer les conditions (nouvelle version)
 
 Les quatre pages légales et la case portent un numéro de version (story 13-03). Un changement de
