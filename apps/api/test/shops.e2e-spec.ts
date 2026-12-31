@@ -220,6 +220,22 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect(await prisma.store.count({ where: { ownerId: reader.id } })).toBe(1);
   });
 
+  it('a draft created between the check and the insert keeps its owner: the late one is refused', async () => {
+    const reader = await account('late');
+    const first = await draft(reader.cookie, { name: shopName('Premier'), city: 'YAOUNDE', district: 'Bastos' }).expect(201);
+    // The late request's check ran before the first draft was committed.
+    const check = vi.spyOn(prisma.store, 'findUnique').mockResolvedValueOnce(null as never);
+    try {
+      const late = await draft(reader.cookie, { name: shopName('Second'), city: 'DOUALA', district: 'Akwa' });
+      expect(check).toHaveBeenCalled();
+      expect(late.status).toBe(409);
+      expect(late.body.error.code).toBe('APPLICATION_EXISTS');
+    } finally {
+      check.mockRestore();
+    }
+    expect(await prisma.store.findMany({ where: { ownerId: reader.id }, select: { id: true } })).toEqual([{ id: first.body.id }]);
+  });
+
   it('an application needs its phone verified by its owner (story 03-02)', async () => {
     const reader = await account('phone-gate');
     const other = await account('phone-other');
