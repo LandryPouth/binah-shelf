@@ -35,7 +35,7 @@ What the code already gives: `payments` with its own provider port and `database
 | `CODE_SENT` | number typed, code on its WhatsApp | shop owner: types the code (`HOLDER_PENDING`), asks it again, cancels |
 | `HOLDER_PENDING` | code proven, holder's name not read | server: the check, at once then hourly (`AWAITING_SHOP`); owner: cancels |
 | `AWAITING_SHOP` | name read, « c'est bien vous ? » | shop owner: « Oui » (`ACTIVE` / `SCHEDULED`, or `NEEDS_OWNER`), « Non » (`NEEDS_OWNER`), cancels |
-| `NEEDS_OWNER` | « Non », another name, or a number refused before | admin: confirms (`ACTIVE` / `SCHEDULED`) or refuses (`REFUSED`), with a reason; shop owner: cancels |
+| `NEEDS_OWNER` | « Non », a holder that is not the name recorded at the shop's approval, a name changed since or never recorded, or a number this shop already had sent to the admin or refused | admin: confirms (`ACTIVE` / `SCHEDULED`) or refuses (`REFUSED`), with a reason; shop owner: cancels |
 | `SCHEDULED` | a change confirmed, waiting 72 h | time: `ACTIVE` at `activeFrom` (database clock); shop owner: cancels before |
 | `ACTIVE` | the number paid | a later change taking effect (`REPLACED`) |
 | `REPLACED`, `CANCELLED`, `REFUSED` | final | none |
@@ -113,6 +113,31 @@ Every other string is in `fr.json` / `en.json` (`sellerSettings.payout`, `adminD
 
 ## Decisions
 
+Review round 1 (31/12, theft and money):
+
+- A new number, the first as a change, asks the password (`IdentityProof`, the rule of account
+  deletion: without a password, a Google or Facebook sign-in of less than 10 minutes). The other
+  writes do not: none can bring a number in (a code goes to the number typed with the password).
+- The holder is compared with `Store.ownerNameAtApproval`, written by the approval and, for the
+  shops already approved or suspended, by migration 20261231140200 with that day's name. The
+  account's name must still be that one (words, case and accents aside); else, or with none
+  recorded, the admin decides and sees both names.
+- The recorded name never moves when the admin confirms a number: they approve a number, not a new
+  identity. Today no path leads from `APPROVED` back to review; should one be added, the new
+  approval records the name of that day (the same code). Limit: an owner who rightly renamed their
+  account goes to the admin at every new number, and nothing changes the recorded name.
+- A number with an earlier row of this shop carrying a `reviewReason` goes to the admin again,
+  whatever the names, even after the admin confirmed it once.
+- Lock order: the shop's advisory lock, then any row. The account deletion takes it first
+  (`AccountDeletionHooks.registerLock`), the code step before the code's row is spent. 08-06 calls
+  `payoutNumberReady` before it locks the shop's row, in READ COMMITTED (else it throws).
+- A confirmed number is said for 7 days on the seller's home and « Versements », read from the
+  database: the existing outbox sends WhatsApp only, so the emails stay best effort.
+- Known limits: two first names match any holder who has both; a session stolen less than 10
+  minutes after a social sign-in passes for an account without a password, as for its deletion; a
+  thief who has the password and a SIM in the owner's recorded name is paid at once on a first
+  number (a 72 h wait on the first is the owner's question, not added).
+
 - v1 identity accepted by the owner (decision 7) with a dedicated server user; switch to a v2 route when MMGate offers one.
 - Name comparison is a help, not a gate: the shop's explicit « Oui » plus the owner's decision on a mismatch.
 
@@ -129,6 +154,7 @@ Unit: masking, operator from prefix, activeFrom. e2e: set, mismatch, change and 
 
 Paths from the repo's root.
 
+0. Review round 1, theft: `apps/api/test/payout-number.e2e-spec.ts::P1-1c: a stolen session alone sets no number`, `::P1-1b: the account renamed`, `::P1-1a: a number once sent to the admin` ; `apps/api/test/shop-review.e2e-spec.ts::the approval note` (the name recorded) ; `apps/api/test/migrations/payout-number.e2e-spec.ts` (backfill, guard, rollbacks)
 1. First number active, one `PAYOUT_NUMBER_SET`: `apps/api/test/payout-number.e2e-spec.ts::AC1: the first number` ; `apps/web/__tests__/payout-settings.test.tsx::the first number: the number, then the code`
 2. « Non » → `NEEDS_OWNER`, nobody paid, on « À traiter »: `apps/api/test/payout-number.e2e-spec.ts::AC2: « Non » → NEEDS_OWNER` ; `apps/web/__tests__/admin-desk-payouts.test.tsx::the row`
 3. 72 h, notice to the old number, cancel: `apps/api/test/payout-number.e2e-spec.ts::AC3: a change waits 72 h` and `::AC3: a cancel before the 72 h` ; `apps/api/test/migrations/payout-number.e2e-spec.ts::the database refuses an unverified payable number`
@@ -148,27 +174,49 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then, right before the reverted code starts, run in this order
+`prisma/rollbacks/20261231140200_payout_number_review.down.sql`,
 `prisma/rollbacks/20261231140100_payout_number_notification.down.sql` and
 `prisma/rollbacks/20261231140000_payout_number.down.sql` (each one `DO` block). Lossy: every payout
-number goes; export `"PayoutNumber"` first once money was paid to one. Nothing else reads the table
-until 08-06.
+number and every name recorded at approval goes; export `"PayoutNumber"` first once money was paid
+to one. Nothing else reads the table until 08-06.
+
+Rolling deploy (P3-9): an instance still on the old code ignores `PhoneVerification.context`, so
+while both run it can take a live payout code for the account's own phone code (that number then
+shows as the account's verified phone; its holder did receive the code, and no payout number moves).
+It lasts the overlap of the deploy only. A shop approved by an old instance records no name: its
+numbers go to the admin.
 
 ## Review findings
 
 ### Round 1 — FAIL (Opus, theft and money)
 
-- [ ] P1-1 `payout-numbers.service.ts:118-121`, `:63-75`, `identity/account.service.ts:76-80` — a stolen seller session renames the account to its own SIM holder's name, then its number is payable at once (first number); or it submits again a number waiting for the admin, whose row is cancelled and never decided — fix: (a) a number with any earlier row of this shop carrying a `reviewReason` or a refusal goes to the admin, whatever the name now; (b) the holder is compared with the owner's name frozen at the shop's approval, never with a name the session can edit; no frozen name, or a name changed since: `NEEDS_OWNER`; (c) submitting a number asks for the password through `proveIdentity`; (d) e2e for both scenarios, seen failing first.
-- [ ] P2-1 `payout-numbers.service.ts:45` — a suspended shop may cancel a change but cannot see it — fix: `read` uses `ownShop`; the tab shows, with « Annuler » only.
-- [ ] P2-2 `payout-number.ts` — deadlock with a caller that locks `Store` first — fix: write the order (advisory lock, then `Store`), align account deletion, a test with two transactions held open.
-- [ ] P2-3 `payout-number-notices.ts:52` — the only warning of a first number can be lost by a restart or a mail outage — fix: a durable sending (the existing outbox if it fits, else a notice « numéro enregistré le … » on the seller's home and « Versements » for 7 days). Same for a change.
-- [ ] P2-4 `provider/holder-names.ts:47` — with no MMGate contract, the page promises a retry that never succeeds, and the API boots green — fix: an honest sentence, a warning at startup and in Sentry in production.
-- [ ] P2-5 `soon.payouts.lead` fr/en — « Rien à faire pour l'instant » is false — fix: point to « Réglages › Versements » after approval.
-- [ ] P3-1 plain SQL can change the number or the dates of an `ACTIVE` row — fix: a trigger freezing `msisdn`, `operator`, `storeId`, `confirmedAt`, `activeFrom` once set; masking at account deletion stays allowed.
-- [ ] P3-2 `payoutNumberReady` under `REPEATABLE READ` answers an outdated number — fix: refuse it, or write « READ COMMITTED only ».
-- [ ] P3-3 no test proves the seller-side lock — fix: one for `cancel`.
-- [ ] P3-4 the job may last 10 min against a 6 min lock — fix: a smaller batch or a time limit for a run.
-- [ ] P3-5 the check may take 60 s while the web proxy cuts at 45 s — fix: leave it to the job after 10 s.
-- [ ] P3-6 « STOP » on the old number silences its warning while the texts promise it — fix: say it in the admin's view and make the text true.
-- [ ] P3-7 two first names match any holder who has them — with (b) this is a known limit: write it.
-- [ ] P3-8 « Répondez à cet email » needs a mailbox someone reads — fix: a Human to-do line.
-- [ ] P3-9 an old instance ignores `context` during a rolling deploy — write it in Rollback.
+- [x] P1-1 `payout-numbers.service.ts:118-121`, `:63-75`, `identity/account.service.ts:76-80` — a stolen seller session renames the account to its own SIM holder's name, then its number is payable at once (first number); or it submits again a number waiting for the admin, whose row is cancelled and never decided — fix: (a) a number with any earlier row of this shop carrying a `reviewReason` or a refusal goes to the admin, whatever the name now; (b) the holder is compared with the owner's name frozen at the shop's approval, never with a name the session can edit; no frozen name, or a name changed since: `NEEDS_OWNER`; (c) submitting a number asks for the password through `proveIdentity`; (d) e2e for both scenarios, seen failing first.
+  Fixed: password on every new number (`IdentityProof`), holder compared with `Store.ownerNameAtApproval`, a number once flagged goes back to the admin, who sees both names. Tests: `test/payout-number.e2e-spec.ts::P1-1a|b|c` (seen failing first).
+- [x] P2-1 `payout-numbers.service.ts:45` — a suspended shop may cancel a change but cannot see it — fix: `read` uses `ownShop`; the tab shows, with « Annuler » only.
+  Fixed: `read` uses `ownShop`, `canEdit` false leaves only the drop or cancel. Tests: `test/payout-number.e2e-spec.ts::P2-1`; web `seller-suspended.test.tsx`, `payout-settings.test.tsx::a shop that may not write`.
+- [x] P2-2 `payout-number.ts` — deadlock with a caller that locks `Store` first — fix: write the order (advisory lock, then `Store`), align account deletion, a test with two transactions held open.
+  Fixed: order written (advisory lock, then any row); deletion takes it first (`registerLock`), the code step before the code row. Test: `test/payout-number.e2e-spec.ts::P2-2` (500 before, two transactions).
+- [x] P2-3 `payout-number-notices.ts:52` — the only warning of a first number can be lost by a restart or a mail outage — fix: a durable sending (the existing outbox if it fits, else a notice « numéro enregistré le … » on the seller's home and « Versements » for 7 days). Same for a change.
+  Fixed: the outbox sends WhatsApp only: a 7-day notice read from the database on the seller home and « Versements ». Tests: `test/payout-number.e2e-spec.ts::P2-3`; web `seller-suspended.test.tsx`, `payout-settings.test.tsx::a number approved lately`.
+- [x] P2-4 `provider/holder-names.ts:47` — with no MMGate contract, the page promises a retry that never succeeds, and the API boots green — fix: an honest sentence, a warning at startup and in Sentry in production.
+  Fixed: `holderCheckOpen` false changes the sentence; a warning and a Sentry report at start. Tests: `test/payout-number.e2e-spec.ts::P2-4`, `src/payments/payout-holder-closed.spec.ts`, web `payout-settings.test.tsx::while no operator can be asked`.
+- [x] P2-5 `soon.payouts.lead` fr/en — « Rien à faire pour l'instant » is false — fix: point to « Réglages › Versements » after approval.
+  Fixed: the step points to « Réglages › Versements » after approval, badge « Après validation ». Test: web `onboarding.test.tsx`.
+- [x] P3-1 plain SQL can change the number or the dates of an `ACTIVE` row — fix: a trigger freezing `msisdn`, `operator`, `storeId`, `confirmedAt`, `activeFrom` once set; masking at account deletion stays allowed.
+  Fixed: trigger `PayoutNumber_frozen` (migration 20261231140200), masking allowed. Tests: `test/payout-number.e2e-spec.ts::P3-1`, migration e2e.
+- [x] P3-2 `payoutNumberReady` under `REPEATABLE READ` answers an outdated number — fix: refuse it, or write « READ COMMITTED only ».
+  Fixed: `payoutNumberReady` throws outside READ COMMITTED. Test: `test/payout-number.e2e-spec.ts::P3-2`.
+- [x] P3-3 no test proves the seller-side lock — fix: one for `cancel`.
+  Fixed: test added: `test/payout-number.e2e-spec.ts::P3-3` (seen failing with the lock removed from `cancel`).
+- [x] P3-4 the job may last 10 min against a 6 min lock — fix: a smaller batch or a time limit for a run.
+  Fixed: a run stops asking after 4 min. Test: `test/payout-number.e2e-spec.ts::P3-4`.
+- [x] P3-5 the check may take 60 s while the web proxy cuts at 45 s — fix: leave it to the job after 10 s.
+  Fixed: the code step waits 10 s, a later answer is still written. Test: `test/payout-number.e2e-spec.ts::P3-5`.
+- [x] P3-6 « STOP » on the old number silences its warning while the texts promise it — fix: say it in the admin's view and make the text true.
+  Fixed: the admin view and the change dialog say a « STOP » number is not warned. Tests: web `admin-desk-payouts.test.tsx`, `payout-settings.test.tsx::« Changer » asks first`.
+- [x] P3-7 two first names match any holder who has them — with (b) this is a known limit: write it.
+  Fixed: known limit written in Decisions.
+- [x] P3-8 « Répondez à cet email » needs a mailbox someone reads — fix: a Human to-do line.
+  Fixed: Human to-do line (a mailbox behind `EMAIL_FROM`).
+- [x] P3-9 an old instance ignores `context` during a rolling deploy — write it in Rollback.
+  Fixed: written in Rollback.

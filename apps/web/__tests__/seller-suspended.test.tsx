@@ -34,6 +34,7 @@ const client = { GET: answerOf, POST: answerOf };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: SellerPage } = await import("@/app/[locale]/(seller)/seller/page");
+const { default: SellerSettingsPage } = await import("@/app/[locale]/(seller)/seller/settings/page");
 const { default: MyBooksPage } = await import("@/app/[locale]/(seller)/seller/books/page");
 const { default: SellerOrdersPage } = await import("@/app/[locale]/(seller)/seller/orders/page");
 const { default: NewBookPage } = await import("@/app/[locale]/(seller)/seller/books/new/page");
@@ -206,5 +207,45 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
   it("an API failure on the suspension is an error, never « no shop yet » (review P3)", async () => {
     answers["/v1/seller/store/suspension"] = { status: 500 };
     await expect(SellerPage()).rejects.toThrow(/suspension failed with status 500/);
+  });
+});
+
+describe("the payout number on the seller's pages (story 08-05)", () => {
+  const NOTICE = { change: true, phoneMasked: "+237 6•• •• •• 08", confirmedAt: "2026-12-30T09:00:00.000Z", activeFrom: "2027-01-02T09:00:00.000Z" };
+  const PAYOUT = {
+    active: { id: "n-0", operator: "MTN", phoneMasked: "+237 6•• •• •• 21", holderName: "BRICE MBALLA", checkedAt: null, activeFrom: "2026-12-01T09:00:00.000Z" },
+    pending: { id: "n-1", step: "SCHEDULED", operator: "MTN", phoneMasked: "+237 6•• •• •• 08", holderName: null, activeFrom: NOTICE.activeFrom },
+    refused: null,
+    notice: NOTICE,
+    canEdit: false,
+    holderCheckOpen: true,
+  };
+
+  it("a number approved lately is said on the home of a suspended shop, with the way to « Versements »", async () => {
+    answers["/v1/seller/store/suspension"] = { status: 200, data: { since: "2026-12-24T09:30:00.000Z", reason: REASON } };
+    answers["/v1/seller/payout-number"] = { status: 200, data: PAYOUT };
+    renderWithIntl(await SellerPage());
+    expect(screen.getByText(/^Le numéro de versement \+237 6•• •• •• 08 a été confirmé le 30 déc\. 2026/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir mes versements" })).toHaveAttribute("href", "/seller/settings?tab=payout");
+  });
+
+  it("« Réglages » of a suspended shop with a change waiting: the change and « Annuler », nothing else to write", async () => {
+    answers["/v1/seller/delivery"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
+    answers["/v1/seller/payout-number"] = { status: 200, data: PAYOUT };
+    answers["/v1/me"] = { status: 200, data: { hasPassword: true, providers: [] } };
+    renderWithIntl(await SellerSettingsPage({}));
+    expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Annuler le changement" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Changer" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Mot de passe actuel")).not.toBeInTheDocument();
+  });
+
+  it("« Réglages » of a shop not approved with no number: the way to the application, as before", async () => {
+    answers["/v1/seller/delivery"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
+    answers["/v1/seller/payout-number"] = { status: 200, data: { ...PAYOUT, active: null, pending: null, notice: null } };
+    answers["/v1/me"] = { status: 200, data: { hasPassword: true, providers: [] } };
+    renderWithIntl(await SellerSettingsPage({}));
+    expect(screen.queryByRole("button", { name: "Annuler le changement" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: messages.sellerSettings.notApproved.action })).toBeInTheDocument();
   });
 });

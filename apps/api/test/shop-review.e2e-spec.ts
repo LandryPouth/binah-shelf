@@ -302,6 +302,8 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     const sent = decisionMails(owner.email);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.text).toContain('Vue sur place, bienvenue.');
+    // Story 08-05: the name the approval saw, kept for the holder of a payout number.
+    expect((await prisma.store.findUniqueOrThrow({ where: { id } })).ownerNameAtApproval).toBe(owner.name);
   });
 
   it('an owner whose account is in English hears the decision in English, under /en/ (story 12-02)', async () => {

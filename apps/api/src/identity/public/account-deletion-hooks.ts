@@ -25,8 +25,23 @@ export type AccountDeletionHook = (tx: Prisma.TransactionClient, userId: string)
 export class AccountDeletionHooks {
   private readonly hooks: AccountDeletionHook[] = [];
 
+  private readonly locks: AccountDeletionHook[] = [];
+
   register(hook: AccountDeletionHook): void {
     this.hooks.push(hook);
+  }
+
+  /**
+   * For a module whose writers take a lock of their own before any row (story 08-05): run before
+   * the account's row or any module's is touched, so a deletion never holds a row such a writer waits for.
+   */
+  registerLock(lock: AccountDeletionHook): void {
+    this.locks.push(lock);
+  }
+
+  /** Called by identity only, first in the account deletion's transaction. */
+  async lock(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    for (const lock of this.locks) await lock(tx, userId);
   }
 
   /** Called by identity only, inside the account deletion's transaction, one hook after another. */

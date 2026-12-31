@@ -15,7 +15,7 @@ import { actionClass, KindAndWait, rowClass, type Wait } from "./desk-row";
 
 /**
  * « Versement » (story 08-05): a shop's payout number the shop could not confirm alone. The shop,
- * its owner's account name beside the holder's name read at the operator, why it waits, the whole
+ * its owner's account name and the one recorded at approval beside the holder's name read at the operator, why it waits, the whole
  * number (the admin calls it) and the one it would replace; « Confirmer » and « Refuser » each ask
  * the reason, journaled.
  */
@@ -38,6 +38,8 @@ export function PayoutRow({ item, wait }: { item: OwnerPayoutNumber; wait: Wait 
       <span className="min-w-0">
         <span className="block font-serif text-2xl leading-[1.1] break-words text-ink">{item.storeName}</span>
         <span className="mt-1 block text-[13.5px] break-words text-muted">{item.ownerName ? t("owner", { name: item.ownerName }) : t("ownerDeleted")}</span>
+        <span className="mt-1 block text-[13.5px] break-words text-muted">{item.approvedName ? t("approved", { name: item.approvedName }) : t("approvedNone")}</span>
+        {item.nameChanged && item.reason !== "NAME_CHANGED" ? <span className="mt-1 block text-[13.5px] text-ink">{t("nameChanged")}</span> : null}
         <span className="mt-1 block text-[13.5px] break-words text-ink">{t("holder", { name: item.holderName ?? "—" })}</span>
       </span>
       <span className="text-[13.5px] text-ink-2">

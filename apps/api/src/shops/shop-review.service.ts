@@ -339,13 +339,13 @@ export class ShopReviewService {
   private async pendingOf(tx: Prisma.TransactionClient, id: string, admin: SessionUser) {
     const shop = await tx.store.findFirst({
       where: { id, ownerId: { not: null } },
-      select: { status: true, ownerId: true, phone: true, owner: { select: { email: true, locale: true, deletedAt: true } } },
+      select: { status: true, ownerId: true, phone: true, owner: { select: { name: true, email: true, locale: true, deletedAt: true } } },
     });
     if (!shop) throw notFound();
     if (shop.ownerId === admin.id) throw ownApplication();
     if (shop.status !== 'PENDING') throw notPending();
     const owner = shop.owner?.email ? { email: shop.owner.email, locale: shop.owner.locale } : null;
-    return { phone: shop.phone, ownerId: shop.ownerId!, owner, ownerDeleted: Boolean(shop.owner?.deletedAt) };
+    return { phone: shop.phone, ownerId: shop.ownerId!, owner, ownerName: shop.owner?.name ?? null, ownerDeleted: Boolean(shop.owner?.deletedAt) };
   }
 
   private approveOnce(id: string, admin: SessionUser, note: string | null) {
@@ -362,7 +362,8 @@ export class ShopReviewService {
       }
       const { count } = await tx.store.updateMany({
         where: { id, status: 'PENDING', ownerId: { not: null } },
-        data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: admin.id, reviewNote: note },
+        // The name the approval saw: what a payout number's holder is compared with (story 08-05).
+        data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: admin.id, reviewNote: note, ownerNameAtApproval: pending.ownerName },
       });
       if (count === 0) throw notPending();
       const shop = await tx.store.findUniqueOrThrow({ where: { id }, select: REVIEWED_COLUMNS });

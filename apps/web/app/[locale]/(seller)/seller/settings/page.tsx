@@ -35,6 +35,20 @@ export default async function SellerSettingsPage({ searchParams }: { searchParam
   // Not a seller: the layout shows « réservé » in place of this page.
   if (mine.kind === "forbidden") return null;
   const t = await getTranslations("sellerSettings");
+  // How this account proves a new payout number (story 08-05): its password, or a fresh social sign-in.
+  const me = payout.kind === "payout" ? (await client.GET("/v1/me", { cache: "no-store" })).data : undefined;
+  const payoutSettings =
+    payout.kind === "payout" ? <PayoutSettings payout={payout.payout} proof={{ hasPassword: me?.hasPassword ?? true, providers: me?.providers ?? [] }} /> : undefined;
+  // A suspended shop keeps sight of a number waiting, so it can cancel it; nothing else is its to change.
+  if (mine.kind === "notApproved" && payout.kind === "payout" && (payout.payout.active || payout.payout.pending))
+    return (
+      <ClientMessages segment="sellerSettings">
+        <div data-slot="seller-settings" className="flex flex-col gap-6 pt-6 pb-16 desktop:pt-12">
+          <h1 className="font-serif text-[clamp(34px,4.4vw,60px)] leading-[1.06] font-normal text-ink">{t("title")}</h1>
+          {payoutSettings}
+        </div>
+      </ClientMessages>
+    );
   if (mine.kind === "notApproved")
     return (
       <EmptyState
@@ -57,7 +71,7 @@ export default async function SellerSettingsPage({ searchParams }: { searchParam
         delivery={mine.delivery}
         eyebrow={name ? t("eyebrow", { shop, name }) : t("eyebrowNoName", { shop })}
         cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}
-        payout={payout.kind === "payout" ? <PayoutSettings payout={payout.payout} /> : undefined}
+        payout={payoutSettings}
         tab={asked === "payout" || asked === "pickup" ? asked : "delivery"}
       />
     </ClientMessages>

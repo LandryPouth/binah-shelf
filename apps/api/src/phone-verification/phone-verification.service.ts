@@ -195,9 +195,18 @@ export class PhoneVerificationService {
    * transaction with `within` (what it proves is written with it, or the code is not spent). Never a
    * verification of the account's phone (`verifiedAt` stays empty).
    */
-  async checkFor(user: SessionUser, context: string, phoneE164: string, code: string, within: (tx: Prisma.TransactionClient) => Promise<void>, now = new Date()): Promise<void> {
+  async checkFor(
+    user: SessionUser,
+    context: string,
+    phoneE164: string,
+    code: string,
+    within: (tx: Prisma.TransactionClient) => Promise<void>,
+    first?: (tx: Prisma.TransactionClient) => Promise<void>,
+    now = new Date(),
+  ): Promise<void> {
     const row = await this.matching(user.id, context, code, now, phoneE164);
     await this.prisma.$transaction(async (tx) => {
+      await first?.(tx);
       const spent = await tx.phoneVerification.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: now } });
       if (spent.count !== 1) throw dead();
       await within(tx);

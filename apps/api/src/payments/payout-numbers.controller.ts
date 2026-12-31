@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -10,12 +10,14 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { clientIp } from '../common/client-ip.js';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
-import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
+import { CurrentSession, CurrentUser, type JwtClaims, Roles, type SessionUser } from '../identity/public/index.js';
 import { PayoutAnswerDto, PayoutCodeDto, PayoutNumberViewDto, SubmitPayoutNumberDto } from './payout-number.dto.js';
 import { PayoutNumbers } from './payout-numbers.service.js';
 
+const NO_SHOP = 'SHOP_NOT_APPROVED: the session’s user owns no shop';
 const NOT_APPROVED = 'SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent';
 const NOT_FOUND = "PAYOUT_NUMBER_NOT_FOUND: unknown, or another shop's";
 const STALE = 'PAYOUT_NUMBER_STALE: no longer at this step';
@@ -31,8 +33,8 @@ export class SellerPayoutNumberController {
   constructor(private readonly numbers: PayoutNumbers) {}
 
   @Get()
-  @ApiOkResponse({ type: PayoutNumberViewDto, description: 'The number paid, the one on its way, the last one refused' })
-  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiOkResponse({ type: PayoutNumberViewDto, description: 'The number paid, the one on its way, the last one refused; also while the shop is suspended or not approved (`canEdit` false)' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NO_SHOP })
   read(@CurrentUser() user: SessionUser): Promise<PayoutNumberViewDto> {
     return this.numbers.read(user.id);
   }
@@ -41,14 +43,19 @@ export class SellerPayoutNumberController {
   @HttpCode(HttpStatus.OK)
   @PerUserLimit('perUserPayoutNumber')
   @ApiOkResponse({ type: PayoutNumberViewDto, description: 'A code left for this number; an unconfirmed number typed before is void' })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; INVALID_PHONE' })
-  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; INVALID_PHONE; INVALID_CREDENTIALS: the current password, wrong or missing' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: `${NOT_APPROVED}; REAUTH_REQUIRED: an account without a password signs in with Google or Facebook again first` })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'PAYOUT_NUMBER_UNCHANGED; PAYOUT_NUMBER_CHANGE_PENDING: cancel the waiting change first' })
   @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'PAYOUT_NUMBER_OPERATOR_UNKNOWN; PHONE_NOT_ON_WHATSAPP; PHONE_REFUSED' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_CODES, NUMBER_TOO_MANY_CODES, RESEND_TOO_SOON (`details.retryAfter`), RATE_LIMITED' })
   @ApiResponse({ status: 503, type: ApiErrorDto, description: 'PHONE_PROVIDER_UNAVAILABLE' })
-  submit(@CurrentUser() user: SessionUser, @Body() body: SubmitPayoutNumberDto): Promise<PayoutNumberViewDto> {
-    return this.numbers.submit(user, body.phone);
+  submit(
+    @CurrentUser() user: SessionUser,
+    @CurrentSession() claims: JwtClaims,
+    @Body() body: SubmitPayoutNumberDto,
+    @Req() req: Parameters<typeof clientIp>[0],
+  ): Promise<PayoutNumberViewDto> {
+    return this.numbers.submit(user, body.phone, { claims, current: body.current, clientIp: clientIp(req) });
   }
 
   @Post(':id/code')

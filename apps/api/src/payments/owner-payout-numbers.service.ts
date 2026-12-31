@@ -6,6 +6,7 @@ import { accountAuthors } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, shopContacts } from '../shops/public/index.js';
 import { databaseNow } from './database-clock.js';
+import { sameName } from './payout-name.js';
 import { confirmNumber, e164Of, effective, lockStore, maskedNumber, PAYOUT_NUMBER_DECIDED, promoteDue } from './payout-number.js';
 import type { DecidedPayoutNumberDto, DecidePayoutNumberDto, OwnerPayoutNumberListDto } from './payout-number.dto.js';
 import { payoutNumberId, payoutNumberNotFound, payoutNumberStale } from './payout-number.errors.js';
@@ -48,10 +49,14 @@ export class OwnerPayoutNumbers {
         const owner = shop?.ownerId ? owners.get(shop.ownerId) : undefined;
         const theirs = others.filter((other) => other.storeId === row.storeId);
         const { active } = effective(theirs, now);
+        const ownerName = owner && !owner.deleted ? owner.name : null;
+        const approvedName = shop?.ownerNameAtApproval ?? null;
         return {
           id: row.id,
           storeName: shop?.name ?? '',
-          ownerName: owner && !owner.deleted ? owner.name : null,
+          ownerName,
+          approvedName,
+          nameChanged: ownerName !== null && approvedName !== null && !sameName(ownerName, approvedName),
           operator: row.operator,
           phone: e164Of(row.msisdn),
           holderName: row.holderName,

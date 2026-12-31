@@ -16,6 +16,9 @@ import { proveSecondFactor } from './fixtures/second-factor.js';
 const PREFIX = 'payout-e2e-';
 const HOUR = 3_600_000;
 const REASON = 'Appel à la boutique : le numéro est bien celui de la propriétaire.';
+/** What « Recevoir le code » sends besides the number (review round 1): the account's password. */
+const PROOF = { current: READER_PASS };
+const DAY = 24 * HOUR;
 
 /** The codes as they left, by number: the only place a test reads one. */
 class CodesBox extends PhoneCodeSender {
@@ -90,12 +93,12 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     await app.close();
   });
 
-  /** « Page 237 » with its owner « Marie Ngono » (the simulated holder is « NGONO MARIE »). */
+  /** « Page 237 » with its owner « Marie Ngono » (the simulated holder is « NGONO MARIE »), the name recorded at its approval. */
   async function sellerShop(label: string, name = 'Marie Ngono') {
     const owner = await world.reader(`owner-${label}`);
     const user = await prisma.user.update({ where: { id: owner.id }, data: { role: 'SELLER', emailVerifiedAt: new Date(), name } });
     const shop = await world.shop(`Page 237 ${label}`);
-    await prisma.store.update({ where: { id: shop.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id } });
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id, ownerNameAtApproval: name } });
     return { owner: { ...owner, email: user.email }, shop };
   }
 
@@ -109,7 +112,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
 
   const seller = (cookie: string) => ({
     read: () => http().get('/v1/seller/payout-number').set('Cookie', cookie),
-    submit: (phone: string) => http().post('/v1/seller/payout-number').set('Cookie', cookie).send({ phone }),
+    submit: (phone: string, proof: object = PROOF) => http().post('/v1/seller/payout-number').set('Cookie', cookie).send({ phone, ...proof }),
     resend: (id: string) => http().post(`/v1/seller/payout-number/${id}/code`).set('Cookie', cookie).send(),
     verify: (id: string, code: string) => http().post(`/v1/seller/payout-number/${id}/verification`).set('Cookie', cookie).send({ code }),
     answer: (id: string, confirm: boolean) => http().post(`/v1/seller/payout-number/${id}/answer`).set('Cookie', cookie).send({ confirm }),
@@ -127,8 +130,21 @@ describe('a shop’s verified payout number (story 08-05)', () => {
   const journal = (storeId: string) => prisma.auditEntry.findMany({ where: { subjectType: 'Store', subjectId: storeId, action: { startsWith: 'PAYOUT_NUMBER' } }, orderBy: [{ createdAt: 'asc' }, { action: 'asc' }] });
   const actions = async (storeId: string) => (await journal(storeId)).map((l) => l.action).sort();
   /** Moves a confirmed number back by `ms`: the database's clock decides, so the row moves, not the clock. */
+  // The database freezes both dates (review round 1, P3-1): its guard is put aside for this one write.
   const age = (id: string, ms: number) =>
-    prisma.$executeRaw`UPDATE "PayoutNumber" SET "confirmedAt" = "confirmedAt" - ${ms} * interval '1 millisecond', "activeFrom" = "activeFrom" - ${ms} * interval '1 millisecond' WHERE "id" = ${id}::uuid`;
+    prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`ALTER TABLE "PayoutNumber" DISABLE TRIGGER USER`;
+      await tx.$executeRaw`UPDATE "PayoutNumber" SET "confirmedAt" = "confirmedAt" - ${ms} * interval '1 millisecond', "activeFrom" = "activeFrom" - ${ms} * interval '1 millisecond' WHERE "id" = ${id}::uuid`;
+      await tx.$executeRaw`ALTER TABLE "PayoutNumber" ENABLE TRIGGER USER`;
+    });
+  /** The advisory lock every writer of a shop's numbers takes (`lockStore`), held by another transaction. */
+  const lockOf = (storeId: string) => `payout-number:${storeId}`;
+  /** A promise and the function that fulfils it. */
+  function signal() {
+    let done = () => {};
+    const promise = new Promise<void>((resolve) => (done = resolve));
+    return { promise, done };
+  }
 
   /** Submit and type the code: the row's id, at the holder's question (or still being checked). */
   async function proven(cookie: string, msisdn: string) {
@@ -146,7 +162,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
   it('AC1: the first number: code, holder’s name, « Oui » → active at once, one PAYOUT_NUMBER_SET line, masked everywhere', async () => {
     const { owner, shop } = await sellerShop('ac1');
     const msisdn = freshNumber();
-    expect((await seller(owner.cookie).read().expect(200)).body).toEqual({ active: null, pending: null, refused: null });
+    expect((await seller(owner.cookie).read().expect(200)).body).toEqual({ active: null, pending: null, refused: null, notice: null, canEdit: true, holderCheckOpen: true });
 
     const asked = await seller(owner.cookie).submit(`${msisdn.slice(0, 1)} ${msisdn.slice(1, 3)} ${msisdn.slice(3)}`).expect(200);
     expect(asked.body.pending).toMatchObject({ step: 'CODE', operator: 'MTN', phoneMasked: masked(msisdn), holderName: null });
@@ -322,7 +338,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     expect(await rowsOf(shop.id)).toEqual([]);
   });
 
-  it('AC6: anonymous 401; a reader 403; another shop 404 or its own page; an unapproved or suspended shop 403, but its change may be cancelled', async () => {
+  it('AC6: anonymous 401; a reader 403; another shop 404 or its own page; an unapproved or suspended shop reads and writes nothing, but its change may be cancelled', async () => {
     const { owner, shop } = await sellerShop('roles');
     const { owner: stranger } = await sellerShop('roles-other', 'Autre Personne');
     const reader = await world.reader('roles-reader');
@@ -335,7 +351,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     await http().get('/v1/seller/payout-number').expect(401);
     await http().post('/v1/seller/payout-number').send({ phone: msisdn }).expect(401);
     for (const call of [seller(reader.cookie).read(), seller(reader.cookie).submit(msisdn), seller(reader.cookie).verify(id, code), seller(reader.cookie).answer(id, true), seller(reader.cookie).cancel(id), seller(reader.cookie).resend(id)]) await call.expect(403);
-    expect((await seller(stranger.cookie).read().expect(200)).body).toEqual({ active: null, pending: null, refused: null });
+    expect((await seller(stranger.cookie).read().expect(200)).body).toMatchObject({ active: null, pending: null, refused: null, notice: null });
     for (const call of [seller(stranger.cookie).verify(id, code), seller(stranger.cookie).answer(id, true), seller(stranger.cookie).cancel(id), seller(stranger.cookie).resend(id)])
       await call.expect(404).expect((r) => expect(r.body.error.code).toBe('PAYOUT_NUMBER_NOT_FOUND'));
     await seller(owner.cookie).verify('not-an-id', code).expect(404);
@@ -353,7 +369,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     const changed = await confirmed(owner.cookie, freshNumber());
     for (const status of ['PENDING', 'SUSPENDED'] as const) {
       await prisma.store.update({ where: { id: shop.id }, data: { status, suspendedAt: status === 'SUSPENDED' ? new Date() : null } });
-      await seller(owner.cookie).read().expect(403).expect((r) => expect(r.body.error.code).toBe('SHOP_NOT_APPROVED'));
+      expect((await seller(owner.cookie).read().expect(200)).body).toMatchObject({ canEdit: false, pending: { id: changed.id, step: 'SCHEDULED' } });
       for (const call of [seller(owner.cookie).submit(freshNumber()), seller(owner.cookie).verify(changed.id, code), seller(owner.cookie).answer(changed.id, true), seller(owner.cookie).resend(changed.id)]) await call.expect(403);
     }
     await seller(owner.cookie).cancel(changed.id).expect(200);
@@ -397,6 +413,236 @@ describe('a shop’s verified payout number (story 08-05)', () => {
     await job.check();
     expect((await seller(owner.cookie).read().expect(200)).body.pending).toMatchObject({ step: 'CONFIRM', holderName: 'NGONO MARIE' });
   });
+
+  // Review round 1 (theft and money).
+
+  it('P1-1c: a stolen session alone sets no number: the password is asked, for the first as for a change', async () => {
+    const { owner, shop } = await sellerShop('password');
+    const sent = codes.sent.length;
+    for (const proof of [{}, { current: 'pas-le-bon' }])
+      await seller(owner.cookie).submit(freshNumber(), proof).expect(400).expect((r) => expect(r.body.error.code).toBe('INVALID_CREDENTIALS'));
+    expect(codes.sent).toHaveLength(sent);
+    expect(await rowsOf(shop.id)).toEqual([]);
+
+    const first = await confirmed(owner.cookie, freshNumber());
+    await seller(owner.cookie).submit(freshNumber(), {}).expect(400);
+    expect((await rowsOf(shop.id)).map((r) => r.id)).toEqual([first.id]);
+  });
+
+  it('P1-1c: an account without a password proves itself with a sign-in of less than 10 minutes', async () => {
+    const { owner, shop } = await sellerShop('no-password');
+    await prisma.user.update({ where: { id: owner.id }, data: { passwordHash: null } });
+    await prisma.session.updateMany({ where: { userId: owner.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    await seller(owner.cookie).submit(freshNumber(), {}).expect(403).expect((r) => expect(r.body.error.code).toBe('REAUTH_REQUIRED'));
+    expect(await rowsOf(shop.id)).toEqual([]);
+    await prisma.session.updateMany({ where: { userId: owner.id }, data: { createdAt: new Date() } });
+    await seller(owner.cookie).submit(freshNumber(), {}).expect(200);
+  });
+
+  it('P1-1b: the account renamed to the thief’s own SIM holder: the number goes to the admin, who sees both names', async () => {
+    const { owner, shop } = await sellerShop('renamed');
+    const admin = await adminAccount('renamed');
+    await http().patch('/v1/me').set('Cookie', owner.cookie).send({ name: 'Paul Mbarga' }).expect(200);
+    // The simulated holder of a number ending in 2 is « MBARGA PAUL ».
+    const { id } = await proven(owner.cookie, freshNumber('2'));
+    expect((await seller(owner.cookie).answer(id, true).expect(200)).body.pending).toMatchObject({ step: 'REVIEW' });
+    expect(await ready(shop.id)).toBeNull();
+    const listed = (await desk(admin.cookie).list().expect(200)).body.items.find((i: { id: string }) => i.id === id);
+    expect(listed).toMatchObject({ ownerName: 'Paul Mbarga', approvedName: 'Marie Ngono', nameChanged: true, holderName: 'MBARGA PAUL', reason: 'NAME_CHANGED' });
+    // The admin's « oui » pays this number; the recorded name stays.
+    await desk(admin.cookie).decide(id, { confirm: true, reason: REASON }).expect(200);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id } })).ownerNameAtApproval).toBe('Marie Ngono');
+  });
+
+  it('P1-1b: a name changed since the approval is not trusted even when the holder still matches the recorded one; none recorded, neither', async () => {
+    const { owner } = await sellerShop('since');
+    await http().patch('/v1/me').set('Cookie', owner.cookie).send({ name: 'Marie Ngono Fils' }).expect(200);
+    const { id } = await proven(owner.cookie, freshNumber());
+    expect((await seller(owner.cookie).answer(id, true).expect(200)).body.pending.step).toBe('REVIEW');
+
+    const { owner: other, shop } = await sellerShop('unrecorded');
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerNameAtApproval: null } });
+    const asked = await proven(other.cookie, freshNumber());
+    expect((await seller(other.cookie).answer(asked.id, true).expect(200)).body.pending.step).toBe('REVIEW');
+    expect(await ready(shop.id)).toBeNull();
+    expect((await rowsOf(shop.id))[0]).toMatchObject({ reviewReason: 'NAME_MISMATCH' });
+  });
+
+  it('P1-1a: a number once sent to the admin goes back to them: « Non », a new submit, another spelling, a cancel', async () => {
+    const { owner, shop } = await sellerShop('flagged');
+    const msisdn = freshNumber();
+    const one = await proven(owner.cookie, msisdn);
+    await seller(owner.cookie).answer(one.id, false).expect(200);
+    const rest = () => prisma.phoneVerification.updateMany({ where: { userId: owner.id }, data: { createdAt: new Date(Date.now() - 70 * 60_000) } });
+
+    // Submitted again while it waits for the admin: the waiting row is cancelled, the new one is not paid.
+    await rest();
+    const spelled = `+237 ${msisdn.slice(0, 3)} ${msisdn.slice(3, 6)} ${msisdn.slice(6)}`;
+    const asked = await seller(owner.cookie).submit(spelled).expect(200);
+    const two = { id: asked.body.pending.id as string };
+    await seller(owner.cookie).verify(two.id, codeFor(msisdn)).expect(200);
+    expect((await seller(owner.cookie).answer(two.id, true).expect(200)).body.pending.step).toBe('REVIEW');
+    expect(await ready(shop.id)).toBeNull();
+
+    await rest();
+    await seller(owner.cookie).cancel(two.id).expect(200);
+    const three = await proven(owner.cookie, msisdn);
+    expect((await seller(owner.cookie).answer(three.id, true).expect(200)).body.pending.step).toBe('REVIEW');
+    expect(await ready(shop.id)).toBeNull();
+    expect((await rowsOf(shop.id)).map((r) => [r.status, r.reviewReason])).toEqual([
+      ['CANCELLED', 'SHOP_REJECTED'],
+      ['CANCELLED', 'FLAGGED_BEFORE'],
+      ['NEEDS_OWNER', 'FLAGGED_BEFORE'],
+    ]);
+  });
+
+  it('P2-1: a suspended shop sees the change that waits, so it can cancel it', async () => {
+    const { owner, shop } = await sellerShop('suspended-read');
+    await confirmed(owner.cookie, freshNumber());
+    const changed = await confirmed(owner.cookie, freshNumber());
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    expect((await seller(owner.cookie).read().expect(200)).body).toMatchObject({ canEdit: false, pending: { id: changed.id, step: 'SCHEDULED' } });
+  });
+
+  it('P2-2: the account deleted while a writer of the shop’s numbers is at work: it waits for the lock first, nothing deadlocks', async () => {
+    const { owner, shop } = await sellerShop('deletion-lock');
+    await confirmed(owner.cookie, freshNumber());
+    const taken = signal();
+    const go = signal();
+    const writer = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockOf(shop.id)}))`;
+        taken.done();
+        await go.promise;
+        // What a writer takes after the lock: the shop's row, and a row that names the account.
+        await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${shop.id}::uuid FOR NO KEY UPDATE`;
+        await tx.$executeRaw`SELECT 1 FROM "User" WHERE "id" = ${owner.id}::uuid FOR KEY SHARE`;
+      },
+      { timeout: 15_000 },
+    );
+    await taken.promise;
+    const deletion = http()
+      .delete('/v1/me')
+      .set('Cookie', owner.cookie)
+      .send({ confirmation: 'SUPPRIMER', current: READER_PASS })
+      .then((r) => r.status);
+    await vi.waitFor(async () => {
+      const [waiting] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE "locktype" = 'advisory' AND NOT "granted"`;
+      expect(waiting!.n).toBeGreaterThan(0);
+    });
+    go.done();
+    const [written, status] = await Promise.allSettled([writer, deletion]);
+    expect([written.status, status.status === 'fulfilled' && status.value]).toEqual(['fulfilled', 204]);
+    deleted.push(owner.id);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id } })).ownerNameAtApproval).toBeNull();
+    expect((await rowsOf(shop.id))[0]).toMatchObject({ status: 'REPLACED', msisdn: expect.stringMatching(/^\*{7}\d\d$/) });
+  });
+
+  it('P2-3: a confirmed number is said on the seller’s pages for 7 days, whatever became of the email', async () => {
+    const { owner } = await sellerShop('notice');
+    const first = await confirmed(owner.cookie, freshNumber());
+    expect(first.body.notice).toMatchObject({ change: false, phoneMasked: first.body.active.phoneMasked });
+    await age(first.id, 7 * DAY - 60_000);
+    expect((await seller(owner.cookie).read().expect(200)).body.notice).not.toBeNull();
+    await age(first.id, 120_000);
+    expect((await seller(owner.cookie).read().expect(200)).body.notice).toBeNull();
+
+    const changed = await confirmed(owner.cookie, freshNumber());
+    expect(changed.body.notice).toMatchObject({ change: true, phoneMasked: changed.body.pending.phoneMasked, activeFrom: changed.body.pending.activeFrom });
+    await seller(owner.cookie).cancel(changed.id).expect(200);
+    expect((await seller(owner.cookie).read().expect(200)).body.notice).toBeNull();
+  });
+
+  it('P2-4: while no operator can be asked, the answer says so', async () => {
+    const { owner } = await sellerShop('closed');
+    const holders = app.get<HolderNames & { available: boolean }>(HOLDER_NAMES);
+    const before = holders.available;
+    holders.available = false;
+    try {
+      expect((await seller(owner.cookie).read().expect(200)).body.holderCheckOpen).toBe(false);
+    } finally {
+      holders.available = before;
+    }
+  });
+
+  it('P3-1: plain SQL cannot move an approved number, its shop or its dates; masking stays allowed', async () => {
+    const { owner } = await sellerShop('frozen');
+    const other = await world.shop('Page 237 frozen-other');
+    const { id } = await confirmed(owner.cookie, freshNumber());
+    const writes = [
+      () => prisma.$executeRaw`UPDATE "PayoutNumber" SET "msisdn" = '677000111' WHERE "id" = ${id}::uuid`,
+      () => prisma.$executeRaw`UPDATE "PayoutNumber" SET "operator" = 'ORANGE' WHERE "id" = ${id}::uuid`,
+      () => prisma.$executeRaw`UPDATE "PayoutNumber" SET "storeId" = ${other.id}::uuid WHERE "id" = ${id}::uuid`,
+      () => prisma.$executeRaw`UPDATE "PayoutNumber" SET "confirmedAt" = "confirmedAt" - interval '80 hours' WHERE "id" = ${id}::uuid`,
+      () => prisma.$executeRaw`UPDATE "PayoutNumber" SET "activeFrom" = "activeFrom" - interval '80 hours' WHERE "id" = ${id}::uuid`,
+      () => prisma.$executeRaw`UPDATE "PayoutNumber" SET "activeFrom" = NULL WHERE "id" = ${id}::uuid`,
+    ];
+    for (const write of writes) await expect(write()).rejects.toThrow('PayoutNumber_frozen');
+    expect(await prisma.$executeRaw`UPDATE "PayoutNumber" SET "msisdn" = '*******' || right("msisdn", 2) WHERE "id" = ${id}::uuid`).toBe(1);
+  });
+
+  it('P3-2: the payable number is refused to a transaction that reads an older snapshot', async () => {
+    const { owner, shop } = await sellerShop('isolation');
+    await confirmed(owner.cookie, freshNumber());
+    for (const isolationLevel of ['RepeatableRead', 'Serializable'] as const)
+      await expect(prisma.$transaction((tx) => payoutNumberReady(tx, shop.id), { isolationLevel })).rejects.toThrow('READ COMMITTED');
+    expect(await ready(shop.id)).not.toBeNull();
+  });
+
+  it('P3-3: the seller’s cancel waits for the shop’s lock', async () => {
+    const { owner, shop } = await sellerShop('cancel-lock');
+    const id = (await seller(owner.cookie).submit(freshNumber()).expect(200)).body.pending.id as string;
+    const taken = signal();
+    const release = signal();
+    const holding = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockOf(shop.id)}))`;
+        taken.done();
+        await release.promise;
+      },
+      { timeout: 15_000 },
+    );
+    await taken.promise;
+    let answered = false;
+    const cancel = seller(owner.cookie)
+      .cancel(id)
+      .then((r) => {
+        answered = true;
+        return r.status;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(answered).toBe(false);
+    release.done();
+    await holding;
+    expect(await cancel).toBe(200);
+  });
+
+  it('P3-4: a run of the job stops asking before its lock ends', async () => {
+    const { owner } = await sellerShop('budget');
+    const { id: first } = await proven(owner.cookie, freshNumber('9'));
+    const rows = [first];
+    for (const label of ['budget-2', 'budget-3']) rows.push((await proven((await sellerShop(label)).owner.cookie, freshNumber('9'))).id);
+    await prisma.payoutNumber.updateMany({ where: { id: { in: rows } }, data: { nextHolderCheckAt: new Date('2000-01-01') } });
+    const now = Date.now.bind(Date);
+    let passed = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => now() + passed);
+    const asked = vi.spyOn(app.get<HolderNames>(HOLDER_NAMES), 'holderName').mockImplementation(async () => {
+      passed += 3 * 60_000;
+      return { kind: 'unavailable' };
+    });
+    await app.get(PayoutHolderChecks).check();
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it('P3-5: an operator slower than 10 s is not waited for: the answer says it is being checked, the name lands later', async () => {
+    const { owner } = await sellerShop('slow');
+    const holders = app.get<HolderNames>(HOLDER_NAMES);
+    vi.spyOn(holders, 'holderName').mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ kind: 'found', name: 'NGONO MARIE' }), 12_000)));
+    const msisdn = freshNumber();
+    const { id, body } = await proven(owner.cookie, msisdn);
+    expect(body.pending).toMatchObject({ id, step: 'HOLDER_CHECK' });
+    await vi.waitFor(async () => expect((await prisma.payoutNumber.findUniqueOrThrow({ where: { id } })).status).toBe('AWAITING_SHOP'), { timeout: 8_000, interval: 500 });
+  }, 40_000);
 
   it('08-06’s read waits for a write of the shop still in flight, and sees what it left', async () => {
     const { owner, shop } = await sellerShop('in-flight');

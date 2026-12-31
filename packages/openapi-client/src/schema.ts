@@ -5298,6 +5298,16 @@ export interface components {
             /** Format: date-time */
             decidedAt: string;
         };
+        ConfirmedPayoutNoticeDto: {
+            /** @description It takes over from an earlier number */
+            change: boolean;
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            /** Format: date-time */
+            activeFrom: string;
+        };
         PayoutNumberViewDto: {
             /** @description The number paid now */
             active: components["schemas"]["ActivePayoutNumberDto"] | null;
@@ -5305,10 +5315,18 @@ export interface components {
             pending: components["schemas"]["PendingPayoutNumberDto"] | null;
             /** @description The last number typed, when the admin refused it */
             refused: components["schemas"]["RefusedPayoutNumberDto"] | null;
+            /** @description The last number approved, for 7 days: said on the seller’s pages */
+            notice: components["schemas"]["ConfirmedPayoutNoticeDto"] | null;
+            /** @description False while the shop is not approved: only the cancel is left */
+            canEdit: boolean;
+            /** @description False while no operator can be asked for a holder’s name */
+            holderCheckOpen: boolean;
         };
         SubmitPayoutNumberDto: {
             /** @example 6 77 12 34 56 */
             phone: string;
+            /** @description The account’s password; an account without one leaves it out */
+            current?: string;
         };
         PayoutCodeDto: {
             /** @example 471905 */
@@ -6828,13 +6846,17 @@ export interface components {
             reason: string;
         };
         /** @enum {string} */
-        PayoutReviewReason: "SHOP_REJECTED" | "NAME_MISMATCH" | "REFUSED_BEFORE";
+        PayoutReviewReason: "SHOP_REJECTED" | "NAME_MISMATCH" | "REFUSED_BEFORE" | "FLAGGED_BEFORE" | "NAME_CHANGED";
         OwnerPayoutNumberDto: {
             /** Format: uuid */
             id: string;
             storeName: string;
             /** @description The account of the shop’s owner; null once deleted */
             ownerName: string | null;
+            /** @description The owner’s name when the shop was approved; null when none was recorded */
+            approvedName: string | null;
+            /** @description The account’s name is not the one recorded at approval */
+            nameChanged: boolean;
             operator: components["schemas"]["PayoutOperator"];
             /**
              * @description Whole: the admin calls it
@@ -12027,7 +12049,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The number paid, the one on its way, the last one refused */
+            /** @description The number paid, the one on its way, the last one refused; also while the shop is suspended or not approved (`canEdit` false) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12045,7 +12067,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent */
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no shop */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12078,7 +12100,7 @@ export interface operations {
                     "application/json": components["schemas"]["PayoutNumberViewDto"];
                 };
             };
-            /** @description VALIDATION_FAILED; INVALID_PHONE */
+            /** @description VALIDATION_FAILED; INVALID_PHONE; INVALID_CREDENTIALS: the current password, wrong or missing */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12096,7 +12118,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent */
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent; REAUTH_REQUIRED: an account without a password signs in with Google or Facebook again first */
             403: {
                 headers: {
                     [name: string]: unknown;

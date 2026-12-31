@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsString, Length, Matches } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { CharLength } from '../common/validation/char-length.js';
 import { PaymentOperator, PayoutNumberReview, PayoutNumberStatus } from '../generated/prisma/enums.js';
+import { PASSWORD_MAX } from '../identity/public/index.js';
 
 export const PAYOUT_REASON_MIN = 10;
 export const PAYOUT_REASON_MAX = 500;
@@ -21,6 +22,12 @@ export class SubmitPayoutNumberDto {
   @IsString()
   @Length(1, 32)
   phone!: string;
+
+  @ApiProperty({ required: false, minLength: 1, maxLength: PASSWORD_MAX, description: 'The account’s password; an account without one leaves it out' })
+  @IsOptional()
+  @IsString()
+  @Length(1, PASSWORD_MAX)
+  current?: string;
 }
 
 export class PayoutCodeDto {
@@ -60,17 +67,29 @@ export class RefusedPayoutNumberDto {
   @ApiProperty({ format: 'date-time' }) decidedAt!: string;
 }
 
+export class ConfirmedPayoutNoticeDto {
+  @ApiProperty({ description: 'It takes over from an earlier number' }) change!: boolean;
+  @ApiProperty({ example: '+237 6•• •• •• 21' }) phoneMasked!: string;
+  @ApiProperty({ format: 'date-time' }) confirmedAt!: string;
+  @ApiProperty({ format: 'date-time' }) activeFrom!: string;
+}
+
 /** The shop's own payout number. Every number is masked. */
 export class PayoutNumberViewDto {
   @ApiProperty({ type: ActivePayoutNumberDto, nullable: true, description: 'The number paid now' }) active!: ActivePayoutNumberDto | null;
   @ApiProperty({ type: PendingPayoutNumberDto, nullable: true, description: 'The number on its way' }) pending!: PendingPayoutNumberDto | null;
   @ApiProperty({ type: RefusedPayoutNumberDto, nullable: true, description: 'The last number typed, when the admin refused it' }) refused!: RefusedPayoutNumberDto | null;
+  @ApiProperty({ type: ConfirmedPayoutNoticeDto, nullable: true, description: 'The last number approved, for 7 days: said on the seller’s pages' }) notice!: ConfirmedPayoutNoticeDto | null;
+  @ApiProperty({ description: 'False while the shop is not approved: only the cancel is left' }) canEdit!: boolean;
+  @ApiProperty({ description: 'False while no operator can be asked for a holder’s name' }) holderCheckOpen!: boolean;
 }
 
 export class OwnerPayoutNumberDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: String, nullable: true, description: 'The account of the shop’s owner; null once deleted' }) ownerName!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The owner’s name when the shop was approved; null when none was recorded' }) approvedName!: string | null;
+  @ApiProperty({ description: 'The account’s name is not the one recorded at approval' }) nameChanged!: boolean;
   @ApiProperty({ enum: PaymentOperator, enumName: 'PayoutOperator' }) operator!: PaymentOperator;
   @ApiProperty({ example: '+237677123421', description: 'Whole: the admin calls it' }) phone!: string;
   @ApiProperty({ type: String, nullable: true }) holderName!: string | null;

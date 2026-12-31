@@ -1009,7 +1009,8 @@
       },
       "payouts": {
         "title": "Versements.",
-        "lead": "Le numéro Mobile Money qui reçoit vos ventes se réglera depuis votre espace libraire dès qu’il arrive. Rien à faire pour l’instant."
+        "lead": "Une fois votre boutique validée, indiquez dans Réglages › Versements le numéro Mobile Money qui recevra vos ventes.",
+        "label": "Après validation"
       }
     },
     "verification": {
@@ -1402,8 +1403,10 @@
       "holder": "Titulaire lu chez l’opérateur : {name}",
       "reasons": {
         "SHOP_REJECTED": "La boutique ne reconnaît pas ce titulaire",
-        "NAME_MISMATCH": "Le nom diffère du compte",
-        "REFUSED_BEFORE": "Numéro déjà refusé"
+        "NAME_MISMATCH": "Le titulaire diffère du nom à la validation",
+        "REFUSED_BEFORE": "Numéro déjà refusé",
+        "FLAGGED_BEFORE": "Numéro déjà mis en attente pour cette boutique",
+        "NAME_CHANGED": "Nom du compte changé depuis la validation"
       },
       "operators": {
         "MTN": "MTN",
@@ -1420,7 +1423,7 @@
       "confirmTitle": "Confirmer le numéro de {shop} ?",
       "refuseTitle": "Refuser le numéro de {shop} ?",
       "confirmFirst": "La boutique pourra être payée sur ce numéro tout de suite.",
-      "confirmChange": "Ce numéro sera payé dans 72 h ; l’ancien est prévenu.",
+      "confirmChange": "Ce numéro sera payé dans 72 h. L’ancien est prévenu sur WhatsApp, sauf s’il a répondu « STOP » : en cas de doute, appelez la boutique.",
       "refuseDescription": "La boutique ne sera jamais payée sur ce numéro sans une nouvelle décision. Elle lit le motif.",
       "reason": "Motif (lu par la boutique en cas de refus)",
       "reasonShort": "Écrivez le motif en 10 caractères au moins.",
@@ -1435,7 +1438,10 @@
         "notApproved": "La boutique n’est plus validée : son numéro ne peut pas être confirmé.",
         "invalid": "Le motif n’est pas valable.",
         "failed": "La décision n’a pas été enregistrée. Réessayez."
-      }
+      },
+      "approved": "Nom à la validation de la boutique : {name}",
+      "approvedNone": "Aucun nom relevé à la validation de la boutique",
+      "nameChanged": "Le nom du compte a changé depuis la validation"
     }
   },
   "adminCatalogue": {
@@ -2497,13 +2503,32 @@
       "saved": "Numéro de versement enregistré.",
       "changeAsk": {
         "title": "Changer de numéro ?",
-        "description": "Pour protéger votre argent, on envoie un code à 6 chiffres sur WhatsApp au nouveau numéro. L’ancien reste payé pendant 72 h après votre confirmation, et il est prévenu.",
+        "description": "Pour protéger votre argent, on demande votre mot de passe et on envoie un code à 6 chiffres sur WhatsApp au nouveau numéro. L’ancien reste payé pendant 72 h après votre confirmation. Il est prévenu sur WhatsApp, sauf s’il a répondu « STOP », et vous recevez un email.",
         "confirm": "Saisir un nouveau numéro"
       },
       "cancelAsk": {
         "title": "Annuler le changement ?",
         "description": "Vos versements continueront d’aller au {number}.",
         "back": "Revenir"
+      },
+      "password": {
+        "label": "Mot de passe actuel",
+        "why": "Demandé pour tout nouveau numéro : personne ne peut le changer à votre place avec votre seule session ouverte.",
+        "wrong": "Mot de passe actuel incorrect.",
+        "social": "Pour saisir un numéro, il faut vous être connecté avec {providers} depuis moins de 10 minutes.",
+        "again": "Me reconnecter avec {provider}"
+      },
+      "readOnly": "Pour le moment, votre boutique ne peut rien modifier ici : vous pouvez seulement annuler un numéro en attente.",
+      "pendingNumber": "Numéro en attente : {number}",
+      "closed": {
+        "description": "Binah Shelf ne peut pas encore vérifier le titulaire auprès de l’opérateur. Le {number} est enregistré : il sera vérifié dès que ce sera possible."
+      },
+      "notice": {
+        "set": "Le numéro de versement {number} a été enregistré le {date}.",
+        "change": "Le numéro de versement {number} a été confirmé le {date} : il est payé à partir du {activeFrom}.",
+        "notYou": "Ce n’est pas vous ?",
+        "contact": "Contactez-nous",
+        "see": "Voir mes versements"
       }
     }
   },
@@ -4234,7 +4259,10 @@
         "SHOP_SUSPENDED": "Boutique suspendue",
         "NOT_FOUND": "Commande introuvable"
       },
-      "outcome": {"CONFIRMED": "Confirmé", "REFUSED": "Refusé"}
+      "outcome": {
+        "CONFIRMED": "Confirmé",
+        "REFUSED": "Refusé"
+      }
     },
     "older": "Plus ancien",
     "loading": "Chargement…",

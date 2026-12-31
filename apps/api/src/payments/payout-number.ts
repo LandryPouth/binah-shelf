@@ -25,6 +25,10 @@ export const maskedNumber = (msisdn: string) => maskPhone(e164Of(msisdn));
 /**
  * One write of a shop's numbers at a time, held to the transaction's end: taken before any read a
  * write rests on, so two changes, or a change and a cancel, happen one after the other.
+ *
+ * Lock order: this lock first, then any row (`User`, `Store`, `PayoutNumber`, a code). A
+ * transaction that locks the shop's row and takes this one after may deadlock with a writer; the
+ * account's deletion takes it before anything else (`AccountDeletionHooks.registerLock`).
  */
 export async function lockStore(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, storeId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payout-number:${storeId}`}))`;
@@ -51,6 +55,9 @@ export function effective(rows: readonly PayoutNumber[], now: Date): { active: P
   return { active, pending };
 }
 
+/** A confirmed number is said on the seller's pages this long, whatever became of its email. */
+export const CONFIRMED_NOTICE_MS = 7 * 24 * 3600_000;
+
 /** What 08-06 pays to. */
 export type ReadyPayoutNumber = { payoutNumberId: string; operator: PaymentOperator; msisdn: string };
 
@@ -62,9 +69,15 @@ export type ReadyPayoutNumber = { payoutNumberId: string; operator: PaymentOpera
  *
  * It takes the shop's lock, so a cancel still being written is waited for. Pass the transaction that
  * records the payout: the number then cannot move before it commits. Keep that transaction short
- * (no provider call in it): the shop's writes wait for it.
+ * (no provider call in it): the shop's writes wait for it. Call it before that transaction locks
+ * the shop's row (`lockStore`'s order).
+ *
+ * READ COMMITTED only: an older snapshot would answer a number replaced or cancelled since, so it
+ * throws.
  */
 export async function payoutNumberReady(db: Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'>, storeId: string): Promise<ReadyPayoutNumber | null> {
+  const [level] = await db.$queryRaw<{ isolation: string }[]>`SELECT current_setting('transaction_isolation') AS "isolation"`;
+  if (level?.isolation !== 'read committed') throw new Error(`payoutNumberReady: READ COMMITTED only, not ${level?.isolation}`);
   await lockStore(db, storeId);
   const [row] = await db.$queryRaw<ReadyPayoutNumber[]>`
     SELECT "id" AS "payoutNumberId", "operator"::text AS "operator", "msisdn" FROM "PayoutNumber"

@@ -6442,7 +6442,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The number paid, the one on its way, the last one refused",
+            "description": "The number paid, the one on its way, the last one refused; also while the shop is suspended or not approved (`canEdit` false)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6462,7 +6462,7 @@
             }
           },
           "403": {
-            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no shop",
             "content": {
               "application/json": {
                 "schema": {
@@ -6501,7 +6501,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED; INVALID_PHONE",
+            "description": "VALIDATION_FAILED; INVALID_PHONE; INVALID_CREDENTIALS: the current password, wrong or missing",
             "content": {
               "application/json": {
                 "schema": {
@@ -6521,7 +6521,7 @@
             }
           },
           "403": {
-            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent; REAUTH_REQUIRED: an account without a password signs in with Google or Facebook again first",
             "content": {
               "application/json": {
                 "schema": {
@@ -19295,6 +19295,33 @@
           "decidedAt"
         ]
       },
+      "ConfirmedPayoutNoticeDto": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "type": "boolean",
+            "description": "It takes over from an earlier number"
+          },
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activeFrom": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "change",
+          "phoneMasked",
+          "confirmedAt",
+          "activeFrom"
+        ]
+      },
       "PayoutNumberViewDto": {
         "type": "object",
         "properties": {
@@ -19327,12 +19354,33 @@
                 "$ref": "#/components/schemas/RefusedPayoutNumberDto"
               }
             ]
+          },
+          "notice": {
+            "nullable": true,
+            "description": "The last number approved, for 7 days: said on the seller’s pages",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedPayoutNoticeDto"
+              }
+            ]
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "False while the shop is not approved: only the cancel is left"
+          },
+          "holderCheckOpen": {
+            "type": "boolean",
+            "description": "False while no operator can be asked for a holder’s name"
           }
         },
         "required": [
           "active",
           "pending",
-          "refused"
+          "refused",
+          "notice",
+          "canEdit",
+          "holderCheckOpen"
         ]
       },
       "SubmitPayoutNumberDto": {
@@ -19342,6 +19390,12 @@
             "type": "string",
             "example": "6 77 12 34 56",
             "maxLength": 32
+          },
+          "current": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The account’s password; an account without one leaves it out"
           }
         },
         "required": [
@@ -23765,7 +23819,9 @@
         "enum": [
           "SHOP_REJECTED",
           "NAME_MISMATCH",
-          "REFUSED_BEFORE"
+          "REFUSED_BEFORE",
+          "FLAGGED_BEFORE",
+          "NAME_CHANGED"
         ]
       },
       "OwnerPayoutNumberDto": {
@@ -23782,6 +23838,15 @@
             "type": "string",
             "nullable": true,
             "description": "The account of the shop’s owner; null once deleted"
+          },
+          "approvedName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The owner’s name when the shop was approved; null when none was recorded"
+          },
+          "nameChanged": {
+            "type": "boolean",
+            "description": "The account’s name is not the one recorded at approval"
           },
           "operator": {
             "allOf": [
@@ -23824,6 +23889,8 @@
           "id",
           "storeName",
           "ownerName",
+          "approvedName",
+          "nameChanged",
           "operator",
           "phone",
           "holderName",

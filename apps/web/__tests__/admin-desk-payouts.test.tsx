@@ -20,6 +20,8 @@ const ITEM: OwnerPayoutNumber = {
   storeName: "Librairie Le Baobab",
   ownerName: "Brice Mballa",
   holderName: "MBARGA PAUL",
+  approvedName: "Brice Mballa",
+  nameChanged: false,
   reason: "NAME_MISMATCH",
   operator: "ORANGE",
   phone: "+237699000021",
@@ -54,7 +56,7 @@ describe("« Versements » of the guichet (story 08-05)", () => {
     show();
     expect(screen.getByRole("radio", { name: "Versements · 1" })).toBeInTheDocument();
     const row = screen.getByRole("listitem");
-    for (const text of ["Librairie Le Baobab", "Compte : Brice Mballa", "Titulaire lu chez l’opérateur : MBARGA PAUL", "Le nom diffère du compte", "Remplacerait +237 6•• •• •• 08"])
+    for (const text of ["Librairie Le Baobab", "Compte : Brice Mballa", "Titulaire lu chez l’opérateur : MBARGA PAUL", "Nom à la validation de la boutique : Brice Mballa", "Le titulaire diffère du nom à la validation", "Remplacerait +237 6•• •• •• 08"])
       expect(row).toHaveTextContent(text);
     expect(within(row).getByRole("link", { name: /^Appeler le/ })).toHaveAttribute("href", "tel:+237699000021");
   });
@@ -87,6 +89,18 @@ describe("« Versements » of the guichet (story 08-05)", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(done));
     expect(sent).toEqual([{ url: "/api/v1/admin/payout-numbers/n-1/decision", body: { confirm, reason } }]);
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("a change: the admin is told the old number's warning does not reach one that replied « STOP »", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer le numéro de Librairie Le Baobab" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("sauf s’il a répondu « STOP » : en cas de doute, appelez la boutique");
+  });
+
+  it("an account renamed since the approval: both names, and said", () => {
+    show([{ ...ITEM, ownerName: "Paul Mbarga", nameChanged: true, reason: "SHOP_REJECTED" }]);
+    const row = screen.getByRole("listitem");
+    for (const text of ["Compte : Paul Mbarga", "Nom à la validation de la boutique : Brice Mballa", "Le nom du compte a changé depuis la validation"]) expect(row).toHaveTextContent(text);
   });
 
   it("an admin's own shop: said, nothing decided", async () => {

@@ -5,13 +5,17 @@ import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
 import { Label } from "@binah/ui/components/label";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { PasswordField } from "@/components/auth/fields";
 import { CodeBoxes } from "@/components/onboarding/code-boxes";
+import { PayoutNotice } from "@/components/seller/payout-notice";
 import { errorText } from "@/lib/api-errors";
 import { useFormat } from "@/lib/format";
+import { routes } from "@/lib/navigation";
 import { answerPayoutHolder, cancelPayoutNumber, type PayoutResult, readPayoutNumber, resendPayoutCode, submitPayoutNumber, verifyPayoutCode } from "@/lib/payout-number";
+import { PROVIDER_LABELS, type SocialProvider, socialHref } from "@/lib/social";
 
 const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight font-normal text-ink";
 const ACTION = "h-11 px-5 text-[14.5px]";
@@ -24,26 +28,37 @@ const MOVED = new Set(["PAYOUT_NUMBER_STALE", "PAYOUT_NUMBER_NOT_FOUND", "PAYOUT
  * « Réglages » › Versements (story 08-05, board Vendeur-reglages): the number the shop is paid on,
  * and the way to set or change it: the number, the code sent to its WhatsApp, the holder's name
  * read at the operator (« c'est bien vous ? »), then paid at once (the first) or in 72 h (a change).
- * The API decides everything; this only shows where the number stands. Numbers are masked.
+ * The API decides everything; this only shows where the number stands. Numbers are masked. A new
+ * number asks for the password, as deleting the account does (an account without one: a Google or
+ * Facebook sign-in of less than 10 minutes). A shop that may not write (`canEdit` false) only drops.
  */
-export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }) {
+export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumberView; proof: { hasPassword: boolean; providers: SocialProvider[] } }) {
   const t = useTranslations("sellerSettings.payout");
   const tAll = useTranslations();
   const format = useFormat();
+  const formatter = useFormatter();
   const [payout, setPayout] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [reauth, setReauth] = useState(false);
   const [code, setCode] = useState("");
   const [wrong, setWrong] = useState(false);
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState<"change" | "cancel" | null>(null);
-  const { active, pending, refused } = payout;
+  const { active, pending, refused, notice, canEdit, holderCheckOpen } = payout;
+  // « Google », « Facebook » or « Google ou Facebook ».
+  const providers = formatter.list(
+    proof.providers.map((provider) => PROVIDER_LABELS[provider]),
+    { type: "disjunction" },
+  );
 
   async function run(write: () => Promise<PayoutResult>): Promise<PayoutNumberView | null> {
     if (busy) return null;
     setBusy(true);
     setError(null);
+    setReauth(false);
     const result = await write();
     if (result.ok) {
       setPayout(result.payout);
@@ -51,10 +66,13 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
       setWrong(false);
       setEditing(false);
       setPhone("");
+      setPassword("");
       setBusy(false);
       return result.payout;
     }
-    setError(errorText(tAll, result.failure));
+    // The API's « Email ou mot de passe incorrect » is the sign-in's: here only the password was typed.
+    setError(result.failure.code === "INVALID_CREDENTIALS" ? t("password.wrong") : errorText(tAll, result.failure));
+    setReauth(result.failure.code === "REAUTH_REQUIRED");
     if (MOVED.has(result.failure.code ?? "")) {
       const now = await readPayoutNumber();
       if (now.ok) setPayout(now.payout);
@@ -65,7 +83,7 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (phone.trim()) void run(() => submitPayoutNumber(phone));
+    if (phone.trim() && (!proof.hasPassword || password)) void run(() => submitPayoutNumber(phone, proof.hasPassword ? password : null));
   };
 
   const verify = async (id: string, typed: string) => {
@@ -82,14 +100,17 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
     if ((await run(() => cancelPayoutNumber(id))) && another) setEditing(true);
   };
 
-  const showForm = !pending && (!active || editing);
+  const showForm = canEdit && !pending && (!active || editing);
+  /** A shop that may not write sees a number waiting for it only as something to drop. */
+  const idle = !canEdit && (pending?.step === "CODE" || pending?.step === "CONFIRM");
 
   return (
     <section data-slot="payout-settings" aria-labelledby="payout-title" className="flex flex-col gap-5">
       <h2 id="payout-title" className={SECTION_TITLE}>
         {t("title")}
       </h2>
-      <p className={NOTE}>{t("hint")}</p>
+      <p className={NOTE}>{canEdit ? t("hint") : t("readOnly")}</p>
+      {notice ? <PayoutNotice notice={notice} /> : null}
 
       {active ? (
         <div data-slot="payout-active" className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-4">
@@ -100,7 +121,7 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
             {active.holderName ? <p className="text-[14px] break-words text-ink-2">{active.holderName}</p> : null}
             {active.checkedAt ? <p className="text-[13.5px] text-muted">{t("checkedOn", { date: format.date(active.checkedAt) })}</p> : null}
           </div>
-          {!pending && !editing ? (
+          {canEdit && !pending && !editing ? (
             <Button type="button" variant="outline" className={ACTION} onClick={() => setAsking("change")}>
               {t("change")}
             </Button>
@@ -110,7 +131,16 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
 
       {!pending && refused ? <p className={NOTE}>{t("refused", { number: refused.phoneMasked, reason: refused.reason })}</p> : null}
 
-      {pending?.step === "CODE" ? (
+      {idle && pending ? (
+        <div data-slot="payout-waiting" className="flex flex-col items-start gap-3">
+          <p className="text-[18px] text-ink">{t("pendingNumber", { number: pending.phoneMasked })}</p>
+          <Button type="button" variant="outline" className={ACTION} disabled={busy} onClick={() => void drop(pending.id)}>
+            {t("drop")}
+          </Button>
+        </div>
+      ) : null}
+
+      {canEdit && pending?.step === "CODE" ? (
         <div data-slot="payout-code" className="flex flex-col items-start gap-4">
           <p className={NOTE}>{t("code.sent", { number: pending.phoneMasked })}</p>
           <CodeBoxes
@@ -136,7 +166,7 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
         </div>
       ) : null}
 
-      {pending?.step === "CONFIRM" ? (
+      {canEdit && pending?.step === "CONFIRM" ? (
         <div data-slot="payout-holder" className="flex flex-col items-start gap-4">
           <p className="text-[18px] break-words text-ink">{t("holder.question", { name: pending.holderName ?? "" })}</p>
           <p className={NOTE}>{t("holder.number", { number: pending.phoneMasked })}</p>
@@ -155,7 +185,11 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
         <div data-slot="payout-waiting" className="flex flex-col items-start gap-3">
           <p className="text-[18px] text-ink">{pending.step === "REVIEW" ? t("review.title") : t("checking.title")}</p>
           <p className={NOTE}>
-            {pending.step === "REVIEW" ? t("review.description", { number: pending.phoneMasked }) : t("checking.description", { number: pending.phoneMasked })}
+            {pending.step === "REVIEW"
+              ? t("review.description", { number: pending.phoneMasked })
+              : holderCheckOpen
+                ? t("checking.description", { number: pending.phoneMasked })
+                : t("closed.description", { number: pending.phoneMasked })}
           </p>
           <Button type="button" variant="link" className="h-11 px-0 text-[14.5px]" disabled={busy} onClick={() => void drop(pending.id)}>
             {t("drop")}
@@ -190,8 +224,16 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
             onChange={(event) => setPhone(event.target.value)}
             className="h-12 text-[16px]"
           />
+          {proof.hasPassword ? (
+            <div className="w-full">
+              <PasswordField id="payout-password" label={t("password.label")} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+              <p className="mt-2 text-[13.5px] text-muted">{t("password.why")}</p>
+            </div>
+          ) : (
+            <p className="text-[13.5px] text-muted">{t("password.social", { providers })}</p>
+          )}
           <div className="flex flex-wrap gap-2.5">
-            <Button type="submit" variant="ink" className={ACTION} disabled={busy || !phone.trim()} aria-busy={busy || undefined}>
+            <Button type="submit" variant="ink" className={ACTION} disabled={busy || !phone.trim() || (proof.hasPassword && !password)} aria-busy={busy || undefined}>
               {t("send")}
             </Button>
             {editing ? (
@@ -207,6 +249,15 @@ export function PayoutSettings({ payout: initial }: { payout: PayoutNumberView }
         <p role="alert" className="text-[14px] text-destructive">
           {error}
         </p>
+      ) : null}
+      {reauth ? (
+        <div data-slot="reauth" className="flex flex-wrap gap-2.5">
+          {proof.providers.map((provider) => (
+            <Button key={provider} asChild variant="outline" className={ACTION}>
+              <a href={socialHref(provider, `${routes.sellerSettings}?tab=payout`)}>{t("password.again", { provider: PROVIDER_LABELS[provider] })}</a>
+            </Button>
+          ))}
+        </div>
       ) : null}
 
       <AlertOverlay

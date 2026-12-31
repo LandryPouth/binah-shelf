@@ -1,10 +1,10 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
-import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
+import { AccountDeletionHooks, AccountDeletionHooksModule, IdentityProofModule } from '../identity/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
-import { forgetPayoutNumbers } from './forget-payout-numbers.js';
+import { forgetPayoutNumbers, lockPayoutNumbers } from './forget-payout-numbers.js';
 import { OperationBook } from './operation-book.js';
 import { OwnerPayoutNumbers } from './owner-payout-numbers.service.js';
 import { PayingNumberLimit } from './paying-number-limit.js';
@@ -36,7 +36,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * with `phone-verification/public`, `notifications/public` and `shops/public`.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
   controllers: [PaymentsController, SellerPayoutNumberController],
   providers: [
     PaymentsService,
@@ -61,6 +61,7 @@ export class PaymentsModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.hooks.register((tx, userId) => forgetPayer(tx, userId));
+    this.hooks.registerLock((tx, userId) => lockPayoutNumbers(tx, userId));
     this.hooks.register((tx, userId) => forgetPayoutNumbers(tx, userId));
     this.ownerPayoutNumbers.onConfirmed((tx, row) => this.payoutNotices.confirmed(tx, row));
     // Read under the order's lock, which « Payer » takes too before it writes its operation.

@@ -22,6 +22,9 @@ model Store {
   listings       Listing[]
   /// Its rows of the search's stock summary (story 05-06), kept by the database's triggers.
   offerSummaries BookOfferSummary[]
+  /// The owner's account name when the shop was approved (story 08-05): what a payout number's
+  /// holder is compared with, never a name a session can edit. Null: none recorded; erased with the account.
+  ownerNameAtApproval String?
   /// Its payout numbers, one active (story 08-05): read and written by `payments` only.
   payoutNumbers  PayoutNumber[]
   createdAt      DateTime           @default(now())
@@ -2198,6 +2201,8 @@ enum PayoutNumberReview {
   SHOP_REJECTED
   NAME_MISMATCH
   REFUSED_BEFORE
+  FLAGGED_BEFORE
+  NAME_CHANGED
 }
 
 /// A shop's Mobile Money payout number (story 08-05, gap G14): one row per number typed, one

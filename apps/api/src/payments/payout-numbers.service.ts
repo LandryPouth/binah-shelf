@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { normalizeCameroonPhone, operatorOf } from '../common/phone/cameroon-phone.js';
 import type { PayoutNumber, Prisma } from '../generated/prisma/client.js';
-import { accountAuthors, type SessionUser } from '../identity/public/index.js';
+import type { PayoutNumberReview } from '../generated/prisma/enums.js';
+import { accountAuthors, IdentityProof, type JwtClaims, type SessionUser } from '../identity/public/index.js';
 import { PurposeCodes } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ownApprovedShop, ownShop } from '../shops/public/index.js';
+import { ownApprovedShop, ownShop, shopContacts } from '../shops/public/index.js';
 import { databaseNow } from './database-clock.js';
 import { PayoutHolderChecks } from './payout-holder-checks.service.js';
-import { holderMatches } from './payout-name.js';
-import { confirmNumber, e164Of, effective, IN_PROGRESS, lockStore, maskedNumber, PAYOUT_NUMBER_CANCELLED, promoteDue } from './payout-number.js';
+import { nameReview } from './payout-name.js';
+import { confirmNumber, CONFIRMED_NOTICE_MS, e164Of, effective, IN_PROGRESS, lockStore, maskedNumber, PAYOUT_NUMBER_CANCELLED, promoteDue } from './payout-number.js';
 import type { PayoutNumberViewDto, PayoutStep } from './payout-number.dto.js';
 import { payoutNumberId, payoutNumberNotFound, payoutNumberStale } from './payout-number.errors.js';
 import { PayoutNumberNotices } from './payout-number-notices.js';
+import { HOLDER_NAMES, type HolderNames } from './provider/holder-names.js';
 
 /** The code of a row is asked and checked under this context: it proves this number for this attempt only. */
 const contextOf = (id: string) => `payout:${id}`;
@@ -27,10 +29,14 @@ const STEPS: Partial<Record<PayoutNumber['status'], PayoutStep>> = {
   SCHEDULED: 'SCHEDULED',
 };
 
+/** What a new number asks besides itself (`IdentityProof`): the session's claims, the password typed, the caller's address. */
+export type TypedProof = { claims: JwtClaims; current: string | undefined; clientIp: string };
+
 /**
  * « Versements » of the shop's owner (story 08-05): the shop is always the session's, never one the
  * request names. Every write runs under the shop's lock and moves a row only from the state it
- * expects; every one needs an approved shop, but the cancel, which only keeps the old number.
+ * expects; every one needs an approved shop, but the cancel, which only keeps the old number (and
+ * the read, so a suspended shop sees what it may cancel).
  */
 @Injectable()
 export class PayoutNumbers {
@@ -40,21 +46,28 @@ export class PayoutNumbers {
     private readonly checks: PayoutHolderChecks,
     private readonly audit: AuditService,
     private readonly notices: PayoutNumberNotices,
+    private readonly identity: IdentityProof,
+    @Inject(HOLDER_NAMES) private readonly holders: HolderNames,
   ) {}
 
   async read(userId: string): Promise<PayoutNumberViewDto> {
-    const shop = await ownApprovedShop(this.prisma, userId);
-    return this.view(shop.id);
+    const shop = await ownShop(this.prisma, userId);
+    return this.view(shop.id, shop.approved);
   }
 
-  /** A new number: its code leaves first, then it takes the place of an unconfirmed one. */
-  async submit(user: SessionUser, typed: string): Promise<PayoutNumberViewDto> {
+  /**
+   * A new number, the first as a change: the account's password (or a fresh social sign-in) is
+   * asked, so a stolen session alone sets none. Its code leaves first, then it takes the place of
+   * an unconfirmed one.
+   */
+  async submit(user: SessionUser, typed: string, proof: TypedProof): Promise<PayoutNumberViewDto> {
     const phoneE164 = normalizeCameroonPhone(typed);
     if (!phoneE164) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_PHONE', 'Entrez un numéro camerounais : 9 chiffres commençant par 6.', [{ field: 'phone', rules: ['cameroonPhone'] }]);
     const msisdn = phoneE164.slice(4);
     const operator = operatorOf(msisdn);
     if (!operator) throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYOUT_NUMBER_OPERATOR_UNKNOWN', 'Ce numéro n’est ni MTN ni Orange : entrez votre numéro Mobile Money.');
     const shop = await ownApprovedShop(this.prisma, user.id);
+    await this.identity.prove(user, proof.claims, proof.current, proof.clientIp);
     // Refused before a code is paid for, and again under the lock.
     await this.allowed(this.prisma, shop.id, msisdn);
 
@@ -72,7 +85,7 @@ export class PayoutNumbers {
       });
       await tx.payoutNumber.create({ data: { id, storeId: shop.id, operator, msisdn } });
     });
-    return this.view(shop.id);
+    return this.view(shop.id, true);
   }
 
   /** « Renvoyer le code » to the number on its way. */
@@ -81,7 +94,7 @@ export class PayoutNumbers {
     const row = await this.ownRow(this.prisma, shop.id, id);
     if (row.status !== 'CODE_SENT') throw payoutNumberStale();
     await this.codes.send(user, contextOf(row.id), e164Of(row.msisdn));
-    return this.view(shop.id);
+    return this.view(shop.id, true);
   }
 
   /** The code proves this number for this shop, once; then the holder is asked at once. */
@@ -89,16 +102,23 @@ export class PayoutNumbers {
     const shop = await ownApprovedShop(this.prisma, user.id);
     const row = await this.ownRow(this.prisma, shop.id, id);
     if (row.status !== 'CODE_SENT') throw payoutNumberStale();
-    await this.codes.check(user, contextOf(row.id), e164Of(row.msisdn), code, async (tx) => {
-      await lockStore(tx, shop.id);
-      await ownApprovedShop(tx, user.id, { lock: 'update' });
-      const now = await databaseNow(tx);
-      // Cancelled or replaced meanwhile: the code is not spent on it.
-      const moved = await tx.payoutNumber.updateMany({ where: { id: row.id, status: 'CODE_SENT' }, data: { status: 'HOLDER_PENDING', codeVerifiedAt: now, nextHolderCheckAt: now } });
-      if (moved.count !== 1) throw payoutNumberStale();
-    });
-    await this.checks.one(row.id);
-    return this.view(shop.id);
+    await this.codes.check(
+      user,
+      contextOf(row.id),
+      e164Of(row.msisdn),
+      code,
+      async (tx) => {
+        await ownApprovedShop(tx, user.id, { lock: 'update' });
+        const now = await databaseNow(tx);
+        // Cancelled or replaced meanwhile: the code is not spent on it.
+        const moved = await tx.payoutNumber.updateMany({ where: { id: row.id, status: 'CODE_SENT' }, data: { status: 'HOLDER_PENDING', codeVerifiedAt: now, nextHolderCheckAt: now } });
+        if (moved.count !== 1) throw payoutNumberStale();
+      },
+      // Before the code's row is spent: the shop's lock comes before any row.
+      (tx) => lockStore(tx, shop.id),
+    );
+    await this.checks.soon(row.id);
+    return this.view(shop.id, true);
   }
 
   /** « Titulaire : … — c’est bien vous ? » */
@@ -115,18 +135,16 @@ export class PayoutNumbers {
         await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'NEEDS_OWNER', reviewReason: 'SHOP_REJECTED' } });
         return null;
       }
-      const account = (await accountAuthors(tx, [user.id])).get(user.id);
-      const matches = account && !account.deleted && holderMatches(account.name, row.holderName ?? '');
-      const refused = await tx.payoutNumber.count({ where: { storeId: shop.id, msisdn: row.msisdn, status: 'REFUSED' } });
-      if (!matches || refused > 0) {
-        await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'NEEDS_OWNER', confirmedByShopAt: now, reviewReason: matches ? 'REFUSED_BEFORE' : 'NAME_MISMATCH' } });
+      const reason = await this.reviewReason(tx, user.id, row);
+      if (reason) {
+        await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'NEEDS_OWNER', confirmedByShopAt: now, reviewReason: reason } });
         return null;
       }
       const confirmed = await confirmNumber(tx, this.audit, row, user.id, { confirmedByShopAt: now }, now);
       return this.notices.confirmed(tx, confirmed);
     });
     deliver?.();
-    return this.view(shop.id);
+    return this.view(shop.id, true);
   }
 
   /** The number on its way is dropped; a change not yet due never takes effect. */
@@ -148,7 +166,20 @@ export class PayoutNumbers {
       if (row.status === 'SCHEDULED')
         await this.audit.record(tx, { actorId: user.id, action: PAYOUT_NUMBER_CANCELLED, subjectType: 'Store', subjectId: shop.id, after: { phone: maskedNumber(row.msisdn), operator: row.operator } });
     });
-    return this.view(shop.id);
+    return this.view(shop.id, shop.approved);
+  }
+
+  /**
+   * Why the admin decides instead of the shop, or null. A number this shop's history ever sent to
+   * them (« Non », a name, a refusal) goes back to them, whatever the names say now.
+   */
+  private async reviewReason(tx: Prisma.TransactionClient, userId: string, row: PayoutNumber): Promise<PayoutNumberReview | null> {
+    const earlier = await tx.payoutNumber.findMany({ where: { storeId: row.storeId, msisdn: row.msisdn, id: { not: row.id }, reviewReason: { not: null } }, select: { status: true } });
+    if (earlier.some((other) => other.status === 'REFUSED')) return 'REFUSED_BEFORE';
+    if (earlier.length > 0) return 'FLAGGED_BEFORE';
+    const account = (await accountAuthors(tx, [userId])).get(userId);
+    const approved = (await shopContacts(tx, [row.storeId])).get(row.storeId)?.ownerNameAtApproval ?? null;
+    return nameReview(account && !account.deleted ? account.name : null, approved, row.holderName ?? '');
   }
 
   private async allowed(db: Prisma.TransactionClient, storeId: string, msisdn: string): Promise<void> {
@@ -165,9 +196,15 @@ export class PayoutNumbers {
     return row;
   }
 
-  private async view(storeId: string): Promise<PayoutNumberViewDto> {
+  private async view(storeId: string, canEdit: boolean): Promise<PayoutNumberViewDto> {
     const rows = await this.prisma.payoutNumber.findMany({ where: { storeId }, orderBy: { createdAt: 'desc' }, take: 20 });
-    const { active, pending } = effective(rows, await databaseNow(this.prisma));
+    const now = await databaseNow(this.prisma);
+    const { active, pending } = effective(rows, now);
+    // The last number approved, when it is recent: said on the seller's pages (a mail may be lost).
+    const recent = await this.prisma.payoutNumber.findFirst({
+      where: { storeId, status: { in: ['SCHEDULED', 'ACTIVE', 'REPLACED'] }, confirmedAt: { gt: new Date(now.getTime() - CONFIRMED_NOTICE_MS) } },
+      orderBy: { confirmedAt: 'desc' },
+    });
     // Older rows than the latest attempts never hold the active or the pending one, but be sure.
     const current = active ?? (await this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'ACTIVE' } }));
     const last = rows[0];
@@ -189,6 +226,14 @@ export class PayoutNumbers {
         activeFrom: pending.activeFrom?.toISOString() ?? null,
       },
       refused: last?.status === 'REFUSED' ? { phoneMasked: maskedNumber(last.msisdn), reason: last.decisionReason ?? '', decidedAt: last.decidedAt!.toISOString() } : null,
+      notice: recent && {
+        change: recent.change,
+        phoneMasked: maskedNumber(recent.msisdn),
+        confirmedAt: recent.confirmedAt!.toISOString(),
+        activeFrom: recent.activeFrom!.toISOString(),
+      },
+      canEdit,
+      holderCheckOpen: this.holders.available,
     };
   }
 }

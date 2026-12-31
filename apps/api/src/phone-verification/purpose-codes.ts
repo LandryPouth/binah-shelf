@@ -17,8 +17,18 @@ export class PurposeCodes {
     await this.verifications.send(user, phoneE164, context);
   }
 
-  /** `within` runs in the transaction that spends the code. 422 `CODE_INVALID`, 410 `CODE_DEAD`. */
-  check(user: SessionUser, context: string, phoneE164: string, code: string, within: (tx: Prisma.TransactionClient) => Promise<void>): Promise<void> {
-    return this.verifications.checkFor(user, context, phoneE164, code, within);
+  /**
+   * `within` runs in the transaction that spends the code; `first` too, before the code's row is
+   * touched (a caller's lock that comes before any row). 422 `CODE_INVALID`, 410 `CODE_DEAD`.
+   */
+  check(
+    user: SessionUser,
+    context: string,
+    phoneE164: string,
+    code: string,
+    within: (tx: Prisma.TransactionClient) => Promise<void>,
+    first?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    return this.verifications.checkFor(user, context, phoneE164, code, within, first);
   }
 }

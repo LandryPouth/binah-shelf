@@ -90,8 +90,8 @@ export const CLIENT_NAMESPACES = {
    * the contact-details warnings under its texts (story 14-02).
    */
   storefront: ["storefront", "stores", "onboarding.errors", "contactGuard"],
-  /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02). */
-  sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation"],
+  /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02); the password field’s « Afficher » (story 08-05). */
+  sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation", "auth.fields"],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */

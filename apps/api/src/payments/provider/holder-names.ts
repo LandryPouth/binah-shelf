@@ -9,6 +9,8 @@ import { mmgateBaseUrl } from './provider.config.js';
 export type HolderAnswer = { kind: 'found'; name: string } | { kind: 'unavailable' };
 
 export interface HolderNames {
+  /** False while no operator can be asked at all: every number then waits. */
+  available: boolean;
   /** `msisdn`: 9 digits. Never throws; `found` only when the operator surely named the holder. */
   holderName(msisdn: string): Promise<HolderAnswer>;
 }
@@ -25,6 +27,8 @@ function holderNameOf(raw: string | null): string | null {
 
 /** The simulated twin: the answer is picked by the number's last digit. */
 export class SimulatedHolderNames implements HolderNames {
+  available = true;
+
   async holderName(msisdn: string): Promise<HolderAnswer> {
     if (msisdn.endsWith('9')) return UNAVAILABLE;
     return { kind: 'found', name: msisdn.endsWith('2') ? 'MBARGA PAUL' : 'NGONO MARIE' };
@@ -54,6 +58,8 @@ export type IdentityFetch = (url: string, init: { method: 'GET'; redirect: 'erro
  * HTTP error or an answer it cannot read is `unavailable`, never a holder.
  */
 export class MmgateHolderNames implements HolderNames {
+  available: boolean;
+
   constructor(
     private readonly user: string,
     private readonly password: string,
@@ -61,7 +67,9 @@ export class MmgateHolderNames implements HolderNames {
     private readonly fetcher: IdentityFetch = (url, init) => fetch(url, init),
     private readonly contract: IdentityContract | null = MMGATE_IDENTITY_CONTRACT,
     private readonly timeoutMs: number = 30_000,
-  ) {}
+  ) {
+    this.available = contract !== null;
+  }
 
   async holderName(msisdn: string): Promise<HolderAnswer> {
     const contract = this.contract;

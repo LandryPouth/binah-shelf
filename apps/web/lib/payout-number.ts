@@ -30,8 +30,9 @@ export function readPayoutNumber(send: typeof fetch = fetch): Promise<PayoutResu
   return call("", { method: "GET", cache: "no-store" }, send);
 }
 
-export function submitPayoutNumber(phone: string, send: typeof fetch = fetch): Promise<PayoutResult> {
-  return post("", { phone }, send);
+/** `current`: the account's password; null for an account without one (a recent social sign-in is asked instead). */
+export function submitPayoutNumber(phone: string, current: string | null, send: typeof fetch = fetch): Promise<PayoutResult> {
+  return post("", { phone, ...(current !== null && { current }) }, send);
 }
 
 export function resendPayoutCode(id: string, send: typeof fetch = fetch): Promise<PayoutResult> {

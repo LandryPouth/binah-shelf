@@ -2383,13 +2383,32 @@
       "saved": "Payout number saved.",
       "changeAsk": {
         "title": "Change the number?",
-        "description": "To protect your money, we send a 6-digit code on WhatsApp to the new number. The old one is still paid for 72 h after you confirm, and it is told.",
+        "description": "To protect your money, we ask for your password and send a 6-digit code on WhatsApp to the new number. The old one is still paid for 72 h after you confirm. It is told on WhatsApp, unless it replied “STOP”, and you get an email.",
         "confirm": "Enter a new number"
       },
       "cancelAsk": {
         "title": "Cancel the change?",
         "description": "Payouts will keep going to {number}.",
         "back": "Go back"
+      },
+      "password": {
+        "label": "Current password",
+        "why": "Asked for every new number: nobody can change it for you with your open session alone.",
+        "wrong": "Wrong current password.",
+        "social": "To enter a number, you need to have signed in with {providers} less than 10 minutes ago.",
+        "again": "Sign in again with {provider}"
+      },
+      "readOnly": "For now your shop cannot change anything here: you can only cancel a number that is waiting.",
+      "pendingNumber": "Number waiting: {number}",
+      "closed": {
+        "description": "Binah Shelf cannot check the account holder with the operator yet. {number} is saved: it will be checked as soon as that is possible."
+      },
+      "notice": {
+        "set": "The payout number {number} was saved on {date}.",
+        "change": "The payout number {number} was confirmed on {date}: it is paid from {activeFrom}.",
+        "notYou": "Not you?",
+        "contact": "Contact us",
+        "see": "See my payouts"
       }
     }
   },
@@ -2846,8 +2865,10 @@
       "holder": "Holder read at the operator: {name}",
       "reasons": {
         "SHOP_REJECTED": "The shop does not know this holder",
-        "NAME_MISMATCH": "The name differs from the account",
-        "REFUSED_BEFORE": "Number refused before"
+        "NAME_MISMATCH": "The holder differs from the name at approval",
+        "REFUSED_BEFORE": "Number refused before",
+        "FLAGGED_BEFORE": "Number already held back for this shop",
+        "NAME_CHANGED": "Account name changed since the approval"
       },
       "operators": {
         "MTN": "MTN",
@@ -2864,7 +2885,7 @@
       "confirmTitle": "Confirm the number of {shop}?",
       "refuseTitle": "Refuse the number of {shop}?",
       "confirmFirst": "The shop can be paid on this number right away.",
-      "confirmChange": "This number is paid in 72 h; the old one is told.",
+      "confirmChange": "This number is paid in 72 h. The old one is told on WhatsApp, unless it replied “STOP”: if in doubt, call the shop.",
       "refuseDescription": "The shop is never paid on this number without a new decision. It reads the reason.",
       "reason": "Reason (the shop reads it if refused)",
       "reasonShort": "Write the reason in at least 10 characters.",
@@ -2879,7 +2900,10 @@
         "notApproved": "The shop is no longer approved: its number cannot be confirmed.",
         "invalid": "The reason is not valid.",
         "failed": "The decision was not saved. Try again."
-      }
+      },
+      "approved": "Name when the shop was approved: {name}",
+      "approvedNone": "No name recorded when the shop was approved",
+      "nameChanged": "The account’s name changed since the approval"
     }
   },
   "adminCatalogue": {
@@ -2995,7 +3019,8 @@
       },
       "payouts": {
         "title": "Payouts.",
-        "lead": "The Mobile Money number that receives your sales will be set from your bookseller space as soon as it arrives. Nothing to do for now."
+        "lead": "Once your shop is approved, give in Settings › Payouts the Mobile Money number that will receive your sales.",
+        "label": "After approval"
       }
     },
     "verification": {
@@ -4234,7 +4259,10 @@
         "SHOP_SUSPENDED": "Shop suspended",
         "NOT_FOUND": "Order not found"
       },
-      "outcome": {"CONFIRMED": "Confirmed", "REFUSED": "Refused"}
+      "outcome": {
+        "CONFIRMED": "Confirmed",
+        "REFUSED": "Refused"
+      }
     },
     "older": "Older",
     "loading": "Loading…",

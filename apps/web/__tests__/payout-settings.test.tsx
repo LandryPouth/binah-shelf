@@ -8,7 +8,9 @@ import { renderWithIntl } from "./intl";
 const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args), error: vi.fn() } }));
 
-const NONE: PayoutNumberView = { active: null, pending: null, refused: null };
+const NONE: PayoutNumberView = { active: null, pending: null, refused: null, notice: null, canEdit: true, holderCheckOpen: true };
+const PASSWORD = { hasPassword: true, providers: [] };
+const SOCIAL = { hasPassword: false, providers: ["google" as const] };
 const ACTIVE = { operator: "ORANGE", phoneMasked: "+237 6•• •• •• 21", holderName: "BRICE MBALLA", checkedAt: "2026-03-03T10:00:00.000Z" } as const;
 const pending = (step: string, more: object = {}) => ({ id: "n-1", step, operator: "MTN", phoneMasked: "+237 6•• •• •• 08", holderName: null, activeFrom: null, ...more });
 const view = (more: object): PayoutNumberView => ({ ...NONE, ...more }) as PayoutNumberView;
@@ -31,7 +33,8 @@ describe("« Réglages » › Versements (story 08-05)", () => {
 
   const reply = (body: unknown, status = 200) => answers.push(() => Response.json(body, { status }));
   const refusal = (code: string, status: number, details?: object) => reply({ error: { code, details, message: "x", requestId: "r-1" } }, status);
-  const show = (payout: PayoutNumberView = NONE) => renderWithIntl(<PayoutSettings payout={payout} />);
+  const show = (payout: PayoutNumberView = NONE, proof: { hasPassword: boolean; providers: ("google" | "facebook")[] } = PASSWORD) => renderWithIntl(<PayoutSettings payout={payout} proof={proof} />);
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
   it("the first number: the number, then the code, the holder's question, and saved", async () => {
@@ -39,11 +42,14 @@ describe("« Réglages » › Versements (story 08-05)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Où recevoir votre argent" })).toBeInTheDocument();
     const send = screen.getByRole("button", { name: "Recevoir le code sur WhatsApp" });
     expect(send).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Numéro Mobile Money (MTN ou Orange)"), { target: { value: "677 00 00 08" } });
+    type("Numéro Mobile Money (MTN ou Orange)", "677 00 00 08");
+    // The password too (review round 1): no code without it.
+    expect(send).toBeDisabled();
+    type("Mot de passe actuel", "lecture8");
     reply(view({ pending: pending("CODE") }));
     fireEvent.click(send);
     expect(await screen.findByText("Saisissez le code envoyé sur WhatsApp au +237 6•• •• •• 08.")).toBeInTheDocument();
-    expect(sent[0]).toEqual({ url: "/api/v1/seller/payout-number", method: "POST", body: { phone: "677 00 00 08" } });
+    expect(sent[0]).toEqual({ url: "/api/v1/seller/payout-number", method: "POST", body: { phone: "677 00 00 08", current: "lecture8" } });
     expect(document.body.textContent).not.toContain("677 00 00 08");
 
     reply(view({ pending: pending("CONFIRM", { holderName: "NGONO MARIE" }) }));
@@ -71,6 +77,8 @@ describe("« Réglages » › Versements (story 08-05)", () => {
     click("Changer");
     const ask = await screen.findByRole("alertdialog");
     expect(ask).toHaveTextContent("72 h");
+    // The old number's warning is not promised to one that replied « STOP » (review round 1, P3-6).
+    expect(ask).toHaveTextContent("sauf s’il a répondu « STOP »");
     fireEvent.click(within(ask).getByRole("button", { name: "Saisir un nouveau numéro" }));
     expect(await screen.findByLabelText("Numéro Mobile Money (MTN ou Orange)")).toBeInTheDocument();
     click("Garder ce numéro");
@@ -119,5 +127,47 @@ describe("« Réglages » › Versements (story 08-05)", () => {
     click("Renvoyer le code");
     expect(await screen.findByRole("button", { name: "Changer" })).toBeInTheDocument();
     expect(sent.at(-1)).toMatchObject({ url: "/api/v1/seller/payout-number", method: "GET" });
+  });
+  it("a wrong password is said as such, not as a wrong email; the number stays typed", async () => {
+    show();
+    type("Numéro Mobile Money (MTN ou Orange)", "677 00 00 08");
+    type("Mot de passe actuel", "pas-le-bon");
+    refusal("INVALID_CREDENTIALS", 400);
+    click("Recevoir le code sur WhatsApp");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mot de passe actuel incorrect.");
+    expect(screen.getByLabelText("Numéro Mobile Money (MTN ou Orange)")).toHaveValue("677 00 00 08");
+  });
+
+  it("an account without a password: no field, and a new sign-in is offered when the API asks for it", async () => {
+    show(NONE, SOCIAL);
+    expect(screen.queryByLabelText("Mot de passe actuel")).not.toBeInTheDocument();
+    expect(screen.getByText("Pour saisir un numéro, il faut vous être connecté avec Google depuis moins de 10 minutes.")).toBeInTheDocument();
+    type("Numéro Mobile Money (MTN ou Orange)", "677 00 00 08");
+    refusal("REAUTH_REQUIRED", 403);
+    click("Recevoir le code sur WhatsApp");
+    expect(await screen.findByRole("link", { name: "Me reconnecter avec Google" })).toHaveAttribute("href", "/api/v1/auth/social/google?next=%2Fseller%2Fsettings%3Ftab%3Dpayout");
+    expect(sent[0]!.body).toEqual({ phone: "677 00 00 08" });
+  });
+
+  it("a shop that may not write only drops what waits: no change, no code, no form", () => {
+    const { unmount } = show(view({ canEdit: false, active: ACTIVE, pending: pending("SCHEDULED", { activeFrom: "2027-01-03T09:30:00.000Z" }) }));
+    expect(screen.getByText(/vous pouvez seulement annuler un numéro en attente/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Annuler le changement"]);
+    unmount();
+    show(view({ canEdit: false, active: ACTIVE, pending: pending("CODE") }));
+    expect(screen.queryByLabelText("Code à 6 chiffres")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Abandonner ce numéro"]);
+  });
+
+  it("while no operator can be asked, the page promises no retry", () => {
+    show(view({ holderCheckOpen: false, pending: pending("HOLDER_CHECK") }));
+    expect(screen.getByText(/ne peut pas encore vérifier le titulaire/)).toBeInTheDocument();
+    expect(screen.queryByText(/chaque heure/)).not.toBeInTheDocument();
+  });
+
+  it("a number approved lately is said, with the way to say it was not you", () => {
+    show(view({ active: ACTIVE, notice: { change: false, phoneMasked: ACTIVE.phoneMasked, confirmedAt: "2026-12-30T09:00:00.000Z", activeFrom: "2026-12-30T09:00:00.000Z" } }));
+    expect(screen.getByText(/^Le numéro de versement \+237 6•• •• •• 21 a été enregistré le 30 déc\. 2026\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Contactez-nous" })).toHaveAttribute("href", expect.stringContaining("/help#contact"));
   });
 });

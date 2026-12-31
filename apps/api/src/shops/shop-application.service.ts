@@ -286,6 +286,8 @@ export class ShopApplicationService {
    * suspended shop stays suspended, as it is (story 10-03): the owner may still reinstate it.
    */
   async forgetOwner(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    // The name recorded at approval (story 08-05) goes with the account, whatever the shop's status.
+    await tx.store.updateMany({ where: { ownerId: userId, ownerNameAtApproval: { not: null } }, data: { ownerNameAtApproval: null } });
     const shop = await tx.store.findUnique({ where: { ownerId: userId }, select: { id: true, status: true } });
     if (!shop || shop.status === 'APPROVED' || shop.status === 'SUSPENDED') return;
     const refusing = shop.status !== 'REFUSED';
