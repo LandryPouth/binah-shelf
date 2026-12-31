@@ -286,3 +286,9 @@ pnpm run test
   - done: line in 08-07’s notes. A note, no test
 - [x] P3-5 `apps/api/test/ledger.e2e-spec.ts:573` — AC 9 asserts a whole-database total of money in flight — fix: compare with `before`
   - done: compared with `before`; « AC 9: 3 000 000 000 F is read back exactly… », with 100 F left in flight: red with the old assertion, green with this one
+
+### Round 4 — PASS (Opus, full diff at 56b58cea, 01/01/2027)
+
+- [ ] P2-1 `spec.md` « What each entry may write », `test/migrations/ledger.e2e-spec.ts` — the instruction to the next stories cannot be followed, and nothing tests a later version of the guard function — fix: run the walk and the guard tests after every migration, compare the enum with `PLANNED` by equality, correct the instruction
+- [ ] P3-1 `spec.md` « Accounts », `story-08-09` notes, `schema.prisma` — three movements of 08-09 have no possible entry and are not named — fix: name them, correct the schema comment
+- [ ] P3-2 `spec.md` « What the database does not check » — the refund's side is missing — fix: one row for 08-07
