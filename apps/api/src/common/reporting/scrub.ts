@@ -98,6 +98,7 @@ const SAFE_TAGS = new Set([
   'job',
   'operationId',
   'providerRef',
+  'disbursementId',
   'runtime',
   'transaction',
   'level',

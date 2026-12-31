@@ -44,6 +44,7 @@ CREATE TABLE "MoneyOutGate" (
     "stoppedAt" TIMESTAMP(3),
     "stopCode" TEXT,
     "stopId" UUID,
+    "stopDisbursementId" UUID,
     "alertedAt" TIMESTAMP(3),
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

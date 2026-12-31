@@ -125,7 +125,7 @@ export class Disbursements {
       if (!gate) throw new DisbursementRefused('NOT_FOUND');
       if (!gate.stoppedAt) return false;
       if (gate.stopId !== stopId) throw new DisbursementRefused('STOP_CHANGED');
-      await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stoppedAt: null, stopCode: null, stopId: null, alertedAt: null } });
+      await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stoppedAt: null, stopCode: null, stopId: null, stopDisbursementId: null, alertedAt: null } });
       await this.audit.record(tx, { actorId, action: 'MONEY_OUT_RESTARTED', subjectType: 'MoneyOutGate', subjectId: MONEY_OUT_GATE_ID, reason, after: { cause: gate.stopCode } });
       return true;
     });

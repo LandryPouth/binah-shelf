@@ -62,7 +62,7 @@ model Disbursement {
 /// One row: whether money may leave. No personal data.
 model MoneyOutGate {
   id String @id @db.Uuid   // a fixed uuid, CHECK
-  stoppedAt DateTime?   stopCode String?   stopId String?   alertedAt DateTime?   updatedAt DateTime @updatedAt   // stopId: new at every cause
+  stoppedAt DateTime?   stopCode String?   stopId String?   stopDisbursementId String?   alertedAt DateTime?   updatedAt DateTime @updatedAt   // stopId: new at every cause; stopDisbursementId: the row of the cause shown
 }
 ```
 
@@ -76,7 +76,7 @@ The gate's row is inserted by the migration, open. **A missing row reads as stop
 |---|---|---|---|
 | — | `QUEUED` | `queue` | — |
 | `QUEUED` | `IN_PROGRESS` | T1 wrote an operation | — |
-| `QUEUED` | `HELD` | `maySend` answers no (`ORIGIN_REFUSED`) | `held` |
+| `QUEUED` | `HELD` | `maySend` answers no (`ORIGIN_REFUSED`); the next piece alone is above the day's limit (`ABOVE_DAILY_LIMIT`), the gate left open | `held` |
 | `QUEUED`, `HELD` | `FAILED` | `cancel` (`CANCELLED`) | `failed` |
 | `IN_PROGRESS` | `QUEUED` | a piece paid and some left; 311; known 600; 305, 307, token; a call that never left | — |
 | `IN_PROGRESS` | `SUCCEEDED` | paid part = amount | `paid` |
@@ -255,9 +255,16 @@ One hook per kind, registered in `PaymentsModule.onModuleInit`; a second one thr
 
 | Story | Calls | In its hook |
 |---|---|---|
-| 08-06 | `queue(tx, { kind: 'SHOP', originId: payout.id, … })` in the batch, with `PAYOUT_QUEUED`. Above `DISBURSEMENT_MAX_XAF` it queues that much and leaves the rest available. « Relancer » → `resume`; « Annuler » → `cancel`; the stopped gate → `gate()`, `restart` | `maySend`: shop not suspended, number still the active one. `paid`: `PAYOUT_SETTLED`. `failed`: `PAYOUT_SETTLED` for `paidXaf` if above 0, `PAYOUT_RETURNED` for `unpaidXaf`; `BAD_NUMBER` marks the number |
+| 08-06 | `queue(tx, { kind: 'SHOP', originId: payout.id, … })` in the batch, with `PAYOUT_QUEUED`. Above `DISBURSEMENT_MAX_XAF` it queues that much and leaves the rest available. « Relancer » → `resume`; « Annuler » → `cancel`; the stopped gate → `gate()` gives `stopped`, `stopCode`, `stopId`, `stoppedAt`; `restart(actorId, reason, stopId)` takes the `stopId` the screen showed. `held` may say `ABOVE_DAILY_LIMIT`: resumed while still too big, it is held again | `maySend`: shop not suspended, number still the active one. `paid`: `PAYOUT_SETTLED`. `failed`: `PAYOUT_SETTLED` for `paidXaf` if above 0, `PAYOUT_RETURNED` for `unpaidXaf`; `BAD_NUMBER` marks the number |
 | 08-07 | `queue(tx, { kind: 'REFUND', originId: refund.id, … })`; another number or a new try → `queue` with `retryOf` and the unpaid part | `maySend`: the refund is still owed. `paid`: `REFUND_SETTLED`. `failed`: the refund keeps `unpaidXaf` in `REFUNDS_PENDING` |
-| 08-09 | Writes the owner's answer on an `UNKNOWN` or `REQUIRES_REVIEW` operation (`SUCCEEDED` with its IDOPER, or `CANCELLED`), then `end(id)`. Lists `UNKNOWN` and `HELD`. `DISBURSE` operations not final are the money in flight | — |
+| 08-09 | Writes the owner's answer on an `UNKNOWN` or `REQUIRES_REVIEW` operation (`SUCCEEDED` with its IDOPER, or `CANCELLED`), then `end(id)`. Lists `UNKNOWN` and `HELD`. `DISBURSE` operations not final are the money in flight. With a mismatch, the two rules below | — |
+
+Refusals of the doors (`DisbursementRefused.code`) the screens must read: `restart` throws `STOP_CHANGED` when a cause came after the stop shown (show the new one) and `NOT_BY_HAND` for the system; a retry (`queue` with `retryOf`) throws `MISMATCH` while the failed row has an unanswered mismatch.
+
+08-09, a mismatch:
+
+- **The real amount.** `SUCCEEDED` says the amount of the operation was paid, and that amount is frozen; `raw` keeps which field differed, never its value. When MMGate really sent another amount (50 000 F for 14 000 F), 08-09 books the difference in the ledger itself, from MMGate's records.
+- **A waiting retry** of the same origin is `UNKNOWN` with no operation: `cancel` refuses it (`NOT_CANCELLABLE`) and the database refuses a final status while `mismatch` is set. Once the column is cleared, the job makes it `HELD` (`NOT_SENT`), one « Relancer » from leaving. If the first payout did arrive, that pays twice: 08-09 cancels the retry (`cancel`) as soon as it is `HELD`, before any screen offers to resume it. The cancel tells the origin `failed` for an unpaid part MMGate may have paid: 08-09 books that too.
 
 To correct in 08-06's spec when it is planned: a stopped gate leaves the others `QUEUED`, not `HELD`; the pieces of 14 000 F are 5 000, 4 999, 4 001; a 600 waits 15 min; a 301 is unknown; its balance guard and `AuditEntry` of a stop are here.
 08-07: with a paid part, `REFUND_SETTLED` comes once per disbursement, so its origin must be the disbursement, not the refund (08-04's « Origins » says the refund).
@@ -343,6 +350,14 @@ Taken while building (31/12):
 - Besides `DISBURSEMENT_HOOK_FAILED`: `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` for any other error; the alert rule's prefix covers them.
 - `payments/public` also exports `DisbursementBook`, `DisbursementRefused` and `MONEY_OUT_CONFIG`: the crash e2e needs them and may not import `payments` internals.
 - The migration e2e empties its scratch database (`DROP SCHEMA public CASCADE`) instead of dropping it.
+
+Taken after review round 3 (31/12):
+
+- Sentry's Dedupe integration is off for the whole API: it compares no tag, so two alerts of one kind were one. Every error is now sent each time it happens, not only when it differs from the one before. The SDK's buffer is 1 000 (64 by default): past it an event is dropped and `flush` still says true.
+- A money report has a fingerprint: error type, code, then the disbursement id, else the operation id. Two payouts are two issues in Sentry; other reports keep Sentry's grouping.
+- While `flush` says false, `remind` flushes again at each run and captures the same report again after 30 min. What is on its way is kept in memory (1 000 at most): a restart may say it once more.
+- A piece that alone is above the day's limit holds its row (`ABOVE_DAILY_LIMIT`) without stopping the gate. It is held on the amount alone, whole when no 311 has given a capacity yet, though MMGate might have taken it in pieces. A row that only waits for the 24 h to free keeps the rule: everything stops.
+- `MoneyOutGate.stopDisbursementId` names the row of the cause shown, so the alert and the journal line of a `CEILING`, `BALANCE` or `DAILY_LIMIT` say which one to cancel. A stop with no row (the balance read) names none.
 
 ## Questions for the owner
 
@@ -473,3 +488,22 @@ pnpm run test
   - Done: tests for a late answer on `ACCEPTED`, `PENDING` and `REQUIRES_REVIEW`: the IDOPER stays, with or without a mismatch.
 - [x] P3-6 `restart` accepts `SYSTEM_ACTOR_ID`
   - Done: `restart` refuses `SYSTEM_ACTOR_ID` (`NOT_BY_HAND`).
+
+### Round 3 — FAIL (Opus, full diff at dcf19088, 31/12/2026)
+
+- [x] P1-1 `common/reporting/{error-reporter,sentry-options}.ts`, `disbursement-book.ts` — Sentry's default deduplication drops an alert equal to the one before (tags are not compared): the second stop, every daily reminder and the second held or unknown payout never leave, yet are marked told; 08-01's alerts too — fix: the Dedupe integration off, a fingerprint of type, error code and operation or disbursement id, a test with the real SDK.
+  - Done: `Dedupe` filtered out and `transportOptions.bufferSize` 1 000 in `sentryNodeOptions`, fingerprint [type, code, disbursement else operation id] on money reports, `disbursementId` tag. Sibling found and fixed: the SDK's buffer of 64 dropped the rest of a run's reports while `flush` said true (65 of 101 arrived). `disbursements-alerts.e2e-spec.ts`, real SDK: « a 307, restarted… », « a BALANCE stop, then a CEILING stop… », « three payouts held in one run… », « two payouts unknown after 24 h… », « story 08-01’s alerts too… », « 101 held at once… »; `error-reporter.spec.ts` « a money report is its own thing for Sentry… ». All six seen red before the fix; three red again with `Dedupe` put back.
+- [x] P2-1 `disbursement-book.ts` `remind` — while the flush fails, every item is captured again every 15 s, with no limit (quota) — fix: flush again each run, capture the same item again only after 30 min.
+  - Done: what is on its way is remembered (1 000 at most) and captured again after 30 min; marked told only after a flush. `disbursements.e2e-spec.ts` « while a report cannot leave: flushed again at each run, captured again after 30 min only », « one held in this run stays owed… »: red with the rule removed.
+- [x] P2-2 `disbursement-book.ts` `takeNext` — a row whose next piece alone is above the daily limit stops the gate at every restart and nothing behind it leaves; neither stop names a row — fix: that row `HELD` with its own reason, the gate open; the disbursement in the alert and the journal; runbook for `CEILING` and `DAILY_LIMIT`.
+  - Done: `HELD` / `ABOVE_DAILY_LIMIT`, gate open, no `disburse`; `MoneyOutGate.stopDisbursementId` and `disbursementId` in the journal line name the row of a stop; runbook. `disbursements.e2e-spec.ts`, « a payout too big to ever leave »: five tests; red with the hold removed (3), the `DAILY_LIMIT` or the answer's stop unnamed (1 each).
+- [x] P3-1 plan.md « Doors », 08-09 — a real amount other than the one asked has no place — fix: say 08-09 books the difference.
+  - Done: « Doors », 08-09, « The real amount ». Documentation only, no test.
+- [x] P3-2 plan.md « Doors », 08-09 — once the mismatch is cleared, a waiting retry is `HELD`, one « Relancer » from paying twice — fix: say 08-09 cancels it.
+  - Done: « Doors », 08-09, « A waiting retry ». The fix asked (cancel before clearing) cannot be done: `cancel` refuses an `UNKNOWN` row and the database a final status while `mismatch` is set; so: clear, `HELD`, cancel. `disbursements-crash.e2e-spec.ts` « as 08-09 will answer it… » proves that order.
+- [x] P3-3 plan.md « Doors » — `restart` shown without `stopId`; `STOP_CHANGED` and `MISMATCH` not listed — fix: the table.
+  - Done: the 08-06 row and « Refusals of the doors ». Documentation only, no test.
+- [x] P3-4 tests — three rules no test holds (`remind` and the `stopId`, `remind` and the row's status, `keepMismatch` and `HELD` rows) — fix: one test each.
+  - Done: `disbursements.e2e-spec.ts` « a cause that comes while the report is leaving… », « a row that moves while its report is leaving… »; `disbursements-crash.e2e-spec.ts` « learnt late on a failed one: its retry, held by then… ». Each red with its rule removed.
+- [x] P3-5 `docs/ops/backups.md`, Neon's point in time — step 3 uses variables only set on the other path — fix: repeat the two `read` lines.
+  - Done: the two `read` lines repeated for Neon's point in time. Documentation only, no test.

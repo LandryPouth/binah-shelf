@@ -649,6 +649,86 @@ describe('the money going out (story 08-14)', () => {
     expect(await drive(id)).toBe('SUCCEEDED');
   });
 
+  describe('a payout too big to ever leave (review round 3)', () => {
+    const contexts = (errorCode: string) => reports(errorCode).map(([, context]) => context);
+    const stops = async () => (await journal('MONEY_OUT_STOPPED')).map((line) => line.after);
+
+    async function oversized() {
+      world.money.dailyMaxXaf = 300_000;
+      const big = await queue(number(0), 400_000);
+      const small = await queue(number(0), 1_000);
+      await tick();
+      return { big, small };
+    }
+
+    it('above the day’s limit by itself: held, no stop, no call for it, the others leave, told once and named', async () => {
+      const { big, small } = await oversized();
+      expect(await row(big.id)).toMatchObject({ status: 'HELD', reason: 'ABOVE_DAILY_LIMIT' });
+      expect(await drive(small.id)).toBe('SUCCEEDED');
+      await tick(HOUR);
+      expect(await gate()).toMatchObject(gateOpen);
+      expect(await stops()).toEqual([]);
+      expect(amounts()).toEqual([1_000]);
+      expect(await operations(big.id)).toEqual([]);
+      expect(hooks.asked).not.toContain(big.id);
+      expect(hooks.told.filter((outcome) => outcome.id === big.id)).toMatchObject([{ outcome: 'held', reason: 'ABOVE_DAILY_LIMIT', paidXaf: 0, unpaidXaf: 400_000 }]);
+      expect(contexts('DISBURSEMENT_HELD')).toMatchObject([{ disbursementId: big.id }]);
+    });
+
+    it('resumed while still too big, held again; cancelled, its origin told', async () => {
+      const { big } = await oversized();
+      await world.prisma.$transaction((tx) => world.doors.resume(tx, big.id));
+      await tick(MINUTE);
+      expect(await row(big.id)).toMatchObject({ status: 'HELD', reason: 'ABOVE_DAILY_LIMIT' });
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(2);
+      await world.prisma.$transaction((tx) => world.doors.cancel(tx, big.id));
+      expect(await row(big.id)).toMatchObject({ status: 'FAILED', reason: 'CANCELLED' });
+      expect(amounts()).toEqual([1_000]);
+      expect(await gate()).toMatchObject(gateOpen);
+    });
+
+    it('resumed once the limit allows it, it leaves', async () => {
+      const { big, small } = await oversized();
+      expect(await drive(small.id)).toBe('SUCCEEDED');
+      world.money.dailyMaxXaf = 500_000;
+      await world.prisma.$transaction((tx) => world.doors.resume(tx, big.id));
+      expect(await drive(big.id)).toBe('SUCCEEDED');
+      expect(amounts()).toEqual([1_000, 400_000]);
+    });
+
+    it('one that only waits for the 24 h to free is not held: everything stops as before, naming it, again after a restart', async () => {
+      world.money.dailyMaxXaf = 300_000;
+      const first = await queue(number(0), 200_000);
+      expect(await drive(first.id)).toBe('SUCCEEDED');
+      const waits = await queue(number(0), 150_000);
+      await tick(MINUTE);
+      expect(await row(waits.id)).toMatchObject({ status: 'QUEUED', reason: null });
+      expect(await stops()).toEqual([{ cause: 'DAILY_LIMIT', disbursementId: waits.id }]);
+      expect(contexts('MONEY_OUT_STOPPED_DAILY_LIMIT')).toMatchObject([{ disbursementId: waits.id }]);
+      await world.restart(randomUUID(), 'too soon');
+      await tick(MINUTE);
+      expect(await gate()).toMatchObject({ stopCode: 'DAILY_LIMIT' });
+      await world.restart(randomUUID(), 'the next day');
+      await tick(DAY);
+      expect(await operations(waits.id)).toHaveLength(1);
+    });
+
+    it('above MMGate’s own ceiling (305): the alert and the journal name the row to cancel; a stop with no row names none', async () => {
+      const big = await queue(number(5), 400_000);
+      const small = await queue(number(0), 1_000);
+      await tick();
+      expect(await stops()).toEqual([{ cause: 'CEILING', operationId: (await operations(big.id))[0]!.id, disbursementId: big.id }]);
+      expect(contexts('MONEY_OUT_STOPPED_CEILING')).toMatchObject([{ disbursementId: big.id }]);
+      await world.prisma.$transaction((tx) => world.doors.cancel(tx, big.id));
+      await world.restart(randomUUID(), 'the big one is given up');
+      await tick(MINUTE);
+      expect(await operations(small.id)).toHaveLength(1);
+      await world.app.get(DisbursementBook).stopGate('AUTH', world.clock);
+      await tick(MINUTE);
+      expect(contexts('MONEY_OUT_STOPPED_AUTH')).toEqual([{ source: 'payment', errorCode: 'MONEY_OUT_STOPPED_AUTH' }]);
+    });
+  });
+
   describe('criterion 22: what lasts is told at once, then once a day, until it is over', () => {
     it('a held one', async () => {
       hooks.allow = () => false;
@@ -757,10 +837,10 @@ describe('the money going out (story 08-14)', () => {
       // Captured first, then flushed within a bound, and only then marked.
       expect(atFlush).toEqual([{ timeoutMs: 2_000, held: 1, stopped: 1, row: null, gate: null }]);
       expect([(await row(id)).alertedAt, await gateToldAt()]).toEqual([null, null]);
-      await tick(MINUTE);
+      await tick(31 * MINUTE);
       expect([reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length]).toEqual([2, 2]);
       world.flushed.mockImplementation(async () => true);
-      await tick(MINUTE);
+      await tick(31 * MINUTE);
       await tick(MINUTE);
       expect([reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length]).toEqual([3, 3]);
       expect(await gateToldAt()).not.toBeNull();
@@ -774,7 +854,79 @@ describe('the money going out (story 08-14)', () => {
       expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
       expect((await row(id)).alertedAt).toBeNull();
       await tick(MINUTE);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
+      await tick(31 * MINUTE);
       expect(reports('DISBURSEMENT_HELD')).toHaveLength(2);
+    });
+
+    it('while a report cannot leave: flushed again at each run, captured again after 30 min only', async () => {
+      world.flushed.mockImplementation(async () => false);
+      const { id } = await queue(number(0));
+      await crashed(id);
+      await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: new Date(), stopCode: 'BALANCE' } });
+      const captured = () => [reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length];
+      const told = async () => [(await row(id)).alertedAt !== null, (await world.prisma.moneyOutGate.findFirstOrThrow()).alertedAt !== null];
+      await tick();
+      for (let run = 0; run < 8; run++) await tick(15_000);
+      expect([captured(), world.flushed.mock.calls.length]).toEqual([[1, 1], 9]);
+      await tick(27 * MINUTE);
+      expect(captured()).toEqual([1, 1]);
+      await tick(2 * MINUTE);
+      expect(captured()).toEqual([2, 2]);
+      expect(await told()).toEqual([false, false]);
+      // It leaves at last: marked, and nothing captured for it.
+      world.flushed.mockImplementation(async () => true);
+      await tick(MINUTE);
+      expect([captured(), await told()]).toEqual([[2, 2], [true, true]]);
+      await tick(HOUR);
+      expect(captured()).toEqual([2, 2]);
+    });
+
+    it('a cause that comes while the report is leaving is not marked told: it gets its own', async () => {
+      const book = world.app.get(DisbursementBook);
+      await book.stopGate('BALANCE', world.clock);
+      world.flushed.mockImplementationOnce(async () => {
+        await book.stopGate('MISMATCH', world.clock);
+        return true;
+      });
+      await tick();
+      expect((await world.prisma.moneyOutGate.findFirstOrThrow()).alertedAt).toBeNull();
+      await tick(MINUTE);
+      expect(reports('MONEY_OUT_STOPPED_MISMATCH')).toHaveLength(1);
+      expect((await world.prisma.moneyOutGate.findFirstOrThrow()).alertedAt).not.toBeNull();
+    });
+
+    it('a row that moves while its report is leaving is owed the new one', async () => {
+      vi.spyOn(world.provider, 'balance').mockRejectedValue(new ProviderUnreachable('timeout'));
+      const { id } = await queue(number(0));
+      await tick();
+      world.flushed.mockImplementationOnce(async () => {
+        await crashed(id);
+        return true;
+      });
+      await tick(2 * HOUR + MINUTE);
+      expect(reports('DISBURSEMENT_LATE')).toHaveLength(1);
+      expect((await row(id)).alertedAt).toBeNull();
+      await tick(MINUTE);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
+    });
+
+    it('every report about a row names it: late and never sent, a hook that throws, a status that cannot be written', async () => {
+      const names = (errorCode: string) => reports(errorCode).map(([, context]) => (context as { disbursementId?: string }).disbursementId);
+      const balance = vi.spyOn(world.provider, 'balance').mockRejectedValue(new ProviderUnreachable('timeout'));
+      const late = await queue(number(0));
+      await tick();
+      await tick(2 * HOUR + MINUTE);
+      expect(names('DISBURSEMENT_LATE')).toEqual([late.id]);
+      balance.mockRestore();
+      hooks.maySendThrows = true;
+      await tick(MINUTE);
+      expect(names('DISBURSEMENT_HOOK_FAILED')).toEqual([late.id]);
+      hooks.maySendThrows = false;
+      vi.spyOn(world.provider, 'status').mockRejectedValue(new Error('broken'));
+      await tick(10 * MINUTE);
+      await tick(MINUTE);
+      expect(names('DISBURSEMENT_JOB_FAILED')[0]).toBe(late.id);
     });
 
     it('a missing gate reads as stopped, and is told', async () => {

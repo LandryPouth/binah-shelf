@@ -80,12 +80,12 @@ export class DisbursementJob implements OnModuleDestroy {
     await this.step('reminders', () => this.book.remind(clock, told));
   }
 
-  /** A step that fails is reported and leaves the others to run. */
-  private async step(name: string, run: () => Promise<unknown>): Promise<void> {
+  /** A step that fails is reported, naming its row when it has one, and leaves the others to run. */
+  private async step(name: string, run: () => Promise<unknown>, row?: { operationId: string; disbursementId: string }): Promise<void> {
     try {
       await run();
     } catch (error) {
-      this.reporter.capture(error, { source: 'payment', errorCode: 'DISBURSEMENT_JOB_FAILED' });
+      this.reporter.capture(error, { source: 'payment', errorCode: 'DISBURSEMENT_JOB_FAILED', ...row });
       this.logger.error(`Disbursement job, ${name}: ${error instanceof Error ? error.name : typeof error}`);
     }
   }
@@ -105,7 +105,7 @@ export class DisbursementJob implements OnModuleDestroy {
         }
         await this.book.writeStatus(operation.id, operation.disbursementId, answer, clock);
         if (await this.book.end(operation.disbursementId, clock)) told.add(operation.disbursementId);
-      });
+      }, { operationId: operation.id, disbursementId: operation.disbursementId });
     }
   }
 
@@ -143,7 +143,7 @@ export class DisbursementJob implements OnModuleDestroy {
         answer = await this.provider.disburse({ msisdn, amountXaf, partnerRef: operationId });
       } catch (error) {
         if (!(error instanceof ProviderUnreachable)) {
-          this.reporter.capture(error, { source: 'payment', errorCode: 'PROVIDER_ERROR', operationId });
+          this.reporter.capture(error, { source: 'payment', errorCode: 'PROVIDER_ERROR', operationId, disbursementId });
           this.logger.error(`Payout operation ${operationId}: disburse failed (${error instanceof Error ? error.name : typeof error})`);
         }
         answer = 'unreachable';

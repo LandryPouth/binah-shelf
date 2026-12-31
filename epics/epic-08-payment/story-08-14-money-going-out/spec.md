@@ -72,13 +72,15 @@ With a mismatch on the disbursement, its status read settles nothing: on a 400 t
 ### Limits and switch
 
 - 500 000 F at most per disbursement. 1 000 000 F at most in 24 h, all kinds together; above, the gate stops, `DAILY_LIMIT`. `MONEY_OUT_DAILY_MAX_XAF` may lower that limit: above 1 000 000, the API refuses to start.
+- A next piece that alone is above that limit would never leave: its disbursement is `HELD`, `ABOVE_DAILY_LIMIT`, its origin told; the gate stays open, `disburse` is not called for it and the others go on. Resumed while still above it, it is held again.
 - `MONEY_OUT` = `on` or `off`. Unset: `on` only in development or tests **and** with the simulated provider; `off` in every other case. Off: `queue` still writes, statuses are still read, no `disburse` leaves.
 - `MONEY_OUT=on` in production without `SENTRY_DSN`: the API refuses to start, since nobody would be told.
 
 ### Who is told
 
 - No email address of the owner and no common « À traiter » list exist in the code. The smallest thing that reaches the owner today is Sentry, which emails; plus one line in the guichet's « Journal » when the gate stops or restarts.
-- Told at once: a stop, a `HELD`, an `UNKNOWN`, a `MISMATCH`. Told again every 24 h while one of them lasts, or while something queued is more than 2 h late. Each disbursement is counted on its own; past 100 at once, the oldest are named and the rest counted, then named at the next run. It counts as told only once the report is no longer on its way (flushed within 2 s); until then it is reported again at each run. A report the error service refused or never received is not detected.
+- Told at once: a stop, a `HELD`, an `UNKNOWN`, a `MISMATCH`. Told again every 24 h while one of them lasts, or while something queued is more than 2 h late. Each disbursement is counted on its own; past 100 at once, the oldest are named and the rest counted, then named at the next run. It counts as told only once the report is no longer on its way (flushed within 2 s); until then it is flushed again at each run, and captured again after 30 min. A report the error service refused or never received is not detected.
+- Every report about a disbursement names it by its id, and is its own issue in Sentry (error type, code, id). A stop caused by one disbursement names it in the report and the journal line.
 - Every cause to stop is journaled. `UNKNOWN_ANSWER` and `MISMATCH` take the place of another code already shown, and are told again.
 - The gate restarts by hand only: `restart(actorId, reason, stopId)`, journaled, never the system. `stopId` is the stop the caller was shown (`gate()`), new at every cause: after a newer one, `restart` throws. 08-06 brings the button.
 

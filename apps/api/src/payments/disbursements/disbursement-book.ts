@@ -42,11 +42,17 @@ const MASK_AFTER_MS = 30 * 24 * 3_600_000;
 const BATCH = 100;
 /** How long a report may stay on its way before it is left owed: the job is not held by the error service. */
 const REPORT_FLUSH_MS = 2_000;
+/** A report not seen to leave is flushed again at each run, and captured again only after this long. */
+const RECAPTURE_AFTER_MS = 30 * 60_000;
+/** Reports remembered as on their way; past it the oldest is forgotten, and may be captured once more. */
+const REMEMBERED_MAX = 1_000;
 /** The causes a serious one (nobody knows, or another amount or number) replaces on the gate. */
 const BENIGN_STOPS: ReadonlySet<string> = new Set<GateStopCode>(['CEILING', 'BALANCE', 'AUTH', 'IDENTIFICATION', 'DAILY_LIMIT']);
 const SERIOUS_STOPS: ReadonlySet<GateStopCode> = new Set<GateStopCode>(['UNKNOWN_ANSWER', 'MISMATCH']);
 
 export type Gate = { stoppedAt: Date | null; stopCode: string | null; stopId: string | null; alertedAt: Date | null };
+/** What a cause to stop, or a report, is about. */
+type Subject = { operationId?: string; disbursementId?: string };
 
 /** The gate under its row lock; null when the row is missing, which reads as stopped. */
 export async function lockGate(tx: Prisma.TransactionClient): Promise<Gate | null> {
@@ -77,7 +83,7 @@ async function hooked<T>(run: () => Promise<T>): Promise<T> {
 /** A call about to be made: its operation is committed `SENDING`. */
 export type Taken = { disbursementId: string; operationId: string; msisdn: string; amountXaf: number; committedAt: number };
 /** What one try to send gave. */
-export type Turn = { kind: 'send'; taken: Taken } | { kind: 'held'; id: string } | { kind: 'passed' } | { kind: 'done' };
+export type Turn = { kind: 'send'; taken: Taken } | { kind: 'held'; id: string; reason: 'ORIGIN_REFUSED' | 'ABOVE_DAILY_LIMIT' } | { kind: 'passed' } | { kind: 'done' };
 export type Claimed = { id: string; idoper: string; disbursementId: string };
 
 /**
@@ -92,6 +98,8 @@ export class DisbursementBook {
   private readonly logger = new Logger(DisbursementBook.name);
   /** A missing gate cannot remember it was reported: this process does. */
   private gateMissingToldAt = 0;
+  /** Captured, not yet seen to leave: when, in the job's time. A restart forgets, and says it once more. */
+  private readonly onTheirWay = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -110,18 +118,18 @@ export class DisbursementBook {
    * `restart` never lifts a cause its caller was not shown. A serious cause takes a benign one's
    * place and is told at the next run. Holds the gate's lock.
    */
-  private async stop(tx: Prisma.TransactionClient, code: GateStopCode, now: Date, operationId?: string): Promise<void> {
+  private async stop(tx: Prisma.TransactionClient, code: GateStopCode, now: Date, subject: Subject = {}): Promise<void> {
     const gate = await tx.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true } });
     if (!gate) return;
     const shown = !gate.stoppedAt || (SERIOUS_STOPS.has(code) && BENIGN_STOPS.has(gate.stopCode!));
-    await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stopId: randomUUID(), ...(shown ? { stoppedAt: gate.stoppedAt ?? now, stopCode: code, alertedAt: null } : {}) } });
-    this.logger.warn(`Money going out stopped: ${code}`);
+    await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stopId: randomUUID(), ...(shown ? { stoppedAt: gate.stoppedAt ?? now, stopCode: code, stopDisbursementId: subject.disbursementId ?? null, alertedAt: null } : {}) } });
+    this.logger.warn(`Money going out stopped: ${code}${subject.disbursementId ? ` (disbursement ${subject.disbursementId})` : ''}`);
     await this.audit.record(tx, {
       actorId: SYSTEM_ACTOR_ID,
       action: 'MONEY_OUT_STOPPED',
       subjectType: 'MoneyOutGate',
       subjectId: MONEY_OUT_GATE_ID,
-      after: { cause: code, ...(operationId ? { operationId } : {}) },
+      after: { cause: code, ...subject },
     });
   }
 
@@ -140,11 +148,11 @@ export class DisbursementBook {
       const stale = await tx.providerOperation.updateManyAndReturn({
         where: { kind: 'DISBURSE', state: 'SENDING', createdAt: { lte: after(now, -SENDING_STALE_AFTER_MS) } },
         data: { state: 'UNKNOWN', nextPollAt: null, raw: storedAnswer('unreachable') },
-        select: { id: true },
+        select: { id: true, disbursementId: true },
       });
       if (!stale[0]) return;
       for (const { id } of stale) this.logger.warn(`Payout operation ${id}: its call was never answered`);
-      await this.stop(tx, 'UNKNOWN_ANSWER', now, stale[0].id);
+      await this.stop(tx, 'UNKNOWN_ANSWER', now, { operationId: stale[0].id, disbursementId: stale[0].disbursementId! });
     });
   }
 
@@ -261,7 +269,7 @@ export class DisbursementBook {
       if (mismatch && operation.disbursement!.mismatch === null) {
         await tx.providerOperation.update({ where: { id: operationId }, data: { raw: { ...objectOf(operation.raw), late: raw } } });
         await this.keepMismatch(tx, disbursementId, mismatch, now);
-        await this.stop(tx, 'MISMATCH', now, operationId);
+        await this.stop(tx, 'MISMATCH', now, { operationId, disbursementId });
       }
       // A lost commit's own write, seen by the next try; anything else is an answer we cannot keep.
       const ours = retried && (decision.idoper ? operation.idoper === decision.idoper : operation.state === decision.to && answerKindOf(operation.raw) === raw.kind);
@@ -274,9 +282,9 @@ export class DisbursementBook {
       await tx.providerOperation.update({ where: { id: operationId }, data: { state: decision.to, raw, nextPollAt: null, ...(decision.to === 'CANCELLED' ? { settledAt: now } : {}) } });
     }
     if (mismatch) await this.keepMismatch(tx, disbursementId, mismatch, now);
-    if (decision.stop) await this.stop(tx, decision.stop, now, operationId);
+    if (decision.stop) await this.stop(tx, decision.stop, now, { operationId, disbursementId });
     // Beside another cause (an IDOPER already taken), the mismatch is journaled too.
-    if (mismatch && decision.stop !== 'MISMATCH') await this.stop(tx, 'MISMATCH', now, operationId);
+    if (mismatch && decision.stop !== 'MISMATCH') await this.stop(tx, 'MISMATCH', now, { operationId, disbursementId });
     return { decision, written: 'now' };
   }
 
@@ -324,8 +332,9 @@ export class DisbursementBook {
 
   /**
    * In one committed transaction, before any call: the gate open, the day's limit, the origin's
-   * `maySend`, then the operation `SENDING` with its amount. `held`: the origin said no. `passed`:
-   * this row waits, try the next one. `done`: nothing more to send now.
+   * `maySend`, then the operation `SENDING` with its amount. `held`: the origin said no, or the next
+   * piece alone is above the day's limit, which no wait would let through. `passed`: this row waits,
+   * try the next one. `done`: nothing more to send now.
    */
   async takeNext(clock: Clock, dailyMaxXaf: number): Promise<Turn> {
     const kinds = this.hooks.kinds();
@@ -354,23 +363,26 @@ export class DisbursementBook {
           await tx.disbursement.update({ where: { id: row.id }, data: { nextStepAt: after(now, NO_PIECE_WAIT_MS), pieceMaxXaf: null, alertedAt: null } });
           return { kind: 'passed' };
         }
+        const { id, originId, msisdn, amountXaf } = row;
+        const hold = async (reason: 'ORIGIN_REFUSED' | 'ABOVE_DAILY_LIMIT'): Promise<Turn> => {
+          await tx.disbursement.update({ where: { id }, data: { status: 'HELD', reason, alertedAt: null } });
+          await hooked(() => this.hookOf(row.kind).settled(tx, { id, kind: row.kind, originId, amountXaf, paidXaf, unpaidXaf: amountXaf - paidXaf, outcome: 'held', reason }));
+          return { kind: 'held', id, reason };
+        };
+        // It would stop everyone at every restart, and nothing behind it would leave: it alone waits for a hand.
+        if (piece > dailyMaxXaf) return hold('ABOVE_DAILY_LIMIT');
         const { _sum } = await tx.providerOperation.aggregate({ _sum: { amountXaf: true }, where: { kind: 'DISBURSE', state: { not: 'CANCELLED' }, createdAt: { gt: after(now, -DAY_MS) } } });
         if ((_sum.amountXaf ?? 0) + piece > dailyMaxXaf) {
-          await this.stop(tx, 'DAILY_LIMIT', now);
+          await this.stop(tx, 'DAILY_LIMIT', now, { disbursementId: id });
           return { kind: 'done' };
         }
-        const { id, originId, msisdn, amountXaf } = row;
         const hook = this.hookOf(row.kind);
-        if (!(await hooked(() => hook.maySend(tx, { id, originId, msisdn, amountXaf })))) {
-          await tx.disbursement.update({ where: { id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED', alertedAt: null } });
-          await hooked(() => hook.settled(tx, { id, kind: row.kind, originId, amountXaf, paidXaf, unpaidXaf: amountXaf - paidXaf, outcome: 'held', reason: 'ORIGIN_REFUSED' }));
-          return { kind: 'held', id };
-        }
+        if (!(await hooked(() => hook.maySend(tx, { id, originId, msisdn, amountXaf })))) return hold('ORIGIN_REFUSED');
         const operation = await tx.providerOperation.create({ data: { disbursementId: id, kind: 'DISBURSE', state: 'SENDING', amountXaf: piece, createdAt: now }, select: { id: true } });
         await tx.disbursement.update({ where: { id }, data: { status: 'IN_PROGRESS' } });
         return { kind: 'send', taken: { disbursementId: id, operationId: operation.id, msisdn, amountXaf: piece, committedAt: 0 } };
       });
-      if (next.kind === 'held') this.tell(next.id, 'DISBURSEMENT_HELD', 'ORIGIN_REFUSED');
+      if (next.kind === 'held') this.tell(next.id, 'DISBURSEMENT_HELD', next.reason);
       // The 10 s a call may wait are counted from the commit.
       if (next.kind === 'send') next.taken.committedAt = performance.now();
       return next;
@@ -453,7 +465,7 @@ export class DisbursementBook {
     const errorCode = error instanceof HookFailed ? 'DISBURSEMENT_HOOK_FAILED' : code;
     const thrown = error instanceof HookFailed ? error.thrown : error;
     this.logger.error(`Disbursement ${id}: ${errorCode} (${nameOf(thrown)})`);
-    this.reporter.capture(thrown, { source: 'payment', errorCode });
+    this.reporter.capture(thrown, { source: 'payment', errorCode, disbursementId: id });
     try {
       const now = await this.timeOf(clock);
       await this.prisma.disbursement.updateMany({ where: { id, status: { in: statuses } }, data: { nextStepAt: after(now, HOOK_RETRY_MS) } });
@@ -464,7 +476,7 @@ export class DisbursementBook {
 
   private tell(disbursementId: string, errorCode: 'DISBURSEMENT_HELD' | 'DISBURSEMENT_UNKNOWN' | 'DISBURSEMENT_LATE' | 'DISBURSEMENT_MISMATCH', reason?: string, operationId?: string): void {
     this.logger.warn(`Disbursement ${disbursementId}: ${errorCode}${reason ? ` (${reason})` : ''}`);
-    this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, ...(operationId ? { operationId } : {}) });
+    this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, disbursementId, ...(operationId ? { operationId } : {}) });
   }
 
   /** Numbers 30 days after the end keep their last two digits, for everyone. */
@@ -479,19 +491,24 @@ export class DisbursementBook {
    * What lasts (a stop, a held or unknown one, a queued one 2 h late) is reported when nothing was
    * yet, then once per 24 h: also what a process that died never reported. Each row keeps its own
    * time, so none hides another's. It is marked told only once the reports are no longer on their way
-   * (`flush`): a process that dies before, or a slow error service, is told again at the next run. A
-   * report the service refused or never received is not detected. `told`: reported in this run.
+   * (`flush`): a process that dies before, or a slow error service, is flushed again at each run, and
+   * captured again after 30 min only. A report the service refused or never received is not
+   * detected. `told`: reported in this run.
    */
   async remind(clock: Clock, told: ReadonlySet<string>): Promise<void> {
     const now = await this.timeOf(clock);
     const dayAgo = after(now, -REMIND_EVERY_MS);
-    const gate = await this.prisma.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true, stopId: true, alertedAt: true } });
+    const gate = await this.prisma.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true, stopId: true, stopDisbursementId: true, alertedAt: true } });
     const gateToldAt = gate ? (gate.alertedAt?.getTime() ?? 0) : this.gateMissingToldAt;
     const gateOwed = (!gate || gate.stoppedAt !== null) && gateToldAt <= dayAgo.getTime();
     if (gateOwed) {
       const errorCode = `MONEY_OUT_STOPPED_${gate?.stopCode ?? 'GATE_MISSING'}`;
-      this.logger.warn(`Money going out is stopped: ${errorCode}`);
-      this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode });
+      const disbursementId = gate?.stopDisbursementId;
+      // By what is shown, not by `stopId`: a benign cause that joins it is not a new thing to say.
+      if (this.toCapture(`gate:${gate?.stoppedAt?.getTime()}:${errorCode}`, now)) {
+        this.logger.warn(`Money going out is stopped: ${errorCode}${disbursementId ? ` (disbursement ${disbursementId})` : ''}`);
+        this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, ...(disbursementId ? { disbursementId } : {}) });
+      }
     }
 
     const owed: Prisma.DisbursementWhereInput = {
@@ -508,18 +525,24 @@ export class DisbursementBook {
       take: BATCH,
     });
     for (const { id, status, operations } of waiting)
-      this.tell(id, status === 'QUEUED' ? 'DISBURSEMENT_LATE' : status === 'HELD' ? 'DISBURSEMENT_HELD' : 'DISBURSEMENT_UNKNOWN', undefined, operations[0]?.id);
+      if (this.toCapture(`row:${id}:${status}`, now))
+        this.tell(id, status === 'QUEUED' ? 'DISBURSEMENT_LATE' : status === 'HELD' ? 'DISBURSEMENT_HELD' : 'DISBURSEMENT_UNKNOWN', undefined, operations[0]?.id);
     const more = waiting.length === BATCH ? (await this.prisma.disbursement.count({ where: owed })) - BATCH : 0;
-    if (more > 0) {
+    if (more > 0 && this.toCapture('more', now)) {
       this.logger.warn(`Disbursements waiting: ${more} more, named at the next run`);
       this.reporter.capture(new PaymentOperationProblem('DISBURSEMENT_MORE_WAITING'), { source: 'payment', errorCode: 'DISBURSEMENT_MORE_WAITING' });
     }
 
     if (!gateOwed && told.size === 0 && waiting.length === 0) return;
     if ((await this.reporter.flush?.(REPORT_FLUSH_MS)) === false) {
-      this.logger.warn('Money going out: the reports have not left, told again at the next run');
+      this.logger.warn('Money going out: the reports have not left, flushed again at the next run');
+      // Those reported at once in this run are on their way too.
+      const rows = await this.prisma.disbursement.findMany({ where: { id: { in: [...told] } }, select: { id: true, status: true } });
+      for (const { id, status } of rows) this.remember(`row:${id}:${status}`, now);
       return;
     }
+    // Nothing is on its way any more: what comes next is captured at once.
+    this.onTheirWay.clear();
     if (gateOwed) {
       // Only the stop that was reported: a cause that came meanwhile is owed its own report.
       if (gate) await this.prisma.moneyOutGate.updateMany({ where: { id: MONEY_OUT_GATE_ID, stopId: gate.stopId }, data: { alertedAt: now } });
@@ -528,6 +551,20 @@ export class DisbursementBook {
     if (told.size) await this.prisma.disbursement.updateMany({ where: { id: { in: [...told] }, status: { in: ['HELD', 'UNKNOWN'] } }, data: { alertedAt: now } });
     // Only as it was read: one that moved meanwhile is owed its own report.
     for (const { id, status } of waiting) await this.prisma.disbursement.updateMany({ where: { id, status }, data: { alertedAt: now } });
+  }
+
+  /** Whether this report is to be captured now, not merely flushed again; remembered when it is. */
+  private toCapture(key: string, now: Date): boolean {
+    const at = this.onTheirWay.get(key);
+    if (at !== undefined && now.getTime() - at < RECAPTURE_AFTER_MS) return false;
+    this.remember(key, now);
+    return true;
+  }
+
+  private remember(key: string, now: Date): void {
+    this.onTheirWay.delete(key);
+    this.onTheirWay.set(key, now.getTime());
+    if (this.onTheirWay.size > REMEMBERED_MAX) this.onTheirWay.delete(this.onTheirWay.keys().next().value!);
   }
 }
 

@@ -183,7 +183,7 @@ l'étape 7.
    ```
    psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
    UPDATE "MoneyOutGate" SET "stoppedAt" = coalesce("stoppedAt", now() AT TIME ZONE 'UTC'),
-     "stopCode" = 'RESTORE', "stopId" = gen_random_uuid(), "alertedAt" = NULL;
+     "stopCode" = 'RESTORE', "stopId" = gen_random_uuid(), "stopDisbursementId" = NULL, "alertedAt" = NULL;
    SQL
    ```
 4. Remettre le rôle de sauvegarde (même terminal) : `psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/sql/backup-role.sql`.
@@ -222,3 +222,14 @@ récente ; la sauvegarde chiffrée sert quand le compte ou le projet lui-même e
 Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis : retirer
 `MONEY_OUT` **avant**, puis, avant de le remettre, l'arrêt de l'étape 3 sur la base revenue et la
 comparaison de l'étape 7.
+
+L'étape 3 se sert de deux variables que seule l'autre voie avait posées. Ici, dans bash, donner
+d'abord la chaîne de la base revenue, sans mot de passe, et son mot de passe, ligne par ligne :
+
+```
+read -rp 'Chaîne de la base revenue, sans mot de passe : ' RESTORE_DATABASE_URL
+read -rsp 'Son mot de passe : ' PGPASSWORD; echo
+export PGPASSWORD
+```
+
+Puis la commande de l'étape 3, et `unset PGPASSWORD`.

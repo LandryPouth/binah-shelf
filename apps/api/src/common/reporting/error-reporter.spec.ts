@@ -72,6 +72,21 @@ describe('SentryErrorReporter', () => {
     });
   });
 
+  it('a money report is its own thing for Sentry: type, code and the row, else the operation; no other report is regrouped', () => {
+    const reporter = new SentryErrorReporter();
+    reporter.capture(new TypeError('x'), { source: 'payment', errorCode: 'DISBURSEMENT_HELD', operationId: 'op-1', disbursementId: 'd-1' });
+    reporter.capture(new TypeError('x'), { source: 'payment', errorCode: 'PAYMENT_SENDING_STALE', operationId: 'op-1' });
+    reporter.capture(new TypeError('x'), { source: 'payment', errorCode: 'MONEY_OUT_STOPPED_AUTH' });
+    reporter.capture(new TypeError('x'), { source: 'cron', job: 18 });
+    expect(captureException.mock.calls.map(([, hint]) => (hint as { fingerprint?: string[] }).fingerprint)).toEqual([
+      ['TypeError', 'DISBURSEMENT_HELD', 'd-1'],
+      ['TypeError', 'PAYMENT_SENDING_STALE', 'op-1'],
+      ['TypeError', 'MONEY_OUT_STOPPED_AUTH', ''],
+      undefined,
+    ]);
+    expect(captureException.mock.calls[0]?.[1]).toMatchObject({ tags: { disbursementId: 'd-1' } });
+  });
+
   it('flush waits for Sentry no longer than asked, and answers false when it could not', async () => {
     const flush = vi.mocked(Sentry.flush);
     const reporter = new SentryErrorReporter();

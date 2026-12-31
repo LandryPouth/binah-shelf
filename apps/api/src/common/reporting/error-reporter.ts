@@ -18,6 +18,8 @@ export type ErrorContext = {
   status?: number;
   /** `payment`: our operation's id, to find the row the report is about. */
   operationId?: string;
+  /** `payment`: the money going out's row (story 08-14): a uuid of ours, never its number. */
+  disbursementId?: string;
   /**
    * `payment`: the provider's operation id when our database could not keep it (story 08-01): the
    * only trace left of it. As `IDOPER-…`: bare digits would be scrubbed as a phone number.
@@ -95,13 +97,18 @@ export class SentryErrorReporter extends ErrorReporter {
 
   capture(error: unknown, context: ErrorContext): void {
     try {
-      Sentry.captureException(reportableError(error), {
+      const safe = reportableError(error);
+      // A money alert's message is its code alone: without this, every payout's is one issue.
+      const subject = context.disbursementId ?? context.operationId ?? '';
+      Sentry.captureException(safe, {
+        ...(context.source === 'payment' ? { fingerprint: [safe.name, context.errorCode ?? '', subject] } : {}),
         tags: {
           source: context.source,
           ...(context.requestId ? { requestId: context.requestId } : {}),
           ...(context.errorCode ? { errorCode: context.errorCode } : {}),
           ...(context.status ? { status: String(context.status) } : {}),
           ...(context.operationId ? { operationId: context.operationId } : {}),
+          ...(context.disbursementId ? { disbursementId: context.disbursementId } : {}),
           ...(context.providerRef ? { providerRef: context.providerRef } : {}),
           ...(context.job !== undefined ? { job: String(context.job) } : {}),
         },

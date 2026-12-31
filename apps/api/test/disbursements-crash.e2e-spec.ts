@@ -380,6 +380,44 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       expect(world.sent).toHaveBeenCalledTimes(1);
     });
 
+    /** A failed payout, its retry queued and not sent, then a late answer on the first naming another number. */
+    async function retryBesideAMismatch(refusedByItsOrigin = false) {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      answers(inserted('refused'));
+      expect(await drive(id)).toBe('FAILED');
+      world.money.enabled = false;
+      const retry = await queue(msisdn, 14_000, { originId, retryOf: id });
+      if (refusedByItsOrigin) await world.prisma.disbursement.update({ where: { id: retry.id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED' } });
+      const [operation] = await operations(id);
+      await book.writeAnswer(operation!.id, id, late(operation!.idoper!), clock);
+      world.money.enabled = true;
+      return { id, originId, retry };
+    }
+
+    it('learnt late on a failed one: its retry, held by then, is unknown too, and its origin told', async () => {
+      const { retry } = await retryBesideAMismatch(true);
+      expect(await drive(retry.id)).toBe('UNKNOWN');
+      expect(await row(retry.id)).toMatchObject({ mismatch: 'recipient', reason: null });
+      expect(hooks.told.filter((outcome) => outcome.id === retry.id)).toMatchObject([{ outcome: 'held', reason: 'UNKNOWN' }]);
+      expect(world.sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('as 08-09 will answer it: the waiting retry cannot be cancelled before the column is cleared; then held, and cancelled', async () => {
+      const { originId, retry } = await retryBesideAMismatch();
+      expect(await drive(retry.id)).toBe('UNKNOWN');
+      const cancel = () => world.prisma.$transaction((tx) => world.doors.cancel(tx, retry.id));
+      await expect(cancel()).rejects.toMatchObject({ name: 'DisbursementRefused', code: 'NOT_CANCELLABLE' });
+      await world.restart(randomUUID(), 'read at MMGate');
+      await world.prisma.disbursement.updateMany({ where: { originId }, data: { mismatch: null } });
+      await tick(MINUTE);
+      expect(await row(retry.id)).toMatchObject({ status: 'HELD', reason: 'NOT_SENT' });
+      await cancel();
+      await tick(DAY);
+      expect(await row(retry.id)).toMatchObject({ status: 'FAILED', reason: 'CANCELLED' });
+      expect(world.sent).toHaveBeenCalledTimes(1);
+    });
+
     it('no retry of a failed one once a mismatch is known of it', async () => {
       const [msisdn, originId] = [number(0), randomUUID()];
       const { id } = await queue(msisdn, 14_000, { originId });

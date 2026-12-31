@@ -2314,6 +2314,8 @@ model MoneyOutGate {
   /// New at every cause to stop: `restart` takes the one its caller was shown, so a stop nobody saw
   /// is never lifted.
   stopId    String?   @db.Uuid
+  /// The disbursement the shown cause came from, to name it in the report. No foreign key.
+  stopDisbursementId String? @db.Uuid
   /// When what lasts was last reported; null: report it at the next run.
   alertedAt DateTime?
   updatedAt DateTime  @updatedAt

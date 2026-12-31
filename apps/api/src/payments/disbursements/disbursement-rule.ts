@@ -31,7 +31,7 @@ export const TWIN_WINDOW_MS = 10 * MINUTE;
 
 /** Why money stops leaving, for everyone, until the owner restarts it. */
 export type GateStopCode = 'CEILING' | 'BALANCE' | 'AUTH' | 'IDENTIFICATION' | 'UNKNOWN_ANSWER' | 'DAILY_LIMIT' | 'MISMATCH';
-export type HeldReason = 'ORIGIN_REFUSED' | 'IDENTIFICATION' | 'INVALID_REQUEST' | 'TRIES_EXHAUSTED' | 'NOT_SENT';
+export type HeldReason = 'ORIGIN_REFUSED' | 'IDENTIFICATION' | 'INVALID_REQUEST' | 'TRIES_EXHAUSTED' | 'NOT_SENT' | 'ABOVE_DAILY_LIMIT';
 export type FailedReason = 'REFUSED' | 'BAD_NUMBER' | 'CANCELLED';
 
 /** `disburse`'s answer; `unreachable`: a timeout or the network; `not_called`: the call was never made. */

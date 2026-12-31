@@ -41,6 +41,12 @@ export function sentryNodeOptions(env: NodeJS.ProcessEnv): NodeOptions | null {
     release: env.RENDER_GIT_COMMIT ?? env.SENTRY_RELEASE,
     dataCollection: SENTRY_DATA_COLLECTION,
     tracesSampler,
+    // The SDK drops an event equal to the one before (type, message, stack, fingerprint, never the
+    // tags): a second stop, or a daily reminder, never left and counted as sent (review of 08-14).
+    integrations: (defaults) => defaults.filter(({ name }) => name !== 'Dedupe'),
+    // Past this many on their way the SDK drops the event, and `flush` still answers true: its 64
+    // is under one run of the reminders (100 rows, the gate and the count).
+    transportOptions: { bufferSize: 1_000 },
     // Sentry 11 streams spans by default, and a streamed span skips `beforeSendTransaction`
     // (review round 2): with the static lifecycle every transaction goes through `scrubEvent`
     // and every span, a standalone one included, through `scrubSpan`.
