@@ -29,7 +29,7 @@ An e2e file runs through `binah-heavy` (test database), alone.
 ## Validation
 
 - [x] `grep -rnE "COMMISSION_RATE_PERCENT|orderCommissionXaf|sellerPayoutXaf|Aucun frais ajouté|No fee added" apps packages` finds nothing outside generated files and the test of AC 10
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
+- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens » (browser part done, see Result; the verify is not run)
 
 ## Human to-do
 
@@ -53,7 +53,17 @@ Targeted runs, e2e on `binah_s0803_test`:
 - Typecheck (all packages), lint of API and web (no error), `lint:deps`, `check-messages`, `check-native-elements`, `check-tokens`: green. `generate:api` leaves no diff.
 - Seen failing first: the calculation (modules missing), the migration (9 of 10 against the columns alone). Checked after the code by breaking it on purpose: AC 5 fails without the fee comparison, the same-key race fails without the key read under the lock. The web tests were written first but not run before the code.
 
-Not done here: the full verify, a build, the browser check (AC 12), any real MMGate call.
+Review round 1 (31/12, plan.md « Review findings ») fixed in `495ce6a5`, `669a2d4c`, `b56e45e7`, `a08c6e2a`, `4bd968b5`, `1bd1612c`:
+- the order page showed the fee with no label (`serviceFee` missing from the `orders` segment): added; the order page's tests render with that segment, and `client-messages.test.ts` checks the segment each page really uses;
+- the rollback file is one block: refused, it changes nothing even with a plain `psql -f` (tested with `psql`);
+- the deploy order is written as it is, with its window (plan.md, Rollback);
+- the two « Payer » races now decide what they claim: each seen failing on a mutation (no fee comparison; a fee check before the key is read);
+- the popover has a name; `project-context.md`, decision 12 and the terms to-do updated.
+Runs after the fixes: `service-fees` and `migrations/order-service-fees` e2e, 28 passed with `CI=true`; web order, cart, checkout and client-messages tests, 162 passed, then `cart` and `checkout` 49 passed after the popover; typecheck and lint of API and web, exit 0.
+
+Browser check (AC 12), Chrome through `cdt`, API and dev server of this branch on the private database `binah_s0803_browser` (demo seed; two prices, one address and two orders set by SQL to match N1, N2 and an order of before), simulated provider, `PROVIDER_FEE_BPS=300`. 390 and 1440 px, `/fr` and `/en`, for: cart (summary and phone bar), checkout (summary, bar with « Payer 15 690 F » on one line), rate changed meanwhile (API restarted at 100 then 300: refused once, nothing written, new fee and total, « Payer » ready), order page, an order with no reader's fee (no line), the shop's parcel list and parcel (N1: no fee line; N2: − 845 F, 13 155 F), listing preview, `/sell`, home, bookshops, help. No horizontal overflow, raw key or denial of a fee found. Explanation: on the phone checkout in both languages by touch (a trusted touch event sent to the emulated page, not a real device), Enter and Escape, inside 390 px; by click also in French and on desktop. One payment, `/fr` at 1440 px: 15 690 F asked of the provider, order `PAID`. Console: only the 409 of the refused « Payer ».
+
+Not done here: the full verify, a production build, a real phone, any real MMGate call.
 
 ### Rollback Notes
 

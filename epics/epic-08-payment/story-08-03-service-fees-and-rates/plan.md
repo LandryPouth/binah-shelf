@@ -164,12 +164,12 @@ Unit: 1, 11. e2e: 2 to 6 (`Pricing` replaced by a double whose rates the test ch
 4. `apps/api/test/service-fees.e2e-spec.ts::AC 4: rates changed after the order…`
 5. `apps/api/test/service-fees.e2e-spec.ts::AC 5: she saw 1 690 F, the rates now give 1 430 F…` (nothing written, the next « Payer »), `::two « Payer » of the same key at the same moment…`; page: `apps/web/__tests__/checkout.test.tsx::409 SERVICE_FEE_CHANGED (story 08-03)…`
 6. `apps/api/test/service-fees.e2e-spec.ts::AC 6: %s is refused (400) and nothing is written`
-7. `apps/api/test/migrations/order-service-fees.e2e-spec.ts::keeps every old order’s total and shop’s share…`, `::rolls back while no reader was charged a fee…`, `::refuses to roll back once a reader has a fee…`; `apps/api/test/service-fees.e2e-spec.ts::AC 7: an order of before the story, awaiting payment, is paid for its old total…`
-8. `apps/web/__tests__/cart.test.tsx::the service fee (story 08-03)…`, `::a fee of zero shows no line…`, `::the order page shows the order's own service fee…`; `apps/web/__tests__/checkout.test.tsx::the service fee (story 08-03)…`. The explanation is opened by click and closed by Escape in jsdom; touch and Enter not tried in a browser.
+7. `apps/api/test/migrations/order-service-fees.e2e-spec.ts::keeps every old order’s total and shop’s share…`, `::rolls back while no reader was charged a fee…`, `::refuses to roll back once a reader has a fee…`, `::the file is safe by itself: a plain « psql -f »…`; `apps/api/test/service-fees.e2e-spec.ts::AC 7: an order of before the story, awaiting payment, is paid for its old total…`
+8. `apps/web/__tests__/cart.test.tsx::the service fee (story 08-03)…`, `::a fee of zero shows no line…`, `::the order page shows the order's own service fee…`; `apps/web/__tests__/checkout.test.tsx::the service fee (story 08-03)…`; `apps/web/__tests__/client-messages.test.ts::the segment each page really wraps them in carries the serviceFee group`. The explanation is opened by click and closed by Escape in jsdom; touch, Enter and Escape tried in Chrome (tasks.md, Result).
 9. `apps/api/test/service-fees.e2e-spec.ts::AC 2…`, `::AC 3…` (list, parcel, email); `apps/api/test/new-order-email.e2e-spec.ts`; `apps/web/__tests__/seller-parcel.test.tsx::money block: … no fee line at zero…`, `::money block: the shop's part of the fee…`
 10. `apps/web/__tests__/service-fee-messages.test.ts::%s says neither` (legal terms left out, see Decisions); `apps/web/__tests__/help-page.test.tsx`
 11. `apps/api/src/pricing/pricing.config.spec.ts::refuses %s, naming the variable` (the parser; `Pricing` reads it when built, so the API does not start: not tried by booting one)
-12. Not done: the browser check at 390 and 1440 px in `/fr` and `/en`.
+12. Browser check of 31/12/2026 (tasks.md, Result).
 
 ## Commands
 

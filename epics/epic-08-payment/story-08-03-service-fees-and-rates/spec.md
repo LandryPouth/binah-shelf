@@ -66,7 +66,7 @@ After R2, the shop receives 9 000 + 1 000 − 585 = 9 415 F and we keep 1 170 F:
 - [ ] 9. Given the shop's list, parcel page and new-order email for N1 and N2, When read, Then they give 14 000 F and 13 155 F, never 15 690 F nor 14 845 F; the parcel shows « Frais de service à votre charge − 845 F » for N2 and no such line for N1.
 - [ ] 10. Given `fr.json` and `en.json`, When searched, Then no text denies a fee, no seller text gives a commission rate or takes one off a price, and the help says that the split is fixed at the order.
 - [ ] 11. Given a bad `COMMISSION_RATE_BPS` or `PROVIDER_FEE_BPS` (3 050, 1 025, 1 505, 15, « 10% »), When the API starts, Then it refuses and names the variable.
-- [ ] 12. Given the screens of plan.md at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then each shows what its line lists, with shadcn components only and no horizontal overflow.
+- [x] 12. Given the screens of plan.md at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then each shows what its line lists, with shadcn components only and no horizontal overflow.
 
 ## Edge Cases
 
