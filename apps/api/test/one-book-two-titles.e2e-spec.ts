@@ -12,6 +12,7 @@ import { RequestSweeps } from '../src/requests/request-sweeps.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { changedWhileKeyHeld } from './fixtures/forced-deadlock.js';
 import { createWork } from './fixtures/works.js';
 
 /*
@@ -342,6 +343,19 @@ describe('one book, two titles (story 15-12)', () => {
     // Past its 60 days: stays found, with no shop.
     expect((await stored(late.id)).status).toBe('FOUND');
     expect((await mine(late.cookie)).items[0]!.found).toBeNull();
+  });
+
+  it('the hourly sweep reads the copies again under the work’s key: two titles separated meanwhile find nothing', async () => {
+    const { fr, en, author } = await pair({ linked: false });
+    const douala = await shop('DOUALA');
+    await copy(en, douala.id, 2500);
+    const request_ = await ask(fr, 'DOUALA');
+    await source(fr, en, 'en');
+    const who = await admin();
+    // The removal commits between the sweep's read of the offers and its write.
+    const gone = { sql: `UPDATE "BookTitleAlias" SET "removedAt" = now(), "removedBy" = $2::uuid WHERE "removedAt" IS NULL AND "bookId" IN (SELECT "id" FROM "Book" WHERE "author" = $1)`, params: [author, who.id] };
+    await changedWhileKeyHeld(fr.id, gone, () => found());
+    expect((await stored(request_.id)).status).toBe('OPEN');
   });
 
   it('criterion 11: a shop typing « Houseboy » answers the request for « Une vie de boy », with no « un autre livre » warning', async () => {

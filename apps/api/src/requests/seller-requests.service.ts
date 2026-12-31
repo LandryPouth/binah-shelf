@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
-import { bookJoined, inStockOffersOf, isWork, sameWork } from '../catalog/public/index.js';
+import { bookJoined, inStockOffersOf, isPrintingOfWork, isWork, sameWork } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -283,7 +283,8 @@ export class SellerRequestsService {
    * The request a studio draft answers, as its shop sees it (story 11-09 review): « Pour la demande
    * « … » », its accepted condition, and whether the draft as it is would be published alone (the
    * same rules as `answerWithCopy`: the title and author compared as the catalogue groups printings,
-   * `isWork`, and the book the publish would join, `bookJoined`, against the book the request names;
+   * `isWork`, or its other title, `isPrintingOfWork` (story 15-12), and the book the publish would
+   * join, `bookJoined`, against the book the request names;
    * the condition against what its reader accepts). Null
    * once the shop may no longer answer it (`visibleTo`).
    */
@@ -305,7 +306,7 @@ export class SellerRequestsService {
       const { title, author, fromEditionId, isbn, publisher, publishedYear, pages, language } = draft;
       const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages, language }, fromEditionId) : null;
       if (
-        !(await isWork(tx, request.bookId, title, author)) ||
+        !((await isWork(tx, request.bookId, title, author)) || (await isPrintingOfWork(tx, request.bookId, title, author))) ||
         (joined && (joined.bookId === null ? !joined.grouped : joined.bookId !== request.bookId && !(await sameWork(tx, request.bookId, joined.bookId))))
       )
         mismatch = 'BOOK';

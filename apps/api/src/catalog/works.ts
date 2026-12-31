@@ -61,11 +61,11 @@ export async function sameWork(db: Db, a: string, b: string): Promise<boolean> {
 }
 
 /**
- * Whether the title and author typed are those of the book `bookId`, compared as the publish groups
- * printings (its key); a book that has none (its author names nobody) is compared on its exact
- * normalised title and author.
+ * Whether the title and author typed name the work of the book `bookId`, compared as the publish
+ * groups printings (the work's key); a book that has none (its author names nobody) is compared on
+ * its exact normalised title and author.
  */
-export async function isTitle(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
+export async function isWork(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
   const [row] = await db.$queryRaw<Array<{ same: boolean | null }>>(Prisma.sql`
     SELECT CASE WHEN b."workKey" IS NULL
         THEN public.binah_normalise(${title}) = b."searchTitle" AND public.binah_normalise(${author}::text) IS NOT DISTINCT FROM b."searchAuthor"
@@ -74,13 +74,12 @@ export async function isTitle(db: Db, bookId: string, title: string, author: str
   return row?.same === true;
 }
 
-/** Whether the title and author typed are the book `bookId`'s work's: of its own title, or (story 15-12) of its other one. */
-export async function isWork(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
-  if (await isTitle(db, bookId, title, author)) return true;
-  const [row] = await db.$queryRaw<Array<{ other: boolean }>>(Prisma.sql`
+/** Whether the title and author typed are those of a printing of the book `bookId`'s work: its other title too (story 15-12). */
+export async function isPrintingOfWork(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
+  const [row] = await db.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
     SELECT EXISTS (SELECT 1 FROM "Book" b JOIN "Book" p ON p."workId" = b."workId"
-      WHERE b."id" = ${bookId}::uuid AND p."workKey" = public.binah_work_key(${title}, ${author}::text)) AS "other"`);
-  return row?.other === true;
+      WHERE b."id" = ${bookId}::uuid AND p."workKey" = public.binah_work_key(${title}, ${author}::text)) AS "same"`);
+  return row?.same === true;
 }
 
 /**

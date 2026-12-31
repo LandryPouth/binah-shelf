@@ -487,6 +487,23 @@ describe('GET /v1/search', () => {
       JOIN "Book" b ON b."id" = a."bookId" AND b."slug" LIKE ${`${PREFIX}perf-%`}
       JOIN "Listing" l ON l."bookId" = a."bookId"
       WHERE a."source" = 'SELLER'`;
+    // Story 15-12: 400 pairs — the book after each open-source alias takes that alias's title, the same
+    // author and the other language, so those two printings are one work under two titles.
+    const paired: string[] = [];
+    for (let i = 0; i < fullBooks.length; i += 50) {
+      const [fr, other] = [fullBooks[i]!, fullBooks[(i + 1) % fullBooks.length]!];
+      const { author } = await prisma.book.findUniqueOrThrow({ where: { id: fr.id }, select: { author: true } });
+      const title = aliasTitles[i / 5]!;
+      const language = fr.language === 'fr' ? 'en' : 'fr';
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT public.binah_lock_works(ARRAY[${other.id}::uuid], ${title}::text, ${author}::text)`;
+        await tx.book.update({ where: { id: other.id }, data: { title, author, language } });
+      });
+      if (language === 'en') paired.push(title);
+    }
+    expect(await prisma.$queryRaw`
+      SELECT count(*)::int AS "pairs" FROM (SELECT "workId" FROM "Book" WHERE "slug" LIKE ${`${PREFIX}perf-%`}
+        GROUP BY "workId" HAVING count(DISTINCT "workKey") > 1) w`).toEqual([{ pairs: 400 }]);
     await prisma.$executeRaw`ANALYZE "BookTitleAlias"`;
     await prisma.$executeRaw`ANALYZE "BookTitleAliasClaim"`;
     await prisma.$executeRaw`ANALYZE "Book"`;
@@ -553,6 +570,8 @@ describe('GET /v1/search', () => {
       filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
       // Story 15-11: the broad « de » in one language, the works' copies filtered per copy.
       wordsInLanguage: await p95(['de'], 'search', { filters: { language: 'en' } }),
+      // Story 15-12: the English title of a pair, on a French page: the card says why it was found.
+      pairedTitle: await p95(paired.slice(0, 3)),
     };
     // No words: every book of a rayon or a city, the broadest searches there are, read from the stock summary (story 05-06).
     const noWords = {
