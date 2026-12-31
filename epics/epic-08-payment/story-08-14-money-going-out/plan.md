@@ -290,25 +290,39 @@ One reason each. « Assumption (owner absent 31/12) » = the prudent side was ta
 
 - **One operation at a time, pieces one after the other.** The amount left is then always known; an unknown piece blocks the rest.
 - **Paid part computed, never stored**: a sum cannot disagree with itself. The trigger checks it at the end.
-- **Pieces of different amounts**: two pieces of 5 000 F to one number would get a 600. Found while planning; 08-06's example was wrong.
+- **Pieces of different amounts**: two pieces of 5 000 F to one number would get a 600. Found while planning; 08-06's example was wrong. That a payout may arrive in several odd amounts: confirmed by the owner, 31/12/2026.
 - **A gate rather than every row `HELD`**: one write stops all, one restarts all, and a crash cannot stop half.
 - **A failed row is final, a retry is a new row**: the ledger's origins are unique per disbursement.
 - **`maySend` before each piece**: a row may wait for days; its number may have changed.
 - **No « already sent? » guess from `partner_ref`**: MMGate gives no route to search by it.
 - Assumption (owner absent 31/12): an unknown answer stops everyone, not only its own row. During a breakdown at MMGate, each shop would otherwise become one more unknown to check by hand.
-- Assumption (owner absent 31/12): the gate restarts by hand only, 305 and 307 included.
+- After any stop, 305 and 307 included, money leaves again only when the owner restarts it by hand: confirmed by the owner, 31/12/2026.
 - Assumption (owner absent 31/12): 301 without IDOPER is unknown, though 08-01 reads the same as « nothing sent » for a collection: there, a mistake costs a second request; here, a second payment.
 - Assumption (owner absent 31/12): 302 to 306 hold the row and stop the gate, until MMGate says whose identification it is.
 - Assumption (owner absent 31/12): a 600 without a known twin is unknown. The index says « re-queued »; this keeps it for the case we can explain.
-- Assumption (owner absent 31/12): 500 000 F per disbursement (a constant and a CHECK, raised by a migration on purpose), 1 000 000 F per 24 h (a variable), 10 pieces, 6 refusals in 24 h, 15 min after a 600 (the epic said 10: MMGate says « about 10 »).
+- 500 000 F per disbursement (a constant and a CHECK, raised by a migration on purpose) and 1 000 000 F per 24 h (a variable): confirmed by the owner, 31/12/2026.
+- Assumption (owner absent 31/12): 10 pieces, 6 refusals in 24 h, 15 min after a 600 (the epic said 10: MMGate says « about 10 »).
 - Assumption (owner absent 31/12): numbers masked 30 days after the end for everyone, as 08-01 keeps a paid number 30 days after the handover.
 - Assumption (owner absent 31/12): Sentry and the « Journal » are enough until 08-06 and 08-09 bring screens.
 
+Taken while building (31/12):
+
+- A 600 is explained by a collection only when that operation is its intent's latest try: the intent keeps the number of the latest try only. Otherwise `UNKNOWN`: stricter than the plan.
+- A `disburse` answer that says « duplicate » under a code other than 600, with no IDOPER, is `UNKNOWN`.
+- A 403 read on an operation of an `UNKNOWN` disbursement fails it (`REFUSED`), as any 403: MMGate had accepted it.
+- A second retry of one failed row throws, the same call included (AC 5).
+- `REQUIRES_REVIEW` after 24 h makes the disbursement `UNKNOWN` but does not stop the gate: the plan stops it for an operation that becomes `UNKNOWN`. For the reviewer.
+- A balance read with no answer, or one we cannot read, is a log line only; after 2 h the queued rows are reported `DISBURSEMENT_LATE`.
+- A missing gate row cannot remember it was reported: the process does, so it is reported once per 24 h and per process.
+- Besides `DISBURSEMENT_HOOK_FAILED`: `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` for any other error; the alert rule's prefix covers them.
+- `payments/public` also exports `DisbursementBook`, `DisbursementRefused` and `MONEY_OUT_CONFIG`: the crash e2e needs them and may not import `payments` internals.
+- The migration e2e empties its scratch database (`DROP SCHEMA public CASCADE`) instead of dropping it.
+
 ## Questions for the owner
 
-1. The limits: 500 000 F per payment out, 1 000 000 F per 24 h? Recommended: yes at launch.
-2. After any stop (ceiling, balance, unknown answer), money leaves again only when you restart it? Recommended: yes.
-3. A shop may receive its payout in several parts of odd amounts (5 000, 4 999, 4 001) when MMGate's modem is short. Fine? Recommended: yes; the message (08-06) says it.
+1. The limits: 500 000 F per payment out, 1 000 000 F per 24 h? Recommended: yes at launch. **Yes, confirmed by the owner, 31/12/2026.**
+2. After any stop (ceiling, balance, unknown answer), money leaves again only when you restart it? Recommended: yes. **Yes, confirmed by the owner, 31/12/2026.**
+3. A shop may receive its payout in several parts of odd amounts (5 000, 4 999, 4 001) when MMGate's modem is short. Fine? Recommended: yes; the message (08-06) says it. **Yes, confirmed by the owner, 31/12/2026.**
 
 ## Security Questions (for the STRICT review)
 
@@ -329,30 +343,30 @@ One reason each. « Assumption (owner absent 31/12) » = the prudent side was ta
 
 ## Acceptance Traceability
 
-(filled by the implementer: criterion → test file and test name)
+Test files: `apps/api/test/`; the unit specs are in `apps/api/src/payments/disbursements/`.
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
-10.
-11.
-12.
-13.
-14.
-15.
-16.
-17.
-18.
-19.
-20.
-21.
-22.
+1. `disbursements.e2e-spec.ts::criterion 1: one operation, written SENDING before the only call, paid, told once`
+2. `disbursements.e2e-spec.ts::criterion 2: asked once for one origin, one after the other or at once; another number or amount throws; rolled back, no row`
+3. `disbursements.e2e-spec.ts::criterion 3: a wrong amount, number, operator or kind throws and writes nothing`; `migrations/disbursements.e2e-spec.ts::criteria 3 and 19: in plain SQL, nothing above the total, nothing asked twice, nothing changed`
+4. `disbursements.e2e-spec.ts::criterion 4: a 311 with 5 000 for 14 000: pieces of 5 000, 4 999, 4 001, one after the other, paid once`
+5. `disbursements.e2e-spec.ts::criterion 5: the third piece refused: FAILED with 9 999 paid; a retry pays the 4 001 left and nothing else`
+6. `disbursements.e2e-spec.ts::criterion 6: a 311 with %s: 30 min later, not before; held at the 6th refusal until resume`
+7. `disbursements.e2e-spec.ts::criterion 7: %s: unknown, everything stopped, and never called again`
+8. `disbursements.e2e-spec.ts::criterion 8: a %i with three queued: one call, all stopped, one alert and one journal line; restarted, each sent once`; `disbursements.e2e-spec.ts::criterion 8: a bad token is seen by the balance read: no call, the same stop`
+9. `disbursements.e2e-spec.ts::criterion 9: a 310 fails this one and the others go on; a 302 holds it and stops everything`
+10. `disbursements.e2e-spec.ts::we know the request it repeats: sent again after 15 min, never with the confirmation`; `disbursements.e2e-spec.ts::%s: unknown, everything stopped` (under « criterion 10: a 600 »)
+11. `disbursements.e2e-spec.ts::criterion 11: a %i that carries an IDOPER is followed to its end, never sent again`
+12. `disbursements-crash.e2e-spec.ts::criterion 12` (one test per row of « What a crash leaves »)
+13. `disbursements-crash.e2e-spec.ts::criterion 13: races`
+14. `disbursements.e2e-spec.ts::criterion 14: a settled that throws keeps the answer and moves nothing; 5 min later it commits once`
+15. `disbursements.e2e-spec.ts::criterion 15: maySend says no before the first call, or between two pieces: held, the paid part said`; `disbursements.e2e-spec.ts::criterion 15: a maySend that throws sends nothing and is asked again 5 min later, holding up no other`
+16. `disbursements.e2e-spec.ts::criterion 16: the day’s limit counts what was asked in 24 h; above it everything stops`
+17. `money-out.config.spec.ts::unset or blank: on in development and tests with the simulated provider, off in every other case`; `money-out.config.spec.ts::is read when the API starts: a wrong value stops it, naming the variable`; `disbursements.e2e-spec.ts::criterion 17: switched off, queue writes, nothing is sent, and what left is followed to its end`
+18. `disbursements-collections.e2e-spec.ts::criterion 18: the payment job reads and changes no payout, the payout job no collection`; `disbursements-collections.e2e-spec.ts::criterion 18: a stale call is given up by its own job only`. « Every existing payment e2e file passes »: `payments`, `payments-orange`, `payments-duplicate`, `mark-paid` were run here; `migrations/payments*` replay only the migrations before their own and were left to the full verify.
+19. `migrations/disbursements.e2e-spec.ts::criterion 19: the rows, constraints and indexes of before are unchanged and valid`; `migrations/disbursements.e2e-spec.ts::criteria 3 and 19: in plain SQL, nothing above the total, nothing asked twice, nothing changed`
+20. `migrations/disbursements.e2e-spec.ts::criterion 20: the rollback refuses while one disbursement exists, else removes all; the migration applies again`
+21. `disbursements.e2e-spec.ts::criterion 21: no log line, report, journal line or raw holds a number; 30 days after its end, its last two digits` (its own scenarios, not every scenario of the other files)
+22. `disbursements.e2e-spec.ts::criterion 22: what lasts is told at once, then once a day, until it is over`
 
 ## Commands
 

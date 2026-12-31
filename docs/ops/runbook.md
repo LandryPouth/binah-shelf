@@ -67,6 +67,7 @@ fois ne se reprend pas. Ne jamais refaire un envoi à la main chez MMGate sans a
 | `DISBURSEMENT_UNKNOWN` | un envoi dont on ne connaît pas le résultat | lire chez MMGate (story 08-09), ne jamais le renvoyer |
 | `DISBURSEMENT_LATE` | en file depuis plus de 2 h | MMGate répond-il ? la tâche 18 tourne-t-elle ? `MONEY_OUT` est-il à `on` ? |
 | `DISBURSEMENT_HOOK_FAILED` | la suite d'un versement n'a pas pu s'écrire | la pile dans Sentry ; reprise seule toutes les 5 min, rien n'est renvoyé |
+| `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` | une étape de la tâche 18 a échoué (souvent la base) | la pile dans Sentry ; la tâche reprend seule, rien n'est renvoyé |
 
 La relance est manuelle (`restart`, avec un motif, journalisé) : le bouton arrive avec la story
 08-06. Pour ne plus rien envoyer tout de suite : retirer `MONEY_OUT` et redémarrer l'API ; les envois
