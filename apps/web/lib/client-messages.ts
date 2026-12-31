@@ -11,9 +11,10 @@ export const CLIENT_NAMESPACES = {
    * suggestions and recent searches its phone drawer shows before typing), the offline pill,
    * the error boundaries, the global overlays (auth modal), and the emailed-link pages with
    * the « confirmez » reminder, and the language switcher of the footer and the account menu (story 12-01);
-   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04); the other title a live search row matched, its book page line and the admin's « Retirer ce titre » (story 15-03).
+   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04); the other title a live search row matched, its book page line and the admin's « Retirer ce titre » (story 15-03);
+   * the terms to accept, on whatever page the account is, and « Supprimer mon compte » from there (story 13-03).
    */
-  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation", "titleAlias"],
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation", "titleAlias", "terms", "myAccount.delete", "myAccount.errors", "myAccount.reauth"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,
@@ -63,6 +64,8 @@ export const CLIENT_NAMESPACES = {
   adminJournal: ["journal"],
   /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */
   adminOrders: ["adminOrders", "orders.statuses", "orders.modes"],
+  /** /admin/disputes (story 09-05): the rows, the dispute's steps, books, thread and counts, the decision form, its overlay and toasts. */
+  adminDisputes: ["adminDisputes", "adminDesk.wait", "disputes.reasons", "disputes.disagreeReasons", "disputes.thread"],
   /** /admin/catalogue (story 10-04): the search, the chips, the rows, the reason overlay and its toasts; the conditions' names. */
   adminCatalogue: ["adminCatalogue", "book.conditions"],
   /**

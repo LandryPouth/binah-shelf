@@ -19,6 +19,8 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => ({}) }));
 vi.mock("@/lib/seller-orders-server", () => ({ getMyParcels: async () => mine }));
 // A shop not suspended (story 10-03): seller-suspended.test.tsx covers the suspended one.
 vi.mock("@/lib/shops", () => ({ getMySuspension: async () => null }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: SellerOrdersPage } = await import("@/app/[locale]/(seller)/seller/orders/page");
 

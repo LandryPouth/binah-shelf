@@ -79,10 +79,12 @@ export {
 } from './format.ts';
 export { whatsAppDigits, whatsAppLink } from './whatsapp-link.ts';
 export { API_ERROR_CODES, type ApiErrorCode } from "./errors.ts";
+export { TERMS_DATE, TERMS_VERSION } from './terms.ts';
 export { IDEA_RULES, ideaTextFits, tidyIdeaText } from './ideas.ts';
 export { REPORT_REASONS, REPORT_RULES, reportNoteFits, tidyReportNote, type ReportReason } from './reports.ts';
 export { AUDIT_ACTIONS, AUDIT_KIND_NAMES, AUDIT_KINDS, HISTORICAL_AUDIT_ACTIONS, JOURNAL_PAGE_MAX, auditActionsOf, auditKindOf, type AuditAction, type AuditKind } from "./audit.ts";
 export {
+  DISPUTE_DECISION_RULES,
   DISPUTE_DISAGREE_REASONS,
   DISPUTE_REASON_KEYS,
   DISPUTE_REASONS,
@@ -90,6 +92,8 @@ export {
   DISPUTE_STATUSES,
   disputeTextFits,
   tidyDisputeText,
+  type DisputeDecidedAgainstName,
+  type DisputeDecisionOutcome,
   type DisputeDisagreeReason,
   type DisputeReason,
   type DisputeStatusName,

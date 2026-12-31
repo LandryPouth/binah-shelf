@@ -36,6 +36,8 @@ When a reader is owed money, they get it back on the number they paid with, with
   - its payment reads `REFUND_DUE` (« Paiement reçu, à vous rembourser », no date) until the refund: this story gives the next states, and lets « Remettre dans le panier » back once refunded;
   - `orderOutcome = ALREADY_PAID` (an order something else had paid) is a `DOUBLE_PAYMENT`;
   - the number of a deleted account is masked once nothing is owed: a refund not finished must keep it in clear, and a finished one release it (`closedWhere` in `payments/payer-number.ts`), disputed orders included;
+  - the reader's list of orders (`components/orders/orders-list.tsx`) says « En attente de paiement » while the money is received or being checked: it does not read the payment, only the order's page and `/pay` do;
+  - a decided dispute says only that the refund is owed (`disputes.thread.decidedRefundLater`, `adminDisputes.decision.noMoney`): replaced by the refund's state;
   - a refund is a `disburse`: it needs 08-06's corrections to `normalise('disburse')` (an IDOPER beside an error code is followed, 500 / 501 is `UNKNOWN`), or a retry refunds twice.
 
 - Left by 08-02: one order has one open operation at a time, so the intent's number is the one that paid. Whether another SIM can pay an Orange code is unknown (MMGate question 15): answered before any automatic refund to an Orange number, or the money could go to somebody else.

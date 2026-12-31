@@ -20,6 +20,7 @@ import { SYSTEM_ACTOR_ID } from '../../src/audit/public/index.js';
 import { PhoneCallbacks } from '../../src/phone-verification/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
+import { TERMS_VERSION } from '../../src/identity/public/index.js';
 
 /** This file's own prefix: the accounts it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-phone-';
@@ -100,7 +101,7 @@ describe('phone verification by WhatsApp code (story 03-02)', () => {
 
   async function account(label: string, { confirmed = true } = {}) {
     const address = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = confirmed
       ? await prisma.user.update({ where: { email: address }, data: { emailVerifiedAt: new Date() } })
       : await prisma.user.findUniqueOrThrow({ where: { email: address } });

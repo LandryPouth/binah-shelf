@@ -31,10 +31,10 @@ export function normalizeCameroonPhone(typed: string): string | null {
 
 /**
  * First digits of the mobile numbers known to be MTN's and Orange's (Google's libphonenumber, carrier
- * data for 237, read on 30/12/2026). A range nobody attributes for sure (62, 66, 684, 685…) is in neither.
+ * data for 237, read on 30/12/2026). The others (62 Camtel; 66, 684 and 685 Nexttel) are in neither.
  */
 const MTN = /^6(?:7\d|5[0-4]|8[0-3])\d{6}$/;
-const ORANGE = /^6(?:9\d|5[5-9]|8[6-9]|40)\d{6}$/;
+const ORANGE = /^6(?:9\d|5[5-9]|8[6-9]|4\d)\d{6}$/;
 
 /** The same rule as the API's (`cameroon-phone.spec.ts` compares them). Whose number a paying number is (9 digits, no prefix), or null: not known, which refuses nothing. */
 export function operatorOf(msisdn: string): 'MTN' | 'ORANGE' | null {

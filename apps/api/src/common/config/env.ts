@@ -43,7 +43,8 @@ const base64Bytes = (bytes: number) => (value: string) =>
 const origins = (value: string) => {
   const list = value.split(',').map((origin) => origin.trim()).filter(Boolean);
   if (!list.length) return 'must name at least one origin';
-  return list.map(isUrl(['https:', 'http:'])).find(Boolean) ?? null;
+  // Production and the preview are public: cookies and CORS over https only (story 13-02).
+  return list.map(isUrl(['https:'])).find(Boolean) ?? null;
 };
 
 const operator = (variable: Omit<EnvVariable, 'setBy'>): EnvVariable => ({ setBy: 'operator', ...variable });
@@ -93,6 +94,7 @@ const WHATSAPP_TEMPLATES = [
   'WHATSAPP_TEMPLATE_ORDER_HANDED_OVER',
   'WHATSAPP_TEMPLATE_DISPUTE_OPENED',
   'WHATSAPP_TEMPLATE_DISPUTE_ANSWERED',
+  'WHATSAPP_TEMPLATE_DISPUTE_DECIDED',
 ];
 
 export const API_ENV: readonly EnvVariable[] = [
@@ -175,7 +177,7 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'WHATSAPP_PHONE_NUMBER_ID', requiredInProduction: true, secret: false, description: 'The WhatsApp Business number id.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   operator({ name: 'WHATSAPP_TEMPLATE_NAME', requiredInProduction: true, secret: false, description: 'Approved authentication template of the phone codes.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   ...WHATSAPP_TEMPLATES.map((name) =>
-    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all nine or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
+    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all ten or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
   ),
   operator({ name: 'WHATSAPP_APP_SECRET', requiredInProduction: true, secret: true, description: 'Meta app secret: the signature key of the WhatsApp webhook.', checkedBy: 'meta-webhook/config.ts' }),
   operator({ name: 'WHATSAPP_VERIFY_TOKEN', requiredInProduction: true, secret: true, description: 'Verify token of the WhatsApp webhook, the same in the Meta app.', checkedBy: 'meta-webhook/config.ts' }),

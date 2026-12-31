@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// Before the first schema: zod otherwise tries `new Function` once to compile its checks, which the
+// site's Content-Security-Policy refuses and reports on every page (story 13-02). Schemas behave the same.
+z.config({ jitless: true });
+
 /** The account rules the API enforces and the forms check first (story 02-01). */
 export const ACCOUNT_RULES = {
   passwordMin: 8,

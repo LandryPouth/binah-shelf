@@ -10,7 +10,7 @@ import { fetchWithSession } from "./session-client";
  */
 
 /** Keys of `listingPhotos.errors` in fr.json. */
-export type PhotoError = "type" | "large" | "unavailable" | "tooMany" | "failed" | "notApproved";
+export type PhotoError = "type" | "large" | "unavailable" | "tooMany" | "failed" | "notApproved" | "terms";
 
 /** What the file picker offers: the accepted types, HEIC by its extension too (a phone may give it no type). */
 export const PHOTO_ACCEPT = [...PHOTO_RULES.mimeTypes, ".heic"].join(",");
@@ -29,7 +29,8 @@ export type UploadOutcome = { ok: true; photo: PhotoUpload } | { ok: false; sign
 /** The API's refusals, as the photo's line says them. */
 function refusal(status: number, code: string | undefined): UploadOutcome {
   if (status === 401) return { ok: false, signedOut: true, error: "failed" };
-  if (status === 403) return { ok: false, error: "notApproved" };
+  // Story 13-03: the acceptance step declined; any other 403 is a shop not approved.
+  if (status === 403) return { ok: false, error: code === "TERMS_NOT_ACCEPTED" ? "terms" : "notApproved" };
   if (status === 429) return { ok: false, error: "tooMany" };
   if (code === "IMAGES_NOT_CONFIGURED") return { ok: false, error: "unavailable" };
   if (code === "PHOTO_TOO_LARGE") return { ok: false, error: "large" };

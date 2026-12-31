@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-12-30T21:17:26.643Z",
+  "story": "epics/epic-13-go-live/story-13-03-legal-pages-and-terms",
+  "ok": true,
+  "verdict": "pass",
+  "round": 2,
+  "after": ".coding-flow/runs/2026-12-30T21-17-22-894Z-review.json",
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "quick",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-30T21:17:23.103Z",
+    "git": {
+      "commit": "e48a8b1909523445429c451711bff42f28d02309",
+      "shortCommit": "e48a8b1",
+      "branch": "story-13-03-legal-pages-and-terms",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2f95c029089b8cd3a4a5806c7f44cd0ebf2bac13"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

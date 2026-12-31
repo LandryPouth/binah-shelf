@@ -6,6 +6,7 @@
  *
  * `NEXT_PUBLIC_*` values are written into the browser bundle at build: a change needs a rebuild.
  */
+import { securityContactProblem } from "./security-contact.ts";
 
 /** Who sets a variable: the operator (`.env.local`, Vercel's settings), the platform itself, or a tool. */
 export type SetBy = "operator" | "platform" | "tooling";
@@ -41,7 +42,8 @@ export const WEB_ENV: readonly WebEnvVariable[] = [
   { name: "NODE_ENV", setBy: "platform", secret: false, atBuild: true, description: "Set by Next: development under next dev, production in a build.", checkedBy: "next.config.ts" },
   { name: "NEXT_RUNTIME", setBy: "platform", secret: false, atBuild: false, description: "nodejs or edge, set by Next per runtime.", checkedBy: "instrumentation.ts" },
   { name: "VERCEL", setBy: "platform", secret: false, atBuild: true, description: "Set to 1 by Vercel: its headers name the visitor.", checkedBy: "lib/edge.ts" },
-  { name: "VERCEL_ENV", setBy: "platform", secret: false, atBuild: true, description: "production, preview or development, set by Vercel: only production is indexed.", checkedBy: "lib/seo.ts" },
+  { name: "VERCEL_ENV", setBy: "platform", secret: false, atBuild: true, description: "production, preview or development, set by Vercel: only production is indexed; Sentry's environment when NEXT_PUBLIC_SENTRY_ENVIRONMENT is unset.", checkedBy: "lib/seo.ts" },
+  { name: "NEXT_PUBLIC_VERCEL_ENV", setBy: "platform", secret: false, atBuild: true, description: "VERCEL_ENV in the browser (Vercel): Sentry's environment when NEXT_PUBLIC_SENTRY_ENVIRONMENT is unset.", checkedBy: "lib/sentry-options.ts" },
   { name: "VERCEL_GIT_COMMIT_SHA", setBy: "platform", secret: false, atBuild: true, description: "The deployed commit (Vercel): Sentry's release on the server and the edge.", checkedBy: "sentry.server.config.ts" },
   { name: "NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", setBy: "platform", secret: false, atBuild: true, description: "The deployed commit in the browser (Vercel): Sentry's release.", checkedBy: "instrumentation-client.ts" },
   { name: "CI", setBy: "tooling", secret: false, atBuild: true, description: "Set by CI: Sentry's build output and the test workers.", checkedBy: "next.config.ts" },
@@ -87,13 +89,35 @@ export const WEB_ENV: readonly WebEnvVariable[] = [
     malformed: httpsUrl,
   },
   { name: "NEXT_PUBLIC_SENTRY_DSN", setBy: "operator", secret: false, atBuild: true, description: "Sentry project of the web (browser, server, edge); unset, nothing is sent.", checkedBy: "lib/sentry-options.ts" },
-  { name: "NEXT_PUBLIC_SENTRY_ENVIRONMENT", setBy: "operator", secret: false, atBuild: true, developmentDefault: "NODE_ENV", description: "Sentry's environment name.", checkedBy: "lib/sentry-options.ts" },
+  { name: "NEXT_PUBLIC_SENTRY_ENVIRONMENT", setBy: "operator", secret: false, atBuild: true, developmentDefault: "NODE_ENV", description: "Sentry's environment name; unset on Vercel: VERCEL_ENV.", checkedBy: "lib/sentry-options.ts" },
   { name: "NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", setBy: "operator", secret: false, atBuild: true, developmentDefault: "0", description: "Share of traced navigations, 0 to 1.", checkedBy: "lib/sentry-tracing.ts" },
   { name: "SENTRY_AUTH_TOKEN", setBy: "operator", secret: true, atBuild: true, description: "Uploads source maps to Sentry at build; never needed for a build.", checkedBy: "next.config.ts" },
   { name: "SENTRY_ORG", setBy: "operator", secret: false, atBuild: true, description: "Sentry organisation of the source maps.", checkedBy: "next.config.ts" },
   { name: "SENTRY_PROJECT", setBy: "operator", secret: false, atBuild: true, description: "Sentry project of the source maps (binah-web).", checkedBy: "next.config.ts" },
   { name: "SUPPORT_WHATSAPP", setBy: "operator", secret: false, atBuild: false, developmentDefault: "« Contact bientôt disponible »", description: "Support WhatsApp number on /help, international format.", checkedBy: "lib/support-contact.ts" },
   { name: "SUPPORT_PHONE", setBy: "operator", secret: false, atBuild: false, description: "Support phone number on /help.", checkedBy: "lib/support-contact.ts" },
+  {
+    name: "CSP_ENFORCE",
+    setBy: "operator",
+    requiredOn: "vercel-production",
+    secret: false,
+    atBuild: false,
+    developmentDefault: "unset: report-only (development sends no CSP)",
+    description: "true enforces the pages' Content-Security-Policy, false sends it report-only (a rollback); a production build refuses anything else. Production: true once the preview shows no violation.",
+    checkedBy: "lib/security-headers.ts",
+    malformed: (value) => (value === "true" || value === "false" ? null : "must be true or false"),
+  },
+  {
+    name: "SECURITY_CONTACT",
+    setBy: "operator",
+    requiredOn: "vercel-production",
+    secret: false,
+    atBuild: true,
+    developmentDefault: "the repository's vulnerability report form",
+    description: "Contact of /.well-known/security.txt: a mailto:, tel: or https: URI (security@<domain>), never a placeholder address.",
+    checkedBy: "lib/security-txt.ts",
+    malformed: securityContactProblem,
+  },
   { name: "SUPPORT_HOURS", setBy: "operator", secret: false, atBuild: false, description: "Support hours on /help, as 8-20.", checkedBy: "lib/support-contact.ts" },
 ];
 

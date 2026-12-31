@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-30T06:12:55.796Z",
+  "story": "epics/epic-13-go-live/story-13-05-production-monitoring",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-30T06:12:53.755Z",
+    "git": {
+      "commit": "2c937dadcc99e1a269f25d64211180cc5bca6d2d",
+      "shortCommit": "2c937da",
+      "branch": "story-13-05-production-monitoring",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e8f33d521629ba1917138cb702a683b27cc74e9f"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

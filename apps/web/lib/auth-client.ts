@@ -1,8 +1,8 @@
-import { ACCOUNT_RULES, loginSchema, signupSchema } from "@binah/shared";
+import { ACCOUNT_RULES, loginSchema, signupSchema, TERMS_VERSION } from "@binah/shared";
 import type { Locale } from "./locale";
 
 export type AuthMode = "login" | "signup";
-export type AuthField = "name" | "email" | "password";
+export type AuthField = "name" | "email" | "password" | "acceptTerms";
 /** Keys of `auth.errors` in fr.json. */
 export type AuthErrorKey =
   | "email"
@@ -11,6 +11,8 @@ export type AuthErrorKey =
   | "passwordLong"
   | "nameMissing"
   | "nameLong"
+  | "termsRequired"
+  | "termsChanged"
   | "invalidCredentials"
   | "emailTaken"
   | "rateLimited"
@@ -20,7 +22,8 @@ export type AuthOutcome =
   | { ok: true }
   | { ok: false; fields: Partial<Record<AuthField, AuthErrorKey>>; form?: AuthErrorKey };
 
-type Values = Partial<Record<AuthField, string>>;
+/** What the form holds: its typed fields, and the sign-up's box with the version it shows (story 13-03). */
+type Values = Partial<Record<Exclude<AuthField, "acceptTerms">, string>> & { acceptTerms?: boolean; termsVersion?: string };
 
 /** The French message of a field that failed a rule, the same rules as the API's. */
 function fieldError(mode: AuthMode, field: AuthField, value = ""): AuthErrorKey {
@@ -33,12 +36,15 @@ function fieldError(mode: AuthMode, field: AuthField, value = ""): AuthErrorKey 
 /** Checks the form before sending it: spares a round trip, the server still decides. */
 export function checkForm(mode: AuthMode, values: Values): AuthOutcome & { data?: Values } {
   const parsed = (mode === "login" ? loginSchema : signupSchema).safeParse(values);
-  if (parsed.success) return { ok: true, data: parsed.data };
+  // A sign-up needs the terms accepted (story 13-03): the API refuses it too.
+  const unticked = mode === "signup" && values.acceptTerms !== true;
+  if (parsed.success && !unticked) return { ok: true, data: mode === "signup" ? { ...parsed.data, acceptTerms: true, termsVersion: TERMS_VERSION } : parsed.data };
   const fields: Partial<Record<AuthField, AuthErrorKey>> = {};
-  for (const issue of parsed.error.issues) {
-    const field = issue.path[0] as AuthField;
+  for (const issue of parsed.error?.issues ?? []) {
+    const field = issue.path[0] as Exclude<AuthField, "acceptTerms">;
     fields[field] ??= fieldError(mode, field, values[field]);
   }
+  if (unticked) fields.acceptTerms = "termsRequired";
   return { ok: false, fields };
 }
 
@@ -76,6 +82,10 @@ export async function submitAuth(
       return { ok: false, fields: {}, form: "invalidCredentials" };
     case "EMAIL_TAKEN":
       return { ok: false, fields: { email: "emailTaken" } };
+    case "TERMS_REQUIRED":
+      return { ok: false, fields: { acceptTerms: "termsRequired" } };
+    case "TERMS_VERSION_CHANGED":
+      return { ok: false, fields: {}, form: "termsChanged" };
     case "RATE_LIMITED":
       return { ok: false, fields: {}, form: "rateLimited" };
     case "VALIDATION_FAILED": {

@@ -62,6 +62,20 @@ export const DISPUTE_RULES = {
   readerNoticeHours: 1,
 } as const;
 
+/**
+ * The owner's decision (story 09-05), as the API checks it: an outcome and the side it goes against
+ * that go together (a refund: the shop or no one; no refund: the reader or no one), and a reason of
+ * 10 to 500 characters, kept on the dispute and in the journal.
+ */
+export const DISPUTE_DECISION_RULES = {
+  outcomes: ["REFUND_ALL", "REFUND_ITEMS", "NO_REFUND"],
+  sides: { REFUND_ALL: ["SHOP", "NONE"], REFUND_ITEMS: ["SHOP", "NONE"], NO_REFUND: ["READER", "NONE"] },
+  reasonMin: 10,
+  reasonMax: 500,
+} as const;
+export type DisputeDecisionOutcome = (typeof DISPUTE_DECISION_RULES.outcomes)[number];
+export type DisputeDecidedAgainstName = "SHOP" | "READER" | "NONE";
+
 /** The text as the API keeps it: trimmed, runs of spaces made one (line breaks kept, at most one blank line). */
 export function tidyDisputeText(value: string): string {
   return value

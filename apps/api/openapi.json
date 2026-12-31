@@ -4,13 +4,26 @@
     "/v1/health": {
       "get": {
         "operationId": "HealthController_check",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "deep",
+            "required": false,
+            "in": "query",
+            "description": "1: check the database too (1 s at most)",
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The API and its database answer"
+            "description": "The API answers (and its database, with deep=1)"
           },
           "503": {
-            "description": "The database does not answer",
+            "description": "With deep=1: the database does not answer",
             "content": {
               "application/json": {
                 "schema": {
@@ -632,7 +645,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED",
+            "description": "TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -642,7 +655,7 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN",
+            "description": "TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN",
             "content": {
               "application/json": {
                 "schema": {
@@ -1129,6 +1142,60 @@
           },
           "403": {
             "description": "REAUTH_REQUIRED: sign in with Google or Facebook again first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/terms": {
+      "post": {
+        "operationId": "MeController_acceptTerms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The current terms are recorded as accepted"
+          },
+          "400": {
+            "description": "TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TERMS_VERSION_CHANGED: another version than the current one was shown",
             "content": {
               "application/json": {
                 "schema": {
@@ -11051,6 +11118,218 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/disputes": {
+      "get": {
+        "operationId": "AdminDisputesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The escalated disputes, oldest escalation first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerDisputeListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/disputes/count": {
+      "get": {
+        "operationId": "AdminDisputesController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The escalated disputes, counted: the desk's « N litiges à trancher »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerDisputeCountDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{id}": {
+      "get": {
+        "operationId": "AdminDisputesController_read",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerDisputeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DISPUTE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/disputes/{id}/decision": {
+      "post": {
+        "operationId": "AdminDisputesController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DECIDED: the outcome for epic 08, journaled with the reason; both parties told",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerDisputeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 500 characters, an unknown outcome or side; DISPUTE_DECISION_INVALID: a book outside the dispute, a book twice, an outcome and a side that do not go together",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DISPUTE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DISPUTE_ALREADY_DECIDED; DISPUTE_NOT_ESCALATED: the parties are still settling it, or settled it; OWN_ORDER: the admin is the buyer or owns the shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -12509,12 +12788,22 @@
                 "$ref": "#/components/schemas/Locale"
               }
             ]
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
           }
         },
         "required": [
           "email",
           "password",
-          "name"
+          "name",
+          "acceptTerms",
+          "termsVersion"
         ]
       },
       "UserRole": {
@@ -12557,6 +12846,9 @@
                 "$ref": "#/components/schemas/Locale"
               }
             ]
+          },
+          "termsAccepted": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12565,7 +12857,8 @@
           "email",
           "role",
           "emailVerified",
-          "locale"
+          "locale",
+          "termsAccepted"
         ]
       },
       "LoginDto": {
@@ -12760,6 +13053,23 @@
             ]
           }
         }
+      },
+      "AcceptTermsDto": {
+        "type": "object",
+        "properties": {
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
+          }
+        },
+        "required": [
+          "acceptTerms",
+          "termsVersion"
+        ]
       },
       "DeleteAccountDto": {
         "type": "object",
@@ -15459,7 +15769,8 @@
           "REFUND_AGREED",
           "PROPOSED_RESOLVED",
           "RESOLVED",
-          "ESCALATED"
+          "ESCALATED",
+          "DECIDED"
         ]
       },
       "DisputeDisagreeReason": {
@@ -15630,6 +15941,17 @@
             "type": "string",
             "nullable": true
           },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "The owner’s decision (story 09-05)"
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The owner’s reason, as written (story 09-05)"
+          },
           "escalatesFrom": {
             "format": "date-time",
             "type": "string",
@@ -15659,6 +15981,8 @@
           "shopProposedResolvedAt",
           "resolvedAt",
           "escalatedAt",
+          "decidedAt",
+          "decisionReason",
           "escalatesFrom",
           "canEscalate",
           "entries"
@@ -21731,6 +22055,11 @@
           "openable": {
             "type": "boolean",
             "description": "A shop whose application waits in the guichet's queue: its name opens the detail"
+          },
+          "disputeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An order line about a dispute (`DISPUTE_*`, story 09-05): the dispute the line opens in « Litiges »"
           }
         },
         "required": [
@@ -22089,6 +22418,408 @@
           }
         },
         "required": [
+          "reason"
+        ]
+      },
+      "OwnerDisputeLastMessageDto": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeSide"
+              }
+            ]
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeEntryKind"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its first 140 characters, if it is a text"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "kind",
+          "text",
+          "createdAt"
+        ]
+      },
+      "OwnerDisputeRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderRef": {
+            "type": "string"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeReason"
+              }
+            ]
+          },
+          "escalatedBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeEscalatedBy"
+              }
+            ]
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastMessage": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OwnerDisputeLastMessageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderRef",
+          "storeName",
+          "reason",
+          "escalatedBy",
+          "openedAt",
+          "escalatedAt",
+          "lastMessage"
+        ]
+      },
+      "OwnerDisputeListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Oldest escalation first, at most 200",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerDisputeRowDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "Every escalated dispute, past the 200 rows"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "OwnerDisputeCountDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Every escalated dispute"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "OwnerOrderStepsDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "acceptedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "readyAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "Confirmed by hand by Binah Shelf (story 09-03)"
+          }
+        },
+        "required": [
+          "status",
+          "createdAt",
+          "paidAt",
+          "acceptedAt",
+          "readyAt",
+          "handedOverAt",
+          "handedOverByAdmin"
+        ]
+      },
+      "DisputeDecidedAgainst": {
+        "type": "string",
+        "enum": [
+          "SHOP",
+          "READER",
+          "NONE"
+        ]
+      },
+      "ReaderHistoryDto": {
+        "type": "object",
+        "properties": {
+          "opened": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number"
+          },
+          "decidedAgainst": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "opened",
+          "refunded",
+          "decidedAgainst"
+        ]
+      },
+      "ShopHistoryDto": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "number"
+          },
+          "refunded": {
+            "type": "number"
+          },
+          "decidedAgainst": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "received",
+          "refunded",
+          "decidedAgainst"
+        ]
+      },
+      "DisputeHistoryDto": {
+        "type": "object",
+        "properties": {
+          "reader": {
+            "$ref": "#/components/schemas/ReaderHistoryDto"
+          },
+          "shop": {
+            "$ref": "#/components/schemas/ShopHistoryDto"
+          }
+        },
+        "required": [
+          "reader",
+          "shop"
+        ]
+      },
+      "OwnerDisputeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderRef": {
+            "type": "string"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "readerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once the reader’s account is deleted"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OwnerOrderStepsDto"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeReason"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeStatus"
+              }
+            ]
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "outcome": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeOutcome"
+              }
+            ]
+          },
+          "refundItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "escalatedBy": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeEscalatedBy"
+              }
+            ]
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decisionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "decidedAgainst": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeDecidedAgainst"
+              }
+            ]
+          },
+          "items": {
+            "description": "Every line of the order, with the listing’s photo and the copy’s photos today",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisputeItemDto"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisputeEntryDto"
+            }
+          },
+          "history": {
+            "$ref": "#/components/schemas/DisputeHistoryDto"
+          }
+        },
+        "required": [
+          "id",
+          "orderRef",
+          "storeName",
+          "readerName",
+          "order",
+          "reason",
+          "status",
+          "itemIds",
+          "outcome",
+          "refundItemIds",
+          "escalatedBy",
+          "openedAt",
+          "escalatedAt",
+          "decidedAt",
+          "decisionReason",
+          "decidedAgainst",
+          "items",
+          "entries",
+          "history"
+        ]
+      },
+      "DecideDisputeDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "description": "REFUND_ALL, REFUND_ITEMS (books among the dispute’s) or NO_REFUND",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeOutcome"
+              }
+            ]
+          },
+          "itemIds": {
+            "description": "REFUND_ITEMS: the books refunded, among the dispute’s; every line of the order is REFUND_ALL. None for NO_REFUND.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "decidedAgainst": {
+            "description": "A refund: SHOP or NONE; no refund: READER (« en faveur de la boutique ») or NONE (« sans suite »)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisputeDecidedAgainst"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Les photos montrent des pages manquantes que l’annonce ne disait pas."
+          }
+        },
+        "required": [
+          "outcome",
+          "decidedAgainst",
           "reason"
         ]
       }
