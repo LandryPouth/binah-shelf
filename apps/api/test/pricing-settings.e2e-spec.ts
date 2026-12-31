@@ -289,6 +289,19 @@ describe('the rates set in the guichet (story 08-12)', () => {
     expect((await lines()).length).toBe(saved + 1);
   });
 
+  it('AC 2: the change fails once the journal line is written: neither the row nor the line stays', async () => {
+    const owner = await admin('undone');
+    const audit = app.get(AuditService);
+    const record = audit.record.bind(audit);
+    const written = vi.spyOn(audit, 'record').mockImplementationOnce(async (...args) => {
+      await record(...args);
+      throw new Error('after the journal line');
+    });
+    await change(owner, PILOT, null).expect(500);
+    expect(written).toHaveBeenCalledOnce();
+    await nothingSaved();
+  });
+
   it('AC 5: a change saved after the order read its rates: the order has the three old ones', async () => {
     const owner = await admin('during');
     const { reader } = await aicha('during');
