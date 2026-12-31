@@ -305,6 +305,26 @@ async function printingsNamed(tx: Tx, book: BookFields): Promise<{ candidates: C
   return { candidates, grouped };
 }
 
+/**
+ * The works' locks of a publish or an edit (`lockWorks`: `bookIds` and the typed text), and, for a
+ * printing with no key, its own: it is locked by its id (as « Corriger » locks it), not by the typed
+ * text (story 15-13 review P3-1). Those the text names are locked and read again until none is new;
+ * `printingOf` then reads them under these locks.
+ */
+async function lockNamedWorks(tx: Tx, bookIds: ReadonlyArray<string | null | undefined>, book: BookFields): Promise<void> {
+  const keyless = async () => {
+    const { candidates, grouped } = await printingsNamed(tx, book);
+    return grouped ? [] : candidates.map((c) => c.id);
+  };
+  const locked = new Set<string>();
+  let more = await keyless();
+  do {
+    await lockWorks(tx, [...bookIds, ...more], book);
+    for (const id of more) locked.add(id);
+    more = (await keyless()).filter((id) => !locked.has(id));
+  } while (more.length);
+}
+
 /** The printing of the copy an edit moves, and whether it may take another language itself (`mayRelabel`). */
 type OwnPrinting = { id: string; relabel: boolean };
 
@@ -497,7 +517,7 @@ export async function resolveBook(tx: Tx, storeId: string, typed: BookFields, fr
   // The suggestion's edition first (the one lock order), its printing read again once the works are locked.
   const tapped = !held && fromEditionId ? await lockedEdition(tx, fromEditionId) : null;
   // Story 15-11: the works left, joined and typed, locked together before the first lock or write of a "Book".
-  await lockWorks(tx, [held?.bookId ?? tapped?.bookId, leaving?.bookId], book);
+  await lockNamedWorks(tx, [held?.bookId ?? tapped?.bookId, leaving?.bookId], book);
   // Story 15-13: its printing's only copy may have taken another language while the locks were waited for.
   const known = held ?? (tapped ? await bySuggestion(tx, tapped.id, book, isbn) : null);
   let bookId: string;

@@ -12,7 +12,7 @@ import type { BookCondition, City, Rayon, Role } from '../src/generated/prisma/e
 import { StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { TERMS_VERSION } from '../src/identity/public/index.js';
-import { changedWhileKeyHeld, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
+import { changedWhileKeyHeld, namedThenUnnamed, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 import { prismaRun, recomputedWorks, storedWorks, type WorkState } from './fixtures/stock-summary.js';
 import { createWork } from './fixtures/works.js';
@@ -361,6 +361,33 @@ describe('the printings of one work (story 15-11)', () => {
       const listing = await prisma.listing.findUniqueOrThrow({ where: { id: answer.body.id }, include: { book: true } });
       expect(listing.bookId).not.toBe(en.id);
       expect(listing.book.language).toBe('en');
+    });
+
+    it('story 15-13 (review P3-1): a printing with no key retitled while a publish of its old title waits for it: the copy does not land on it', async () => {
+      const seller = await shop('retitled');
+      const t = title('Retitled');
+      const held = await printing({ title: t, author: 'Collectif', language: 'fr' });
+      // As « Corriger » does: its id's key held, its title rewritten.
+      const answer = await changedWhileKeyHeld(held.id, { sql: `UPDATE "Book" SET "title" = $2 WHERE "id" = $1`, params: [held.id, `${t} autre`] }, () =>
+        publish(seller, { title: t, author: 'Collectif', language: 'fr' }).then((res) => res),
+      );
+      expect(answer.status).toBe(201);
+      const listing = await prisma.listing.findUniqueOrThrow({ where: { id: answer.body.id }, include: { book: true } });
+      expect(listing.bookId).not.toBe(held.id);
+      expect(listing.book.title).toBe(t);
+    });
+
+    it('story 15-13 (review P3-1): a printing with no key named only once the publish holds its title is locked too, and read again', async () => {
+      const seller = await shop('renamed-twice');
+      const t = title('Twice');
+      const other = await printing({ title: `${t} autre`, author: 'Collectif', language: 'fr' });
+      const answer = await namedThenUnnamed(other.id, { title: t, was: other.title, author: 'Collectif' }, () =>
+        publish(seller, { title: t, author: 'Collectif', language: 'fr' }).then((res) => res),
+      );
+      expect(answer.status).toBe(201);
+      const listing = await prisma.listing.findUniqueOrThrow({ where: { id: answer.body.id }, include: { book: true } });
+      expect(listing.bookId).not.toBe(other.id);
+      expect(listing.book.title).toBe(t);
     });
 
     it('two shops creating the two printings at the same instant: one work, its summaries right (criterion 11)', async () => {
