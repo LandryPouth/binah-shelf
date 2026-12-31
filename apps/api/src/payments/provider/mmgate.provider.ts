@@ -1,5 +1,5 @@
 import { normalise, type ProviderAnswer, type ProviderRoute } from './normalise.js';
-import { type MoneyRequest, type PaymentProvider, ProviderUnreachable } from './payment-provider.js';
+import { type CollectRequest, type MoneyRequest, type PaymentProvider, ProviderUnreachable } from './payment-provider.js';
 
 /** MMGate's base (study §4); `MMGATE_BASE_URL` changes it if MMGate moves. */
 export const MMGATE_BASE_URL_DEFAULT = 'https://www.mmgate.org/mmgweb';
@@ -26,8 +26,9 @@ export class MmgateProvider implements PaymentProvider {
     if (!token) throw new Error('MMGATE_API_TOKEN is missing');
   }
 
-  collect(request: MoneyRequest): Promise<ProviderAnswer> {
-    return this.call('collect', 'POST', '/v2/collections', { msisdn: request.msisdn, amount: request.amountXaf, partner_ref: request.partnerRef });
+  collect(request: CollectRequest): Promise<ProviderAnswer> {
+    const body = { msisdn: request.msisdn, amount: request.amountXaf, partner_ref: request.partnerRef };
+    return this.call('collect', 'POST', '/v2/collections', body, undefined, request.confirmDuplicate === true ? { 'X-MMGate-Confirm-Duplicate': '1' } : {});
   }
 
   disburse(request: MoneyRequest): Promise<ProviderAnswer> {
@@ -42,12 +43,12 @@ export class MmgateProvider implements PaymentProvider {
     return this.call('balance', 'GET', '/v2/balance');
   }
 
-  private async call(route: ProviderRoute, method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, asked?: string): Promise<ProviderAnswer> {
+  private async call(route: ProviderRoute, method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, asked?: string, more: Record<string, string> = {}): Promise<ProviderAnswer> {
     let text: string;
     try {
       const response = await this.fetcher(`${this.baseUrl.replace(/\/+$/, '')}${path}`, {
         method,
-        headers: { 'X-Partner-Token': this.token, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { 'X-Partner-Token': this.token, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...more },
         ...(body ? { body: JSON.stringify(body) } : {}),
         // Never followed: the token's header would go to wherever the redirect points.
         redirect: 'error',

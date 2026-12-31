@@ -5078,6 +5078,15 @@ export interface components {
             /** @description LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy) */
             stockState: components["schemas"]["StockState"];
         };
+        OtherRequestDto: {
+            /** @example BNH-1512-0001 */
+            orderRef: string;
+            /**
+             * @description OPEN: its request may still go through. RECEIVED: its money came.
+             * @enum {string}
+             */
+            state: "OPEN" | "RECEIVED";
+        };
         PayOrderDto: {
             /**
              * @description Read only for a number neither MTN nor Orange is known to own: any other number says its operator.
@@ -5091,6 +5100,10 @@ export interface components {
             msisdn: string;
             /** @description Required `true` when the operator is Orange: the payer read that they dial a code within 3 minutes. */
             consent?: boolean;
+            /** @description « Payer quand même » (story 08-11): a request identical to an earlier one is meant. Ignored when nothing asks for it. */
+            confirmDuplicate?: boolean;
+            /** @description With `confirmDuplicate`: the other order’s request exactly as the reader was shown it. */
+            confirmOther?: components["schemas"]["OtherRequestDto"];
         };
         PaymentDialDto: {
             /**
@@ -5102,6 +5115,25 @@ export interface components {
             code: string | null;
             /** @description Whole seconds left to dial, on the server’s clock; set in OPEN only. */
             secondsLeft: number | null;
+        };
+        PaymentDuplicateDto: {
+            /**
+             * @description WAIT: this number may be tried again in `secondsLeft`. READY: it may be, once confirmed. CLOSED: the reservation ends too soon for that.
+             * @enum {string}
+             */
+            step: "WAIT" | "READY" | "CLOSED";
+            /** @description Whole seconds left of the wait, on the server’s clock; set in WAIT only. */
+            secondsLeft: number | null;
+            /** @description The reservation still leaves time to pay with another number. */
+            canPayOther: boolean;
+            /** @description Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date. */
+            holdSecondsLeft: number | null;
+            /** @description Whole seconds during which this payment’s number can still be asked (the reservation less its operator’s minimum): when the page reads again. */
+            askSecondsLeft: number | null;
+            /** @description Whole seconds during which an Orange number can still be asked; 0: « another number » can only be an MTN one. */
+            orangeSecondsLeft: number | null;
+            /** @description Another order of the reader’s with the same request, else null. */
+            other: components["schemas"]["OtherRequestDto"] | null;
         };
         PaymentDto: {
             /**
@@ -5132,6 +5164,8 @@ export interface components {
             orderEnded: boolean;
             /** @description An Orange payment awaiting its payer (WAITING_PHONE): what to show of the code; else null. */
             dial: components["schemas"]["PaymentDialDto"] | null;
+            /** @description A payment refused as a probable duplicate (failure DUPLICATE), its order not ended: when the same number may be tried again; else null. */
+            duplicate: components["schemas"]["PaymentDuplicateDto"] | null;
         };
         VerifiedPhoneDto: {
             /**
@@ -11716,7 +11750,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent */
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order; PAYMENT_DUPLICATE_WAIT: the same number and amount were just asked (this order’s 600, or another order of the account under way for less than 10 minutes); PAYMENT_DUPLICATE_CONFIRM: send it again with `confirmDuplicate` (and `confirmOther` as shown). Both carry `details` `{ here, secondsLeft, other }`, `here`: this order has its own refusal; …_WAIT also carries `payableAfterWait`: the reservation still leaves time to pay once the wait is over, and `orangeSecondsLeft`: how long an Orange number can still be asked. Nothing sent */
             409: {
                 headers: {
                     [name: string]: unknown;

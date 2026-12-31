@@ -7,7 +7,7 @@ import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { readDispute } from "@/lib/disputes";
 import { orderRefOf, readOrder } from "@/lib/orders";
-import { readPaymentOrUnread } from "@/lib/payments";
+import { readPaymentOrUnread, withoutCode } from "@/lib/payments";
 import { requireSession } from "@/lib/session";
 import { notFound } from "next/navigation";
 
@@ -42,7 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   const disputeEntry = view?.dispute ? ("see" as const) : view && view.openable.length > 0 ? ("open" as const) : null;
   return (
     <ClientMessages segment="orders">
-      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? { ...payment.payment, dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
+      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? { ...withoutCode(payment.payment), dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
     </ClientMessages>
   );
 }

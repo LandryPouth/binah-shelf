@@ -34,3 +34,11 @@ describe("dates on a screen when the value is not a date", () => {
     expect(doualaDayOrNull("2026-12-11T23:30:00Z")).toBe("2026-12-12");
   });
 });
+
+describe("a time in a sentence (story 08-11)", () => {
+  it("holds no space a phone could cut the line at, in French and in English", () => {
+    for (const locale of ["fr", "en"]) expect(doualaTime("2026-12-07T02:09:00Z", locale)).not.toContain(" ");
+    expect(doualaTime("2026-12-07T02:09:00Z", "fr")).toBe("3\u00a0h\u00a009");
+    expect(doualaTime("2026-12-07T02:09:00Z", "en")).toBe("03:09");
+  });
+});
