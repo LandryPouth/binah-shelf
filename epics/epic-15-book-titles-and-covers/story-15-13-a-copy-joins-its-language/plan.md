@@ -112,3 +112,14 @@ binah-heavy ai-flow verify --story    # once, at the end
 5. A copy held in a checkout.
 
 ## Review findings
+
+### Round 1 — FAIL (Opus, situations and code)
+
+- [ ] P1 `catalog/isbn-facts/isbn-facts.service.ts`, `correct`: once two printings of one title and author share a language (or one has none, born when a copy is listed without a language), « Corriger » of the other with title, author and language unchanged answers 409 `FACTS_SAME_AS_OTHER_BOOK`. Fix: the twin check only when the correction changes the compared title or author, or sets another language; language alone: known languages only.
+- [ ] P2-1 `catalog/book-resolution.ts` (`printingOf`, `editionOf`, `setOwnWork`): a source's edition put on a shop's printing spelt otherwise (« Newport, Cal ») leaves the printing's text, so the same facts sent again are 409 `ISBN_OTHER_BOOK`; also a lone seller adding the ISBN to their own copy. Fix: every edition on the printing typed by a shop: the source's title and author are written on it (same compared key); a source's or the owner's facts kept, and the same facts again are not a 409.
+- [ ] P2-2 `requests/seller-requests.service.ts`, `listings/copy-published-hooks.ts`, `listings/drafts/drafts.service.ts`: `DraftForRequest` has no `language`, so the « un autre livre » warning ignores it (« Collectif »: missed with only `fr` and a draft in `en`; false with `fr` and `en`, request on `fr`, draft in `fr`).
+- [ ] P3-1 `catalog/book-resolution.ts`, `resolveBook`: a printing with no key is locked by its id by « Corriger », but a publish locks only the typed text, so a copy can land on a printing retitled meanwhile. Fix: the candidates' ids locked with `lockWorks`, then read again.
+- [ ] P3-2 no test protects « never respell a source's author » (`setOwnWork`, `typedOnly`).
+- [ ] P3-3 the twin check compares exact text while resolution compares by key: « Cal Newport » corrected in `fr` beside a `fr` « Newport, Cal » is accepted. Fixed with P1.
+- [ ] P3-4 an emptied printing still counts as « several languages », so a seller typing no language gets a « Langue non précisée » printing. Allowed by the spec: a known limit, no code.
+- [ ] P3-5 choosing a language on the book page says nothing to a screen reader: a polite live message with the language and the number of shops, `fr` and `en`.
