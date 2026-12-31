@@ -83,6 +83,12 @@ describe("messages sent to the browser", () => {
     expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).orders).toEqual({ slot: messages.orders.slot, weekdays: messages.orders.weekdays, delays: messages.orders.delays });
   });
 
+  it("the reader's dispute and « Préparer un colis » get « Langue : » of a copy (story 15-15)", () => {
+    for (const segment of [CLIENT_NAMESPACES.orderDispute, CLIENT_NAMESPACES.sellerParcel]) {
+      expect(pickMessages(messages, segment).copyLanguage).toEqual(messages.copyLanguage);
+    }
+  });
+
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);
@@ -104,7 +110,8 @@ describe("messages sent to the browser", () => {
 
   it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
     const shelf = pickMessages(messages, CLIENT_NAMESPACES.shelf);
-    expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
+    // « Langue : » of a kept copy in another language (story 15-15).
+    expect(Object.keys(shelf).sort()).toEqual(["book", "copyLanguage", "search", "shelf"]);
   });
 
   it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02), the shops' public words of its preview (03-03) and the contact warnings (14-02)", () => {
@@ -209,5 +216,35 @@ describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1
         .map((file) => `${dir}/${file.split("\\").join("/")}`),
     );
     expect(callers.sort()).toEqual(Object.keys(SAYS_RULES).sort());
+  });
+});
+
+describe("the service fee's words reach the pages that show them (story 08-03)", () => {
+  const web = join(__dirname, "..");
+  // The client components that read `serviceFee.*`, or render the line that does, and the page each one is on.
+  const SHOWS_FEE: Record<string, string> = {
+    "components/cart/cart-view.tsx": "app/[locale]/(reader)/cart/page.tsx",
+    "components/cart/order-view.tsx": "app/[locale]/(reader)/orders/[ref]/page.tsx",
+    "components/checkout/checkout-view.tsx": "app/[locale]/(reader)/checkout/page.tsx",
+  };
+
+  it("the segment each page really wraps them in carries the serviceFee group", () => {
+    for (const [component, page] of Object.entries(SHOWS_FEE)) {
+      const source = readFileSync(join(web, page), "utf8");
+      expect(source, page).toContain(`"@/${component.replace(".tsx", "")}"`);
+      const segment = /<ClientMessages segment="(\w+)">/.exec(source)?.[1] as keyof typeof CLIENT_NAMESPACES;
+      expect(CLIENT_NAMESPACES[segment], `${page}: ${segment}`).toContain("serviceFee");
+    }
+  });
+
+  it("a new component that shows the fee is named here, with its page", () => {
+    const readers = ["components", "app"]
+      .flatMap((dir) =>
+        (readdirSync(join(web, dir), { recursive: true }) as string[])
+          .filter((file) => file.endsWith(".tsx"))
+          .map((file) => `${dir}/${file.split("\\").join("/")}`),
+      )
+      .filter((file) => file !== "components/orders/service-fee-line.tsx" && /orders\/service-fee-line|["(]serviceFee[."]/.test(readFileSync(join(web, file), "utf8")));
+    expect(readers.sort()).toEqual(Object.keys(SHOWS_FEE).sort());
   });
 });

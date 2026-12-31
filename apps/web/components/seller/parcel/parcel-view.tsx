@@ -3,10 +3,11 @@
 import type { SellerParcel, SellerParcelItem } from "@binah/openapi-client";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useHandoverWords } from "@/components/orders/handover-words";
@@ -171,18 +172,27 @@ function HandedOver({ parcel }: { parcel: SellerParcel }) {
 function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disabled: boolean; onToggle: (next: boolean) => void }) {
   const t = useTranslations("sellerParcel");
   const tBook = useTranslations("book");
-  const price = useFormat().price;
+  const format = useFormat();
+  const price = format.price;
   const id = `pick-${item.id}`;
   const condition = tBook(`conditions.${item.condition}`);
   return (
     <li className="grid min-h-11 grid-cols-[auto_44px_minmax(0,1fr)_auto] items-center gap-3.5 py-3.5">
-      <Checkbox id={id} className="size-5" checked={Boolean(item.pickedAt)} disabled={disabled} aria-label={t("gather.row", { title: item.title })} onCheckedChange={(next) => onToggle(next === true)} />
+      <Checkbox id={id} className="size-5" checked={Boolean(item.pickedAt)} disabled={disabled} aria-label={t("gather.row", { title: format.copyTitle(item.title, item.language) })} onCheckedChange={(next) => onToggle(next === true)} />
       <Label htmlFor={id} className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
         <BookCover title={item.title} author={item.author} photo={item.photoUrl ? { src: item.photoUrl, alt: "" } : undefined} className={item.photoUrl ? "w-full" : "w-[70%]"} />
       </Label>
       <Label htmlFor={id} className={cn("block min-w-0 font-normal", item.pickedAt && "text-muted")}>
         <span className={cn("block font-serif text-[19px] leading-[1.15]", item.pickedAt ? "text-muted line-through" : "text-ink")}>{item.title}</span>
-        <span className="mt-0.5 block text-[13px] text-ink-2">{item.shelfRef ? t("gather.shelf", { condition, shelf: item.shelfRef }) : condition}</span>
+        <span className="mt-0.5 block text-[13px] text-ink-2">{condition}
+          {/* The language beside the condition, so the right copy leaves the shop (story 15-15). */}
+          {item.language ? (
+            <>
+              {" · "}
+              <CopyLanguage language={item.language} />
+            </>
+          ) : null}
+          {item.shelfRef ? ` · ${item.shelfRef}` : null}</span>
       </Label>
       <span className="self-start font-mono text-[15px] whitespace-nowrap text-ink">
         {item.quantity > 1 ? `${item.quantity} × ` : ""}
@@ -228,9 +238,8 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
 
 function Money({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
-  const format = useFormatter();
   const price = useFormat().price;
-  const { booksXaf, deliveryFeeXaf, commissionRateBps, commissionXaf, payoutXaf } = parcel.money;
+  const { booksXaf, deliveryFeeXaf, shopFeeXaf, payoutXaf } = parcel.money;
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
   return (
     <section aria-labelledby="parcel-money" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
@@ -242,16 +251,14 @@ function Money({ parcel }: { parcel: SellerParcel }) {
         <dd className="text-right font-mono text-ink">{price(booksXaf)}</dd>
         <dt className="text-ink-2">{t(`money.${pickup ? "pickup" : "delivery"}`)}</dt>
         <dd className="text-right font-mono text-ink">{price(deliveryFeeXaf)}</dd>
-        {commissionRateBps === null || commissionXaf === null || payoutXaf === null ? (
-          <dt className="col-span-2 text-muted">{t("money.noRate")}</dt>
-        ) : (
+        {shopFeeXaf > 0 ? (
           <>
-            <dt className="text-ink-2">{t("money.commission", { rate: format.number(commissionRateBps / 10_000, { style: "percent", maximumFractionDigits: 2 }) })}</dt>
-            <dd className="text-right font-mono text-ink">− {price(commissionXaf)}</dd>
-            <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
-            <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
+            <dt className="text-ink-2">{t("money.shopFee")}</dt>
+            <dd className="text-right font-mono text-ink">− {price(shopFeeXaf)}</dd>
           </>
-        )}
+        ) : null}
+        <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
+        <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
       </dl>
     </section>
   );

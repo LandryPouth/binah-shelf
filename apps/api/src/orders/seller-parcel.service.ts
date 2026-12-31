@@ -5,10 +5,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { removedCovers, shelfRefsOf } from '../listings/public/index.js';
 import type { QueuedNotification } from '../notifications/public/index.js';
+import { shopShareXaf } from '../pricing/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
-import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
 import { handoverCodeMatches } from './handover-code.js';
 import { HANDOVER_LOCKS_MAX, HANDOVER_WINDOW_MS, afterWrongCode, handoverGate } from './handover-lock.js';
 import { handoverCodeSecret } from './handover.config.js';
@@ -44,7 +44,7 @@ const PARCEL_SELECT = {
   createdAt: true,
   booksXaf: true,
   deliveryFeeXaf: true,
-  commissionRateBps: true,
+  shopFeeXaf: true,
   recipientName: true,
   recipientPhone: true,
   district: true,
@@ -66,7 +66,7 @@ const PARCEL_SELECT = {
   handoverCodeLocks: true,
   buyer: { select: { name: true } },
   items: {
-    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
+    select: { id: true, listingId: true, title: true, language: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.OrderSelect;
@@ -259,6 +259,7 @@ export class SellerParcelService {
       items: row.items.map((item) => ({
         id: item.id,
         title: item.title,
+        language: item.language,
         author: item.author,
         editionLabel: item.editionLabel,
         condition: item.condition,
@@ -278,15 +279,12 @@ export class SellerParcelService {
         // An order set PAID by hand has no `paidAt`: it still counts as one.
         nthOrder: row.paidAt ? paidBefore : paidBefore + 1,
       },
+      // Story 08-03: the shop's side only, never the reader's total nor their fee.
       money: {
         booksXaf: row.booksXaf,
         deliveryFeeXaf: row.deliveryFeeXaf,
-        commissionRateBps: row.commissionRateBps,
-        commissionXaf: row.commissionRateBps === null ? null : orderCommissionXaf(row.booksXaf, row.commissionRateBps),
-        payoutXaf:
-          row.commissionRateBps === null
-            ? null
-            : sellerPayoutXaf({ booksXaf: row.booksXaf, deliveryFeeXaf: row.deliveryFeeXaf, commissionRateBps: row.commissionRateBps }),
+        shopFeeXaf: row.shopFeeXaf,
+        payoutXaf: shopShareXaf(row),
       },
     };
   }

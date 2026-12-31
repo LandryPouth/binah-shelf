@@ -15,7 +15,7 @@ import { IdeaForm } from "./idea-form";
  */
 const TOPICS = [
   { key: "order", anchor: "commander", items: ["oneShop", "reserved"] },
-  { key: "pay", anchor: "payer", items: ["pay"] },
+  { key: "pay", anchor: "payer", items: ["pay", "fees"] },
   { key: "receive", anchor: "recevoir", items: ["delivery", "code", "conditions"] },
   { key: "problem", anchor: "souci", items: ["problem", "notFound"] },
 ] as const;

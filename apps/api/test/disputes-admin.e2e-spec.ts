@@ -167,6 +167,8 @@ describe('disputes for the owner (story 09-05)', () => {
     const detail = (await owner(admin.cookie).read(id).expect(200)).body;
     expect(detail).toMatchObject({ id, orderRef: o.ref, storeName: shop.name, status: 'ESCALATED', itemIds: [line.id] });
     expect(detail.items).toHaveLength(3);
+    // Story 15-15: the owner reads each book's language as ordered.
+    expect(detail.items.map((item: { language: string | null }) => item.language)).toEqual(['fr', 'fr', 'fr']);
     expect(detail.entries.map((entry: { kind: string }) => entry.kind)).toEqual(['OPENED', 'ESCALATED']);
     expect(detail.history).toEqual({ reader: { opened: 1, refunded: 0, decidedAgainst: 0 }, shop: { received: 1, refunded: 0, decidedAgainst: 0 } });
 

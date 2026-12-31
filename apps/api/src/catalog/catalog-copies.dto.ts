@@ -23,4 +23,6 @@ export class ListingCopyDto extends OmitType(SearchItemDto, ['store'] as const) 
     description: 'Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader\'s shelf',
   })
   withdrawn: boolean;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: "The language of the copy's printing, as it is now (ISO 639-1, story 15-15); null: not given" })
+  language: string | null;
 }

@@ -30,6 +30,7 @@ export class HomeOrderTileDto {
   @ApiProperty({ example: 'BNH-2611-0042', description: 'For « Suivre → », the order’s page' }) ref: string;
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' }) status: OrderStatus;
   @ApiProperty({ example: 'Ville cruelle', description: 'The order’s first book' }) title: string;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: 'Its language as ordered (ISO 639-1, story 15-15); null: none was kept' }) language: string | null;
   @ApiProperty({ example: 0, description: 'How many other books the order holds' }) otherBooks: number;
   @ApiProperty({ example: 'Page 237' }) storeName: string;
   @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode', description: 'Livraison or Retrait à la boutique; never a carrier' }) mode: HandoverMode;
@@ -53,6 +54,7 @@ export class HomeShelfTileDto {
   @ApiProperty({ example: 12, minimum: 1 }) count: number;
   @ApiProperty({ example: 1, description: 'Drops not seen yet on /shelf' }) drops: number;
   @ApiProperty({ type: String, nullable: true, example: 'Americanah', description: 'The latest drop’s book; null: no drop, the count alone' }) dropTitle: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: 'The dropped copy’s language now (ISO 639-1, story 15-15); null: not given, or no drop' }) dropLanguage: string | null;
   @ApiProperty({ type: Number, nullable: true, example: 7500 }) dropPriceXaf: number | null;
 }
 

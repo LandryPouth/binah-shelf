@@ -302,7 +302,7 @@
     "sellerMoney": {
       "label": "À venir",
       "title": "Votre argent",
-      "description": "Ici : vos ventes, la commission et vos reversements."
+      "description": "Ici : vos ventes et vos versements."
     }
   },
   "overlay": {
@@ -651,7 +651,7 @@
       "eyebrow": "Libraires, bouquinistes, revendeurs",
       "title": "Ouvrez votre boutique en une après-midi.",
       "free": "Publication gratuite, sans abonnement pendant le lancement.",
-      "commission": "{rate} % de commission, seulement sur les livres remis.",
+      "payout": "Votre argent arrive par Mobile Money après chaque remise.",
       "control": "Vos photos, vos prix, votre stock. Vous gardez la main.",
       "action": "Ouvrir ma boutique"
     },
@@ -1488,7 +1488,7 @@
       },
       "call": {
         "title": "Vous tenez une librairie ou un stand ?",
-        "body": "Ouvrez votre boutique sur Binah Shelf : publication gratuite, {rate} % seulement sur les livres remis.",
+        "body": "Ouvrez votre boutique sur Binah Shelf : publication gratuite, sans abonnement.",
         "action": "Vendre sur Binah Shelf"
       }
     },
@@ -1539,7 +1539,7 @@
   },
   "sell": {
     "metaTitle": "Vendre sur Binah Shelf",
-    "metaDescription": "Ouvrez votre boutique sur Binah Shelf : publication gratuite, {rate} % seulement sur les livres remis.",
+    "metaDescription": "Ouvrez votre boutique sur Binah Shelf : publication gratuite, sans abonnement.",
     "hero": {
       "eyebrow": "Pour les librairies, bouquinistes et revendeurs",
       "title": "Votre rayon,",
@@ -1550,12 +1550,12 @@
     },
     "tariff": {
       "eyebrow": "Tarif",
-      "title": "{rate} %, seulement sur",
-      "titleEnd": "les livres remis.",
-      "lead": "Publier est gratuit. Pas d'abonnement. La commission est prise uniquement quand le lecteur a donné son code : un livre retourné ou annulé ne vous coûte rien.",
+      "title": "Votre prix,",
+      "titleEnd": "versé en entier.",
+      "lead": "Publier est gratuit, sans abonnement. Le lecteur paie des frais de service en plus du prix de vos livres, et les voit avant de commander.",
       "example": "Un exemple de vente",
       "sold": "Vous vendez « {title} »",
-      "commission": "Commission Binah Shelf · {rate} %",
+      "fee": "Frais à votre charge",
       "paid": "Versé sur votre Mobile Money",
       "paidNote": "après la remise · frais de livraison reversés en entier"
     },
@@ -1863,8 +1863,7 @@
       "photo": "Photo de l'exemplaire",
       "noPrice": "Prix à fixer",
       "receive": "Vous recevrez",
-      "commission": "Commission · {rate} %",
-      "note": "Prélevée seulement quand le lecteur a donné son code.",
+      "note": "Votre prix en entier, après la remise. Le lecteur paie des frais de service en plus.",
       "cover": "Couverture de l'édition"
     },
     "errors": {
@@ -2790,6 +2789,12 @@
       }
     }
   },
+  "serviceFee": {
+    "label": "Frais de service",
+    "about": "À quoi servent les frais de service ?",
+    "text": "Ils couvrent le paiement Mobile Money et le service Binah Shelf. Ils se calculent sur le prix des livres, jamais sur la livraison.",
+    "included": "dont {fee} de frais"
+  },
   "orderTimeline": {
     "title": "Où en est la commande",
     "states": {
@@ -2972,7 +2977,8 @@
     "enterCode": "Saisir le code",
     "view": "Voir",
     "handedOverAt": "Remis le {day} à {time}",
-    "dispute": "Litige"
+    "dispute": "Litige",
+    "forYou": "{amount} pour vous"
   },
   "seo": {
     "bookTitle": "{title}, {author}",
@@ -2995,7 +3001,7 @@
     "CALLBACK_CLOSED": "Ce rappel est déjà traité, ou remplacé par une demande plus récente.",
     "CALLBACK_NOT_FOUND": "Cette demande de rappel est introuvable.",
     "CALLBACK_NOT_NEEDED": "Le rappel sert quand WhatsApp n’a pas pu remettre le code à ce numéro.",
-    "CART_CHANGED": "Votre panier a changé : ses livres font maintenant {booksXaf, number} F. Vérifiez le total avant de payer.",
+    "CART_CHANGED": "Votre panier a changé : ses livres font maintenant {booksXaf, number} F. Vérifiez vos livres et le total avant de payer.",
     "CART_EMPTY": "Votre panier est vide.",
     "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique. Une commande se passe auprès d’une seule boutique.",
     "CHECK_NOT_APPLICABLE": "Cette vérification ne concerne pas ce type de boutique.",
@@ -3147,7 +3153,8 @@
     "DISPUTE_NOT_ESCALATED": "Ce litige n’a pas été transmis à Binah Shelf : la lectrice et la boutique le règlent encore.",
     "TERMS_NOT_ACCEPTED": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte ».",
     "TERMS_REQUIRED": "Cochez la case pour accepter les conditions d’utilisation.",
-    "TERMS_VERSION_CHANGED": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version."
+    "TERMS_VERSION_CHANGED": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version.",
+    "SERVICE_FEE_CHANGED": "Les frais de service ont changé : ils sont maintenant de {serviceFeeXaf, number} F. Vérifiez le total avant de payer."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3199,8 +3206,7 @@
     "gather": {
       "title": "Rassemblez les livres",
       "hint": "Cochez chaque livre quand vous l’avez en main. {picked} sur {total}.",
-      "row": "{title}, en main",
-      "shelf": "{condition} · {shelf}"
+      "row": "{title}, en main"
     },
     "ready": {
       "pickup": "Colis prêt pour le retrait",
@@ -3231,9 +3237,8 @@
       "books": "Livres",
       "delivery": "Livraison",
       "pickup": "Retrait",
-      "commission": "Commission · {rate} des livres",
-      "forYou": "Pour vous, après la remise",
-      "noRate": "Taux de commission fixé au paiement"
+      "shopFee": "Frais de service à votre charge",
+      "forYou": "Pour vous, après la remise"
     },
     "errors": {
       "notPicked": "Cochez chaque livre avant de dire le colis prêt.",
@@ -3665,6 +3670,10 @@
           "q": "Comment payer ma commande ?",
           "a": "Sur la page de votre commande, touchez « Payer » et indiquez le numéro qui paie. Avec MTN MoMo, vous confirmez la demande reçue sur votre téléphone. Avec Orange Money, vous composez dans les 3 minutes le code affiché. Votre code secret se tape sur votre téléphone, jamais sur Binah Shelf. Un paiement n’est confirmé que par l’opérateur."
         },
+        "fees": {
+          "q": "Que sont les frais de service ?",
+          "a": "Ils couvrent le paiement Mobile Money et le service Binah Shelf. Ils se calculent sur le prix des livres, jamais sur la livraison. Vous les voyez dans votre panier, puis avant de payer."
+        },
         "delivery": {
           "q": "Combien coûte la livraison ?",
           "a": "Chaque boutique livre elle-même et fixe à l’avance ses frais pour chaque quartier. Vous pouvez aussi retirer vos livres à la boutique. Binah Shelf ne prend aucune commission sur la livraison."
@@ -3700,17 +3709,17 @@
       "missing": "Contact bientôt disponible",
       "sellers": {
         "title": "Libraires",
-        "hint": "Commission, stock, validation",
+        "hint": "Frais, stock, validation",
         "action": "Aide vendeur"
       }
     },
     "sellers": {
       "title": "Libraires",
-      "lead": "Commission, stock et validation de votre boutique.",
+      "lead": "Frais, stock et validation de votre boutique.",
       "items": {
         "commission": {
-          "q": "Quelle commission prend Binah Shelf ?",
-          "a": "10 % du prix des livres, jamais sur la livraison. Le taux est copié sur la commande au moment du paiement et ne change plus ensuite."
+          "q": "Que me coûte une vente ?",
+          "a": "Rien : vous recevez le prix de vos livres et vos frais de livraison en entier. Le lecteur paie des frais de service en plus. Ce partage est fixé au moment de la commande et ne change plus ensuite."
         },
         "stock": {
           "q": "Qui gère mon stock ?",
@@ -4995,5 +5004,11 @@
     "changed": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version.",
     "reload": "Recharger la page",
     "deleteFailed": "La suppression n’a pas pu s’ouvrir. Réessayez."
+  },
+  "copyLanguage": {
+    "label": "Langue :",
+    "unknown": "Langue non précisée",
+    "notGiven": "non précisée",
+    "summary": "{count, plural, one {Langue : {languages}} other {Langues : {languages}}}"
   }
 }

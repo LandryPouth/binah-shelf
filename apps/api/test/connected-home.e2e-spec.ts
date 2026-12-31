@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { pickCandidates } from '../src/catalog/public/index.js';
 import { configureApp } from '../src/app.setup.js';
 import { ConnectedHomeService, pickWeek, PRODUCT_VIEW_PURGE_JOB, ReaderSignals } from '../src/home/public/index.js';
+import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { ShelfService } from '../src/shelf/public/index.js';
 import { READER_PASS } from './fixtures/cart-world.js';
@@ -31,6 +32,9 @@ type Home = {
   tastes: string[];
   shops: { slug: string; name: string; arrivals: number }[];
 };
+
+/** The rates of an order written straight in the table: the suite's (10 % + 3 %, on the reader). */
+const RATES = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
 
 describe('connected home (story 11-07): the signed-in reader’s own home, tastes and opened books', () => {
   let app: INestApplication;
@@ -79,7 +83,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     return { book: work, listing };
   }
 
-  async function order(buyerId: string, storeId: string, listingId: string, title: string, status: 'ACCEPTED' | 'PAID' | 'CANCELLED') {
+  async function order(buyerId: string, storeId: string, listingId: string, title: string, status: 'ACCEPTED' | 'PAID' | 'CANCELLED', language: string | null = null) {
     const created = await prisma.order.create({
       data: {
         ref: `BNH-${String(randomInt(10_000)).padStart(4, '0')}-${String(randomInt(10_000)).padStart(4, '0')}`,
@@ -91,11 +95,13 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
         delayLabel: 'Demain',
         booksXaf: 5500,
         deliveryFeeXaf: 0,
-        totalXaf: 5500,
+        ...RATES,
+        ...serviceFees({ booksXaf: 5500, rates: RATES }),
+        totalXaf: 6215,
         holdExpiresAt: new Date(Date.now() + 15 * 60_000),
         idempotencyKey: randomUUID(),
         paidAt: status === 'CANCELLED' ? null : new Date(),
-        items: { create: [{ listingId, quantity: 1, unitPriceXaf: 5500, title, author: 'Mongo Beti', condition: 'GOOD', storeName: 'Page 237', storeDistrict: 'Bastos' }] },
+        items: { create: [{ listingId, quantity: 1, unitPriceXaf: 5500, title, language, author: 'Mongo Beti', condition: 'GOOD', storeName: 'Page 237', storeDistrict: 'Bastos' }] },
       },
     });
     orderIds.push(created.id);
@@ -172,6 +178,19 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     await http().get('/v1/me/home').expect(401);
     const pub = await http().get('/v1/home').expect(200);
     expect(pub.headers['cache-control']).toMatch(/^public/);
+  });
+
+  it('« En route » names the language ordered, « baisse à » the kept copy’s language now (story 15-15)', async () => {
+    const reader = await world.reader('language');
+    const { shop } = await world.sellerShop('language', 'Kiosque', 'YAOUNDE');
+    const english = await copy(shop.id, 'Deep Work', { language: 'en' });
+    await order(reader.id, shop.id, english.listing.id, 'Deep Work', 'ACCEPTED', 'en');
+    await keep(reader.cookie, english.listing.id);
+    await prisma.shelfItem.update({ where: { userId_listingId: { userId: reader.id, listingId: english.listing.id } }, data: { droppedFromXaf: 9000, priceDropSeenAt: null } });
+    await prisma.book.update({ where: { id: english.book.id }, data: { language: 'de' } });
+    const { tiles } = await homeOf(reader.cookie);
+    expect(tiles.onItsWay).toMatchObject({ title: 'Deep Work', language: 'en' });
+    expect(tiles.shelf).toMatchObject({ dropTitle: 'Deep Work', dropLanguage: 'de' });
   });
 
   it('stable within the week; tastes change picks at once', async () => {

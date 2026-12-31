@@ -181,7 +181,7 @@ Its first statements lock `Listing` (EXCLUSIVE), `Store` (SHARE ROW EXCLUSIVE) a
 - `book-resolution.ts`, `isbn-facts.service.ts`, `my-listings.service.ts`: `lockWorks` and the two retries (table above). No other change here.
 - `book-stock-summary.ts`: every fragment reads the `Work*` tables, takes `scope`, and answers `workId`. `rowConditionBit` and the bit rules do not change.
 - `search.service.ts`:
-  - `ranked` stays per printing (with `b."workRayon" AS "rayon"`), then one row per work: the best `rank`, then the best `score`, then a match by the printing's own text before one by another title;
+  - (the statement's shape since 31/12: « Speed, measured ») `ranked` stays per printing (with `b."workRayon" AS "rayon"`), then one row per work: the best `rank`, then the best `score`, then a match by the printing's own text before one by another title;
   - `matches`: the copies of **every** printing of the found works, with `workId` and the printing's `language`;
   - `bookCtes`, `pageCtes`, `pageItems`, cursor and `suggest`'s authors: `workId` in place of `bookId`; `language` is a copy's column, no longer a grouping key;
   - `suggest`'s authors: grouped by `coalesce(b."workAuthor", b."searchAuthor")`, the spelling of the oldest printing, `count(DISTINCT workId)`;
@@ -238,6 +238,22 @@ Its first statements lock `Listing` (EXCLUSIVE), `Store` (SHARE ROW EXCLUSIVE) a
 - New lines: `languageAlone` (`language: 'en'`, no words), `languageInCity` (`en`, Yaoundé, condition), `wordsInLanguage` (« de », `en`).
 - Run it on `develop` first, then on the branch, in the same hour. Write both rows of numbers in `tasks.md`, `## Result`. A line over 100 ms fails. A line more than 20 ms above `develop`'s is explained there, with its `EXPLAIN (ANALYZE, BUFFERS)`.
 - Building the fixture gets slower (spike: 20 000 `Book` rows 8 s, 30 000 copies 5 to 10 s, under load): the test's own limit is 180 s; write how long it took.
+
+**After CI went red (31/12, `oneOrTwoLetters` 100.7 against 73 on `develop`).** `EXPLAIN (ANALYZE, BUFFERS)` of `develop`'s statement, the branch's and the corrected one, on the p95 fixture, same session, in turn. « de »: 46, 62, then 47 ms of execution. The extra time was not the grouping by work itself:
+
+| Cause | Cost, « de » and « a » | Change |
+|---|---|---|
+| The printings of the works found joined to a hash of the whole of `Book` (20 000 rows) for about 1 000 works | 6 to 9 ms | a `LATERAL … OFFSET 0`: one probe of `Book_workId_idx` per work |
+| Works of one printing copied through a second list (`found`) only to be read again | 2 to 4 ms | they are read from `scored`; only the works of several printings (`best`) are chosen; `found` is read for the page's cards only |
+| `random_page_cost` at 4: a search of 90 copies read and hashed the whole of `Listing`; the live search's authors, the whole of `Book` | « gah » 11 ms down to 4.5; live search 10 ms | `random_page_cost = 1.1` for the transaction of a search with a query, beside `jit` and `work_mem`; without a query, the plans are kept |
+| `standsApart` (15-03) hashed every edition twice as soon as one title found had a link (on `develop` too) | about 7 ms | `OFFSET 0` in its first `EXISTS`: one probe per link |
+| The live search grouped the copies twice, once for the total and once for the page (on `develop` too) | 3 ms | `book_rows` `MATERIALIZED` |
+| Per copy: a cast to text for the condition's bit, and `editionId`, which nothing read | about 1 ms each | the enum compared as it is; the column left out |
+
+- Query only: **no index, no column, the migration unchanged.**
+- Why the answers cannot differ: the same rows and the same order of choice, reached another way. `OFFSET 0`, `MATERIALIZED` and a cost setting only change the plan; a work outside `several` has one printing, whose id is the work's.
+- Tried and left out: the languages of the works of one printing counted from `book_rows` (no gain measured).
+- Limit: `random_page_cost = 1.1` supposes the searched tables are in memory, or on an SSD.
 
 ### Commands
 

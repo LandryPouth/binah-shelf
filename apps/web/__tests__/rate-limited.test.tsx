@@ -62,13 +62,13 @@ const line = {
     photoIsCover: false,
     priceXaf: 6500,
     inStock: true,
-    withdrawn: false,
+    withdrawn: false, language: null,
   },
   quantity: 1,
   available: 3,
   state: "OK" as const,
 };
-const cart: Cart = { store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" }, items: [line], booksXaf: 6500, count: 1, suggestions: [] };
+const cart: Cart = { store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" }, items: [line], booksXaf: 6500, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 6500, count: 1, suggestions: [] };
 const checkout: Checkout = {
   cart,
   options: {
@@ -103,7 +103,7 @@ describe("429 RATE_LIMITED (story 14-03): « Trop d’essais » in the page's la
   });
 
   it.each(["fr", "en"] as const)("/%s/cart: a refused quantity says so in that language; the stepper goes back and works again", async (locale) => {
-    fetchMock.mockResolvedValueOnce(tooMany()).mockResolvedValueOnce(json(200, { ...cart, items: [{ ...line, quantity: 2 }], booksXaf: 13000, count: 2 }));
+    fetchMock.mockResolvedValueOnce(tooMany()).mockResolvedValueOnce(json(200, { ...cart, items: [{ ...line, quantity: 2 }], booksXaf: 13000, totalBeforeDeliveryXaf: 13000, count: 2 }));
     const { onError } = renderSegment(locale, "cart", <CartView cart={cart} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
     const more = screen.getByRole("button", { name: WORDS[locale].more });
     await act(async () => fireEvent.click(more));

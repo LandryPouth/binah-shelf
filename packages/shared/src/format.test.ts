@@ -17,6 +17,8 @@ import {
   formatTime,
   formatWeekdayDate,
   formatWeekdayInSentence,
+  copyTitle,
+  languageInSentence,
   languageName,
   priceDigits,
 } from './format.ts';
@@ -164,5 +166,23 @@ describe('languageName', () => {
     expect(languageName('fr', 'en')).toBe('Anglais');
     expect(languageName('en', 'fr')).toBe('French');
     expect(languageName('en', '!!')).toBe('!!');
+  });
+});
+
+describe('copyTitle (story 15-15: the short form of a chosen copy)', () => {
+  it('names the language only when it differs from the sentence’s, French in lower case', () => {
+    expect(copyTitle('fr', 'Deep Work', 'en')).toBe('Deep Work (anglais)');
+    expect(copyTitle('fr', 'Deep Work', 'fr')).toBe('Deep Work');
+    expect(copyTitle('en', 'Deep Work', 'fr')).toBe('Deep Work (French)');
+    expect(copyTitle('en', 'Deep Work', 'en')).toBe('Deep Work');
+    expect(copyTitle('fr', 'Deep Work', 'de')).toBe('Deep Work (allemand)');
+  });
+
+  it('nothing for a language unknown or absent; the quantity inside the same brackets', () => {
+    expect(copyTitle('fr', 'Deep Work', null)).toBe('Deep Work');
+    expect(copyTitle('fr', 'Deep Work', undefined)).toBe('Deep Work');
+    expect(copyTitle('fr', 'Deep Work', 'en', 2)).toBe('Deep Work (anglais, ×2)');
+    expect(copyTitle('en', 'Deep Work', null, 2)).toBe('Deep Work (×2)');
+    expect(languageInSentence('fr', 'fr')).toBe('français');
   });
 });

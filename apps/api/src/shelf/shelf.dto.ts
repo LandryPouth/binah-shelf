@@ -39,5 +39,5 @@ export class ShelfDto {
 }
 
 /** A drop the reader has not seen on their shelf yet (story 11-06), for the connected home (11-07). */
-export type ShelfDropDto = { listingId: string; title: string; fromXaf: number; priceXaf: number };
+export type ShelfDropDto = { listingId: string; title: string; language: string | null; fromXaf: number; priceXaf: number };
 

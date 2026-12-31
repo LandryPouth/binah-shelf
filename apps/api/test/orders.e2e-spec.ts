@@ -60,7 +60,9 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
       store: { slug: shop.slug, name: 'Page 237', district: 'Bastos', address: 'Rue de Page 237, Bastos' },
       booksXaf: 6500 + 2 * 7500,
       deliveryFeeXaf: 0,
-      totalXaf: 6500 + 2 * 7500,
+      // Story 08-03: 10 % + 3 % of the books, on the reader.
+      serviceFeeXaf: 2795,
+      totalXaf: 6500 + 2 * 7500 + 2795,
     });
     expect(res.body.items).toEqual([
       {
@@ -71,6 +73,7 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
         author: 'Djaïli Amadou Amal',
         editionLabel: 'Emmanuelle Collas · broché · 2020',
         isbn: null,
+        language: 'fr',
         condition: 'VERY_GOOD',
         photoUrl: null,
       },
@@ -97,7 +100,7 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect(row.holdExpiresAt.getTime() - before).toBeGreaterThanOrEqual(15 * MINUTE - 5_000);
     expect(row.holdExpiresAt.getTime() - before).toBeLessThanOrEqual(15 * MINUTE + 60_000);
     expect(new Date(res.body.holdExpiresAt).getTime()).toBe(row.holdExpiresAt.getTime());
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] });
   });
 
   it('the order keeps its snapshot when the copy\'s price, title or shop name change', async () => {
@@ -172,6 +175,33 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect((await order(reader.cookie).expect(409)).body.error.code).toBe('CART_EMPTY');
   });
 
+  it("the order's line keeps the copy's language beside its title, ISBN and price; a correction, a new title or the copy's deletion change nothing; a copy with no language keeps none (story 15-15, criteria 5 and 6)", async () => {
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    const reader = await readerWithCart('language', [
+      [english.id, 1],
+      [unknown.id, 1],
+    ]);
+    const made = (await order(reader.cookie).expect(201)).body;
+    const languages = (items: Array<{ title: string; language: string | null }>) => items.map((item) => [item.title, item.language]);
+    expect(languages(made.items)).toEqual([
+      ['Deep Work', 'en'],
+      ['Sans langue', null],
+    ]);
+
+    const read = async () => (await http().get(`/v1/orders/${made.ref}`).set('Cookie', reader.cookie).expect(200)).body;
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr', title: 'Un autre titre' } });
+    await prisma.book.update({ where: { id: unknown.bookId }, data: { language: 'de' } });
+    expect((await read()).items).toEqual(made.items);
+    await prisma.listing.delete({ where: { id: english.id } });
+    expect(languages((await read()).items)).toEqual(languages(made.items));
+    const rows = await prisma.orderItem.findMany({ where: { order: { ref: made.ref } }, orderBy: { title: 'asc' }, select: { title: true, language: true, unitPriceXaf: true } });
+    expect(rows).toEqual([
+      { title: 'Deep Work', language: 'en', unitPriceXaf: 6500 },
+      { title: 'Sans langue', language: null, unitPriceXaf: 3000 },
+    ]);
+  });
+
   it("another reader's order is 404, as an unknown ref; no session is 401; a userId or a bad key is refused", async () => {
     const copy = await world.copy(shop.id, 2, 4500, 'Les Impatientes');
     const a = await readerWithCart('owner', [[copy.id, 1]]);
@@ -224,11 +254,11 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
       const res = await http()
         .post('/v1/orders')
         .set('Cookie', reader.cookie)
-        .send(pickupBody(view.options.pickup.slots[0].key, randomUUID(), 6200, cartKeyOfView(view.cart)))
+        .send(pickupBody(view.options.pickup.slots[0].key, randomUUID(), 6200, cartKeyOfView(view.cart), view.cart.serviceFeeXaf))
         .expect(201);
       expect(back).toHaveBeenCalledTimes(1);
       expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
-      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+      expect(res.body).toMatchObject({ booksXaf: 6200, serviceFeeXaf: 806, totalXaf: 7006 });
     } finally {
       back.mockRestore();
     }

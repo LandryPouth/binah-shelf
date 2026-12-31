@@ -19,7 +19,10 @@ export function DisputeThread({ dispute, items, side, storeName }: { dispute: Th
   const t = useTranslations("disputes.thread");
   const tDisputes = useTranslations("disputes");
   const format = useFormat();
-  const titleOf = (id: string) => items.find((item) => item.id === id)?.title ?? "";
+  const titleOf = (id: string) => {
+    const item = items.find((one) => one.id === id);
+    return item ? format.copyTitle(item.title, item.language) : "";
+  };
   const decidedLabel = (outcome: ThreadDispute["outcome"], titles: string) =>
     outcome === "REFUND_ALL" ? t("kinds.DECIDED_REFUND_ALL") : outcome === "REFUND_ITEMS" ? t("kinds.DECIDED_REFUND_ITEMS", { titles }) : t("kinds.DECIDED_NO_REFUND");
   return (

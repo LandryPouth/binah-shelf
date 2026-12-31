@@ -49,7 +49,7 @@ const REST_NEW = "00000000-0000-4000-8000-0000000000c2";
 const IMPATIENTES = "00000000-0000-4000-8000-000000000001";
 const PETIT_PAYS = "00000000-0000-4000-8000-000000000002";
 /** The lines the page shows, as « Payer » sends them (review round 2). */
-const SHOWN_KEY = `${IMPATIENTES}:1,${PETIT_PAYS}:1`;
+const SHOWN_KEY = `${IMPATIENTES}:1:fr,${PETIT_PAYS}:1:fr`;
 
 function copy(listingId: string, title: string, priceXaf: number) {
   return {
@@ -63,6 +63,7 @@ function copy(listingId: string, title: string, priceXaf: number) {
       priceXaf,
       inStock: true,
       withdrawn: false,
+      language: "fr",
     },
     quantity: 1,
     available: 1,
@@ -99,6 +100,8 @@ const checkout: Checkout = {
     store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
     items: [copy(IMPATIENTES, "Les Impatientes", 7500), copy(PETIT_PAYS, "Petit Pays", 5500)],
     booksXaf: 13_000,
+    serviceFeeXaf: 0,
+    totalBeforeDeliveryXaf: 13_000,
     count: 2,
     suggestions: [],
   },
@@ -115,6 +118,7 @@ const order: Order = {
   items: [],
   booksXaf: 13_000,
   deliveryFeeXaf: 1000,
+  serviceFeeXaf: 0,
   totalXaf: 14_000,
   holdExpiresAt: "2026-12-12T09:15:00.000Z",
   createdAt: "2026-12-12T09:00:00.000Z",
@@ -204,6 +208,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
       zoneId: BASTOS,
       feeXaf: 1000,
       booksXaf: 13_000,
+      serviceFeeXaf: 0,
       cartKey: SHOWN_KEY,
       acceptTerms: true,
       address: { name: "Aïcha N.", phone: "6 90 12 34 56", district: "Bastos", addressLine: "Rue 1.839, portail bleu", landmark: "après la pharmacie" },
@@ -272,6 +277,18 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect((await screen.findAllByText(messages.validation.cameroonPhone)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/validation\./)).toBeNull();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("another refusal reloads the page, and what was typed stays (story 15-15: a page newer than the API)", async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "cartKey", rules: ["matches"] }] } }));
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalled();
+    expect(screen.getAllByLabelText("Nom")[0]).toHaveValue("Aïcha N.");
   });
 
   it("a grid over two cities naming the same district: each line says its city, so two « Akwa » never look alike (review round 3, P3)", async () => {
@@ -426,7 +443,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
 
     // The refreshed server page hands the view the cart as it is now (a third book, another total).
     const added = copy("00000000-0000-4000-8000-000000000003", "Munyal", 500);
-    const now: Checkout = { ...checkout, cart: { ...checkout.cart, items: [...checkout.cart.items, added], booksXaf: 13_500 } };
+    const now: Checkout = { ...checkout, cart: { ...checkout.cart, items: [...checkout.cart.items, added], booksXaf: 13_500, totalBeforeDeliveryXaf: 13_500 } };
     rerender(
       <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.checkout)}>
         <CheckoutView checkout={now} />
@@ -434,7 +451,51 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     );
     await act(async () => fireEvent.click(payButton("13 500 F")));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
-    expect(bodyOf(1)).toMatchObject({ booksXaf: 13_500, cartKey: `${SHOWN_KEY},00000000-0000-4000-8000-000000000003:1` });
+    expect(bodyOf(1)).toMatchObject({ booksXaf: 13_500, cartKey: `${SHOWN_KEY},00000000-0000-4000-8000-000000000003:1:fr` });
+    expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+  });
+
+  it("the service fee (story 08-03): its line, the total with it everywhere, « dont … de frais » in the bar, and « Payer » sends the fee shown", async () => {
+    fetchMock.mockResolvedValueOnce(json(201, order));
+    const withFee: Checkout = { ...checkout, cart: { ...checkout.cart, serviceFeeXaf: 1690, totalBeforeDeliveryXaf: 14_690 } };
+    const { container, onError } = renderSegment("checkout", <CheckoutView checkout={withFee} />);
+    const summary = screen.getByRole("complementary");
+    const row = (term: string) => within(summary).getByText(term).closest("dt")!.nextElementSibling!.textContent!.replace(/\s/g, " ");
+    await pickDistrict(/^Bastos/);
+    expect(row("Livres")).toBe("13 000 F");
+    expect(row("Livraison")).toBe("1 000 F");
+    expect(row("Frais de service")).toBe("1 690 F");
+    expect(row("Total à payer")).toBe("15 690 F");
+    const bar = [...container.querySelectorAll<HTMLElement>(".desktop\\:hidden")].find((el) => el.textContent?.startsWith("Total"))!;
+    expect(bar.textContent!.replace(/\s/g, " ")).toContain("dont 1 690 F de frais");
+    type("Nom", "Aïcha N.");
+    type("Téléphone (pour la livraison)", "6 90 12 34 56");
+    type("Adresse", "Rue 1.839, portail bleu");
+    await act(async () => fireEvent.click(payButton("15 690 F")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
+    expect(bodyOf(0)).toMatchObject({ booksXaf: 13_000, feeXaf: 1000, serviceFeeXaf: 1690 });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("409 SERVICE_FEE_CHANGED (story 08-03): the new fee is said, the page reloads, and « Payer » sends it with the same key", async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { error: { code: "SERVICE_FEE_CHANGED", message: "api", details: { serviceFeeXaf: 1950 } } })).mockResolvedValueOnce(json(201, order));
+    const withFee: Checkout = { ...checkout, cart: { ...checkout.cart, serviceFeeXaf: 1690, totalBeforeDeliveryXaf: 14_690 } };
+    const { rerender } = renderSegment("checkout", <CheckoutView checkout={withFee} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("14 690 F")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Les frais de service ont changé : ils sont maintenant de 1\s950 F\./)));
+    expect(refresh).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.checkout)}>
+        <CheckoutView checkout={{ ...checkout, cart: { ...checkout.cart, serviceFeeXaf: 1950, totalBeforeDeliveryXaf: 14_950 } }} />
+      </NextIntlClientProvider>,
+    );
+    await act(async () => fireEvent.click(payButton("14 950 F")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
+    expect(bodyOf(1)).toMatchObject({ serviceFeeXaf: 1950 });
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
   });
 
@@ -472,7 +533,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
 
     // /cart reads the cart again: the line sold meanwhile is marked, the other is not (review round 2).
     const sold = { ...checkout.cart.items[1]!, available: 0, state: "SOLD_OUT" as const, copy: { ...checkout.cart.items[1]!.copy, inStock: false } };
-    renderSegment("cart", <CartView cart={{ ...checkout.cart, items: [checkout.cart.items[0]!, sold], booksXaf: 7500 }} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
+    renderSegment("cart", <CartView cart={{ ...checkout.cart, items: [checkout.cart.items[0]!, sold], booksXaf: 7500, totalBeforeDeliveryXaf: 7500 }} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
     const rows = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getAllByRole("listitem");
     expect(rows[1]).toHaveAttribute("data-state", "SOLD_OUT");
     expect(rows[1]).toHaveTextContent("Plus en stock");
@@ -645,7 +706,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
   });
 
   it("the order page after « Payer »: « Commande créée », the mode, its fee and the address", () => {
-    renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />);
+    renderSegment("orders", <OrderView order={order} readerName="Aïcha N." />);
     expect(screen.getByText("Commande créée")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
     // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
@@ -663,18 +724,19 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(priceOf(options, "YAOUNDE", "nlongkak")).toEqual({ zoneId: BASTOS, delay: "NEXT_DAY", feeXaf: 1000 });
     expect(priceOf(options, "YAOUNDE", "Mvog-Mbi")).toEqual({ zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 });
     expect(priceOf(options, "DOUALA", "Akwa")).toBeNull();
-    expect(orderBody({ mode: { kind: "delivery" }, price: { zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 }, addressId: SAVED }, "k", { booksXaf: 13_000, cartKey: SHOWN_KEY })).toEqual({
+    expect(orderBody({ mode: { kind: "delivery" }, price: { zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 }, addressId: SAVED }, "k", { booksXaf: 13_000, serviceFeeXaf: 1690, cartKey: SHOWN_KEY })).toEqual({
       idempotencyKey: "k",
       feeXaf: 2000,
       booksXaf: 13_000,
+      serviceFeeXaf: 1690,
       cartKey: SHOWN_KEY,
       acceptTerms: true,
       mode: "SELLER_DELIVERY",
       zoneId: REST,
       addressId: SAVED,
     });
-    // The lines as the API writes them: `listingId:quantity`, sorted, whatever the cart's order.
-    expect(cartKeyOf({ items: [{ ...copy(PETIT_PAYS, "Petit Pays", 5500), quantity: 2 }, copy(IMPATIENTES, "Les Impatientes", 7500)] })).toBe(`${IMPATIENTES}:1,${PETIT_PAYS}:2`);
+    // The lines as the API writes them: `listingId:quantity:language`, sorted, whatever the cart's order.
+    expect(cartKeyOf({ items: [{ ...copy(PETIT_PAYS, "Petit Pays", 5500), quantity: 2 }, copy(IMPATIENTES, "Les Impatientes", 7500)] })).toBe(`${IMPATIENTES}:1:fr,${PETIT_PAYS}:2:fr`);
   });
 });
 
@@ -695,7 +757,7 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
   });
 
   it("the order page: the status from the catalogue, the hold's end on a 24-hour clock", () => {
-    const { onError } = renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />, "en");
+    const { onError } = renderSegment("orders", <OrderView order={order} readerName="Aïcha N." />, "en");
     // The status sits under the title since 07-05 (`OrderStatus`), in the catalogue's words.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Order BNH");
     expect(document.body).toHaveTextContent("Awaiting payment");
@@ -731,13 +793,13 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   const restOrder: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste de Yaoundé", delayLabel: "Sous 48 h", delay: "WITHIN_48H", restOfCity: "YAOUNDE" } };
 
   it("/en: the pickup half-day, a city's rest and its delay in English", () => {
-    const pickup = renderSegment("cart", <OrderView order={pickupOrder} readerName="Aïcha N." />, "en");
+    const pickup = renderSegment("orders", <OrderView order={pickupOrder} readerName="Aïcha N." />, "en");
     expect(screen.getByText(/^Saturday 12 Dec · 09:00 – 12:00 · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Samedi|déc\./);
     expect(pickup.onError).not.toHaveBeenCalled();
     pickup.unmount();
 
-    const rest = renderSegment("cart", <OrderView order={restOrder} readerName="Aïcha N." />, "en");
+    const rest = renderSegment("orders", <OrderView order={restOrder} readerName="Aïcha N." />, "en");
     // A city's rest reads as it was sold (« Rest of », never « Anywhere in »: other zones name some districts).
     expect(screen.getByText("Rest of Yaoundé · Delivery within 48 hours")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Reste de|Sous 48|Anywhere/);
@@ -745,26 +807,77 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   });
 
   it("/fr: the same facts in French", () => {
-    const pickup = renderSegment("cart", <OrderView order={pickupOrder} readerName="Aïcha N." />, "fr");
+    const pickup = renderSegment("orders", <OrderView order={pickupOrder} readerName="Aïcha N." />, "fr");
     expect(screen.getByText(/^Samedi 12 déc\. · 9\sh\s–\s12\sh · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     pickup.unmount();
-    renderSegment("cart", <OrderView order={restOrder} readerName="Aïcha N." />, "fr");
+    renderSegment("orders", <OrderView order={restOrder} readerName="Aïcha N." />, "fr");
     expect(screen.getByText("Reste de Yaoundé · Livraison sous 48 heures")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Partout/);
   });
 
   it("an old delivery order whose labels the migration could not read shows them as they were frozen", () => {
     const old: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste du monde", delayLabel: "Bientôt", delay: null, restOfCity: null } };
-    const { onError } = renderSegment("cart", <OrderView order={old} readerName="Aïcha N." />, "en");
+    const { onError } = renderSegment("orders", <OrderView order={old} readerName="Aïcha N." />, "en");
     expect(screen.getByText("Reste du monde · Bientôt")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });
 
   it("an old order whose label the migration could not read shows that label as it was frozen", () => {
     const old: Order = { ...pickupOrder, handover: { ...pickupOrder.handover!, pickupSlot: "Samedi · le matin", pickupWindow: null } };
-    const { onError } = renderSegment("cart", <OrderView order={old} readerName="Aïcha N." />, "en");
+    const { onError } = renderSegment("orders", <OrderView order={old} readerName="Aïcha N." />, "en");
     expect(screen.getByText("Samedi · le matin · Rue 1.839, Bastos")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });
 });
 
+
+describe("the copy's language at the checkout (story 15-15)", () => {
+  /** The checkout's two books in the languages given (`undefined`: an API of before, no field). */
+  function inLanguages(...languages: (string | null | undefined)[]): Checkout {
+    const books = [copy(IMPATIENTES, "Deep Work", 7500), copy(PETIT_PAYS, "Deep Work", 5500)];
+    const items = languages.map((language, i) => {
+      const { language: _language, ...bare } = books[i]!.copy;
+      return { ...books[i]!, copy: (language === undefined ? bare : { ...bare, language }) as Checkout["cart"]["items"][number]["copy"] };
+    });
+    return { ...checkout, cart: { ...checkout.cart, items } };
+  }
+  const summaryLanguages = () => within(screen.getByRole("complementary")).getAllByRole("listitem").map((li) => li.querySelector("[data-slot=copy-language]")?.textContent ?? null);
+  const phoneLine = () => document.querySelector("[data-slot=copy-languages]")?.textContent ?? null;
+
+  it("each summary line says its language; a phone, which shows covers only, gets one line for them (criterion 3)", () => {
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={inLanguages("fr", "en")} />);
+    expect(summaryLanguages()).toEqual(["Langue : Français", "Langue : Anglais"]);
+    expect(phoneLine()).toBe("Langues : français, anglais");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("one language is said in the singular; an unknown one is said too (criterion 3)", () => {
+    renderSegment("checkout", <CheckoutView checkout={inLanguages("en")} />);
+    expect(phoneLine()).toBe("Langue : anglais");
+  });
+
+  it("one of them unknown: « non précisée », on the line and on the phone (criterion 1)", () => {
+    renderSegment("checkout", <CheckoutView checkout={inLanguages("fr", null)} />);
+    expect(summaryLanguages()).toEqual(["Langue : Français", "Langue non précisée"]);
+    expect(phoneLine()).toBe("Langues : français, non précisée");
+  });
+
+  it("in English: “Languages: French, not given” (criterion 3)", () => {
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={inLanguages("fr", null)} />, "en");
+    expect(summaryLanguages()).toEqual(["Language: French", "Language not given"]);
+    expect(phoneLine()).toBe("Languages: French, not given");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("an API of before (no language field): nothing is said, and « Payer » keeps the form it reads (criterion 4)", () => {
+    const before = inLanguages(undefined, undefined);
+    renderSegment("checkout", <CheckoutView checkout={before} />);
+    expect(summaryLanguages()).toEqual([null, null]);
+    expect(phoneLine()).toBeNull();
+    expect(cartKeyOf(before.cart)).toBe(`${IMPATIENTES}:1,${PETIT_PAYS}:1`);
+  });
+
+  it("« Payer » sends the languages the page showed, `-` for none (criterion 4)", () => {
+    expect(cartKeyOf(inLanguages("en", null).cart)).toBe(`${IMPATIENTES}:1:en,${PETIT_PAYS}:1:-`);
+  });
+});
