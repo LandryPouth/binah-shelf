@@ -68,6 +68,13 @@ Review round 2 fixed (31/12/2026, plan.md « Review findings »; all 8 findings)
 - The migration was changed in place again: `binah_s0804_test`, `binah_s0804c_test`, `binah_s0804r_test` and `binah_s0804r2_test` (with their `_g2`) hold older texts; `binah_s0804d_test` holds this one.
 - Still left open: no full suite, no `verify`, no evidence; the cost of the payout sum was not measured again.
 
+Review round 3 fixed (31/12/2026, plan.md « Review findings »; all 8 findings), then `develop` merged twice (#180; #181, 08-12) and the migration renamed `20261231230000_ledger`:
+- The ledger is written under READ COMMITTED only. A `PAYOUT_IN_FLIGHT` line belongs to the three payout kinds, and each of them keeps to its accounts. The side of a payout's line is not checked: a « returned » or a « settled » written backwards is still accepted.
+- On the final code: e2e, 39 files (ledger and its migration, payments, pricing settings, checkout, orders, handover, cart, disputes, shop suspension and their migrations): 440 of 440; unit `src/ledger src/payments src/pricing src/legal-register.spec.ts`: 315 of 315; API `typecheck`, `lint`, `api:check`, `CI=true lint:deps` (1962 modules), launch checklist `--check`; `generate:api` leaves no diff.
+- Seen red without its rule: the isolation level, each of the three account clauses (`PAYOUT_RETURNED` alone too), the origin in the in-flight sum, and AC 9 with money left in flight.
+- Private databases `binah_s0804f3_test`, `_g2`, `_red_test` hold the ledger under its old name: recreate, do not migrate. `binah_s0804f3_m_test` and `_m_g2` hold this one.
+- Still left open: no full suite, no `verify`, no evidence.
+
 ### Rollback Notes
 
 See plan.md, « Rollback ». The rollback file also drops `Order_fees_match_rates`. The private e2e databases of this story applied the first text of the append-only trigger function (same refusals, another SQLSTATE); the migration test runs the final SQL on a scratch database.
