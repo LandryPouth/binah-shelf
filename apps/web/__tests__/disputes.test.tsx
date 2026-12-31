@@ -18,7 +18,7 @@ const { ShopDispute } = await import("@/components/disputes/shop-dispute");
 
 const LINE_A = "00000000-0000-4000-8000-00000000000a";
 const LINE_B = "00000000-0000-4000-8000-00000000000b";
-const item = (id: string, title: string) => ({ id, title, author: "Mongo Beti", quantity: 1, unitPriceXaf: 4300, photoUrl: null, pickedAt: null, copyPhotos: [] as string[] });
+const item = (id: string, title: string) => ({ id, title, language: "fr", author: "Mongo Beti", quantity: 1, unitPriceXaf: 4300, photoUrl: null, pickedAt: null, copyPhotos: [] as string[] });
 const VIEW: DisputeView = {
   orderRef: "BNH-1812-0001",
   storeName: "Page 237",
@@ -193,5 +193,34 @@ describe("disputes (story 09-04)", () => {
       expect(screen.queryByRole("button", { name: "Répondre" })).toBeNull();
       unmount();
     }
+  });
+});
+
+describe("disputes: each book's language (story 15-15)", () => {
+  const LANGUAGES = ["en", "fr"];
+  const items = VIEW.items.map((one, i) => ({ ...one, title: "Deep Work", language: LANGUAGES[i]! }));
+  const said = () => Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent);
+  const agreed = { id: "e2", side: "SHOP" as const, kind: "REFUND_AGREED" as const, text: null, disagreeReason: null, itemIds: [LINE_A, LINE_B], photos: [], createdAt: "2026-12-18T09:00:00Z", mine: false, authorDeleted: false };
+  const refunded = (view: DisputeView): DisputeView => ({ ...view, dispute: { ...view.dispute!, status: "RESOLVED", outcome: "REFUND_ITEMS", refundItemIds: [LINE_A, LINE_B], outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z", entries: [...view.dispute!.entries, agreed] } });
+
+  it("the reader's form and the shop's page say each book's language (criteria 5, 7)", () => {
+    const form = renderWithIntl(<ReaderDispute view={{ ...VIEW, items }} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Il est abîmé ou il manque des pages" }));
+    expect(said()).toEqual(["Langue : Anglais", "Langue : Français"]);
+    form.unmount();
+    renderWithIntl(<ShopDispute view={{ ...OPEN, items, dispute: { ...OPEN.dispute!, itemIds: [LINE_A, LINE_B] } }} />);
+    expect(said()).toEqual(["Langue : Anglais", "Langue : Français"]);
+  });
+
+  it("the refunded titles name a language that is not the page's (criterion 8)", () => {
+    renderWithIntl(<ReaderDispute view={refunded({ ...OPEN, items })} />);
+    expect(document.body.textContent).toContain("Rembourse : Deep Work (anglais), Deep Work");
+    expect(document.body.textContent).not.toContain("Deep Work (français)");
+  });
+
+  it("no language kept: nothing said, no empty label (criterion 6)", () => {
+    renderWithIntl(<ShopDispute view={{ ...OPEN, items: items.map((one) => ({ ...one, language: null })) }} />);
+    expect(said()).toEqual([]);
+    expect(document.body.textContent).not.toMatch(/Langue|non précisée|\(anglais\)/);
   });
 });

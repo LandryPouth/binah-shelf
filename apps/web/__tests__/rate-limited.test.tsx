@@ -62,7 +62,7 @@ const line = {
     photoIsCover: false,
     priceXaf: 6500,
     inStock: true,
-    withdrawn: false,
+    withdrawn: false, language: null,
   },
   quantity: 1,
   available: 3,

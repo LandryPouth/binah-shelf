@@ -3,6 +3,7 @@
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 import { Checkbox } from "@binah/ui/components/checkbox";
 import { FieldLegend, FieldSet } from "@binah/ui/components/field";
 import { Label } from "@binah/ui/components/label";
@@ -174,6 +175,7 @@ function OpenForm({ view, onOpened }: { view: DisputeView; onOpened: (view: Disp
                   <Label htmlFor={box} className="block min-w-0 font-normal">
                     <span className="block font-serif text-[19px] leading-[1.15] text-ink">{item.title}</span>
                     <span className="block text-[13px] text-muted">{item.author}</span>
+                    <CopyLanguage language={item.language} className="block text-[13px] text-muted" />
                   </Label>
                   <span className="self-start font-mono text-[15px] whitespace-nowrap text-ink">{price(item.unitPriceXaf * item.quantity)}</span>
                 </li>

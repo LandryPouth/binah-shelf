@@ -104,7 +104,8 @@ describe("messages sent to the browser", () => {
 
   it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
     const shelf = pickMessages(messages, CLIENT_NAMESPACES.shelf);
-    expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
+    // « Langue : » of a kept copy in another language (story 15-15).
+    expect(Object.keys(shelf).sort()).toEqual(["book", "copyLanguage", "search", "shelf"]);
   });
 
   it("/sell/onboarding gets the steps' copy, its WhatsApp code step (story 03-02), the shops' public words of its preview (03-03) and the contact warnings (14-02)", () => {

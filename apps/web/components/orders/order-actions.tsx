@@ -4,6 +4,7 @@ import type { Order } from "@binah/openapi-client";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
+import { useFormat } from "@/lib/format";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
@@ -21,6 +22,7 @@ import { cancelOrder, orderBackToCart, type OrderFailure } from "@/lib/orders";
  */
 export function OrderActions({ order, paymentHolds = false, paymentUnread = false }: { order: Pick<Order, "ref" | "status">; paymentHolds?: boolean; paymentUnread?: boolean }) {
   const t = useTranslations("orders");
+  const format = useFormat();
   const router = useRouter();
   const trackLoading = useTrackLoading();
   const [confirming, setConfirming] = useState(false);
@@ -50,7 +52,7 @@ export function OrderActions({ order, paymentHolds = false, paymentUnread = fals
     setBusy(false);
     if (!answer.ok) return failed(answer, t("backToCart.failed"));
     const { added, unavailable } = answer.data;
-    const missing = unavailable.length > 0 ? t("backToCart.unavailable", { titles: unavailable.map((line) => line.title).join(", ") }) : "";
+    const missing = unavailable.length > 0 ? t("backToCart.unavailable", { titles: unavailable.map((line) => format.copyTitle(line.title, line.language)).join(", ") }) : "";
     if (added.length === 0) return toast.error(t("backToCart.none"), { description: missing || undefined });
     const count = added.reduce((sum, line) => sum + line.quantity, 0);
     toast.success(t("backToCart.done", { count }), {

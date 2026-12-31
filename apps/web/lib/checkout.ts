@@ -71,12 +71,16 @@ export type OrderInput =
   | { mode: { kind: "delivery" }; price: DistrictPrice; address: AddressDraft };
 
 /**
- * The cart's lines as the API compares them (`cartKey`): `listingId:quantity`, sorted,
- * comma-separated (`cartKeyOf` in the API's `checkout.dto.ts` writes them the same way).
+ * The cart's lines as the API compares them (`cartKey`): `listingId:quantity:language` (`-`: none
+ * given), sorted, comma-separated (`cartKeyOf` in the API's `checkout.dto.ts` writes them the same
+ * way). An API from before story 15-15 answers no `language`: the old form it reads.
  */
 export function cartKeyOf(cart: Pick<Checkout["cart"], "items">): string {
   return cart.items
-    .map((item) => `${item.copy.listingId}:${item.quantity}`)
+    .map((item) => {
+      const language: string | null | undefined = item.copy.language;
+      return `${item.copy.listingId}:${item.quantity}${language === undefined ? "" : `:${language ?? "-"}`}`;
+    })
     .sort()
     .join(",");
 }

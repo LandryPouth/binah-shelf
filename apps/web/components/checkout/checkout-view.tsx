@@ -41,6 +41,7 @@ import {
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
 import { useFormat } from "@/lib/format";
+import { CopyLanguage, CopyLanguagesLine } from "@/components/catalog/copy-language";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
@@ -281,6 +282,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         <p className={eyebrowClass}>{t("eyebrow")}</p>
         <h1 className="mt-2 font-serif text-[34px] leading-[1.02] text-ink">{t("mobileTitle")}</h1>
         <p className="mt-1 text-[14px] text-muted">{t("mobileSubtitle", { shop, count })}</p>
+        <CopyLanguagesLine languages={cart.items.map((item) => item.copy.language)} className="text-[14px] text-muted" />
         <ul aria-hidden="true" className="mt-4 flex gap-2.5 overflow-hidden">
           {cart.items.map((item) => (
             <li key={item.copy.listingId} className="flex aspect-[2/3] w-14 flex-none items-center justify-center overflow-hidden rounded-tile bg-mist">
@@ -357,7 +359,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           </h2>
           <ul aria-label={t("lines")} className="mt-2 hidden divide-y divide-line desktop:block">
             {cart.items.map((item) => (
-              <SummaryLine key={item.copy.listingId} title={item.copy.book.title} condition={item.copy.condition} quantity={item.quantity} amount={item.copy.priceXaf * item.quantity} />
+              <SummaryLine key={item.copy.listingId} title={item.copy.book.title} language={item.copy.language} condition={item.copy.condition} quantity={item.quantity} amount={item.copy.priceXaf * item.quantity} />
             ))}
           </ul>
           <dl className="mt-2 text-[14.5px]">
@@ -439,7 +441,7 @@ function DoneButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function SummaryLine({ title, condition, quantity, amount }: { title: string; condition: string; quantity: number; amount: number }) {
+function SummaryLine({ title, language, condition, quantity, amount }: { title: string; language: string | null; condition: string; quantity: number; amount: number }) {
   const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
@@ -447,6 +449,7 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
     <li className="flex items-baseline justify-between gap-4 py-2.5">
       <span className="min-w-0">
         <span className="block truncate text-ink">{title}</span>
+        <CopyLanguage language={language} beforePaying className="block text-[12.5px] text-muted" />
         <span className="block text-[12.5px] text-muted">{t("line", { condition: tBook(`conditions.${condition}`), count: quantity })}</span>
       </span>
       <span className="font-mono text-ink">{format.price(amount)}</span>

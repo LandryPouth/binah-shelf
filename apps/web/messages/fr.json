@@ -2956,7 +2956,7 @@
     "CALLBACK_CLOSED": "Ce rappel est déjà traité, ou remplacé par une demande plus récente.",
     "CALLBACK_NOT_FOUND": "Cette demande de rappel est introuvable.",
     "CALLBACK_NOT_NEEDED": "Le rappel sert quand WhatsApp n’a pas pu remettre le code à ce numéro.",
-    "CART_CHANGED": "Votre panier a changé : ses livres font maintenant {booksXaf, number} F. Vérifiez le total avant de payer.",
+    "CART_CHANGED": "Votre panier a changé : ses livres font maintenant {booksXaf, number} F. Vérifiez vos livres et le total avant de payer.",
     "CART_EMPTY": "Votre panier est vide.",
     "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique. Une commande se passe auprès d’une seule boutique.",
     "CHECK_NOT_APPLICABLE": "Cette vérification ne concerne pas ce type de boutique.",
@@ -3158,8 +3158,7 @@
     "gather": {
       "title": "Rassemblez les livres",
       "hint": "Cochez chaque livre quand vous l’avez en main. {picked} sur {total}.",
-      "row": "{title}, en main",
-      "shelf": "{condition} · {shelf}"
+      "row": "{title}, en main"
     },
     "ready": {
       "pickup": "Colis prêt pour le retrait",
@@ -4953,5 +4952,11 @@
     "changed": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version.",
     "reload": "Recharger la page",
     "deleteFailed": "La suppression n’a pas pu s’ouvrir. Réessayez."
+  },
+  "copyLanguage": {
+    "label": "Langue :",
+    "unknown": "Langue non précisée",
+    "notGiven": "non précisée",
+    "summary": "{count, plural, one {Langue : {languages}} other {Langues : {languages}}}"
   }
 }

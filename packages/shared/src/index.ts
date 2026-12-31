@@ -73,6 +73,8 @@ export {
   formatTime,
   formatWeekdayDate,
   formatWeekdayInSentence,
+  copyTitle,
+  languageInSentence,
   languageName,
   priceDigits,
   type AppLocale,

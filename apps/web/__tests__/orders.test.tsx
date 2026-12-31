@@ -47,6 +47,7 @@ function row(n: number, status: OrderSummary["status"] = "PAID", mode: OrderSumm
     mode,
     store: { slug: "page-237", name: "Page 237", district: "Bastos", address: null },
     titles: ["Les Impatientes", "Petit Pays"],
+    languages: ["fr", "fr"],
     covers: [
       { title: "Les Impatientes", author: "Djaïli Amadou Amal", photoUrl: null },
       { title: "Petit Pays", author: "Gaël Faye", photoUrl: null },
@@ -225,7 +226,7 @@ const order: Order = {
   status: "PENDING_PAYMENT",
   mode: "SELLER_DELIVERY",
   store: { slug: "page-237", name: "Page 237", district: "Bastos", address: "Rue 1.839, Bastos" },
-  items: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1, unitPriceXaf: 6000, title: "Les Impatientes", author: "Djaïli Amadou Amal", editionLabel: null, isbn: null, condition: "GOOD", photoUrl: null }],
+  items: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1, unitPriceXaf: 6000, title: "Les Impatientes", author: "Djaïli Amadou Amal", editionLabel: null, isbn: null, language: "fr", condition: "GOOD", photoUrl: null }],
   booksXaf: 6000,
   deliveryFeeXaf: 1000,
   totalXaf: 7000,
@@ -353,5 +354,51 @@ describe("an order's page (story 07-05)", () => {
     renderSegment(<OrderView order={{ ...order, status: "PAID" }} readerName="Aïcha N." />);
     expect(screen.getByText("Payée · en attente de la boutique")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the copy's language once ordered (story 15-15)", () => {
+  const book = { listingId: "00000000-0000-4000-8000-000000000001", quantity: 1, unitPriceXaf: 6000, title: "Deep Work", author: "Cal Newport", editionLabel: null, isbn: null, condition: "GOOD" as const, photoUrl: null };
+  const ordered = (...languages: (string | null)[]): Order => ({ ...order, items: languages.map((language) => ({ ...book, language })) });
+  const said = () => Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent);
+
+  it("the order page says each line's language from the order, even the page's own (criterion 5)", () => {
+    const { onError } = renderSegment(<OrderView order={ordered("fr", "en")} readerName="Aïcha N." />);
+    expect(said()).toEqual(["Langue : Français", "Langue : Anglais"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("no language kept: nothing said, no empty label (criterion 6)", () => {
+    renderSegment(<OrderView order={ordered(null)} readerName="Aïcha N." />);
+    expect(said()).toEqual([]);
+    expect(document.body.textContent).not.toMatch(/Langue|non précisée/);
+  });
+
+  it("« Mes commandes » names the language only when it is not the page's (criterion 8)", () => {
+    const list: OrderList = { ...firstPage, items: [{ ...row(1), titles: ["Deep Work", "Deep Work", "Petit Pays"], languages: ["en", "fr", null] }], nextCursor: null };
+    renderSegment(<OrdersList list={list} firstName="Aïcha" />);
+    expect(screen.getByRole("link", { name: "Ouvrir la commande BNH-2611-0001" })).toHaveTextContent("Deep Work (anglais), Deep Work, Petit Pays");
+  });
+
+  it("in English, the French copy is the one named (criterion 8)", () => {
+    const list: OrderList = { ...firstPage, items: [{ ...row(1), titles: ["Deep Work", "Deep Work"], languages: ["en", "fr"] }], nextCursor: null };
+    renderSegment(<OrdersList list={list} firstName="Aïcha" />, "en");
+    expect(screen.getByRole("link", { name: /BNH-2611-0001/ })).toHaveTextContent("Deep Work, Deep Work (French)");
+  });
+
+  it("« Remettre dans le panier » names the language of the titles it could not add (criterion 8)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        added: [],
+        unavailable: [
+          { listingId: null, title: "Deep Work", language: "en" },
+          { listingId: null, title: "Deep Work", language: "fr" },
+          { listingId: null, title: "Ville cruelle", language: null },
+        ],
+      }),
+    );
+    renderSegment(<OrderView order={{ ...order, status: "CANCELLED" }} readerName="Aïcha N." />);
+    fireEvent.click(screen.getByRole("button", { name: "Remettre dans le panier" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Plus aucun de ces livres n’est disponible.", { description: "Plus disponible : Deep Work (anglais), Deep Work, Ville cruelle." }));
   });
 });

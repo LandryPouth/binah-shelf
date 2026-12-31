@@ -20,6 +20,7 @@ import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { CartLine } from "./cart-line";
 import { useFormat } from "@/lib/format";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 
 /** The shop's row, built on the server: its page (`lib/stores` is server-only) and « Bastos, Yaoundé ». */
 export type CartShop = { href: string; where: string };
@@ -261,13 +262,14 @@ function Suggestion({
           />
         </span>
         <span className="mt-2.5 block truncate font-serif text-[18px] leading-tight">{copy.book.title}</span>
+        <CopyLanguage language={copy.language} beforePaying className="block truncate text-[12.5px] text-muted" />
       </Link>
       <span className="mt-1.5 flex items-center justify-between gap-2">
         <span className="font-mono text-sm text-ink">{price}</span>
         <Button
           type="button"
           variant="outline"
-          aria-label={t("addSuggestionNamed", { title: copy.book.title, price })}
+          aria-label={t("addSuggestionNamed", { title: format.copyTitle(copy.book.title, copy.language), price })}
           disabled={busy}
           onClick={add}
           className="h-11 rounded-full px-3 text-[13px] desktop:h-[30px]"

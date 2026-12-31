@@ -194,7 +194,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
       photoIsCover: false,
       priceXaf: 3500,
       inStock: true,
-      withdrawn: false,
+      withdrawn: false, language: "fr",
     };
     renderWithIntl(
       <RequestsBoard

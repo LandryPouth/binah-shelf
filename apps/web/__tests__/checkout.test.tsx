@@ -49,7 +49,7 @@ const REST_NEW = "00000000-0000-4000-8000-0000000000c2";
 const IMPATIENTES = "00000000-0000-4000-8000-000000000001";
 const PETIT_PAYS = "00000000-0000-4000-8000-000000000002";
 /** The lines the page shows, as « Payer » sends them (review round 2). */
-const SHOWN_KEY = `${IMPATIENTES}:1,${PETIT_PAYS}:1`;
+const SHOWN_KEY = `${IMPATIENTES}:1:fr,${PETIT_PAYS}:1:fr`;
 
 function copy(listingId: string, title: string, priceXaf: number) {
   return {
@@ -63,6 +63,7 @@ function copy(listingId: string, title: string, priceXaf: number) {
       priceXaf,
       inStock: true,
       withdrawn: false,
+      language: "fr",
     },
     quantity: 1,
     available: 1,
@@ -434,7 +435,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     );
     await act(async () => fireEvent.click(payButton("13 500 F")));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
-    expect(bodyOf(1)).toMatchObject({ booksXaf: 13_500, cartKey: `${SHOWN_KEY},00000000-0000-4000-8000-000000000003:1` });
+    expect(bodyOf(1)).toMatchObject({ booksXaf: 13_500, cartKey: `${SHOWN_KEY},00000000-0000-4000-8000-000000000003:1:fr` });
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
   });
 
@@ -673,8 +674,8 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
       zoneId: REST,
       addressId: SAVED,
     });
-    // The lines as the API writes them: `listingId:quantity`, sorted, whatever the cart's order.
-    expect(cartKeyOf({ items: [{ ...copy(PETIT_PAYS, "Petit Pays", 5500), quantity: 2 }, copy(IMPATIENTES, "Les Impatientes", 7500)] })).toBe(`${IMPATIENTES}:1,${PETIT_PAYS}:2`);
+    // The lines as the API writes them: `listingId:quantity:language`, sorted, whatever the cart's order.
+    expect(cartKeyOf({ items: [{ ...copy(PETIT_PAYS, "Petit Pays", 5500), quantity: 2 }, copy(IMPATIENTES, "Les Impatientes", 7500)] })).toBe(`${IMPATIENTES}:1:fr,${PETIT_PAYS}:2:fr`);
   });
 });
 
@@ -768,3 +769,54 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   });
 });
 
+
+describe("the copy's language at the checkout (story 15-15)", () => {
+  /** The checkout's two books in the languages given (`undefined`: an API of before, no field). */
+  function inLanguages(...languages: (string | null | undefined)[]): Checkout {
+    const books = [copy(IMPATIENTES, "Deep Work", 7500), copy(PETIT_PAYS, "Deep Work", 5500)];
+    const items = languages.map((language, i) => {
+      const { language: _language, ...bare } = books[i]!.copy;
+      return { ...books[i]!, copy: (language === undefined ? bare : { ...bare, language }) as Checkout["cart"]["items"][number]["copy"] };
+    });
+    return { ...checkout, cart: { ...checkout.cart, items } };
+  }
+  const summaryLanguages = () => within(screen.getByRole("complementary")).getAllByRole("listitem").map((li) => li.querySelector("[data-slot=copy-language]")?.textContent ?? null);
+  const phoneLine = () => document.querySelector("[data-slot=copy-languages]")?.textContent ?? null;
+
+  it("each summary line says its language; a phone, which shows covers only, gets one line for them (criterion 3)", () => {
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={inLanguages("fr", "en")} />);
+    expect(summaryLanguages()).toEqual(["Langue : Français", "Langue : Anglais"]);
+    expect(phoneLine()).toBe("Langues : français, anglais");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("one language is said in the singular; an unknown one is said too (criterion 3)", () => {
+    renderSegment("checkout", <CheckoutView checkout={inLanguages("en")} />);
+    expect(phoneLine()).toBe("Langue : anglais");
+  });
+
+  it("one of them unknown: « non précisée », on the line and on the phone (criterion 1)", () => {
+    renderSegment("checkout", <CheckoutView checkout={inLanguages("fr", null)} />);
+    expect(summaryLanguages()).toEqual(["Langue : Français", "Langue non précisée"]);
+    expect(phoneLine()).toBe("Langues : français, non précisée");
+  });
+
+  it("in English: “Languages: French, not given” (criterion 3)", () => {
+    const { onError } = renderSegment("checkout", <CheckoutView checkout={inLanguages("fr", null)} />, "en");
+    expect(summaryLanguages()).toEqual(["Language: French", "Language not given"]);
+    expect(phoneLine()).toBe("Languages: French, not given");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("an API of before (no language field): nothing is said, and « Payer » keeps the form it reads (criterion 4)", () => {
+    const before = inLanguages(undefined, undefined);
+    renderSegment("checkout", <CheckoutView checkout={before} />);
+    expect(summaryLanguages()).toEqual([null, null]);
+    expect(phoneLine()).toBeNull();
+    expect(cartKeyOf(before.cart)).toBe(`${IMPATIENTES}:1,${PETIT_PAYS}:1`);
+  });
+
+  it("« Payer » sends the languages the page showed, `-` for none (criterion 4)", () => {
+    expect(cartKeyOf(inLanguages("en", null).cart)).toBe(`${IMPATIENTES}:1:en,${PETIT_PAYS}:1:-`);
+  });
+});

@@ -27,6 +27,7 @@ const row = (over: Partial<SellerOrderRow>): SellerOrderRow => ({
   status: "PAID",
   itemCount: 1,
   titles: ["Cœur du Sahel"],
+  languages: ["fr"],
   buyer: "Joël T.",
   district: "Nlongkak",
   totalXaf: 9000,
@@ -203,5 +204,13 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     );
     expect(screen.getByRole("link", { name: /Colis.*3 commandes à traiter/ })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Colis.*3/ })).toHaveLength(2);
+  });
+});
+
+describe("« Vos colis »: the copy's language (story 15-15)", () => {
+  it("each title names its language when it is not the page's, none when unknown (criteria 6, 8)", () => {
+    const orders: SellerOrders = { ...ORDERS, toAccept: [row({ itemCount: 3, titles: ["Deep Work", "Deep Work", "Kirikou"], languages: ["en", "fr", null] })], toPrepare: [] };
+    renderWithIntl(<Parcels orders={orders} today="" now={NOW} />);
+    expect(document.body.textContent).toContain("Deep Work (anglais), Deep Work, Kirikou");
   });
 });

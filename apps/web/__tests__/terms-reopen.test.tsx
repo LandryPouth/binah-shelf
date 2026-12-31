@@ -249,7 +249,7 @@ const copyLine = {
     photoIsCover: false,
     priceXaf: 7500,
     inStock: true,
-    withdrawn: false,
+    withdrawn: false, language: "fr",
   },
   quantity: 1,
   available: 1,
