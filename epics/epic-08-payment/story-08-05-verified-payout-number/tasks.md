@@ -82,6 +82,18 @@ provider): the admin's row, dialog and block at 390 and 1440 px, `/fr` and `/en`
 number blocked, both blocked); no sideways scroll, no console error. « Versements » at 1440 px was
 not looked at.
 
+Review round 3 (31/12), then `origin/develop` (08-12 and the rates page) merged in: the 2 P2 and
+9 P3 are fixed, ticked with their tests under « Review findings » in plan.md. Seen failing first:
+the API e2e on the old code (6 red), the web tests on the old screens (11 red); then `FOR SHARE OF
+s`, the block's `promoteDue`, the `isBlocked` rule and the email's no-break space by removing each
+(5 red). The three unmerged migrations are now 20261231211000, 211100 and 211200. After the merge:
+13 e2e files 269/269 (the migration one from a temporary copy without its `DROP DATABASE` lines),
+API unit 1205/1205, web 230/230 on 11 files, typecheck, lint, lint:deps, launch checklist. No full
+suite, no verify. In a browser (dev servers, own database): « Versements » in the three blocked
+cases at 390 and 1440 px, `/fr` and `/en`, and the suspended shop's admin row (390 px in fr, 1440 px
+in en); no sideways scroll, no console error. Spec: AC1, 2, 3, 5 and 6 ticked; AC4 waits for MMGate
+v1's contract and AC7 has no test of the board match.
+
 Left open:
 
 - The real holder check sends nothing: MMGate v1's contract is not in this repo (see Human to-do).
