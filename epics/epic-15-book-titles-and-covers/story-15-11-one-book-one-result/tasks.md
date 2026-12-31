@@ -1,6 +1,6 @@
 # Tasks — Story 15-11
 
-## Status: in-progress
+## Status: done
 
 Do them in order. In each, write the tests first and see them fail. After each, run the named files only. Paths without a prefix are under `apps/api/`.
 
@@ -53,7 +53,7 @@ Do them in order. In each, write the tests first and see them fail. After each, 
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 10); servers stopped after
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, at the end (green on the third run, see « Result »)
 
 ## Human to-do
 
@@ -87,6 +87,8 @@ Paths without a prefix are under `apps/api/test/`.
 - `apps/web/__tests__/` fixtures: gained `languages`, `language` and `addresses` for the new contract fields; no assertion changed.
 - `test/migrations/no-reference-moderation.e2e-spec.ts`: the exact list of indexes of `Book` and `BookEdition` gained the migration's three (`Book_workId_idx`, `Book_workKey_idx`, `Book_work_several_idx`); the other assertions are unchanged.
 - `test/request-answered-by-a-copy.e2e-spec.ts`, « criteria 3–4 »: the request now has its own title (« Le Malaise »). The fixture makes a new book of the same title and author on each call; those are now printings of one book, so an earlier test's shop counted in « found ». The assertions are unchanged.
+- `test/search.e2e-spec.ts`, « rayon alone, nothing at all refused »: the expected total counts works with a copy in stock instead of books (one book, one result). Under `CI=true` the p95 books' second printings made the two differ (1995 works, 2240 books).
+- `test/works.e2e-spec.ts`, « opposite carts »: 60 s instead of the 20 s default. It timed out once in the full suite; alone it takes 10 to 15 s, most of it in its own recomputation checks, its concurrent writes no more than 277 ms a round. Assertions unchanged.
 
 ## Result
 
@@ -136,7 +138,19 @@ A search, the live search and the book page show one book for its printings in s
 
 - Every line of the branch is under 100. The fixture was built in 27 to 34 s.
 - `suggestTwoLetters`, `rayonAlone` and `rayonNewest` are more than 20 ms above `develop` on at least one run. No `EXPLAIN (ANALYZE, BUFFERS)` was kept for them, though `plan.md` asks for it.
-- After the merge the machine was shared with other runs (load 4 to 11): the three runs went over 100 ms, the fixture taking 47 to 78 s. Those numbers measure the machine; CI on the pull request runs the same test.
+- p95 as it stands: under 100 ms on a quiet machine before the merge; not measured under 100 ms since, the machine loaded each time (five runs on 31/12 from 05:11 to 07:40, load 3 to 11, the fixture built in 34 to 78 s; worst lines `oneOrTwoLetters` 284, `wordsInLanguage` 247). CI on the pull request is the judge.
+
+### Full `verify`, 31/12
+
+- 05:22 red: one e2e test, `no-reference-moderation` (the new indexes). Fixed.
+- 05:41 red on `dec4c7d4`: one e2e test, `works` « opposite carts », timed out at 20 s (1220 passed). Given 60 s.
+- 07:48 to 08:11 green on `2a12a0a4` (typecheck, tests, lint, `lint:deps`), load 4 to 12; run a third time on the coordinator's go. Its test step took 23 min.
+- After the two fixes, `works` and `search` as `verify` runs them: 75 passed, 1 skipped; API typecheck and lint green.
+
+### Seen with `CI=true` only (GitHub CI runs the search file that way)
+
+- « rayon alone » failed on every run with the p95 books; fixed, seen passing with them.
+- « the search index survives a restricted search_path » updates every book in one transaction of 5 s. Here the update of 20 000 books takes 3.4 s (79 ms of it in the story's stock trigger) and the test passes alone; it failed once, at 6.8 s, on a loaded machine. On `develop` the whole test takes 1.05 s on GitHub. Left unchanged.
 
 ### Browser check (criterion 10), 31/12
 

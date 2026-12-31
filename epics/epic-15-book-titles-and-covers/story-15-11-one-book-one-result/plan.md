@@ -219,6 +219,9 @@ Its first statements lock `Listing` (EXCLUSIVE), `Store` (SHARE ROW EXCLUSIVE) a
 - `test/fixtures/stock-summary.ts`: recomputes the work tables too. `summary-writes.spec.ts`: covers them.
 - `book-stock-summary.e2e-spec.ts` stays green **unchanged**, « a title is no column of the summary: nothing refreshed » included (it reads the two old tables). « a book's rayon and language follow the book » still passes, by copy instead of recomputation.
 - `my-books`, `seller-listings` and `isbn-facts` e2e: unchanged here; 15-13 changes some.
+- `migrations/no-reference-moderation.e2e-spec.ts`: its exact list of the indexes of `Book` gains the three this migration creates.
+- `search.e2e-spec.ts`, « rayon alone »: `total` counts works, not books, since one book is one result. Only `CI=true` shows it (the p95 books have second printings).
+- `works.e2e-spec.ts`, « opposite carts »: a 60 s budget for its twenty checked rounds, which the story added; assertions unchanged.
 
 ## Test Plan
 
