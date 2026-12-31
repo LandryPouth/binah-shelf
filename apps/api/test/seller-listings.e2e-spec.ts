@@ -764,6 +764,18 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
         expect(unknown.language).toBeNull();
       });
 
+      it('the candidates are the printings of the typed title, never of the whole work: story 15-12 puts two titles in one', async () => {
+        const me = await seller('paire');
+        const [title, paired] = [titled(), titled()];
+        const en = await printing(title, 'en');
+        const fr = await printing(paired, 'fr');
+        // As a pair will: one work, two compared titles. No write of 15-13 makes one.
+        await prisma.$executeRaw`UPDATE "Book" SET "workId" = ${en.id}::uuid WHERE "id" = ${fr.id}::uuid`;
+        const made = await lists(me, { title, author: 'Cal Newport', language: 'fr' });
+        expect(made).toMatchObject({ title, language: 'fr' });
+        expect(made.id).not.toBe(fr.id);
+      });
+
       it('a suggestion tapped then changed of language is not left unchanged', async () => {
         const me = await seller('suggestion-langue');
         const title = titled();

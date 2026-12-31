@@ -381,6 +381,8 @@ export async function bookJoined(tx: Tx, book: BookFields, fromEditionId: string
  * change under the choice. The one chosen is locked `FOR UPDATE`: an edition added to it locks it so
  * too (trigger `BookEdition_search_text`), and two shops adding editions to one printing at once must
  * queue, not each hold a share the other's trigger waits on.
+ * The candidates are the printings of the typed title (`workKey`), never of the whole work
+ * (`workId`): a work may hold two titles (story 15-12), and a copy never takes the other one.
  */
 async function printingOf(tx: Tx, book: BookFields, leaving?: LeftCopy): Promise<{ id: string; created: boolean }> {
   const { candidates } = await printingsNamed(tx, book);
