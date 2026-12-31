@@ -24,6 +24,7 @@ After 15-11 is merged. In order; tests first, seen failing; then the named files
   - Tests: `__tests__/book-page.test.tsx`, `books-client.test.ts`, `search-listings.test.tsx`, `json-ld.test.tsx`
   - Cases: `?language=` unknown, repeated, or empty here; `unknown`; with `?listing=` of the other language; « 1 exemplaire »; the phone's bar with one copy left after the choice; the canonical address without `?language=`
 - [x] **7. Contract**: `pnpm run generate:api` gives no diff
+- [x] **8. Review round 1** (`plan.md` « Review findings »), after merging 15-11's final code with develop: each test seen failing first (the two guard tests, P3-2 and the 15-12 one, under a mutation of the code they protect)
 
 ## Validation
 
@@ -51,6 +52,16 @@ Paths without a prefix are under `apps/api/test/`.
 8. → apps/web/__tests__/book-page.test.tsx::the choice of language (story 15-13, criterion 8); apps/web/__tests__/books-client.test.ts::the choice of language (story 15-13); apps/web/__tests__/search-listings.test.tsx::opens the page on that language; no filter: the book's address alone
 9. → browser check: not done, it comes on the merged base
 
+Review round 1:
+
+- P1, P3-3 → isbn-facts.e2e-spec.ts::story 15-13 (review P1); ::story 15-13 (review P3-3)
+- P2-1 → isbn-facts.e2e-spec.ts::story 15-13 (review P2-1), three cases: shared, lone, kept
+- P2-2 → seller-requests.e2e-spec.ts::story 15-13 (review P2-2), two cases
+- P3-1 → works.e2e-spec.ts::story 15-13 (review P3-1), two cases
+- P3-2 → isbn-facts.e2e-spec.ts::story 15-13 (review P3-2)
+- P3-5 → apps/web/__tests__/book-page.test.tsx::the choice is said politely to a screen reader
+- For 15-12 → seller-listings.e2e-spec.ts::the candidates are the printings of the typed title, never of the whole work
+
 ## Test Exemption
 
 Assertions replaced by what must now be true, none loosened:
@@ -60,6 +71,7 @@ Assertions replaced by what must now be true, none loosened:
 - `isbn-facts.e2e-spec.ts`: « review P3: a correction to another work's title » sends the twin's language (`fr`).
 - `works.e2e-spec.ts` (criterion 11, 13) and `seller-requests.e2e-spec.ts` (criterion 12): the fixtures type a language; criterion 13 gains a sixth crossing write.
 - `apps/web/__tests__/json-ld.test.tsx`: the expected object gains `inLanguage`.
+- `works.e2e-spec.ts` (criterion 13, review round 1): « Corriger » joins the old title's work in `de`, no longer `en`. An `en` « Cal Newport » printing of that title exists there, so `en` is the second book P3-3 now refuses (409 in all twenty rounds); the expected statuses are unchanged.
 
 ## Result
 
@@ -79,3 +91,11 @@ Proof so far, targeted only:
 - p95 (`CI=true`), once, machine shared (load 4 to 6): **failed**, over 100 ms on `oneOrTwoLetters` 134, `suggestTwoLetters` 138, `filteredBroad` 171, `wordsInLanguage` 186, `usedInCity` 141, `languageAlone` 115, `languageInCity` 115. This branch changes no search code and no migration against `cc44a673`, and 15-11's `## Result` records no p95 to compare with: to measure on a quiet machine (CI) on the merged base.
 
 Not run: the full verify, a build, the browser check.
+
+Review round 1 fixes (31/12, Sonnet), on 15-11's final code merged (`dec4c7d4`, with develop: 08-01, 08-02, 08-11, 13-03). No migration, no new variable, no DTO or route changed.
+
+- Findings P1, P2-1, P2-2, P3-1, P3-2, P3-3 and P3-5 fixed, P3-4 written as a known limit (`plan.md`).
+- e2e, private database `binah_s1513_test`, one worker: `works`, `my-books`, `isbn-facts`, `seller-requests`, `seller-listings`, `drafts`: 6 files, 161 passed.
+- API unit (`catalog`, `listings`, `requests`, `legal-register.spec.ts`): 30 files, 200 passed. Web: book page, books client, search listings, JSON-LD: 123 passed; messages and ICU: 37 passed.
+- API and web typecheck and lint: exit 0 (warnings only). `lint:deps` and the project-name, tokens, messages and native-elements checks: clean.
+- Not run: the full verify, a build, the browser check (the announcement has not been heard with a screen reader).
