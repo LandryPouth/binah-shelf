@@ -56,6 +56,13 @@ Review round 2 fixes (all 12 items): the API adds `askSecondsLeft`, `orangeSecon
 
 Review round 3 fixes (all 6 items; no change of the API contract): web `payment-duplicate`, `order-page-payment`, `payment`, `payment-orange`, `orders`: 220 passed (`payment-duplicate` 112); API unit `src/payments` 238 passed; e2e `payments-duplicate`, `payments`, `payments-orange`, `mark-paid`: 106 passed (`binah_s0811_test`). Seen failing first: 10 new web tests, the overtaken-read test (again with the old condition put back), the success that clears it (with its line removed), the unit test and the e2e of the odd `600`. That e2e names its own client address: its calls pushed a later test of the file past the 120 a minute one address may make to a route. No assertion of an older test changed; two test comments and one test title no longer say 08-03 changes totals. Typecheck of API and web, lint of the touched files, `check-messages`, `check-tokens`, `check-native-elements`: green.
 
+Browser check (criterion 15 and the items above), `binah-serve` on `binah_s0811_browser`, simulated provider, 390 and 1440 px, `/fr` and `/en`. Rows of that database only were changed (ages of operations, reservation ends, totals, one number).
+- Held on all four views: Wait; Ready (also with « MTN seulement »); Closed (another number; with another order open; « ne peut plus » with another order open; under 2 minutes); Not said; Ended; Held (both wordings); Confirm (own `600`, other order, Orange with the box, unticked and ticked). No horizontal overflow, buttons reachable, no missing word; no console error but the expected 409 line and the offline test's `ERR_FAILED`.
+- The plain Closed with another number was not seen in `/en` at 1440 px (the capture fell during a session refresh); its two Closed variants were.
+- Real 5 minutes: the page left open went from Wait to Ready without a reload, then paid after the confirmation. Orange confirmation reached the dial screen.
+- Items 1 to 4 above seen (offline: the countdown came back without a reload; « another number » at both widths; Escape gives the focus back, the page stays clickable). Item 5 read on the markup only (one polite region, no timer in it), no screen reader.
+- Keyboard: buttons and overlays used by focus then Enter, Space or Escape; the Tab order was not walked, so the two browser lines above stay unticked.
+
 ### Rollback Notes
 
 Revert the story's commits; no migration, no configuration. A `600` reads again « attendez quelques minutes » and two orders are again guarded by MMGate's check only. `PAYMENT_DUPLICATE_CONFIRMED` journal lines stay, shown by their code.

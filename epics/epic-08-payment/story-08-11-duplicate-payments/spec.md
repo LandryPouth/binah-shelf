@@ -63,7 +63,7 @@ Words used below. **Same request**: same number and same amount. **Own refusal**
 - [ ] 12. Given a refused payment, then a `600`, then a confirmation, in one hour with one number, When she tries once more, Then the number limit still has a place for her.
 - [ ] 13. Given an Orange number, When she confirms, Then the overlay asks for the 3-minute box; When she confirms without it, Then it stays open and says so beside the box, nothing is sent; and the API refuses without `consent: true`.
 - [ ] 14. Given each screen and overlay of plan.md, When rendered in `/fr` and `/en`, Then it shows the listed words, the number and the amount, with no message missing, no code nor technical word; the change at 0:00 is announced once, the seconds are not, and the keyboard focus is never lost.
-- [ ] 15. Given the same screens at 390 px and 1440 px, Then there is no horizontal overflow, with shadcn components only.
+- [x] 15. Given the same screens at 390 px and 1440 px, Then there is no horizontal overflow, with shadcn components only.
 
 ## Edge Cases
 
