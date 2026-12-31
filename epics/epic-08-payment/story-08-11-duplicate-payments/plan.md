@@ -373,3 +373,12 @@ Revert; no migration, no configuration. A `600` reads again « attendez quelques
   Fixed: « Nouvelle demande confirmée par le lecteur » / “New request confirmed by the reader”.
 - [x] P3 `spec.md` « The API » — add `payableAfterWait` and `holdSecondsLeft`.
   Fixed: with the two new counts and the 409's details.
+
+### Round 3 — PASS (the round 2 fixes only, Opus)
+
+- [ ] P3 comments (`payments-duplicate.e2e-spec.ts:225`, `:484`, this plan) — they say 08-03 changes an order's total; its spec computes the fee at creation and never touches an existing order. The amount rule stays as a guard — fix: correct the words.
+- [ ] P3 `payment-view.tsx:130`, `:137` — after a 409, a tap's read overtaken by another read that fails says nothing — fix: a ref « a tap's read is owed », cleared by a successful read; any latest failed read while it is set shows the toast and sets `at` to null.
+- [ ] P3 `duplicate-screen.tsx:93` — « (MTN seulement) » disappears after a failed tap read — fix: keep `orangeSecondsLeft: 0` when its count had ended.
+- [ ] P3 `duplicate-screen.tsx:110` — « pour le moment » is said when this number can no longer pay — fix: pending words only when `askSecondsLeft` is not 0; keep that 0 in `withoutCode`.
+- [ ] P3 `payments.service.ts:122` — an odd `600` (a phone may have been asked) must keep its number whatever the amount — fix: the amount test on plain `600`s only, in `begin` and `current`.
+- [ ] P3 step READY — « un autre numéro » without « MTN seulement » under 4 minutes leads to a refusal that says to order again, false for an MTN number — fix: the `network` words on Ready too.
