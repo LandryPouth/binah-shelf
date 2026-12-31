@@ -25,6 +25,7 @@ After 15-11 is merged. In order; tests first, seen failing; then the named files
   - Cases: `?language=` unknown, repeated, or empty here; `unknown`; with `?listing=` of the other language; « 1 exemplaire »; the phone's bar with one copy left after the choice; the canonical address without `?language=`
 - [x] **7. Contract**: `pnpm run generate:api` gives no diff
 - [x] **8. Review round 1** (`plan.md` « Review findings »), after merging 15-11's final code with develop: each test seen failing first (the two guard tests, P3-2 and the 15-12 one, under a mutation of the code they protect)
+- [x] **9. Review round 2** (PASS, on the fixes): P2-A, P2-B and P3-B in `src/catalog/book-resolution.ts`, P3-A a known limit; tests first, seen failing
 
 ## Validation
 
@@ -61,6 +62,10 @@ Review round 1:
 - P3-2 → isbn-facts.e2e-spec.ts::story 15-13 (review P3-2)
 - P3-5 → apps/web/__tests__/book-page.test.tsx::the choice is said politely to a screen reader
 - For 15-12 → seller-listings.e2e-spec.ts::the candidates are the printings of the typed title, never of the whole work
+
+Review round 2:
+
+- P2-A, P2-B, P3-B → isbn-facts.e2e-spec.ts::story 15-13 (review 2, P2-A), (review 2, P2-B), (review 2, P3-B)
 
 ## Test Exemption
 

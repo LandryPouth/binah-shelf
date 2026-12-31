@@ -10,7 +10,7 @@
 - **P1-2, looking the book up.** `workKey` when it is not null (indexed, 15-11), else `searchTitle` and `searchAuthor` equal, as today. The key alone would make a new book for every seller of a « Collectif » title.
 - **P1-3, the language of a copy.** It moves; nobody else's copy changes. Refused: changing the shared printing (it relabels other shops' copies), and keeping the 409 (the seller has no way out).
 - **P2-1, the emptied printing.** Kept while its work lives elsewhere. Refused: « kept whenever a sibling exists » (the review's wording): two emptied printings would each keep the other for ever.
-- The ISBN rule is checked first, as today: `byIsbn` still compares the exact title and author, so « Newport, Cal » with the ISBN of « Cal Newport » is 409 `ISBN_OTHER_BOOK`, « C'est ce livre » fixes it.
+- The ISBN rule is checked first, as today. It accepts the printing's title and author, or the same work by its key (review round 2, P2-B): « Newport, Cal » with the ISBN of « Cal Newport » joins it. Another title, or another author, is still 409 `ISBN_OTHER_BOOK`.
 - The choice of language is computed by the web from the offers' `language` (15-11): no new field.
 - `replace`, not `push`: each choice would else add a step before leaving the page.
 
@@ -114,7 +114,7 @@ binah-heavy ai-flow verify --story    # once, at the end
 ## Known limits
 
 - An emptied printing kept for its work still counts among « several languages » (review round 1, P3-4): a seller who types no language then gets a « Langue non précisée » printing. The spec allows it.
-- A copy's edition typed by a shop with an ISBN, on a printing a source has since respelt: the same ISBN typed with the old spelling is 409 `ISBN_OTHER_BOOK`, « C'est ce livre » fills the form (the ISBN rule still compares the exact text).
+- The owner's corrected text is protected only while an edition on the printing carries it. When the last copy of the corrected edition is deleted, that edition goes and the printing (kept for its work) keeps the text with no provenance: a later source's ISBN may respell it (review round 2, P3-A).
 
 ## Review findings
 
@@ -135,3 +135,11 @@ Decided while fixing (Sonnet):
 - P2-1: the source's text is written on a printing whose editions are all typed by a shop, the catalogue's own included (their `factsSource` is `SELLER`). Where the text is kept, rule 1 also accepts the facts stored for the ISBN, for an edition a source or the owner filled, when they are the same work; the studio's warning reads the same function.
 - P3-1: the ids of the printings with no key are locked, then the names read again until none is new (`lockNamedWorks`).
 
+### Round 2 — PASS (Opus, on the fixes)
+
+- [x] P2-A `catalog/book-resolution.ts`, `writeSourceText`: the guard counted only `factsSource <> SELLER`, but a catalogue edition is `SELLER` by default, so a shop's ISBN let a source rewrite the case, accents or author order of the owner's catalogue printing. An edition that names no shop now keeps the text too.
+- [x] P2-B `namesHeld`: after a source respelt a shared printing, a shop sending its own unchanged edit with its own ISBN got 409 `ISBN_OTHER_BOOK`. The work's key is accepted for every held edition, whatever its `factsSource`; the read of the stored facts was then redundant and is gone.
+- [x] P3-B `bookJoined`: for an ISBN no edition holds yet, the studio's warning reads the source's language (`isbnFacts`, FOUND) as the publish does.
+- [x] P3-A: a known limit, no code (« Known limits »).
+
+Tests, in `apps/api/test/isbn-facts.e2e-spec.ts` (« review 2 »), the three seen failing before the fix.
