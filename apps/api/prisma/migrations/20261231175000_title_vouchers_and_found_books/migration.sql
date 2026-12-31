@@ -32,4 +32,8 @@ UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CASE
   ELSE v."createdAt"
 END;
 
+-- A request found before this was found by copies of its own book (no pair existed yet): recorded so,
+-- so that removing a title never opens it again for a copy sold since.
+UPDATE "BookRequest" SET "foundBookIds" = ARRAY["bookId"] WHERE "status" = 'FOUND' AND "bookId" IS NOT NULL;
+
 COMMIT;

@@ -30,10 +30,12 @@ export async function answersOfAnotherBook(
 
 /**
  * What a separation of two titles changes for the requests (`TitlesSeparatedHooks`, inside the
- * removal's transaction, after the works' keys), `bookIds` being the printings of both titles.
+ * removal's transaction, after the works' keys), `bookIds` being the printings of both titles. Only
+ * those found with a printing no longer of their work (or with none recorded) are looked at again:
+ * a copy of their own book sold since is not the removal's doing.
  */
 export async function afterTitlesSeparated(tx: Prisma.TransactionClient, bookIds: string[], now = new Date()): Promise<void> {
-  await recheckFound(tx, Prisma.sql`r."bookId" = ANY (${bookIds}::uuid[])`, now);
+  await recheckFound(tx, Prisma.sql`r."bookId" = ANY (${bookIds}::uuid[]) AND (cardinality(r."foundBookIds") = 0 OR ${FOUND_WITH_ANOTHER_WORK})`, now);
 }
 
 /**
@@ -48,8 +50,10 @@ export const FOUND_WITH_ANOTHER_WORK = Prisma.sql`EXISTS (SELECT 1 FROM "Book" a
  * the works' keys:
  * - a shop still sells its book as asked: found stays, its recorded facts rewritten from those offers;
  * - else a copy put on sale for it is of its book: found stays, the facts from those answers;
- * - else it is still within its 60 days: open again, with no found facts;
- * - else its facts are left (« Trouvés » already lists no shop), and it is not looked at again.
+ * - else no printing it was found with is still of its book, and it is within its 60 days: open
+ *   again, with no found facts (a copy merely sold opens nothing);
+ * - else its facts are left (« Trouvés » already lists no shop), and only the printings still of its
+ *   book stay recorded: it is not looked at again.
  */
 export async function recheckFound(tx: Prisma.TransactionClient, which: Prisma.Sql, now: Date): Promise<void> {
   const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
@@ -67,6 +71,7 @@ export async function recheckFound(tx: Prisma.TransactionClient, which: Prisma.S
       city: true,
       acceptedCondition: true,
       expiresAt: true,
+      foundBookIds: true,
       answers: {
         where: { store: { status: 'APPROVED' } },
         select: {
@@ -83,6 +88,7 @@ export async function recheckFound(tx: Prisma.TransactionClient, which: Prisma.S
     },
   });
   const other = await answersOfAnotherBook(tx, requests);
+  const works = await worksOfBooks(tx, [...new Set(requests.flatMap((request) => [request.bookId!, ...request.foundBookIds]))]);
   const offersOf = new Map<string, InStockOffer[]>();
   for (const request of requests) {
     const bookId = request.bookId!;
@@ -105,12 +111,13 @@ export async function recheckFound(tx: Prisma.TransactionClient, which: Prisma.S
           bookId: answer.copy?.bookId ?? answer.bookId ?? bookId,
         }));
     }
+    const stillOfTheBook = request.foundBookIds.filter((id) => works.get(id) === works.get(bookId));
     if (fitting.length > 0) await tx.bookRequest.update({ where: { id: request.id }, data: foundFacts(fitting) });
-    else if (request.expiresAt > now)
+    else if (stillOfTheBook.length === 0 && request.expiresAt > now)
       await tx.bookRequest.update({
         where: { id: request.id },
         data: { status: 'OPEN', foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null, foundBookIds: [] },
       });
-    else await tx.bookRequest.update({ where: { id: request.id }, data: { foundBookIds: [] } });
+    else await tx.bookRequest.update({ where: { id: request.id }, data: { foundBookIds: stillOfTheBook } });
   }
 }

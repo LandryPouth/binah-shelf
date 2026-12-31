@@ -28,7 +28,8 @@ créées à côté de la base de dev. Deux groupes de fichiers tournent en même
 un fichier à la fois dans chaque groupe, chacun sur sa base : `binah_test` et
 `binah_g2_test` (en général `<nom>_test` et `<nom>_g2_test` pour la base donnée par
 `TEST_DATABASE_URL`). Un seul fichier nommé n'utilise que la première. La
-recherche (`search.e2e-spec.ts`, et son p95 mesuré en CI) passe ensuite, seule :
-à côté d'un autre groupe, le p95 dépasse son budget.
+recherche (`search.e2e-spec.ts`, et son p95 mesuré en CI) passe ensuite, seule,
+puis les temps d'écriture (`works-speed.e2e-spec.ts`), seuls aussi : à côté d'un
+autre groupe, ils dépassent leurs budgets.
 
 Contrôles : `pnpm typecheck`, `pnpm lint`, `pnpm lint:deps`, `pnpm test`, `pnpm build`.

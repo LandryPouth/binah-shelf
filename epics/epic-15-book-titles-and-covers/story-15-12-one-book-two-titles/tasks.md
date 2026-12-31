@@ -23,7 +23,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 - [x] **4. Requests after a removal** (`src/listings/titles-separated-hooks.ts`, `src/listings/title-alias-removal.controller.ts`, `src/requests/answers-of-book.ts`, `requests.module.ts`, `reader-requests.service.ts`, `seller-requests.service.ts`)
   - Tests: `test/reader-requests.e2e-spec.ts`, `test/seller-requests.e2e-spec.ts`: criterion 7; hidden, past its 60 days, « moi aussi », a request without a book
 - [x] **5. Crossings and the writes' cost**
-  - Tests: `test/works.e2e-spec.ts`: criterion 8; one deterministic test per new path (`setCopyOtherTitle`, the job, `removeAlias`): a second session holds the author's lock, the write waits on class 506 and holds no `Book` row; 15-11's and 15-13's rounds unchanged; criterion 13, the writes, numbers in `## Result`
+  - Tests: `test/works.e2e-spec.ts`: criterion 8; one deterministic test per new path (`setCopyOtherTitle`, the job, `removeAlias`): a second session holds the author's lock, the write waits on class 506 and holds no `Book` row; 15-11's and 15-13's rounds unchanged; criterion 13, the writes (`test/works-speed.e2e-spec.ts`, run alone), numbers in `## Result`
 
 ### B. What readers see
 
@@ -48,6 +48,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 
 - [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
 - [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
+- [ ] (after: deploy) Once, when the new API serves, on the production database: a draft the previous code published during the deploy, after the migration, has no vote for its title. `UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c JOIN "Listing" l ON l."id" = c."listingId" WHERE c."aliasId" = v."aliasId" AND c."storeId" = v."storeId" AND v."publishedAt" IS NULL AND l."publishedAt" IS NOT NULL;` (run again if it is cancelled by a deadlock).
 
 ## Result
 

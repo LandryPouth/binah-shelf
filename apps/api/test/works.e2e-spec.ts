@@ -607,6 +607,21 @@ describe('the printings of one work (story 15-11)', () => {
       expect(await titlesOn(e.id)).toEqual([f.title]);
     });
 
+    it('review 2 P3-6: a draft’s vote keeps no released title: one shop published it and another had it on a draft only', async () => {
+      const [one, two] = await Promise.all([shop('draft-vote-one'), shop('draft-vote-two')]);
+      const f = await fr(name('Brouillon gardé'));
+      const e = await en(name('Kept Draft'), REVERSED);
+      const published = await typed(one, f, e);
+      const draft = await copy(f, two.store.id);
+      await prisma.listing.update({ where: { id: draft.id }, data: { status: 'DRAFT', publishedAt: null } });
+      await prisma.$transaction((tx) => setCopyOtherTitle(tx, f.id, { listingId: draft.id, storeId: two.store.id }, { title: e.title, language: 'en' }));
+      await together(f, e, false, 'one vote only');
+      await released(published.id);
+      expect(await titlesOn(f.id), 'the draft still claims it').toEqual([e.title]);
+      await released(draft.id);
+      expect(await titlesOn(f.id)).toEqual([]);
+    });
+
     it('review P2-5: a released title two shops typed is kept, even replaced by a source’s pair', async () => {
       const [one, two] = await Promise.all([shop('keep-one'), shop('keep-two')]);
       const f = await fr(name('Deux'));
@@ -928,6 +943,22 @@ describe('the printings of one work (story 15-11)', () => {
       expect(await prisma.bookTitleAlias.count({ where: { bookId: fr.id } })).toBe(0);
     });
 
+    it('review 2 P2-3: publishing a sold-out draft takes the work’s key before it holds its shop’s vote', async () => {
+      const seller = await shop('vote-key');
+      const author = `Oyono ${TOKEN} ${letters()}`;
+      const fr = await printing({ title: `Brouillon ${TOKEN} ${letters()}`, author, language: 'fr' });
+      const draft = await copy(fr, seller.store.id, { quantity: 0 });
+      const photo = await upload(seller.store.id);
+      await prisma.listing.update({ where: { id: draft.id }, data: { status: 'DRAFT', publishedAt: null } });
+      ip = nextIp();
+      await http().patch(`/v1/seller/listings/${draft.id}`).set('Cookie', seller.cookie).send({ photoUploadIds: [photo.id], otherTitle: { title: `Draft ${TOKEN} ${letters()}`, language: 'en' } }).expect(200);
+      const vote = { sql: 'SELECT 1 FROM "BookTitleAliasVoucher" WHERE "storeId" = $1 FOR UPDATE NOWAIT', params: [seller.store.id] };
+      ip = nextIp();
+      const published = await whileWorkKeyHeld(fr.id, () => http().post(`/v1/seller/listings/${draft.id}/publish`).set('Cookie', seller.cookie).then((res) => res), vote);
+      expect([published.bookRowFree, published.answer.status]).toEqual([true, 200]);
+      expect(await prisma.bookTitleAliasVoucher.count({ where: { storeId: seller.store.id, publishedAt: { not: null } } })).toBe(1);
+    });
+
     it('criterion 8, twenty rounds: a link, two printings created by two shops, a title and an author corrected, a title removed and stock held on both, at once', { timeout: 300_000 }, async () => {
       const [a, b, admin] = [await shop('cross-fr'), await shop('cross-en'), await account('cross-admin', 'ADMIN')];
       const [one, two] = [client(), client()];
@@ -963,54 +994,6 @@ describe('the printings of one work (story 15-11)', () => {
         expect(x, label).not.toBe(y);
         await right(ids, label);
       }
-    });
-
-    it('criterion 13: under one author’s 500 printings a new title is published in under 200 ms (median of twenty), and ten holds at once succeed within 1 s', { timeout: 180_000 }, async () => {
-      const seller = await shop('collection');
-      const author = `Collection ${TOKEN} ${letters()}`;
-      const books = Array.from({ length: 500 }, (_, i) => ({
-        id: randomUUID(),
-        slug: `${PREFIX}${randomUUID()}`,
-        // Digit-free, so that the twenty linked ones pair.
-        title: `Manuel ${TOKEN} ${letters()} ${i}`.replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!),
-        author,
-        language: i % 2 ? 'en' : 'fr',
-        rayon: 'ROMANS' as const,
-      }));
-      await prisma.book.createMany({ data: books });
-      await prisma.bookEdition.createMany({ data: books.map((book) => ({ bookId: book.id })) });
-      await prisma.bookTitleAlias.createMany({
-        data: Array.from({ length: 20 }, (_, i) => ({ bookId: books[2 * i]!.id, title: books[2 * i + 1]!.title, language: 'en', source: 'OPEN_LIBRARY' as const, sourceRef: '/books/OL1M' })),
-      });
-      const [first, second] = await worksOf(books[0]!.id, books[1]!.id);
-      expect(second).toBe(first);
-      const editions = await prisma.bookEdition.findMany({ where: { bookId: { in: books.slice(100, 110).map((b) => b.id) } }, select: { id: true, bookId: true } });
-      const copies: Array<Awaited<ReturnType<typeof copy>>> = [];
-      for (const edition of editions) copies.push(await copy({ id: edition.bookId, editionId: edition.id }, seller.store.id, { quantity: 5 }));
-      await prisma.$executeRawUnsafe('ANALYZE "Book"');
-
-      const times: number[] = [];
-      for (let i = 0; i < 20; i++) {
-        const photo = await upload(seller.store.id);
-        ip = nextIp();
-        const started = performance.now();
-        const res = await http()
-          .post('/v1/seller/listings')
-          .set('Cookie', seller.cookie)
-          .send({ book: { title: `Nouveau ${TOKEN} ${letters()}`, author, language: 'fr' }, condition: 'GOOD', priceXaf: 2500, quantity: 1, publish: true, photoUploadIds: [photo.id] });
-        times.push(performance.now() - started);
-        expect(res.status).toBe(201);
-      }
-      const holders = copies.map(() => new StockHolds(client()));
-      const started = performance.now();
-      const held = await Promise.all(holders.map((holds, i) => holds.reserve(ask([[copies[i]!.id, 1]]))));
-      const holding = performance.now() - started;
-      const median = [...times].sort((x, y) => x - y)[10]!;
-      process.stdout.write(`criterion 13: publish median ${median.toFixed(0)} ms (max ${Math.max(...times).toFixed(0)}), ten holds ${holding.toFixed(0)} ms\n`);
-      expect(held.map((h) => h.ok)).toEqual(Array(10).fill(true));
-      expect(median).toBeLessThan(200);
-      expect(holding).toBeLessThan(1000);
-      await right([books[0]!.id, books[100]!.id]);
     });
   });
 });

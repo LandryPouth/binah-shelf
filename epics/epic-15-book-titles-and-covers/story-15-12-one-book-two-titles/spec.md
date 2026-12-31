@@ -94,7 +94,8 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 **Requests**, at the same instant. Each stays on the printing it names.
 
 - « Mes demandes » lists only the answers whose copy is of the request's own book. The other answers are kept, unseen (15-16 can bring them back).
-- A found request with no such answer, and no copy of its own book on sale that fits, opens again if its 60 days are not over. Past them, it stays found, with no shop listed.
+- A request found only with the other title, with no such answer and no copy of its own book on sale that fits, opens again if its 60 days are not over. Past them, it stays found, with no shop listed.
+- A request found (also) with its own book stays found: a copy sold since never opens it again, and no second message goes out. The same when a pair ends by itself.
 - One that stays found gives the shops and the price of its own book.
 - The removal sends no message. A request opened again and found later sends the usual one: it is about another copy.
 
@@ -141,6 +142,8 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 - **Until 15-15**: the cart and the order show the copy's own title but not its language.
 - A second title in one language (« Boy! », « The Philosopher's Stone » / « The Sorcerer's Stone ») stays a second result.
 - An author whose name is translated or spelled otherwise in the other language (« Léon Tolstoï » / « Leo Tolstoy », « Platon » / « Plato ») stays two books, even with a sure link.
+- A pair that ends and comes back (a title corrected, then put back) may open a request and find it again: a second message about the same copy.
+- A volume is the number **after** its word: an ordinal written before (« 1re partie » against « Part 1 ») is not read, so the two stay apart, and against a title with no number at all a sure link would join them; « part » used as an ordinary word before a number is read as a volume.
 - A removal no longer holds if **both** books are deleted and made again, or if a title is corrected to other words.
 - A title or a language corrected, or a title's oldest printing deleted, may change which link came first, so the partner of a title that several sure links name.
 - After an undo, the shop whose copy no longer answers finds the request under « Répondues » until it answers again.

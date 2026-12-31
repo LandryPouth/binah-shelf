@@ -63,11 +63,11 @@
 
 - `listings` never calls `requests`. A registry, `TitlesSeparatedHooks`, copies `CopyPublishedHooks` (`listings/copy-published-hooks.ts`): `requests` registers what a separation does; the removal runs it in its own transaction, after the regroup, with the printings of both titles.
 - **An answer is of the request's book** when the current book of its copy (or `RequestAnswer.bookId` once the copy is gone) has the `workId` of the request's book. A request with no book, or an answer with neither, keeps today's rule: listed. One function in `requests/`, read by `mine` (requests and supports) and by the seller's `answeredByMe` / `myAnswer`. `workId` is `@ignore` in Prisma: one raw read for the page's ids.
-- **The hook**, on the `FOUND`, not hidden requests of those printings, locked in `id` order (`FOR NO KEY UPDATE`, after the work's keys, as a publish does):
+- **The hook**, on the `FOUND`, not hidden requests of those printings that were found with a printing no longer of their work (or with none recorded, review round 2), locked in `id` order (`FOR NO KEY UPDATE`, after the work's keys, as a publish does):
   - own fitting offers (`inStockOffersOf`, `offerFits`): stays `FOUND`, the recorded facts rewritten from them (`foundFacts`): the home's « Demande exaucée » reads the record;
   - else an own answer by a copy: stays `FOUND`, the facts taken from those answers;
-  - else `expiresAt` still ahead: `OPEN`, the five `found*` columns null (CHECK `BookRequest_found_facts`);
-  - else unchanged: `foundView` already lists no shop.
+  - else no printing it was found with is still of the work, and `expiresAt` still ahead: `OPEN`, the five `found*` columns null (CHECK `BookRequest_found_facts`);
+  - else the facts are left (`foundView` already lists no shop); only the printings still of the work stay recorded.
 - A message still queued for a request opened again is dropped: `foundMessage` answers null unless `FOUND`.
 - A reader may then have more than 10 open requests: accepted. `mine` reads their open ids without `take: OPEN_MAX`.
 - **The message** (`foundMessage`): the template keeps its four variables, the first gains the words of the spec's table. It reads the fitting offers of the moment and takes the one at the recorded lowest price; when its title or language differs from the request's book, it is named. No such offer any more: today's words. A language not known is not said.
@@ -134,7 +134,7 @@
 - Works of several printings go through the slower branch of `found`; pairs add to them.
 - Proof: three runs of the p95 test on the starting commit and three on the branch, in the same hour, medians compared. The fixture gains 400 pairs (the book after each open-source alias, `i % 50 = 0`, takes the alias's title, the same author and the other language) and the line `pairedTitle` (an English title, `lang: 'fr'`). Its `linkedBookId` rows stay as they are.
 - A line over 100 ms fails, on a quiet machine. A line more than 10 ms above its start (5 ms is within the noise at 96 ms): `EXPLAIN (ANALYZE, BUFFERS)` in `## Result`, and first cut the « why » read down to works whose two keys differ. The budget is never raised.
-- **The writes** (criterion 13), in the same test run: 500 printings under one author's name, 20 of them with an alias; twenty publishes of a new title, median under 200 ms; ten holds at once on ten of its books, all done within 1 s. The numbers of the starting commit are written beside.
+- **The writes** (criterion 13), in a file of their own run alone, `test/works-speed.e2e-spec.ts` (review round 2: beside another group of files the 200 ms failed with no change of the code): 500 printings under one author's name, 20 of them with an alias; twenty publishes of a new title, median under 200 ms; ten holds at once on ten of its books, all done within 1 s. The numbers of the starting commit are written beside.
 
 ### The one-time queue
 
@@ -224,6 +224,7 @@ Start commit `34b5b701` (15-13 at `19f0aaf4`, then 15-11 at `2a12a0a4`). Where t
 - A source may now change the case or accents of a printing's title (15-13): titles are compared normalised, never exactly.
 - A title typed after a removal is also refused across the two books (`tombstoned` reads the typed title's printings).
 - `binah_title_volume` reads « The Book I Read » as volume 1: two books stay apart, the safe side.
+- It reads the number **after** the word only: « 1re partie » has no volume, so against « Part 1 » the two stay apart (a missed pair); against a title with no number at all, only a sure link naming both would join them. « part » as an ordinary word before a number is read as a volume (spec, « Known limits »).
 - Contract added: `BookCardDto.titleLanguage`, `OfferDto.title`, `BookPageTitleDto.separates`.
 
 Review round 1 (Opus) changed (31/12/2026):
@@ -232,7 +233,7 @@ Review round 1 (Opus) changed (31/12/2026):
 - A voucher is still written when the title is typed (15-03's `standsApart` asks which shops took part). Its vote for a pair is `publishedAt`: set at once on a published copy, else at publication (`vouchPublished`: « Publier » and the studio). The previous code names no column: the default keeps its vouchers voting.
 - `createAlias`: an open source lifts a `CATALOGUE_MATCH` row too. The one-time queue also takes the `FOUND` editions whose book has a live catalogue match.
 - `withdraw` takes the work's key before it writes.
-- A found request records the printings it was found with (`foundBookIds`); each sweep looks again at those with a printing no longer of the request's work, so a pair ended by a source or a correction opens them again. A request found by the previous code records none: it is left as it is.
+- A found request records the printings it was found with (`foundBookIds`); each sweep looks again at those with a printing no longer of the request's work, so a pair ended by a source or a correction opens them again. A request found before the migration is recorded with its own printing (review round 2); one found by the previous code during the deploy records none: the sweep leaves it, a removal looks at it.
 - The home's « Demande exaucée » reads the offers live, as « Mes demandes » does.
 - One request that fails in the sweep is reported and left for the next run.
 - The « why » line leaves aside the words the author matches.
@@ -367,7 +368,7 @@ binah-heavy ai-flow verify --story    # once, at the end
 | 10 | the exact copy | `apps/api/test/checkout.e2e-spec.ts::story 15-12 (criterion 10)` |
 | 11 | the studio, a request, the suggestions | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 11` (two tests) |
 | 12 | the migrations | `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::joins the pairs already sure`, `::the code of 15-13 writes`, `::does not hold the migration up`, `::run with a plain psql it applies nothing` |
-| 13 | speed, reads and writes | `apps/api/test/works.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads, **not run**) |
+| 13 | speed, reads and writes | `apps/api/test/works-speed.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads, **not run**) |
 | 14 | browser check | **not done** |
 | 15 | the message | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15` |
 
@@ -454,13 +455,13 @@ Checkpoint B:
 
 ### Round 2 — PASS (Opus, on the fixes, at 67b0cd12, 31/12/2026)
 
-- [ ] P2-1 `src/requests/answers-of-book.ts:36` — the owner's removal of a link reopens requests their own book had answered (copy sold since), and a second message goes out (reproduced) — fix: `AND (cardinality(r."foundBookIds") = 0 OR ${FOUND_WITH_ANOTHER_WORK})`; the spec's sentence changes with it; the scenario becomes a test.
-- [ ] P2-2 `prisma/rollbacks/20261231175000_*.down.sql` — run after `20261231180000`'s rollback was refused, it drops `publishedAt` while the pair functions still read it: no named book can be created (reproduced) — fix: a `DO` block that raises while `public.binah_title_pairs(text[])` exists, and a test.
-- [ ] P2-3 `src/catalog/title-aliases/title-aliases.ts:335` — removing `lockWorks` in `vouchPublished` keeps every test green — fix: a `whileWorkKeyHeld` test on a draft of quantity 0, probing the voucher row.
-- [ ] P3-1 a request found with both titles, the right copy sold, then the pair ends by itself: reopened — fix: reopen only when no found printing is still of the work.
-- [ ] P3-2 a pair that ends and comes back: a second message about the same copy — known limit, to write.
-- [ ] P3-3 `src/requests/home-read.ts:33` — the latest found request sold out hides an older one that still has a copy — fix: the latest one that still has an offer.
-- [ ] P3-4 volume words: « part » and the ordinals (« 1re partie » / « Part 1 ») misread, always on the side of a missed pair — known limit, to write beside « The Book I Read ».
-- [ ] P3-5 the deploy window: a draft published by the old code after the migration has no vote — fix: a one-off `UPDATE` in the deploy note (`## Human to-do`).
-- [ ] P3-6 breaks no test catches: `releaseClaims` counting draft votes (`title-aliases.ts:364`), a removal in a third language announcing a separation (`:453`), the sweep without its keys or its second check (`request-sweeps.service.ts:150`, `:152`) — fix: one test each.
-- [ ] Criterion 13: about 14 ms more on 126 (11 %), 38 ms under load; 200 ms fails on a busy machine without a regression — fix: the test runs alone, as the p95 test does, limit unchanged.
+- [x] P2-1 `src/requests/answers-of-book.ts:36` — the owner's removal of a link reopens requests their own book had answered (copy sold since), and a second message goes out (reproduced) — fix: `AND (cardinality(r."foundBookIds") = 0 OR ${FOUND_WITH_ANOTHER_WORK})`; the spec's sentence changes with it; the scenario becomes a test. Fixed: the removal looks only at requests found with a printing no longer of their work, or with none recorded; requests found before the migration are recorded with their own printing (`20261231175000`), so none of them has none. Spec's sentence corrected. Tests: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P2-1`, `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::a request found before the migration` (both seen failing).
+- [x] P2-2 `prisma/rollbacks/20261231175000_*.down.sql` — run after `20261231180000`'s rollback was refused, it drops `publishedAt` while the pair functions still read it: no named book can be created (reproduced) — fix: a `DO` block that raises while `public.binah_title_pairs(text[])` exists, and a test. Fixed: the rollback raises while `binah_title_pairs` exists. Test: `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::the columns’ rollback refuses to run` (seen failing).
+- [x] P2-3 `src/catalog/title-aliases/title-aliases.ts:335` — removing `lockWorks` in `vouchPublished` keeps every test green — fix: a `whileWorkKeyHeld` test on a draft of quantity 0, probing the voucher row. Test: `apps/api/test/works.e2e-spec.ts::review 2 P2-3` (seen failing with `lockWorks` removed from `vouchPublished`).
+- [x] P3-1 a request found with both titles, the right copy sold, then the pair ends by itself: reopened — fix: reopen only when no found printing is still of the work. Fixed: a request reopens only when no printing it was found with is still of its work. Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P3-1` (the removal and a title corrected, both seen failing).
+- [x] P3-2 a pair that ends and comes back: a second message about the same copy — known limit, to write. Known limit, written in `spec.md`.
+- [x] P3-3 `src/requests/home-read.ts:33` — the latest found request sold out hides an older one that still has a copy — fix: the latest one that still has an offer. Fixed: the latest found request that still has an offer. Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P3-3` (seen failing).
+- [x] P3-4 volume words: « part » and the ordinals (« 1re partie » / « Part 1 ») misread, always on the side of a missed pair — known limit, to write beside « The Book I Read ». Known limit, written in `spec.md` and beside « The Book I Read ». Not only a missed pair: against a title with no number at all, a sure link would still join « 1re partie ».
+- [x] P3-5 the deploy window: a draft published by the old code after the migration has no vote — fix: a one-off `UPDATE` in the deploy note (`## Human to-do`). Written: the one-off `UPDATE` in `tasks.md`, « Human to-do ».
+- [x] P3-6 breaks no test catches: `releaseClaims` counting draft votes (`title-aliases.ts:364`), a removal in a third language announcing a separation (`:453`), the sweep without its keys or its second check (`request-sweeps.service.ts:150`, `:152`) — fix: one test each. One test each: `apps/api/test/works.e2e-spec.ts::review 2 P3-6` (draft votes), `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P3-6` (third language; the sweep's keys and second check), each seen failing with its line broken.
+- [x] Criterion 13: about 14 ms more on 126 (11 %), 38 ms under load; 200 ms fails on a busy machine without a regression — fix: the test runs alone, as the p95 test does, limit unchanged. Done: the test is `apps/api/test/works-speed.e2e-spec.ts`, run alone by the `test` script after `search.e2e-spec.ts`; 200 ms and 1 s unchanged.

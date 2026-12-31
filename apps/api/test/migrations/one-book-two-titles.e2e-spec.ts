@@ -238,6 +238,32 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await storedWorks(run, BOOK_IDS)).toEqual(applied);
   });
 
+  it('the columns’ rollback refuses to run while the pair functions read "publishedAt", with a plain psql too', async () => {
+    await up();
+    await db.query(PRISMA_MIGRATIONS_TABLE);
+    const psql = spawnSync('psql', ['--no-psqlrc', '-f', rollbackFile(COLUMNS), scratch.url], { encoding: 'utf8' });
+    expect(psql.error).toBeUndefined();
+    expect(psql.stderr).toContain(`Run ${MIGRATION}.down.sql first`);
+    expect(await columns()).toEqual(['foundBookIds', 'publishedAt']);
+    // A book can still be named and written.
+    await db.query(`INSERT INTO "Book" ("id", "slug", "title", "author", "language", "rayon", "updatedAt") VALUES ($1, 'after', 'Cruel Town', 'Eza Boto', 'en', 'ROMANS', now())`, [id(2, 20)]);
+  });
+
+  it('a request found before the migration is recorded as found with its own printing; an open one with none', async () => {
+    await db.query(`INSERT INTO "User" ("id", "email", "name", "updatedAt") VALUES ($1, 'reader@example.com', 'Reader', now())`, [id(7, 1)]);
+    const request = (n: number, status: 'OPEN' | 'FOUND') =>
+      db.query(
+        `INSERT INTO "BookRequest" ("id", "userId", "title", "city", "status", "expiresAt", "bookId", "foundAt", "foundShops", "foundPriceXaf")
+         VALUES ($1, $2, 'Une vie de boy', 'DOUALA', $3::"BookRequestStatus", now() + interval '10 days', $4, $5::timestamp, $6, $7)`,
+        [id(8, n), id(7, 1), status, BOOK_IDS[0], ...(status === 'FOUND' ? ['2026-11-02 10:00:00', 2, 2500] : [null, null, null])],
+      );
+    await request(1, 'FOUND');
+    await request(2, 'OPEN');
+    await up();
+    const { rows } = await db.query(`SELECT "id", "foundBookIds"::text[] AS "found" FROM "BookRequest" ORDER BY "id"`);
+    expect(rows).toEqual([{ id: id(8, 1), found: [BOOK_IDS[0]] }, { id: id(8, 2), found: [] }]);
+  });
+
   it('a title a shop typed on a draft only is no vote; one on a published copy, or whose copy is gone, is', async () => {
     const run = pgRun(db);
     // A second shop's claim of 5 and 6's link, carried by a draft: the first shop's claim has no copy any more.
