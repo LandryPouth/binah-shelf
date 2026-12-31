@@ -23,7 +23,7 @@ export function editionLabel(edition: { publisher: string | null; format: string
   return label === '' ? null : label;
 }
 
-type CopyRow = CopyWithStock & { condition: BookCondition; bookSlug: string; title: string; author: string };
+type CopyRow = CopyWithStock & { condition: BookCondition; bookSlug: string; title: string; author: string; language: string | null };
 
 /**
  * What the catalog lets another module read of its copies (epic 06's `## Boundaries`: the
@@ -47,7 +47,7 @@ export class CatalogCopiesService {
     const rows = await db.$queryRaw<CopyRow[]>(Prisma.sql`
       WITH wanted AS (SELECT unnest(${[...listingIds]}::uuid[]) AS "listingId"),
            copies AS (${copiesWithStock(cte('wanted'))})
-      SELECT c.*, b."slug" AS "bookSlug", b."title", b."author"
+      SELECT c.*, b."slug" AS "bookSlug", b."title", b."author", b."language"
       FROM copies c
       JOIN "Book" b ON b."id" = c."bookId"`);
     const byId = new Map(rows.map((row) => [row.listingId, row]));
@@ -118,4 +118,5 @@ const toCopy = (row: CopyRow): ListingCopyDto => ({
   priceXaf: row.priceXaf,
   inStock: row.inStock,
   withdrawn: row.withdrawn,
+  language: row.language,
 });

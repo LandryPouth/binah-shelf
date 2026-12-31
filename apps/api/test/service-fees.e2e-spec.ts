@@ -229,6 +229,38 @@ describe('service fees on the order (story 08-03)', () => {
     await nothingWritten(reader.id);
   });
 
+  it('a language corrected and the rates changed before « Payer » (stories 15-15 and 08-03): refused until both are shown, nothing written; then the new total, the language frozen', async () => {
+    const { reader, shop } = await aicha('crossing');
+    const [copy] = await prisma.listing.findMany({ where: { storeId: shop.id }, orderBy: { priceXaf: 'desc' }, select: { id: true, bookId: true } });
+    const shown = await bodyOf(reader.cookie);
+    expect(shown.serviceFeeXaf).toBe(1690);
+    await prisma.book.update({ where: { id: copy!.bookId }, data: { language: 'en' } });
+    rates = CHEAPER;
+    const now = await bodyOf(reader.cookie, { idempotencyKey: shown.idempotencyKey });
+    expect(now.cartKey).not.toBe(shown.cartKey);
+    expect(now.serviceFeeXaf).toBe(1430);
+
+    const refused = async (body: object, code: string) => {
+      expect((await post(reader.cookie, body).expect(409)).body.error.code).toBe(code);
+      await nothingWritten(reader.id);
+      expect(await held(shop.id)).toBe(0);
+      expect((await prisma.listing.findUniqueOrThrow({ where: { id: copy!.id } })).reservedQuantity).toBe(0);
+    };
+    await refused(shown, 'CART_CHANGED');
+    // One new value of the two is not enough, either way round.
+    await refused({ ...shown, cartKey: now.cartKey }, 'SERVICE_FEE_CHANGED');
+    await refused({ ...shown, serviceFeeXaf: now.serviceFeeXaf }, 'CART_CHANGED');
+
+    // 13 000 F of books, 1 000 F of delivery, 11 % of the books.
+    const made = (await post(reader.cookie, now).expect(201)).body;
+    expect(made).toMatchObject({ booksXaf: 13_000, deliveryFeeXaf: 1000, serviceFeeXaf: 1430, totalXaf: 15_430 });
+    expect(await rowOf(made.ref)).toMatchObject({ providerFeeBps: 100, buyerFeeXaf: 1430, totalXaf: 15_430 });
+    expect(await held(shop.id)).toBe(2);
+    await prisma.book.update({ where: { id: copy!.bookId }, data: { language: 'de' } });
+    const languages = (await read(reader.cookie, made.ref)).items.map((item: { language: string | null }) => item.language);
+    expect(languages.sort()).toEqual(['en', 'fr']);
+  });
+
   it('the split changed but not the reader’s fee: her total is the one she saw, placed at the rates of now', async () => {
     const { reader } = await aicha('split');
     const body = await bodyOf(reader.cookie);

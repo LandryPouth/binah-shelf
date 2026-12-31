@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 
 const push = vi.fn();
@@ -31,10 +32,10 @@ const { default: ReaderLayout } = await import("@/app/[locale]/(reader)/layout")
 const { RoleSection } = await import("@/components/auth/role-section");
 
 /** As the browser gets it: only the segment's message groups, so a missing one shows. */
-function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement) {
+function renderSegment(segment: keyof typeof CLIENT_NAMESPACES, ui: ReactElement, locale: "fr" | "en" = "fr") {
   const onError = vi.fn();
   const result = render(
-    <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES[segment])} onError={onError}>
+    <NextIntlClientProvider locale={locale} messages={pickMessages(locale === "en" ? english : messages, CLIENT_NAMESPACES[segment])} onError={onError}>
       {ui}
     </NextIntlClientProvider>,
   );
@@ -67,6 +68,7 @@ function line(n: number, title: string, quantity: number, available: number, sta
       priceXaf,
       inStock: state === "OK" || state === "LOW",
       withdrawn: state === "WITHDRAWN",
+      language: "fr",
     },
     quantity,
     available,
@@ -440,5 +442,71 @@ describe("the cart's new browser code stays out of server-only modules (story 07
       const source = await readFile(resolve(process.cwd(), file), "utf8");
       expect(serverOnly.test(source), file).toBe(false);
     }
+  });
+});
+
+describe("the copy's language in the cart (story 15-15)", () => {
+  /** « Deep Work » as it stands in one language (`undefined`: an API of before, no field at all). */
+  function deepWork(n: number, language: string | null | undefined, quantity = 1): CartLine {
+    const made = line(n, "Deep Work", quantity, 3, "OK");
+    const { language: _language, ...bare } = made.copy;
+    return { ...made, copy: (language === undefined ? bare : { ...bare, language }) as CartLine["copy"] };
+  }
+  const lines = (name = "Les livres de votre panier") => within(screen.getByRole("list", { name })).getAllByRole("listitem");
+  const said = (element: HTMLElement) => element.querySelector("[data-slot=copy-language]")?.textContent ?? null;
+
+  it("each row says its copy's language, even the page's own, with « Langue : » for screen readers; unknown is said too (criterion 1)", () => {
+    const { onError } = renderSegment("cart", <CartView cart={cartOf([deepWork(1, "fr"), deepWork(2, "en"), deepWork(3, null), deepWork(4, "de")])} shop={SHOP} />);
+    expect(lines().map(said)).toEqual(["Langue : Français", "Langue : Anglais", "Langue non précisée", "Langue : Allemand"]);
+    expect(lines()[1]!.querySelector("[data-slot=copy-language] .sr-only")).toHaveTextContent("Langue :");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("in English: “French”, “English”, “Language not given” (criterion 1)", () => {
+    const { onError } = renderSegment("cart", <CartView cart={cartOf([deepWork(1, "fr"), deepWork(2, "en"), deepWork(3, null)])} shop={SHOP} />, "en");
+    expect(lines(english.cart.lines).map(said)).toEqual(["Language: French", "Language: English", "Language not given"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("an API of before (no language field): nothing is said, « non précisée » included", () => {
+    const { container, onError } = renderSegment("cart", <CartView cart={cartOf([deepWork(1, undefined)])} shop={SHOP} />);
+    expect(container.querySelector("[data-slot=copy-language]")).toBeNull();
+    expect(container).not.toHaveTextContent("non précisée");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("two copies of one title are told apart by ear: −, +, « Retirer » and the toast name the other language (criterion 2)", async () => {
+    fetchMock.mockImplementation(async () => json(200, cartOf([deepWork(1, "fr", 2)])));
+    renderSegment("cart", <CartView cart={cartOf([deepWork(1, "fr", 2), deepWork(2, "en", 2)])} shop={SHOP} />);
+    for (const name of ["Un exemplaire de moins de « Deep Work »", "Un exemplaire de moins de « Deep Work (anglais) »", "Un exemplaire de plus de « Deep Work »", "Un exemplaire de plus de « Deep Work (anglais) »", "Retirer « Deep Work » du panier"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Retirer « Deep Work (anglais) » du panier" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("« Deep Work (anglais) » retiré du panier."));
+  });
+
+  it("on /en, the French copy is the one named: “Deep Work (French)” and “Deep Work” (criterion 2)", () => {
+    renderSegment("cart", <CartView cart={cartOf([deepWork(1, "fr"), deepWork(2, "en")])} shop={SHOP} />, "en");
+    expect(screen.getByRole("button", { name: "Remove “Deep Work (French)” from the cart" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove “Deep Work” from the cart" })).toBeInTheDocument();
+  });
+
+  it("« Aussi chez » says each book's language, in full and on its button when it differs; a sold-out line keeps its own", () => {
+    const suggestions = [deepWork(7, "en").copy, deepWork(8, "fr").copy];
+    const gone = { ...line(5, "Ville cruelle", 1, 0, "SOLD_OUT") };
+    renderSegment("cart", <CartView cart={cartOf([gone], { suggestions })} shop={SHOP} />);
+    expect(said(lines()[0]!)).toBe("Langue : Français");
+    const also = within(screen.getByRole("list", { name: `D’autres livres de ${STORE.name}` }));
+    expect(also.getAllByRole("listitem").map(said)).toEqual(["Langue : Anglais", "Langue : Français"]);
+    expect(also.getByRole("button", { name: /Deep Work \(anglais\)/ })).toBeInTheDocument();
+  });
+
+  it("another shop's cart: the window names the English copy (criterion 10)", async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { error: { code: "CART_OTHER_SHOP", message: "…", details: { store: { slug: "page-237", name: "Page 237" } }, requestId: "r" } }));
+    const copy = { title: "Deep Work", language: "en", seller: { name: "Feuillets", city: "Douala" } };
+    renderSegment("addToCart", <AddToCart listingId={id(9)} userId="reader-a" label="Ajouter au panier" copy={copy} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter au panier" }));
+    const drawer = await screen.findByRole("dialog", { name: "Votre panier est chez Page 237" });
+    expect(drawer).toHaveTextContent("« Deep Work (anglais) » est vendu par Feuillets, à Douala.");
   });
 });

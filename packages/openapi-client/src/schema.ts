@@ -3325,6 +3325,11 @@ export interface components {
             /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
             withdrawn: boolean;
             /**
+             * @description The language of the copy's printing, as it is now (ISO 639-1, story 15-15); null: not given
+             * @example en
+             */
+            language: string | null;
+            /**
              * @description The price it dropped from (« Prix en baisse », struck through), until the reader has opened their shelf once since (`POST /shelf/price-drops/seen`); null: no drop to show
              * @example 9000
              */
@@ -3495,6 +3500,11 @@ export interface components {
             inStock: boolean;
             /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
             withdrawn: boolean;
+            /**
+             * @description The language of the copy's printing, as it is now (ISO 639-1, story 15-15); null: not given
+             * @example en
+             */
+            language: string | null;
         };
         RequestAnswerDto: {
             /** @example Page 237 */
@@ -3744,6 +3754,11 @@ export interface components {
              */
             title: string;
             /**
+             * @description Its language as ordered (ISO 639-1, story 15-15); null: none was kept
+             * @example en
+             */
+            language: string | null;
+            /**
              * @description How many other books the order holds
              * @example 0
              */
@@ -3787,6 +3802,11 @@ export interface components {
              * @example Americanah
              */
             dropTitle: string | null;
+            /**
+             * @description The dropped copy’s language now (ISO 639-1, story 15-15); null: not given, or no drop
+             * @example en
+             */
+            dropLanguage: string | null;
             /** @example 7500 */
             dropPriceXaf: number | null;
         };
@@ -4114,6 +4134,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             title: string;
+            /**
+             * @description The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept
+             * @example en
+             */
+            language: string | null;
             author: string;
             quantity: number;
             unitPriceXaf: number;
@@ -4420,6 +4445,14 @@ export interface components {
              *     ]
              */
             titles: string[];
+            /**
+             * @description Each title’s language as ordered (story 15-15), in the order of `titles`; null: none was kept
+             * @example [
+             *       "fr",
+             *       null
+             *     ]
+             */
+            languages: (string | null)[];
             /** @description Up to 3 covers */
             covers: components["schemas"]["OrderCoverDto"][];
             /**
@@ -4509,8 +4542,8 @@ export interface components {
              */
             serviceFeeXaf: number;
             /**
-             * @description The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED
-             * @example 00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2
+             * @description The cart the page showed: its lines as `listingId:quantity:language` (the copy’s `language`, `-` when null), sorted, comma-separated. Another cart now (a line swapped, even at the same total, or a language corrected) is 409 CART_CHANGED. The form without the language (`listingId:quantity`), of a page opened before story 15-15, is still accepted
+             * @example 00000000-0000-4000-8000-000000000001:1:fr,00000000-0000-4000-8000-000000000002:2:-
              */
             cartKey: string;
             /**
@@ -4557,6 +4590,11 @@ export interface components {
             /** @example Emmanuelle Collas · broché · 2020 */
             editionLabel: string | null;
             isbn: string | null;
+            /**
+             * @description The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept
+             * @example en
+             */
+            language: string | null;
             condition: components["schemas"]["BookCondition"];
             /** @description Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
@@ -4704,6 +4742,11 @@ export interface components {
             listingId: string | null;
             /** @example Petit Pays */
             title: string;
+            /**
+             * @description The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept
+             * @example en
+             */
+            language: string | null;
         };
         BackToCartDto: {
             added: components["schemas"]["RestoredLineDto"][];
@@ -4726,6 +4769,14 @@ export interface components {
              *     ]
              */
             titles: string[];
+            /**
+             * @description Each title’s language as ordered (story 15-15), in the order of `titles`; null: none was kept
+             * @example [
+             *       "fr",
+             *       null
+             *     ]
+             */
+            languages: (string | null)[];
             /**
              * @description The recipient’s first name and the initial of their last name
              * @example Joël T.
@@ -4816,6 +4867,11 @@ export interface components {
             id: string;
             /** @example Les Impatientes */
             title: string;
+            /**
+             * @description The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept
+             * @example en
+             */
+            language: string | null;
             /** @example Djaïli Amadou Amal */
             author: string;
             /** @example Emmanuelle Collas, 2020 */
@@ -10736,7 +10792,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept */
+            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf`, or the lines and their copies’ languages are not those of `cartKey` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept */
             409: {
                 headers: {
                     [name: string]: unknown;

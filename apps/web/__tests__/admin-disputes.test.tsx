@@ -322,3 +322,13 @@ describe("the decision's helpers and tab (story 09-05)", () => {
     expect(currentAdminTab(items, "/en/admin/disputes", null)).toBe("disputes");
   });
 });
+
+describe("« Litiges » of the guichet: each book's language (story 15-15)", () => {
+  it("the dispute's books say their language; none kept says nothing (criteria 6, 7)", async () => {
+    getReply = { status: 200, body: { ...ESCALATED, items: [{ ...item(LINE_A, "Deep Work"), language: "en" }, { ...item(LINE_B, "Deep Work"), language: null }] } };
+    await page();
+    const said = Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent);
+    expect(said.length).toBeGreaterThan(0);
+    expect(new Set(said)).toEqual(new Set(["Langue : Anglais"]));
+  });
+});

@@ -295,12 +295,13 @@ export class SellerRequestsService {
       // As the publish groups printings (story 15-11): « Newport, Cal » is « Cal Newport », and « Beti »
       // for « Mongo Beti » stays another book (review 11-09 round 2).
       // Then the book the publish would join, as `answerWithCopy` will read it: a book grouped with no
-      // other (« Collectif ») shares its title and author with books the copy may join instead.
-      const { title, author, fromEditionId, isbn, publisher, publishedYear, pages } = draft;
-      const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages }, fromEditionId) : null;
+      // other (« Collectif ») shares its title and author with books the copy may join instead, or with
+      // a new one the publish would make in another language (story 15-13).
+      const { title, author, fromEditionId, isbn, publisher, publishedYear, pages, language } = draft;
+      const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages, language }, fromEditionId) : null;
       if (
         !(await isWork(tx, request.bookId, title, author)) ||
-        (joined && joined !== request.bookId && !(await sameWork(tx, request.bookId, joined)))
+        (joined && (joined.bookId === null ? !joined.grouped : joined.bookId !== request.bookId && !(await sameWork(tx, request.bookId, joined.bookId))))
       )
         mismatch = 'BOOK';
     } else if (!request.bookId && draft.title) {

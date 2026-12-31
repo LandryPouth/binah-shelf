@@ -78,6 +78,29 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     expect(set.body.items.map((i: { quantity: number }) => i.quantity)).toEqual([1]);
   });
 
+  it("each line and each « Aussi chez » copy says its printing's language, null when not given; a correction shows at the next reading, price, quantity and stock unchanged (story 15-15, criteria 1 and 4)", async () => {
+    const shop = await world.shop('Kiosque Ngoa-Ekellé');
+    const french = await world.copy(shop.id, 2, 6000, 'Deep Work');
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    const suggested = await world.copy(shop.id, 2, 2500, 'Atomic Habits', 'de');
+    const reader = await world.reader('language');
+    for (const id of [french.id, english.id, unknown.id]) await http().put(`/v1/cart/items/${id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const read = async () => (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body;
+    const languages = (cart: { items: Array<{ copy: { listingId: string; language: string | null } }> }) =>
+      Object.fromEntries(cart.items.map((item) => [item.copy.listingId, item.copy.language]));
+
+    const before = await read();
+    expect(languages(before)).toEqual({ [french.id]: 'fr', [english.id]: 'en', [unknown.id]: null });
+    expect(before.suggestions.map((copy: { listingId: string; language: string | null }) => [copy.listingId, copy.language])).toEqual([[suggested.id, 'de']]);
+
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'es' } });
+    const after = await read();
+    expect(languages(after)[english.id]).toBe('es');
+    expect(after).toEqual({ ...before, items: before.items.map((item: { copy: { listingId: string } }) => (item.copy.listingId === english.id ? { ...item, copy: { ...item.copy, language: 'es' } } : item)) });
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id: english.id } })).toMatchObject({ priceXaf: 6500, quantity: 2, reservedQuantity: 0 });
+  });
+
   it('an empty cart reads as empty, no shop', async () => {
     const reader = await world.reader('empty');
     expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] });

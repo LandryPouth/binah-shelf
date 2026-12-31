@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CatalogCopiesService, type ListingCopyDto } from '../catalog/public/index.js';
 import { CRON_LOCK, type CronRun, withCronLock } from '../common/cron-lock.js';
-import { formatPrice } from '../common/format.js';
+import { copyTitle, formatPrice } from '../common/format.js';
 import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -190,7 +190,8 @@ export class ShelfAlertsSweep {
   }
 
   /**
-   * What a `shelf_price_drop` message says, in the reader's language: the title of one copy of
+   * What a `shelf_price_drop` message says, in the reader's language: the title of one copy (its
+   * language with it when not the message's, story 15-15) of
    * their last drop, its new price, and how many copies dropped with it; only copies still on the
    * shelf, reachable and in stock count (a sold-out one is no deal); null once none is left.
    */
@@ -213,8 +214,8 @@ export class ShelfAlertsSweep {
     });
     const first = reachable[0];
     if (!first) return null;
-    const title = copies.find((copy) => copy.listingId === first.listingId)!.book.title;
-    return [title, formatPrice(language, first.seenPriceXaf!), String(reachable.length)];
+    const named = copies.find((copy) => copy.listingId === first.listingId)!;
+    return [copyTitle(language, named.book.title, named.language), formatPrice(language, first.seenPriceXaf!), String(reachable.length)];
   }
 
   /**
@@ -225,6 +226,6 @@ export class ShelfAlertsSweep {
     if (!(await this.prisma.shelfItem.findUnique({ where: { userId_listingId: { userId, listingId } }, select: { listingId: true } }))) return null;
     const [copy] = await this.catalog.copies([listingId]);
     if (!copy || !copy.inStock || copy.withdrawn || !copy.store) return null;
-    return [copy.book.title, copy.store.name, formatPrice(language, copy.priceXaf)];
+    return [copyTitle(language, copy.book.title, copy.language), copy.store.name, formatPrice(language, copy.priceXaf)];
   }
 }

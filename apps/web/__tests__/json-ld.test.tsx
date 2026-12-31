@@ -59,6 +59,7 @@ describe("JSON-LD (story 14-06)", () => {
       "@type": "Book",
       name: "Ville cruelle",
       author: { "@type": "Person", name: "Eza Boto" },
+      inLanguage: "fr",
       isbn: "9782708701231",
       image: "https://res.cloudinary.com/binah/image/upload/v1/a.jpg",
       url: URL,
@@ -94,6 +95,18 @@ describe("JSON-LD (story 14-06)", () => {
     expect(data.offers).toEqual({ "@type": "Offer", priceCurrency: "XAF", availability: "https://schema.org/OutOfStock" });
     expect(data).not.toHaveProperty("image");
     expect(data).not.toHaveProperty("isbn");
+  });
+
+  it("inLanguage: the offers' known languages, every offer kept (story 15-13)", () => {
+    const offers = book().offers;
+    const one = bookJsonLd(book(), URL);
+    expect(one.inLanguage).toBe("fr");
+    const two = bookJsonLd(book({ offers: [offers[0]!, { ...offers[1]!, language: "en" }], language: null }), URL);
+    expect(two.inLanguage).toEqual(["fr", "en"]);
+    expect(two.offers).toMatchObject({ offerCount: 2 });
+    expect(bookJsonLd(book({ offers: offers.map((o) => ({ ...o, language: null })), language: null }), URL)).not.toHaveProperty("inLanguage");
+    // No offer left: the printing's language.
+    expect(bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null, language: "en" }), URL).inLanguage).toBe("en");
   });
 
   it("a shop: BookStore with its address, city and hours when set", () => {

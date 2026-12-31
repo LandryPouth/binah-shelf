@@ -3,6 +3,7 @@ import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
@@ -111,6 +112,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
                   <span className="min-w-0">
                     <span className="block font-serif text-[20px] leading-[1.1] text-ink">{item.title}</span>
                     <span className="block text-[13px] text-muted">{item.author}</span>
+                    <CopyLanguage language={item.language} className="block text-[13px] text-muted" />
                     <span className="mt-1.5 block text-[12.5px] text-ink-2">
                       {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
                     </span>

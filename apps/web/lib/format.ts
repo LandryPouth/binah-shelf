@@ -1,4 +1,5 @@
 import {
+  copyTitle,
   doualaDay,
   formatCalendarDay,
   formatClock,
@@ -69,6 +70,8 @@ export function formatFor(locale: string) {
     weekdayDate: (at: string | number | Date) => shown(() => formatWeekdayDate(locale, at)),
     clockRange: (from: number, to: number) => formatClockRange(locale, from, to),
     languageName: (code: string) => languageName(locale, code),
+    /** A chosen copy named in a list, a button or a message (story 15-15): « Deep Work (anglais) », the language only when not the page's. */
+    copyTitle: (title: string, language: string | null | undefined, quantity?: number) => copyTitle(locale, title, language, quantity),
   };
 }
 

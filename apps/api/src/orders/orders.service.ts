@@ -38,7 +38,7 @@ const shopPaused = (until: string) =>
 const handoverChanged = (options: CheckoutDeliveryOptions) =>
   new ApiError(HttpStatus.CONFLICT, 'HANDOVER_CHANGED', 'Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.', { options: optionsDto(options) });
 const cartChanged = (booksXaf: number) =>
-  new ApiError(HttpStatus.CONFLICT, 'CART_CHANGED', `Votre panier a changé : ses livres font maintenant ${formatPrice('fr', booksXaf)}. Vérifiez le total avant de payer.`, { booksXaf });
+  new ApiError(HttpStatus.CONFLICT, 'CART_CHANGED', `Votre panier a changé : ses livres font maintenant ${formatPrice('fr', booksXaf)}. Vérifiez vos livres et le total avant de payer.`, { booksXaf });
 const serviceFeeChanged = (serviceFeeXaf: number) =>
   new ApiError(HttpStatus.CONFLICT, 'SERVICE_FEE_CHANGED', `Les frais de service ont changé : ils sont maintenant de ${formatPrice('fr', serviceFeeXaf)}. Vérifiez le total avant de payer.`, { serviceFeeXaf });
 const badPhone = (field: string) =>
@@ -98,6 +98,7 @@ const ORDER_SELECT = {
       author: true,
       editionLabel: true,
       isbn: true,
+      language: true,
       condition: true,
       photoUrl: true,
       storeName: true,
@@ -259,6 +260,7 @@ export class OrdersService {
               author: fact.author,
               editionLabel: fact.editionLabel,
               isbn: fact.isbn,
+              language: fact.language,
               condition: fact.condition,
               photoUrl: fact.photoUrl,
               storeName: fact.storeName,
@@ -270,7 +272,10 @@ export class OrdersService {
           // price changed since is refused, and the holds roll back with the transaction (review
           // round 1, P2): « Payer N F » never commits to another amount. The lines are checked too
           // (review round 2): a book swapped for another at the same total is not what the page listed.
-          if (booksXaf !== choice.booksXaf || cartKeyOf(cart.lines) !== choice.cartKey) throw cartChanged(booksXaf);
+          // Story 15-15: nor is a language corrected since, compared as the order is about to keep it
+          // (the same facts); a page opened before 15-15 names no language and is compared without.
+          const listed = cart.lines.map((line) => ({ ...line, language: facts.get(line.listingId)!.language }));
+          if (booksXaf !== choice.booksXaf || (choice.cartKey !== cartKeyOf(listed) && choice.cartKey !== cartKeyOf(cart.lines))) throw cartChanged(booksXaf);
           // Story 08-03: the rates of now, kept on the order (rule A2). Another fee for the reader than
           // the one the page showed is refused, and the holds roll back the same way.
           const rates = await this.pricing.current(tx);

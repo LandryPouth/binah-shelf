@@ -2,6 +2,7 @@
 
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
@@ -65,6 +66,7 @@ export function ShopDispute({ view: initial, readOnly = false }: { view: Dispute
         {concerned.map((item) => (
           <li key={item.id} className="border-t border-line pt-4">
             <p className="font-serif text-[19px] leading-[1.15] text-ink">{item.title}</p>
+            <CopyLanguage language={item.language} className="block text-[13px] text-muted" />
             <p className="text-[13px] text-muted">{item.pickedAt ? t("banner.picked", { day: format.dayMonth(item.pickedAt), time: format.clockAt(item.pickedAt) }) : t("banner.notPicked")}</p>
             {/* « Annoncé vs reçu »: only when the reader sent photos (a missing book has none to compare). */}
             {readerPhotos.length > 0 ? (
@@ -221,6 +223,7 @@ function RefundOverlay({ open, onOpenChange, view, onDone }: OverlayProps) {
               />
               <Label htmlFor={`${id}-item-${item.id}`} className="block min-w-0 font-serif text-[18px] leading-[1.15] font-normal text-ink">
                 {item.title}
+                <CopyLanguage language={item.language} className="block font-sans text-[13px] text-muted" />
               </Label>
               <span className="font-mono text-[14.5px] text-ink">{price(item.unitPriceXaf * item.quantity)}</span>
             </li>

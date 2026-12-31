@@ -8,22 +8,37 @@ import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.j
 import type { SellerEditionDto } from './seller-editions.dto.js';
 import { linkNewBook } from './title-aliases/title-aliases.js';
 import { queueTitleLinks } from './title-links/title-links-queue.js';
-import { lockWorks } from './works.js';
+import { booksOfWork, isWork, lockWorks } from './works.js';
 
 /*
  * Which book a shop's copy is (story 04-07, decided by the owner on 05/12/2026: no review of book
  * sheets). The shop types the book — title and author, the rest optional — or taps a book Binah
  * already knows; the copy then joins an existing work and edition, or creates them, public at
  * once. Deterministic, never merging two different books (A1):
- *   1. a valid ISBN Binah knows: that edition; a title or author that differs from its work
- *      (after `binah_normalise`) is 409 `ISBN_OTHER_BOOK` naming that book, nothing written;
- *   2. the suggestion tapped (`fromEditionId`), left unchanged: that edition;
- *   3. the oldest work with the same normalised title and author, or a new one; inside it, an
- *      edition with the same normalised publisher, year and pages (empty equals empty), or a new one.
+ *   1. a valid ISBN Binah knows: that edition; a title or author that names another work (another
+ *      text after `binah_normalise`, and another work's key: « Newport, Cal » is « Cal Newport »,
+ *      story 15-13) is 409 `ISBN_OTHER_BOOK` naming that book, nothing written;
+ *   2. the suggestion tapped (`fromEditionId`), left unchanged (its language included): that edition;
+ *   3. a printing (`Book`) of the typed title and author, compared as printings are grouped (story
+ *      15-11; an author that names nobody: the exact normalised title and author), then of the
+ *      language (story 15-13, `choosePrinting`), or a new one; inside it, an edition with the same
+ *      normalised publisher, year and pages (empty equals empty), or a new one.
+ *
+ *      | typed       | the printings of that title and author | the copy joins                      |
+ *      | a language  | one in it                              | the oldest in it                    |
+ *      | a language  | none in it, one with no language       | that one, which takes the language  |
+ *      | a language  | only other languages                   | a new one                           |
+ *      | no language | one                                    | that one                            |
+ *      | no language | several                                | the oldest with none, made if need  |
+ *
+ *      An edit keeps the copy on its own printing when the language is left out or unchanged; a
+ *      printing a shop typed that holds no other copy takes a new language itself.
  * Joining shared rows, a shop only fills what is empty there (language, rayon; publisher, year,
  * pages, ISBN), never replaces a value: nobody reviews, so no shop changes what another shop's
- * buyers read. Every function runs inside the caller's transaction (`listings` writes the copy in
- * the same one). Only `catalog` writes Book and BookEdition.
+ * buyers read. A source's facts do, on a printing whose editions shops typed, none the catalogue's:
+ * its title and author are written (story 15-13, the same compared work).
+ * Every function runs inside the caller's transaction (`listings` writes the copy in the same one).
+ * Only `catalog` writes Book and BookEdition.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -199,6 +214,20 @@ async function lockedEdition(tx: Tx, id: string): Promise<SuggestedRow | null> {
 }
 
 /**
+ * Whether the title and author typed name the edition `held`: its printing's (after
+ * `binah_normalise`), or the same work by its key (story 15-13: a source may respell a shared
+ * printing, and a shop's own spelling still names it).
+ */
+async function namesHeld(tx: Tx, held: SuggestedRow, book: BookFields): Promise<boolean> {
+  return (
+    (await sameNormalised(tx, [
+      [book.title, held.book.title],
+      [book.author, held.book.author],
+    ])) || (await isWork(tx, held.bookId, book.title, book.author))
+  );
+}
+
+/**
  * Rule 1: the edition holding `isbn`, or null. An edit (`leaving`) that
  * corrects the title or author of the copy's own edition, made by a shop and holding no other
  * copy, is not another book: that edition gives its ISBN up (it is deleted once left,
@@ -208,13 +237,7 @@ async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy
   const [row] = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "BookEdition" WHERE "isbn" = ${isbn} FOR KEY SHARE`;
   if (!row) return null;
   const held = await tx.bookEdition.findUniqueOrThrow({ where: { id: row.id }, select: SUGGESTED_EDITION });
-  if (
-    await sameNormalised(tx, [
-      [book.title, held.book.title],
-      [book.author, held.book.author],
-    ])
-  )
-    return held;
+  if (await namesHeld(tx, held, book)) return held;
   if (leaving && held.id === leaving.editionId && (await ownedAlone(tx, held.id, leaving.listingId))) {
     // Story 15-11: the ISBN given up writes the book's text; the works' keys first, as every write of a "Book".
     await lockWorks(tx, [leaving.bookId], book);
@@ -238,11 +261,12 @@ async function bySuggestion(tx: Tx, fromEditionId: string, book: BookFields, isb
   return edition && leftUnchanged(edition, book, isbn) ? edition : null;
 }
 
-/** Whether what was typed is the suggestion `edition` as it has it. */
+/** Whether what was typed is the suggestion `edition` as it has it; a language typed is part of it (story 15-13), one left out is not. */
 function leftUnchanged(edition: SuggestedRow, book: BookFields, isbn: string | null): boolean {
   return (
     edition.book.title === book.title &&
     edition.book.author === book.author &&
+    (!book.language || edition.book.language === book.language) &&
     edition.publisher === (book.publisher ?? null) &&
     edition.publishedYear === (book.publishedYear ?? null) &&
     edition.isbn === isbn &&
@@ -250,50 +274,130 @@ function leftUnchanged(edition: SuggestedRow, book: BookFields, isbn: string | n
   );
 }
 
-/** The oldest work with the title and author of `book`, normalised: the query of rule 3, `FOR UPDATE` added by the caller that writes. */
-const oldestWork = (book: BookFields) => Prisma.sql`
-  SELECT "id" FROM "Book"
-  WHERE "searchTitle" = public.binah_normalise(${book.title}) AND "searchAuthor" = public.binah_normalise(${book.author})
-  ORDER BY "createdAt", "id"
-  LIMIT 1`;
+/** A printing of the typed title and author, as the choice reads it. */
+type Candidate = { id: string; language: string | null };
 
 /**
- * The book a new copy typed so would join (`resolveBook`, rules 1 to 3), read without a lock or a
- * write; null: a new one, or a publish that would be refused (an ISBN of another book). The studio's
- * « un autre livre » warning (story 15-11): a book that groups with no other (« Collectif ») is
- * answered by its own copies only, and the same title and author may be another book's.
+ * The condition on "Book" (unqualified columns) a printing of this title and author meets, one place
+ * for resolution and « Corriger »: its work's key (story 15-11: « Newport, Cal » is « Cal Newport »),
+ * or, when the author names nobody and there is no key, the exact normalised title and author (a
+ * second « Mathématiques » by « Collectif » joins the first). `grouped`: a new printing of them would
+ * join their work.
  */
-export async function bookJoined(tx: Tx, book: BookFields, fromEditionId: string | null): Promise<string | null> {
-  const isbn = book.isbn ? isbn13Of(book.isbn) : null;
-  const held = isbn ? await tx.bookEdition.findUnique({ where: { isbn }, select: SUGGESTED_EDITION }) : null;
-  if (held) {
-    const same = await sameNormalised(tx, [
-      [book.title, held.book.title],
-      [book.author, held.book.author],
-    ]);
-    return same ? held.bookId : null;
-  }
-  const tapped = fromEditionId ? await tx.bookEdition.findUnique({ where: { id: fromEditionId }, select: SUGGESTED_EDITION }) : null;
-  if (tapped && leftUnchanged(tapped, book, isbn)) return tapped.bookId;
-  const [found] = await tx.$queryRaw<Array<{ id: string }>>(oldestWork(book));
-  return found?.id ?? null;
+export async function printingsOfText(tx: Tx, title: string, author: string): Promise<{ where: Prisma.Sql; grouped: boolean }> {
+  const [named] = await tx.$queryRaw<Array<{ key: string | null }>>`SELECT public.binah_work_key(${title}, ${author}) AS "key"`;
+  const key = named?.key ?? null;
+  const where = key ? Prisma.sql`"workKey" = ${key}` : Prisma.sql`"searchTitle" = public.binah_normalise(${title}) AND "searchAuthor" = public.binah_normalise(${author})`;
+  return { where, grouped: key !== null };
+}
+
+/** The printings the title and author of `book` name (`printingsOfText`), the oldest first. */
+async function printingsNamed(tx: Tx, book: BookFields): Promise<{ candidates: Candidate[]; grouped: boolean }> {
+  const { where: same, grouped } = await printingsOfText(tx, book.title, book.author);
+  const candidates = await tx.$queryRaw<Candidate[]>(Prisma.sql`SELECT "id", "language" FROM "Book" WHERE ${same} ORDER BY "createdAt", "id"`);
+  return { candidates, grouped };
 }
 
 /**
- * Rule 3: the oldest work of this normalised title and author, or a new one (public with its
- * first copy). The work found is locked `FOR UPDATE`: an edition added to it
- * locks it so too (trigger `BookEdition_search_text`), and two shops adding editions to one work
- * at once must queue, not each hold a share the other's trigger waits on.
+ * The works' locks of a publish or an edit (`lockWorks`: `bookIds` and the typed text), and, for a
+ * printing with no key, its own: it is locked by its id (as « Corriger » locks it), not by the typed
+ * text (story 15-13 review P3-1). Those the text names are locked and read again until none is new;
+ * `printingOf` then reads them under these locks.
  */
-async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: boolean }> {
-  const [found] = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`${oldestWork(book)} FOR UPDATE`);
-  if (found) return { id: found.id, created: false };
+async function lockNamedWorks(tx: Tx, bookIds: ReadonlyArray<string | null | undefined>, book: BookFields): Promise<void> {
+  const keyless = async () => {
+    const { candidates, grouped } = await printingsNamed(tx, book);
+    return grouped ? [] : candidates.map((c) => c.id);
+  };
+  const locked = new Set<string>();
+  let more = await keyless();
+  do {
+    await lockWorks(tx, [...bookIds, ...more], book);
+    for (const id of more) locked.add(id);
+    more = (await keyless()).filter((id) => !locked.has(id));
+  } while (more.length);
+}
+
+/** The printing of the copy an edit moves, and whether it may take another language itself (`mayRelabel`). */
+type OwnPrinting = { id: string; relabel: boolean };
+
+/**
+ * The printing a copy joins among `candidates` (the oldest first) for the `language` typed (story
+ * 15-13, the table above); null: a new one. `own`: the printing of the copy an edit moves, kept when
+ * no language is typed or it has that one, relabelled when a shop typed it and it holds no other copy.
+ * No language typed and several printings: never a guess between them.
+ */
+function choosePrinting(candidates: Candidate[], language: string | null, own: OwnPrinting | null): string | null {
+  const mine = own && candidates.find((c) => c.id === own.id);
+  const unsaid = () => candidates.find((c) => c.language === null)?.id ?? null;
+  if (mine && (language === null || mine.language === language)) return mine.id;
+  if (language === null) return candidates.length === 1 ? candidates[0]!.id : unsaid();
+  const spoken = candidates.find((c) => c.language === language);
+  if (spoken) return spoken.id;
+  if (mine && (own.relabel || mine.language === null)) return mine.id;
+  return unsaid();
+}
+
+/**
+ * Whether the printing `bookId` may take another language itself: a shop made it (no edition of the
+ * catalogue's), no copy but `listingId` is on it, and its language is not one a source or the owner
+ * gave (story 15-07: theirs is kept, the copy then joins a printing of the language typed).
+ */
+async function mayRelabel(tx: Tx, bookId: string, listingId: string): Promise<boolean> {
+  if ((await tx.bookEdition.count({ where: { bookId, proposedByStoreId: null } })) > 0) return false;
+  if ((await tx.listing.count({ where: { bookId, NOT: { id: listingId } } })) > 0) return false;
+  const { language } = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { language: true } });
+  return language === null || (await tx.bookEdition.count({ where: { bookId, NOT: { factsSource: 'SELLER' } } })) === 0;
+}
+
+/**
+ * The book a new copy typed so would join (`resolveBook`, rules 1 to 3), read without a lock or a
+ * write; `bookId` null: a new printing, `grouped` when it would be one of the typed work (also
+ * answered so when the publish would be refused, an ISBN of another book). The studio's « un autre
+ * livre » warning (story 15-11): a book that groups with no other (« Collectif ») is answered by its
+ * own copies only.
+ */
+export async function bookJoined(tx: Tx, book: BookFields, fromEditionId: string | null): Promise<{ bookId: string } | { bookId: null; grouped: boolean }> {
+  const isbn = book.isbn ? isbn13Of(book.isbn) : null;
+  const held = isbn ? await tx.bookEdition.findUnique({ where: { isbn }, select: SUGGESTED_EDITION }) : null;
+  if (held) return (await namesHeld(tx, held, book)) ? { bookId: held.bookId } : { bookId: null, grouped: true };
+  // An ISBN no edition holds yet: the publish takes the source's language when it gave one (`withSourceFacts`).
+  const facts = isbn ? await tx.isbnFacts.findUnique({ where: { isbn }, select: { status: true, language: true } }) : null;
+  const language = (facts?.status === 'FOUND' ? facts.language : null) ?? book.language ?? null;
+  const tapped = fromEditionId ? await tx.bookEdition.findUnique({ where: { id: fromEditionId }, select: SUGGESTED_EDITION }) : null;
+  if (tapped && leftUnchanged(tapped, { ...book, language }, isbn)) return { bookId: tapped.bookId };
+  const { candidates, grouped } = await printingsNamed(tx, book);
+  const bookId = choosePrinting(candidates, language, null);
+  return bookId ? { bookId } : { bookId: null, grouped };
+}
+
+/**
+ * Rule 3: the printing of this title, author and language (`choosePrinting`), or a new one (public
+ * with its first copy). The works' locks are held (`lockWorks`), so the printings read here cannot
+ * change under the choice. The one chosen is locked `FOR UPDATE`: an edition added to it locks it so
+ * too (trigger `BookEdition_search_text`), and two shops adding editions to one printing at once must
+ * queue, not each hold a share the other's trigger waits on.
+ * The candidates are the printings of the typed title (`workKey`), never of the whole work
+ * (`workId`): a work may hold two titles (story 15-12), and a copy never takes the other one.
+ */
+async function printingOf(tx: Tx, book: BookFields, leaving?: LeftCopy): Promise<{ id: string; created: boolean }> {
+  const { candidates } = await printingsNamed(tx, book);
+  const language = book.language ?? null;
+  const own =
+    leaving && candidates.some((c) => c.id === leaving.bookId)
+      ? { id: leaving.bookId, relabel: language !== null && (await mayRelabel(tx, leaving.bookId, leaving.listingId)) }
+      : null;
+  const chosen = choosePrinting(candidates, language, own);
+  if (chosen) {
+    await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${chosen}::uuid FOR UPDATE`;
+    return { id: chosen, created: false };
+  }
   const created = await tx.book.create({
     data: {
       slug: await bookSlug(tx, book.title),
       title: book.title,
       author: book.author,
-      language: book.language ?? null,
+      language,
       rayon: book.rayon ?? null,
     },
     select: { id: true },
@@ -304,7 +408,19 @@ async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: 
 }
 
 /**
- * Rule 3 inside the work `bookId`: an edition with the same normalised publisher, the same year
+ * A source's title and author on a printing whose editions shops typed (story 15-13 review P2-1:
+ * « Newport, Cal » takes « Cal Newport »). The same compared work (`printingOf` chose it by that),
+ * so nothing regroups. A source's or the owner's text is kept, and so is a catalogue printing's
+ * (review round 2, P2-A: its editions name no shop). Read before `editionOf` gives an edition the
+ * source's provenance.
+ */
+async function writeSourceText(tx: Tx, bookId: string, { title, author }: SourceFacts): Promise<void> {
+  if ((await tx.bookEdition.count({ where: { bookId, OR: [{ proposedByStoreId: null }, { factsSource: { not: 'SELLER' } }] } })) > 0) return;
+  await tx.book.updateMany({ where: { id: bookId, OR: [{ title: { not: title } }, { author: { not: author } }] }, data: { title, author } });
+}
+
+/**
+ * Rule 3 inside the printing `bookId`: an edition with the same normalised publisher, the same year
  * and pages (an empty field equals an empty one), and no other ISBN; or a new one, recording the
  * creating shop (`proposedByStoreId`, never shown).
  */
@@ -348,25 +464,30 @@ async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFiel
 export type LeftCopy = { listingId: string; editionId: string; bookId: string };
 
 /**
- * An edit of a copy staying on its work `bookId`: the language and rayon typed. A work a shop
- * made, holding no other copy, takes them; a work shared with other copies (or the catalogue's
- * own) keeps what it has, and a different value asked is 409 `BOOK_SHARED` naming the field,
- * never silently ignored. A blank asked, or a blank there, is the fill-only rule (`fillBlanks`).
+ * An edit of a copy staying on its printing `bookId`: the language and rayon typed. A printing a
+ * shop made, holding no other copy, takes them; one shared with other copies (or the catalogue's
+ * own) keeps what it has, and a different value asked is 409 `BOOK_SHARED` naming the field, never
+ * silently ignored. A blank asked, or a blank there, is the fill-only rule (`fillBlanks`). Since story
+ * 15-13 another language moves the copy instead (`choosePrinting`): the 409 on the language is reached
+ * only through an ISBN. The author typed otherwise (« Newport, Cal » for « Cal Newport », one work
+ * either way) is written only by the printing's one holder, over facts a shop typed.
  */
 async function setOwnWork(tx: Tx, bookId: string, listingId: string, book: BookFields): Promise<void> {
-  // The lock `workOf` takes: a shop joining this work at the same instant queues behind the count (review 04-07 round 2, P3-C).
+  // The lock `printingOf` takes: a shop joining this printing at the same instant queues behind the count (review 04-07 round 2, P3-C).
   await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${bookId}::uuid FOR UPDATE`;
-  const work = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { language: true, rayon: true } });
+  const work = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { author: true, language: true, rayon: true } });
   let asked = (['language', 'rayon'] as const).filter((field) => book[field] !== undefined && book[field] !== null && book[field] !== work[field]);
   // Review round 2 (P2): a language a source or the owner gave (an edition not typed by a shop) is
   // the source's, as on a create (criterion 7): kept, never the body's. A blank there is still filled.
   if (asked.includes('language') && work.language !== null && (await tx.bookEdition.count({ where: { bookId, NOT: { factsSource: 'SELLER' } } })) > 0)
     asked = asked.filter((field) => field !== 'language');
-  if (!asked.length) return;
+  const respelt = !(await sameNormalised(tx, [[book.author, work.author]]));
+  if (!asked.length && !respelt) return;
   const catalogueEditions = await tx.bookEdition.count({ where: { bookId, proposedByStoreId: null } });
   const others = await tx.listing.count({ where: { bookId, NOT: { id: listingId } } });
   if (catalogueEditions === 0 && others === 0) {
-    await tx.book.update({ where: { id: bookId }, data: Object.fromEntries(asked.map((field) => [field, book[field]])) });
+    const typedOnly = respelt && (await tx.bookEdition.count({ where: { bookId, NOT: { factsSource: 'SELLER' } } })) === 0;
+    await tx.book.update({ where: { id: bookId }, data: { ...Object.fromEntries(asked.map((field) => [field, book[field]])), ...(typedOnly && { author: book.author }) } });
     return;
   }
   const shared = asked.filter((field) => work[field] !== null);
@@ -392,17 +513,21 @@ export async function resolveBook(tx: Tx, storeId: string, typed: BookFields, fr
   const held = isbn ? await byIsbn(tx, isbn, typed, leaving) : null;
   // No edition holds the ISBN: the source's facts, when it gave some, are locked (story 15-07).
   const { book, facts } = isbn && !held ? await withSourceFacts(tx, isbn, typed) : { book: typed, facts: null };
-  const known = held || (fromEditionId && (await bySuggestion(tx, fromEditionId, book, isbn))) || null;
+  // The suggestion's edition first (the one lock order), its printing read again once the works are locked.
+  const tapped = !held && fromEditionId ? await lockedEdition(tx, fromEditionId) : null;
   // Story 15-11: the works left, joined and typed, locked together before the first lock or write of a "Book".
-  await lockWorks(tx, [known?.bookId, leaving?.bookId], book);
+  await lockNamedWorks(tx, [held?.bookId ?? tapped?.bookId, leaving?.bookId], book);
+  // Story 15-13: its printing's only copy may have taken another language while the locks were waited for.
+  const known = held ?? (tapped ? await bySuggestion(tx, tapped.id, book, isbn) : null);
   let bookId: string;
   let editionId: string;
   if (known) {
     bookId = known.bookId;
     editionId = known.id;
   } else {
-    const work = await workOf(tx, book);
-    bookId = work.id;
+    const printing = await printingOf(tx, book, leaving);
+    bookId = printing.id;
+    if (facts && !printing.created) await writeSourceText(tx, bookId, facts);
     editionId = await editionOf(tx, storeId, bookId, book, isbn, facts);
   }
   if (leaving && bookId === leaving.bookId) await setOwnWork(tx, bookId, leaving.listingId, book);
@@ -426,11 +551,12 @@ export async function lockLeftEdition(tx: Tx, editionId: string): Promise<void> 
 }
 
 /**
- * After a copy left the edition `editionId` (story 04-07, an edit of its book): that edition,
- * then its work, deleted when a shop created it and no copy at all is left on it. The catalogue's
- * own references (no creating shop) always stay. Locked `FOR UPDATE` before the count, in the
- * caller's transaction: a copy another shop is adding to it at that instant (its key share)
- * makes the lock wait, and the count then sees it.
+ * After a copy left the edition `editionId` (story 04-07, an edit of its book, or a deletion): that
+ * edition is deleted when a shop created it and no copy is left on it. Then the printings (story
+ * 15-13): those a shop made stay while any printing of the work of `bookId` holds a copy (on sale or
+ * not) or is the catalogue's (its address shows the whole work); with none, they all go. The
+ * catalogue's own references (no creating shop) always stay. The caller holds the work's lock
+ * (`lockWorks`), so no copy joins a printing of it between the count and the deletion.
  */
 export async function removeIfOrphan(tx: Tx, editionId: string, bookId: string): Promise<void> {
   const [edition] = await tx.$queryRaw<Array<{ proposedByStoreId: string | null }>>`
@@ -439,7 +565,8 @@ export async function removeIfOrphan(tx: Tx, editionId: string, bookId: string):
     await tx.bookEdition.delete({ where: { id: editionId } });
   }
   await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${bookId}::uuid FOR UPDATE`;
-  // A work goes only when none of its editions is the catalogue's own and no copy names it (its shop-made editions, empty, go with it).
-  const catalogueEditions = await tx.bookEdition.count({ where: { bookId, proposedByStoreId: null } });
-  if (catalogueEditions === 0 && (await tx.listing.count({ where: { bookId } })) === 0) await tx.book.deleteMany({ where: { id: bookId } });
+  const printings = (await tx.$queryRaw<Array<{ id: string }>>(booksOfWork(bookId))).map((p) => p.id);
+  const catalogueEditions = await tx.bookEdition.count({ where: { bookId: { in: printings }, proposedByStoreId: null } });
+  // The shop-made editions of the printings go with them.
+  if (catalogueEditions === 0 && (await tx.listing.count({ where: { bookId: { in: printings } } })) === 0) await tx.book.deleteMany({ where: { id: { in: printings } } });
 }

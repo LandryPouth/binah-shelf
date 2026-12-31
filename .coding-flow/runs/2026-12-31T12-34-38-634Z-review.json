@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T12:34:38.634Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-15-the-copy-language-in-cart-and-order",
+  "ok": true,
+  "verdict": "pass",
+  "round": 2,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "quick",
+    "security": "quick",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T12:34:35.984Z",
+    "git": {
+      "commit": "3b35d423027f7ca4d58dbb57cd65edb8dae5ff03",
+      "shortCommit": "3b35d42",
+      "branch": "story-15-15-the-copy-language-in-cart-and-order",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "28524371aea943e4feb8826525b51c2ab1cf6249"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

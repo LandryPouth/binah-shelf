@@ -1150,6 +1150,9 @@ model OrderItem {
   author        String
   editionLabel  String?
   isbn          String?
+  /// The copy's language when ordered (story 15-15), ISO 639-1 (CHECK OrderItem_language_iso); null:
+  /// the printing had none, or the order was placed before. Never changed afterwards.
+  language      String?
   condition     BookCondition
   photoUrl      String?
   storeName     String

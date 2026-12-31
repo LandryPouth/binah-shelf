@@ -65,6 +65,8 @@ export function BackToTop({ label }: { label: string }) {
         inert={!away || undefined}
         tabIndex={away ? 0 : -1}
         data-away={away ? "" : undefined}
+        // Shown, it counts as a bar: the shell's floating notices stay above it.
+        data-bottom-bar={away ? "" : undefined}
         className={cn(
           "group/top inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-medium text-ink glass",
           "transition-[translate,opacity,background-color] duration-300 ease-out hover:bg-surface active:translate-y-0.5 motion-reduce:transition-none",

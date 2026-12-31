@@ -1,0 +1,270 @@
+{
+  "generatedAt": "2026-12-31T13:03:13.051Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-13-a-copy-joins-its-language",
+  "provenance": {
+    "capturedAt": "2026-12-31T13:03:10.991Z",
+    "git": {
+      "commit": "13ea7ef36849e7d7476942169afb569ba78ac789",
+      "shortCommit": "13ea7ef",
+      "branch": "story-15-13-a-copy-joins-its-language",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a6930276342f20f9d0e1f08ba331315bf1f03c89"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "f85988407f5b045039bfce7e4e02b4429a1de0d6",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "becc35c31fb0e7f7bc86469930d4ee595d1c77e505038754046e49b1e669109b"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3b35d423027f7ca4d58dbb57cd65edb8dae5ff03",
+    "source": "default",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "11 test file(s) strengthened alongside 15 behavior file(s)",
+    "riskSource": "story",
+    "changedFiles": [
+      "apps/api/src/catalog/book-resolution.ts",
+      "apps/api/src/catalog/isbn-facts/isbn-facts.service.ts",
+      "apps/api/src/listings/copy-published-hooks.ts",
+      "apps/api/src/listings/drafts/drafts.service.ts",
+      "apps/api/src/listings/seller-listings.service.ts",
+      "apps/api/src/requests/seller-requests.service.ts",
+      "apps/api/test/fixtures/forced-deadlock.ts",
+      "apps/api/test/fixtures/request-world.ts",
+      "apps/api/test/isbn-facts.e2e-spec.ts",
+      "apps/api/test/my-books.e2e-spec.ts",
+      "apps/api/test/seller-listings.e2e-spec.ts",
+      "apps/api/test/seller-requests.e2e-spec.ts",
+      "apps/api/test/works.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/books-client.test.ts",
+      "apps/web/__tests__/json-ld.test.tsx",
+      "apps/web/__tests__/search-listings.test.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/language-choice.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/page.tsx",
+      "apps/web/components/catalog/book-card.tsx",
+      "apps/web/components/catalog/search-listings.tsx",
+      "apps/web/lib/books.ts",
+      "apps/web/lib/search.ts",
+      "apps/web/lib/seo.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "docs/launch-checklist.md",
+      "docs/product/business-rules.md",
+      "epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/plan.md",
+      "epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/tasks.md"
+    ],
+    "testFiles": [
+      "apps/api/test/fixtures/forced-deadlock.ts",
+      "apps/api/test/fixtures/request-world.ts",
+      "apps/api/test/isbn-facts.e2e-spec.ts",
+      "apps/api/test/my-books.e2e-spec.ts",
+      "apps/api/test/seller-listings.e2e-spec.ts",
+      "apps/api/test/seller-requests.e2e-spec.ts",
+      "apps/api/test/works.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/books-client.test.ts",
+      "apps/web/__tests__/json-ld.test.tsx",
+      "apps/web/__tests__/search-listings.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 9,
+    "unchecked": [
+      "1. Given « Mathématiques » by « Collectif » in French sold by one shop, when a second shop types the same in French, then its copy joins that book and the search shows one result; when a third types it in English, then an English printing is made, and there are two results.",
+      "2. Given only the English « Deep Work » by « Cal Newport », when a seller lists it in French as « Newport, Cal », then a French printing is made and grouped, the search still shows one result, now « Français, anglais », and the English printing is unchanged; when another shop lists the French one, then it joins that French printing. Each line of the table holds.",
+      "3. Given a French copy put on the English printing that another shop shares, when its seller changes the language to French, then the copy is on the French printing, made if needed, the page says « Français » on its row, the other shop's copy still says « Anglais », and the answer is 200. Given the same change with the ISBN of the English printing, then 409 `BOOK_SHARED` on the language and nothing is written. Given another rayon on a shared printing, then 409 on the rayon.",
+      "4. Given the only French copy moved or deleted while the English printing has a copy, then the French address still answers 200 with the whole book and stays the canonical one on `/fr`; given the last copy of the whole book deleted, then the printings made by shops are gone.",
+      "5. Given a French copy without ISBN whose price, publisher or year is edited, then it stays on the French printing.",
+      "6. Given two shops listing the first French copy at the same instant, twenty rounds, then one French printing, both copies on it, no 500; given, at the same instant, a copy whose language is corrected and another shop's copy joining the printing it leaves, then no 500, no copy lost, and the summaries equal their recomputation.",
+      "7. Given « Fiche à corriger », when the owner corrects a French sheet to the title and author of an English one, then 200 and one result; to those of another French sheet, then 409.",
+      "8. Given the page of « Deep Work », when the reader picks « Français », then only the two French copies, « 2 boutiques » and 6 000 – 8 500 remain, and the address carries `?language=fr`; « Toutes les langues » brings the three back; a result opened under the filter « Français » opens there.",
+      "9. Browser check at 390 px and 1440 px, on `/fr` and `/en`: the choice of language, a filtered result opened, a copy listed then its language corrected in the studio."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "1. Given « Mathématiques » by « Collectif » in French sold by one shop, when a second shop types the same in French, then its copy joins that book and the search shows one result; when a third types it in English, then an English printing is made, and there are two results.",
+        "2. Given only the English « Deep Work » by « Cal Newport », when a seller lists it in French as « Newport, Cal », then a French printing is made and grouped, the search still shows one result, now « Français, anglais », and the English printing is unchanged; when another shop lists the French one, then it joins that French printing. Each line of the table holds.",
+        "3. Given a French copy put on the English printing that another shop shares, when its seller changes the language to French, then the copy is on the French printing, made if needed, the page says « Français » on its row, the other shop's copy still says « Anglais », and the answer is 200. Given the same change with the ISBN of the English printing, then 409 `BOOK_SHARED` on the language and nothing is written. Given another rayon on a shared printing, then 409 on the rayon.",
+        "4. Given the only French copy moved or deleted while the English printing has a copy, then the French address still answers 200 with the whole book and stays the canonical one on `/fr`; given the last copy of the whole book deleted, then the printings made by shops are gone.",
+        "5. Given a French copy without ISBN whose price, publisher or year is edited, then it stays on the French printing.",
+        "6. Given two shops listing the first French copy at the same instant, twenty rounds, then one French printing, both copies on it, no 500; given, at the same instant, a copy whose language is corrected and another shop's copy joining the printing it leaves, then no 500, no copy lost, and the summaries equal their recomputation.",
+        "7. Given « Fiche à corriger », when the owner corrects a French sheet to the title and author of an English one, then 200 and one result; to those of another French sheet, then 409.",
+        "8. Given the page of « Deep Work », when the reader picks « Français », then only the two French copies, « 2 boutiques » and 6 000 – 8 500 remain, and the address carries `?language=fr`; « Toutes les langues » brings the three back; a result opened under the filter « Français » opens there.",
+        "9. Browser check at 390 px and 1440 px, on `/fr` and `/en`: the choice of language, a filtered result opened, a copy listed then its language corrected in the studio."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "3b35d423027f7ca4d58dbb57cd65edb8dae5ff03",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 526,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "ndry_pouth/dev/saas/binah-shelf-worktrees/story-15-13-a-copy-joins-its-language\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs b073987c8a4e11dd\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-03-service-fees-and-rates/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/translation:build: cache hit, replaying logs 0ecfa1d966ac0fd2\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/shared:typecheck: cache hit, replaying logs 44ed645fc988be00\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-03-service-fees-and-rates/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: cache hit, replaying logs 85536345ca0eec4e\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-11-one-book-one-result/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/openapi-client:build: cache hit, replaying logs f76f2520f39a232b\n@binah/translation:typecheck: cache hit, replaying logs cea039e47cabd81f\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/shared:build: cache hit, replaying logs bdb8520dd174c12f\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-03-service-fees-and-rates/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-03-service-fees-and-rates/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 7a6b648e4ebe3c03\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 28fff0623b782e86\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-11-one-book-one-result/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: cache hit, replaying logs a2f011ed0a458ab8\n@binah/web:typecheck: cache hit, replaying logs cc70fbc09cfdf1b5\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-13-a-copy-joins-its-language/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-13-a-copy-joins-its-language/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    94ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1604033,
+      "cache": "partial",
+      "cached": 4,
+      "total": 11,
+      "stdoutTail": "ntory internals (story 11-06), naming the rule\nok 173 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 983.041195\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 174 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 689.733585\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 175 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 978.320644\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 176 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 1381.635402\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports listings internals (story 11-07), naming the rule\nok 177 - lint:deps fails when home imports listings internals (story 11-07), naming the rule\n  ---\n  duration_ms: 1236.502065\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports orders internals (story 11-07), naming the rule\nok 178 - lint:deps fails when home imports orders internals (story 11-07), naming the rule\n  ---\n  duration_ms: 933.018635\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\nok 179 - lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\n  ---\n  duration_ms: 1023.520099\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home internals (story 11-07), naming the rule\nok 180 - lint:deps fails when a module imports home internals (story 11-07), naming the rule\n  ---\n  duration_ms: 1172.001868\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 181 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 981.104207\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 182 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 542.265257\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 183 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 616.44313\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 184 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 584.945463\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 185 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1144.415058\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 186 - lint:deps passes on the real tree\n  ---\n  duration_ms: 6828.738975\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 187 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 316.571432\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 188 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 224.061922\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 189 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 214.696447\n  type: 'test'\n  ...\n1..189\n# tests 189\n# suites 0\n# pass 189\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 31037.463624\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 8511,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/book-page.test.tsx:588:34]\n@binah/web:lint:  587 |     const sendBeacon = vi.fn(() => true);\n@binah/web:lint:  588 |     vi.stubGlobal(\"navigator\", { ...navigator, sendBeacon });\n@binah/web:lint:      :                                  ^^^^^^^^^^^^\n@binah/web:lint:  589 |     try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/book-page.test.tsx:602:34]\n@binah/web:lint:  601 |     const sendBeacon = vi.fn(() => true);\n@binah/web:lint:  602 |     vi.stubGlobal(\"navigator\", { ...navigator, sendBeacon });\n@binah/web:lint:      :                                  ^^^^^^^^^^^^\n@binah/web:lint:  603 |     try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:145:30]\n@binah/web:lint:  144 |     expect(url).toBe(\"/api/v1/ideas\");\n@binah/web:lint:  145 |     expect(JSON.parse(String(init?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^\n@binah/web:lint:  146 |     expect(field).toHaveValue(\"\");\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:188:30]\n@binah/web:lint:  187 |     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(\"Thank you, the team will read it.\"));\n@binah/web:lint:  188 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  189 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:535:50]\n@binah/web:lint:  534 |       const original = window.matchMedia;\n@binah/web:lint:  535 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  536 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 30 warnings and 0 errors.\n@binah/web:lint: Finished in 7.1s on 515 files with 172 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    84ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6204,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-13-a-copy-joins-its-language\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1932 modules, 8336 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

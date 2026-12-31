@@ -307,7 +307,8 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
       const id = await ask(reader.cookie, { title: linkedTo.title, bookSlug: linkedTo.slug });
 
       // The draft typed « Newport, Cal » for a request typed « Cal Newport »: no « un autre livre ».
-      const ready = await world.readyDraft(page, id, { book: { ...other, author: 'Témoin, Cal' }, byTitleOnly: true });
+      // Its language typed (story 15-13): the copy joins that printing.
+      const ready = await world.readyDraft(page, id, { book: { ...other, author: 'Témoin, Cal' }, byTitleOnly: true, language: offered });
       const draft = (await http().get(`/v1/seller/drafts/${ready.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
       expect(draft.request.mismatch).toBeNull();
       await world.publish(page, ready.draftId).then((res) => expect(res.status).toBe(200));
@@ -316,6 +317,18 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
       expect(request).toMatchObject({ status: 'FOUND', bookId: linkedTo.id, foundShops: 1 });
       expect((await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } })).bookId).toBe(other.id);
     }
+
+    // No language typed and two printings (story 15-13): never a guess, a third printing with none, which answers too.
+    const fr = await printing(`Profondeur ${tag} 3`, 'Cal Témoin', 'fr');
+    const en = await printing(`Profondeur ${tag} 3`, 'Cal Témoin', 'en');
+    const id = await ask(reader.cookie, { title: fr.title, bookSlug: fr.slug });
+    const ready = await world.readyDraft(page, id, { book: fr, byTitleOnly: true });
+    expect((await http().get(`/v1/seller/drafts/${ready.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body.request.mismatch).toBeNull();
+    await world.publish(page, ready.draftId).then((res) => expect(res.status).toBe(200));
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'FOUND', bookId: fr.id });
+    const { bookId } = await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } });
+    expect([fr.id, en.id]).not.toContain(bookId);
+    expect((await prisma.book.findUniqueOrThrow({ where: { id: bookId! } })).language).toBeNull();
   });
 
   it('story 15-11: a « Collectif » book groups with nothing: it is compared exactly, and only its own copy answers', async () => {
@@ -379,6 +392,36 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
       .expect(200);
     expect((await draftOf(typed.draftId)).request.mismatch).toBeNull();
     await publishAnswers(typed.draftId);
+  });
+
+  /** A request on the French « Collectif » printing of a new title, beside those of `others`; a draft's warning. */
+  async function askedInFrench(label: string, ...others: string[]) {
+    const reader = await world.reader(label);
+    const page = await world.sellerShop(`page-${label}`, 'Page 237', 'YAOUNDE');
+    const title = `Physique ${randomUUID().slice(0, 8)}`;
+    const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
+    const asked = await printing('fr');
+    for (const language of others) await printing(language);
+    const id = await ask(reader.cookie, { title, bookSlug: asked.slug });
+    const mismatchOf = async (draftId: string) =>
+      ((await http().get(`/v1/seller/drafts/${draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } }).request.mismatch;
+    return { page, asked, id, mismatchOf };
+  }
+
+  it('story 15-13 (review P2-2): French only, a draft typed in English is warned about: its publish makes another book, which answers nothing', async () => {
+    const { page, asked, id, mismatchOf } = await askedInFrench('langue-autre');
+    const ready = await world.readyDraft(page, id, { book: asked, byTitleOnly: true, language: 'en' });
+    expect(await mismatchOf(ready.draftId)).toBe('BOOK');
+    await world.publish(page, ready.draftId).then((res) => expect(res.status).toBe(200));
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).status).toBe('OPEN');
+  });
+
+  it('story 15-13 (review P2-2): French and English, a draft typed in French is not warned about: its publish answers', async () => {
+    const { page, asked, id, mismatchOf } = await askedInFrench('langue-demandee', 'en');
+    const ready = await world.readyDraft(page, id, { book: asked, byTitleOnly: true, language: 'fr' });
+    expect(await mismatchOf(ready.draftId)).toBeNull();
+    await world.publish(page, ready.draftId).then((res) => expect(res.status).toBe(200));
+    expect((await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } })).bookId).toBe(asked.id);
   });
 
   it('story 15-11: spaces left around a tapped suggestion are not another book: the publish tidies them, so does the warning', async () => {

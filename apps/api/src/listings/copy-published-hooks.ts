@@ -37,6 +37,7 @@ export type DraftForRequest = {
   publisher: string | null;
   publishedYear: number | null;
   pages: number | null;
+  language: string | null;
   fromEditionId: string | null;
 };
 
