@@ -231,6 +231,8 @@ describe(`migration ${MIGRATION}`, () => {
         'Book_workId_idx',
         'Book_workKey_idx',
         'Book_work_several_idx',
+        // Story 15-12: the printings of one author, for the pairs.
+        'Book_workAuthor_idx',
         'BookEdition_bookId_idx',
         'BookEdition_id_bookId_key',
         'BookEdition_isbn_key',
