@@ -14,7 +14,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 
 ### A. The database and the writes
 
-- [x] **1. The migrations**, in this order (`prisma/migrations/20261231170000_title_alias_source_owner/`, alone; `prisma/migrations/20261231180000_one_book_two_titles/migration.sql`; a file each in `prisma/rollbacks/`; `schema.prisma`: `OWNER` and the `workAuthor` index only)
+- [x] **1. The migrations**, in this order (`prisma/migrations/20261231213000_title_alias_source_owner/`, alone; `prisma/migrations/20261231213200_one_book_two_titles/migration.sql`; a file each in `prisma/rollbacks/`; `schema.prisma`: `OWNER` and the `workAuthor` index only)
   - Tests: `test/migrations/one-book-two-titles.e2e-spec.ts` (new): criterion 12: links from before the migration; up/down/up; function bodies back; a stock write, an edit and a publish under way; a rollback with an `OWNER` alias written by hand; every French or English edition with an ISBN queued
 - [x] **2. The pairs** (plan, « Which titles are paired »)
   - Tests: `test/works.e2e-spec.ts` with `pairsOf` recomputed in the test: criteria 4 and 5, the volumes, the order of the links (plan, « Situations » 7), an `OWNER` row written by hand taking the place of a source's (15-16 relies on it), a pair ended by a deletion, a language corrected, a title corrected; one link in each direction only
@@ -47,7 +47,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 ## Human to-do
 
 - [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
-- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass, except that reads of `BookRequest` and `BookTitleAliasVoucher` wait for the two updates of `20261231175000_title_vouchers_and_found_books`). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
+- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass, except that reads of `BookRequest` and `BookTitleAliasVoucher` wait for the two updates of `20261231213100_title_vouchers_and_found_books`). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231213100_title_vouchers_and_found_books` or `20261231213200_one_book_two_titles`), then deploy again.
 - [ ] (after: deploy) Once, when the new API serves, on the production database: a draft the previous code published during the deploy, after the migration, has no vote for its title. `UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c JOIN "Listing" l ON l."id" = c."listingId" WHERE c."aliasId" = v."aliasId" AND c."storeId" = v."storeId" AND v."publishedAt" IS NULL AND l."publishedAt" IS NOT NULL;` (run again if it is cancelled by a deadlock).
 - [ ] (after: deploy) Once, beside the line above: a request the previous code found during the deploy records no printing, so removing a link could open it again. `UPDATE "BookRequest" SET "foundBookIds" = ARRAY["bookId"] WHERE "status" = 'FOUND' AND "bookId" IS NOT NULL AND cardinality("foundBookIds") = 0;` Trade-off: a request found in that window only through the other title then stays found.
 
@@ -69,7 +69,7 @@ Built on start commit `34b5b701`, then merged with 15-13 (`b5f55f23`, which carr
 
 **Done.** A French and an English title whose link is sure (the owner's row, an open source, or two shops) are one work: one result, one page, one copy list, under the site's language. The removal separates them at once and for good, requests included. Carts, holds, orders and stock do not move. The findings of review rounds 1 and 2 are closed (`plan.md`, « Review findings »). Acceptance traceability: `plan.md`.
 
-**Migrations.** `20261231170000_title_alias_source_owner` (the enum value alone), `20261231175000_title_vouchers_and_found_books` (two columns; it also records the printing of the requests already found) and `20261231180000_one_book_two_titles`, each with a rollback; all three come after every merged migration. Run the rollbacks newest first: the columns' one refuses while the pair functions exist.
+**Migrations.** `20261231213000_title_alias_source_owner` (the enum value alone), `20261231213100_title_vouchers_and_found_books` (two columns; it also records the printing of the requests already found) and `20261231213200_one_book_two_titles`, each with a rollback; all three come after every merged migration. Run the rollbacks newest first: the columns' one refuses while the pair functions exist.
 
 **Merge.** 15-11's final search merged without a conflict marker but broke: `scored` no longer selected `aliasText` and `found` had no `several`, so every search with words answered 500. Fixed in `search.service.ts`.
 

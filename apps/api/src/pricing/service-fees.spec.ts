@@ -1,4 +1,4 @@
-import { refundedFees, serviceFees, shopShareXaf } from './service-fees.js';
+import { exampleOf, refundedFees, serviceFees, shopRateBps, shopShareXaf } from './service-fees.js';
 
 /*
  * The tables of story 08-03's spec (« Numbers »): commission + provider in %, the reader's share in %,
@@ -122,5 +122,30 @@ describe('refundedFees (stories 08-04, 08-07)', () => {
     expect(() => refundedFees(order, 300, 16)).toThrow(RangeError);
     expect(() => refundedFees(order, -1, 1)).toThrow(RangeError);
     expect(() => refundedFees(order, 0, 0.5)).toThrow(RangeError);
+  });
+});
+
+describe('the shop’s rate and the guichet’s example (story 08-12)', () => {
+  const of = (commissionRateBps: number, providerFeeBps: number, buyerShareBps: number) => ({ commissionRateBps, providerFeeBps, buyerShareBps });
+
+  it.each<[number, number, number, number, number, number, number, number]>([
+    [1000, 300, 10_000, 11_300, 10_000, 1000, 300, 0],
+    [1000, 300, 5000, 10_650, 9350, 1000, 300, 650],
+    [800, 300, 5000, 10_550, 9450, 800, 300, 550],
+    [1000, 0, 10_000, 11_000, 10_000, 1000, 0, 0],
+  ])('%i + %i bps, the reader’s share %i: the spec’s table', (commission, provider, share, readerPaysXaf, shopReceivesXaf, commissionXaf, providerFeeXaf, shop) => {
+    expect(exampleOf(10_000, of(commission, provider, share))).toEqual({ booksXaf: 10_000, readerPaysXaf, shopReceivesXaf, commissionXaf, providerFeeXaf });
+    expect(shopRateBps(of(commission, provider, share))).toBe(shop);
+  });
+
+  it('is 0 only when the shop pays nothing: the reader pays all, or there is no fee', () => {
+    for (let commission = 0; commission <= 3000; commission += 50)
+      for (const provider of [0, 10, 1500])
+        for (let share = 0; share <= 10_000; share += 500)
+          expect(shopRateBps(of(commission, provider, share)) === 0).toBe(share === 10_000 || commission + provider === 0);
+  });
+
+  it('rounds half up', () => {
+    expect(shopRateBps(of(1000, 10, 9500))).toBe(51);
   });
 });

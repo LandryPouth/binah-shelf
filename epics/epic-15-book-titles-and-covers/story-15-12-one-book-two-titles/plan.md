@@ -106,7 +106,7 @@
 
 ### The migration on a live database
 
-- **No column is added or computed again** (`binah_work_author` and `binah_work_key` do not change), so no table is rewritten and the pairs' migration (`20261231180000`) **never blocks readers**. 15-11's migration blocks them about 12 s for 20 000 books; this one does not. `20261231175000` adds two columns and fills them in one transaction: reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates (review round 3).
+- **No column is added or computed again** (`binah_work_author` and `binah_work_key` do not change), so no table is rewritten and the pairs' migration (`20261231213200`) **never blocks readers**. 15-11's migration blocks them about 12 s for 20 000 books; this one does not. `20261231213100` adds two columns and fills them in one transaction: reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates (review round 3).
 - **The enum value alone first**: `ALTER TYPE … ADD VALUE` cannot be used in the transaction that adds it, so `OWNER` has its own migration, before this one.
 - `SET LOCAL lock_timeout = '5s'`, then, one statement each, in this order, all `IN EXCLUSIVE MODE`: `"BookEdition"`, `"Listing"`, `"Store"`, `"Book"`, `"BookTitleAlias"`, `"BookTitleAliasVoucher"`.
   - `EXCLUSIVE` and not `SHARE ROW EXCLUSIVE`: only the former waits for `SELECT … FOR UPDATE / FOR SHARE / FOR KEY SHARE` (table lock `ROW SHARE`), which a write takes before it writes. So no write that locked under the old key is still running when the key changes. Plain reads (`ACCESS SHARE`) pass.
@@ -229,7 +229,7 @@ Start commit `34b5b701` (15-13 at `19f0aaf4`, then 15-11 at `2a12a0a4`). Where t
 
 Review round 1 (Opus) changed (31/12/2026):
 
-- Migration `20261231175000_title_vouchers_and_found_books`, between the two, additive: `BookTitleAliasVoucher.publishedAt` and `BookRequest.foundBookIds`, with its rollback (run after `20261231180000`'s).
+- Migration `20261231213100_title_vouchers_and_found_books`, between the two, additive: `BookTitleAliasVoucher.publishedAt` and `BookRequest.foundBookIds`, with its rollback (run after `20261231213200`'s).
 - A voucher is still written when the title is typed (15-03's `standsApart` asks which shops took part). Its vote for a pair is `publishedAt`: set at once on a published copy, else at publication (`vouchPublished`: « Publier » and the studio). The previous code names no column: the default keeps its vouchers voting.
 - `createAlias`: an open source lifts a `CATALOGUE_MATCH` row too. The one-time queue also takes the `FOUND` editions whose book has a live catalogue match.
 - `withdraw` takes the work's key before it writes.
@@ -264,11 +264,11 @@ No expectation listed in « Tests that will move » beyond these had to change.
 
 ## Targets
 
-### Migration `20261231170000_title_alias_source_owner`
+### Migration `20261231213000_title_alias_source_owner`
 
 `ALTER TYPE "BookTitleAliasSource" ADD VALUE IF NOT EXISTS 'OWNER'`, alone. `schema.prisma` follows. Rollback: a no-op, said in its file.
 
-### Migration `20261231180000_one_book_two_titles`
+### Migration `20261231213200_one_book_two_titles`
 
 (Rename both, in this order, if a later one lands first.) One transaction.
 
@@ -455,8 +455,8 @@ Checkpoint B:
 
 ### Round 2 — PASS (Opus, on the fixes, at 67b0cd12, 31/12/2026)
 
-- [x] P2-1 `src/requests/answers-of-book.ts:36` — the owner's removal of a link reopens requests their own book had answered (copy sold since), and a second message goes out (reproduced) — fix: `AND (cardinality(r."foundBookIds") = 0 OR ${FOUND_WITH_ANOTHER_WORK})`; the spec's sentence changes with it; the scenario becomes a test. Fixed: the removal looks only at requests found with a printing no longer of their work, or with none recorded; requests found before the migration are recorded with their own printing (`20261231175000`), so none of them has none. Spec's sentence corrected. Tests: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P2-1`, `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::a request found before the migration` (both seen failing).
-- [x] P2-2 `prisma/rollbacks/20261231175000_*.down.sql` — run after `20261231180000`'s rollback was refused, it drops `publishedAt` while the pair functions still read it: no named book can be created (reproduced) — fix: a `DO` block that raises while `public.binah_title_pairs(text[])` exists, and a test. Fixed: the rollback raises while `binah_title_pairs` exists. Test: `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::the columns’ rollback refuses to run` (seen failing).
+- [x] P2-1 `src/requests/answers-of-book.ts:36` — the owner's removal of a link reopens requests their own book had answered (copy sold since), and a second message goes out (reproduced) — fix: `AND (cardinality(r."foundBookIds") = 0 OR ${FOUND_WITH_ANOTHER_WORK})`; the spec's sentence changes with it; the scenario becomes a test. Fixed: the removal looks only at requests found with a printing no longer of their work, or with none recorded; requests found before the migration are recorded with their own printing (`20261231213100`), so none of them has none. Spec's sentence corrected. Tests: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P2-1`, `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::a request found before the migration` (both seen failing).
+- [x] P2-2 `prisma/rollbacks/20261231213100_*.down.sql` — run after `20261231213200`'s rollback was refused, it drops `publishedAt` while the pair functions still read it: no named book can be created (reproduced) — fix: a `DO` block that raises while `public.binah_title_pairs(text[])` exists, and a test. Fixed: the rollback raises while `binah_title_pairs` exists. Test: `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::the columns’ rollback refuses to run` (seen failing).
 - [x] P2-3 `src/catalog/title-aliases/title-aliases.ts:335` — removing `lockWorks` in `vouchPublished` keeps every test green — fix: a `whileWorkKeyHeld` test on a draft of quantity 0, probing the voucher row. Test: `apps/api/test/works.e2e-spec.ts::review 2 P2-3` (seen failing with `lockWorks` removed from `vouchPublished`).
 - [x] P3-1 a request found with both titles, the right copy sold, then the pair ends by itself: reopened — fix: reopen only when no found printing is still of the work. Fixed: a request reopens only when no printing it was found with is still of its work. Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 2 P3-1` (the removal and a title corrected, both seen failing).
 - [x] P3-2 a pair that ends and comes back: a second message about the same copy — known limit, to write. Known limit, written in `spec.md`.
@@ -472,5 +472,5 @@ No P0, P1 or P2.
 
 - [ ] Speed (criterion 13), the slow six-word searches: `whyFound` (`src/catalog/search.service.ts`) wrote every one-letter-typo pattern as its own `LIKE` and parameter, three times, and Postgres spent the extra time planning. Measured on `sixWords` #0: 633 parameters without the story, 1 170 with it, 651 patched; planning min 13.6 / 17.2 / 12.8 ms; whole call median 45.8 / 58.8 / 44.2 ms; buffers 1 648 / 1 654 / 1 654, no disk read. 3 664 answers compared with the patch, 0 differ. The cut planned in « Speed » (the « why » read restricted to works whose two keys differ) was measured and does not help. Fix: one array per word (`LIKE ANY`), and a `CASE` the planner does not estimate.
 - [ ] P3-1: a request found by the previous code during the deploy window records no printing (`foundBookIds` empty), so removing a link could open it again. Fix: a one-off `UPDATE` in the deploy note (`tasks.md`, « Human to-do »).
-- [ ] P3-2: the header of `20261231175000` and the deploy note say readers pass; reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Fix: the words.
+- [ ] P3-2: the header of `20261231213100` and the deploy note say readers pass; reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Fix: the words.
 - [ ] P3-3: `src/requests/home-read.ts` reads the found requests one by one with no bound. Fix: one read, or a bound, the order rule of round 2's P3-3 kept, with a test.

@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { type Format, useFormat } from "@/lib/format";
+import { percentText, RATE_FIELDS } from "@/lib/admin-pricing";
 import { getOlderJournal, type JournalFilter } from "@/lib/journal";
 import { routes } from "@/lib/navigation";
 import { actionClass, chipClass, kindClass, rowClass } from "../desk-row";
@@ -69,10 +70,12 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 /**
  * One side of « avant → après »: « vide » for nothing; a time as a date and an hour; a list item by item (a speciality by its
  * name; `fields`, the names of the fields a refused change held, each by its label); else the
- * value by its name, or as written.
+ * value by its name, or as written. A rate of « Frais de service » reads in percent (story 08-12).
  */
 export function valueLabel(t: Translate, field: string, value: string | null, format?: Format): string {
   if (value === null || value === "") return t("overlay.empty");
+  // The rates of « Frais de service » are kept in basis points and read in percent (story 08-12).
+  if (format && (RATE_FIELDS as readonly string[]).includes(field) && /^\d+$/.test(value)) return percentText(Number(value), format.locale);
   if (format && ISO_TIME.test(value)) return format.dateTime(value);
   const items = listItems(value);
   if (items === null) return oneValue(t, field, value);

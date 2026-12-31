@@ -187,7 +187,7 @@ pnpm run test
 - That window is accepted: payment is not open yet and nobody orders. Nothing is written in it, so no order gets a wrong fee.
 - Closing it was looked at and left: a column default would let the old code place an order with no fee or commission, and a body without `serviceFeeXaf` could only be accepted safely when the fee is 0, which is not the launch rate.
 - Going back: stop the API, run the rollback file (`psql -v ON_ERROR_STOP=1 -1 -f …`), start the old code. The file first refuses if any order has `buyerFeeXaf > 0`: the old rule « total = books + delivery » would be false for it, and removing the column would lose what its reader paid. It puts `commissionRateBps` back to nullable and leaves its values.
-- Once a fee has been charged, there is no way back: correct forward. To stop charging at once: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart; new orders have no fee for anyone.
+- Once a fee has been charged, there is no way back: correct forward. To stop charging at once: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart; new orders have no fee for anyone. Since story 08-12, once rates are saved in « Guichet · Réglages » these variables no longer apply: set the commission and the provider’s fee to 0 there, no restart.
 
 ## Review findings
 

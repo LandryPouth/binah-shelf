@@ -23,10 +23,10 @@
 -- A write can still cross the table locks (a seller's write between its shop and its edition, a
 -- publish between its new edition and its book): Postgres cancels that write or this whole
 -- transaction, never a part of it. Cancelled, or refused by lock_timeout, nothing is applied:
--- `prisma migrate resolve --rolled-back 20261231180000_one_book_two_titles`, then deploy again.
+-- `prisma migrate resolve --rolled-back 20261231213200_one_book_two_titles`, then deploy again.
 --
 -- Additive: the API of the previous code runs unchanged on the migrated database.
--- Rollback: prisma/rollbacks/20261231180000_one_book_two_titles.down.sql.
+-- Rollback: prisma/rollbacks/20261231213200_one_book_two_titles.down.sql.
 
 BEGIN;
 

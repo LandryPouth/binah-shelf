@@ -6,16 +6,16 @@ import { testDatabaseUrl } from '../test-database-url.js';
 import { pgRun, recomputedSummary, recomputedWorks, storedSummary, storedWorks } from '../fixtures/stock-summary.js';
 
 /**
- * Migrations 20261231170000_title_alias_source_owner, 20261231175000_title_vouchers_and_found_books
- * and 20261231180000_one_book_two_titles (story 15-12): the titles a sure link already pairs are
+ * Migrations 20261231213000_title_alias_source_owner, 20261231213100_title_vouchers_and_found_books
+ * and 20261231213200_one_book_two_titles (story 15-12): the titles a sure link already pairs are
  * joined (a draft's title is no vote), the editions never looked up are queued,
  * the rollback gives back 15-11's functions word for word (an `OWNER` title becomes a catalogue
  * match), and they apply again. Under writes they wait their turn; a reader is never blocked. On a
  * scratch database of its own (`<test db>_pairs_migration_test`), a fresh one per test.
  */
-const ENUM = '20261231170000_title_alias_source_owner';
-const COLUMNS = '20261231175000_title_vouchers_and_found_books';
-const MIGRATION = '20261231180000_one_book_two_titles';
+const ENUM = '20261231213000_title_alias_source_owner';
+const COLUMNS = '20261231213100_title_vouchers_and_found_books';
+const MIGRATION = '20261231213200_one_book_two_titles';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const rollbackFile = (name: string) => `${PRISMA_DIR}rollbacks/${name}.down.sql`;

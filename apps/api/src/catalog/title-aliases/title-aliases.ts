@@ -15,7 +15,7 @@ type Tx = Prisma.TransactionClient;
  * printing of the book's work (one title and author in several languages), and the book's page shows
  * the titles of all of them.
  * Since story 15-12 a sure link between a French and an English title also makes their two books one
- * work (the database pairs them, migration 20261231180000_one_book_two_titles); removing such a
+ * work (the database pairs them, migration 20261231213200_one_book_two_titles); removing such a
  * title separates them for good.
  *
  * Everything here runs inside the caller's transaction. `createAlias` is the one entry point every

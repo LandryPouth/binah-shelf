@@ -1,9 +1,10 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@binah/ui/components/accordion";
 import { buttonVariants } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
+import { percentText } from "@/lib/admin-pricing";
 import type { SupportContact } from "@/lib/support-contact";
 import { IdeaForm } from "./idea-form";
 
@@ -26,8 +27,15 @@ const triggerClass = "py-5 text-[16px] font-semibold text-ink hover:no-underline
 const answerClass = "max-w-[720px] pr-10 pb-5 text-[15px] leading-relaxed text-ink-2 desktop:text-[15.5px]";
 const columnRule = "border-line pt-5 pb-2 desktop:[&+&]:border-l desktop:[&+&]:pl-6 max-desktop:[&+&]:border-t";
 
-export async function HelpPage({ contact, signedIn }: { contact: SupportContact; signedIn: boolean }) {
-  const t = await getTranslations("help");
+export async function HelpPage({ contact, signedIn, shopRateBps }: { contact: SupportContact; signedIn: boolean; shopRateBps: number | null }) {
+  const [t, locale] = await Promise.all([getTranslations("help"), getLocale()]);
+  // « Que me coûte une vente ? » follows the split the owner sets (story 08-12).
+  const saleCost =
+    shopRateBps === 0
+      ? t("sellers.items.commission.a")
+      : shopRateBps === null
+        ? t("sellers.items.commission.unknown")
+        : t("sellers.items.commission.shared", { rate: percentText(shopRateBps, locale) });
   // Criterion 2: without SUPPORT_WHATSAPP the block reads « Contact bientôt disponible », no link at all.
   const reachable = contact.whatsapp !== null;
   const hours = contact.hours ? t("reach.hours", contact.hours) : null;
@@ -137,7 +145,7 @@ export async function HelpPage({ contact, signedIn }: { contact: SupportContact;
           {SELLER_ITEMS.map((item) => (
             <AccordionItem key={item} value={item} className="border-line">
               <AccordionTrigger className={triggerClass}>{t(`sellers.items.${item}.q`)}</AccordionTrigger>
-              <AccordionContent className={answerClass}>{t(`sellers.items.${item}.a`)}</AccordionContent>
+              <AccordionContent className={answerClass}>{item === "commission" ? saleCost : t(`sellers.items.${item}.a`)}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>

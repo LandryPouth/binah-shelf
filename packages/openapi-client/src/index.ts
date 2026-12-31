@@ -78,6 +78,10 @@ export type ShopDecisionLine = components['schemas']['ShopDecisionDto'];
 export type CallbackRequest = components['schemas']['CallbackRequestDto'];
 /** « Traduction » of the admin desk (`/v1/admin/translation`, story 12-05): the switch, the costs, the circuit. */
 export type TranslationOverview = components['schemas']['TranslationOverviewDto'];
+/** « Réglages » of the admin desk (`/v1/admin/settings/pricing`, story 08-12): the rates, an example, the changes. */
+export type PricingSettings = components['schemas']['PricingSettingsDto'];
+/** The shop's part of the rates, public (`/v1/pricing`, story 08-12). */
+export type PublicPricing = components['schemas']['PublicPricingDto'];
 /** Story 10-01: an idea of the help page, as the desk reads it, and the desk's list. */
 export type Idea = components['schemas']['IdeaDto'];
 export type IdeaList = components['schemas']['IdeaListDto'];

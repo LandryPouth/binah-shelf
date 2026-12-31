@@ -6436,6 +6436,27 @@
         ]
       }
     },
+    "/v1/pricing": {
+      "get": {
+        "operationId": "PricingController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPricingDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -11317,6 +11338,116 @@
           },
           "409": {
             "description": "DISPUTE_ALREADY_DECIDED; DISPUTE_NOT_ESCALATED: the parties are still settling it, or settled it; OWN_ORDER: the admin is the buyer or owns the shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/settings/pricing": {
+      "get": {
+        "operationId": "AdminPricingController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminPricingController_put",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutPricingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved and journaled (`PRICING_CHANGED`) with the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a rate out of its bounds or off its step, or a reason not of 10 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRICING_STALE: the rates changed since `basedOnId` was read (`details`: as the GET, the rates of now); PRICING_UNCHANGED: these are the current rates. Nothing written",
             "content": {
               "application/json": {
                 "schema": {
@@ -18744,6 +18875,19 @@
           "duplicate"
         ]
       },
+      "PublicPricingDto": {
+        "type": "object",
+        "properties": {
+          "shopRateBps": {
+            "type": "number",
+            "example": 650,
+            "description": "The shop’s part of the total rate on its books, in basis points (650 = 6.5 %); 0: the reader pays the whole fee"
+          }
+        },
+        "required": [
+          "shopRateBps"
+        ]
+      },
       "VerifiedPhoneDto": {
         "type": "object",
         "properties": {
@@ -23129,6 +23273,174 @@
           "outcome",
           "decidedAgainst",
           "reason"
+        ]
+      },
+      "PricingExampleDto": {
+        "type": "object",
+        "properties": {
+          "booksXaf": {
+            "type": "number",
+            "example": 10000
+          },
+          "readerPaysXaf": {
+            "type": "number",
+            "example": 11300
+          },
+          "shopReceivesXaf": {
+            "type": "number",
+            "example": 10000
+          },
+          "commissionXaf": {
+            "type": "number",
+            "example": 1000,
+            "description": "Our commission"
+          },
+          "providerFeeXaf": {
+            "type": "number",
+            "example": 300,
+            "description": "The provider’s fee expected"
+          }
+        },
+        "required": [
+          "booksXaf",
+          "readerPaysXaf",
+          "shopReceivesXaf",
+          "commissionXaf",
+          "providerFeeXaf"
+        ]
+      },
+      "PricingHistoryLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "commissionRateBps": {
+            "type": "number"
+          },
+          "providerFeeBps": {
+            "type": "number"
+          },
+          "buyerShareBps": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/JournalActorDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "commissionRateBps",
+          "providerFeeBps",
+          "buyerShareBps",
+          "reason",
+          "actor",
+          "createdAt"
+        ]
+      },
+      "PricingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The current setting; null while the env values apply. Sent back as `basedOnId`"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SETTING",
+              "DEFAULT"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "commissionRateBps": {
+            "type": "number",
+            "description": "Basis points (1 000 = 10 %)"
+          },
+          "providerFeeBps": {
+            "type": "number"
+          },
+          "buyerShareBps": {
+            "type": "number",
+            "description": "The reader’s part of the total fee (10 000 = all of it)"
+          },
+          "example": {
+            "$ref": "#/components/schemas/PricingExampleDto"
+          },
+          "history": {
+            "description": "The last 20 changes, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricingHistoryLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "changedAt",
+          "commissionRateBps",
+          "providerFeeBps",
+          "buyerShareBps",
+          "example",
+          "history"
+        ]
+      },
+      "PutPricingDto": {
+        "type": "object",
+        "properties": {
+          "commissionRateBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3000,
+            "multipleOf": 50,
+            "example": 800
+          },
+          "providerFeeBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1500,
+            "multipleOf": 10,
+            "example": 300
+          },
+          "buyerShareBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "multipleOf": 500,
+            "example": 5000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Tarif pilote."
+          },
+          "basedOnId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The `id` the form read; null while the env values apply"
+          }
+        },
+        "required": [
+          "commissionRateBps",
+          "providerFeeBps",
+          "buyerShareBps",
+          "reason",
+          "basedOnId"
         ]
       }
     }

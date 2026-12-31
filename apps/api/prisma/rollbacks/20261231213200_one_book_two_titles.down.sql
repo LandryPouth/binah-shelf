@@ -1,10 +1,10 @@
--- Rollback of migration 20261231180000_one_book_two_titles (story 15-12): the pairs end and 15-11's
+-- Rollback of migration 20261231213200_one_book_two_titles (story 15-12): the pairs end and 15-11's
 -- functions come back word for word. Lossless for the pairs (derived data). The `OWNER` titles, if
 -- 15-16 wrote any, become catalogue matches, since the previous client does not know the value: the
 -- owner's own links are lost, the removals stay. The editions queued stay queued, the requests
--- opened again stay open. Run it before 20261231170000's (which changes nothing).
+-- opened again stay open. Run it before 20261231213000's (which changes nothing).
 -- Not run by Prisma. On a database where the merge of 15-12 is reverted:
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/rollbacks/20261231180000_one_book_two_titles.down.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/rollbacks/20261231213200_one_book_two_titles.down.sql
 -- One transaction of its own: refused (a lock not had within 5 s, any error), it changes nothing,
 -- even run by a plain `psql -f`.
 
@@ -167,6 +167,6 @@ DROP INDEX "Book_workAuthor_idx";
 
 UPDATE "BookTitleAlias" SET "source" = 'CATALOGUE_MATCH' WHERE "source"::text = 'OWNER';
 
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231180000_one_book_two_titles';
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231213200_one_book_two_titles';
 
 COMMIT;
