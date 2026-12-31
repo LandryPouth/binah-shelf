@@ -90,6 +90,7 @@ s1
 - s2 (Orange), then s11 (duplicate, 600), and s3 (fees, rate setting) deepen checkout after s1; s2, s11 and s3 touch the same payment files: one at a time; s3 also writes on `Order` at creation, so it must not run at the same time as another story changing `checkout.service.ts`.
 - s4 (ledger) starts after s1; everything that moves money builds on it.
 - s5 → s6: no payout to an unverified number. s7 (refunds) needs s6's outbox (a refund is a payout). s10 reads paid-out lines.
+- s14 (money going out, split from s6 on 31/12/2026) needs s1 only, landed: neither the ledger nor a verified number. s6 and s7 send through it and start after it.
 - s8 (trust option) needs s4's release rule and epic 09's disputes (09-04, 09-05) landed. s9 (reconciliation) needs s4.
 - Migrations: s1 (`PaymentIntent`, `ProviderOperation`), s2 (two columns for the code to dial; s11 none), s3 (`PricingSetting`, order fee columns), s4 (`LedgerEntry`, `EscrowRelease`), s5 (`PayoutNumber`), s6 (`Payout`), s7 (`Refund`, `RefundItem`), s8 (`ShopTrust`, `Store.partner`, switch), s9 (`ReconciliationRun`). Each picks its timestamp when it starts.
 
@@ -121,6 +122,7 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 9. [story-08-09-reconciliation-and-money-view](story-08-09-reconciliation-and-money-view/spec.md) — nightly reconciliation against MMGate's balance, review queue for unknown and orphan operations, the owner's « Argent » tab and alerts *(STRICT)*
 10. [story-08-10-shop-statements](story-08-10-shop-statements/spec.md) — the shop's « Relevés »: held, available, paid out, « à rembourser », next payout, per order *(STANDARD)*
 11. [story-08-11-duplicate-payments](story-08-11-duplicate-payments/spec.md) — ETAT 600: the 5-minute wait, another number, « Payer quand même » with confirmation, and the same payment on another of her orders; run right after 08-02 *(STRICT)*
+14. [story-08-14-money-going-out](story-08-14-money-going-out/spec.md) — the one door money leaves by, for payouts (08-06) and refunds (08-07): written before each call, never resent when unknown, 311 split, 305 / 307 stop, a switch off by default outside development; nothing visible, no route *(STRICT)*
 
 ## Context Strategy
 
