@@ -275,6 +275,18 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("another refusal reloads the page, and what was typed stays (story 15-15: a page newer than the API)", async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { error: { code: "VALIDATION_FAILED", message: "Certaines informations envoyées sont invalides.", details: [{ field: "cartKey", rules: ["matches"] }] } }));
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalled();
+    expect(screen.getAllByLabelText("Nom")[0]).toHaveValue("Aïcha N.");
+  });
+
   it("a grid over two cities naming the same district: each line says its city, so two « Akwa » never look alike (review round 3, P3)", async () => {
     const twoCities = {
       ...options,

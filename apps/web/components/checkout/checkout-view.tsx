@@ -231,7 +231,12 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       // A refused phone is said under its field, by its rule (story 12-02, R2); anything else in a toast.
       const phone = refusedFields(outcome.failure).find((f) => f.field.endsWith(".phone"));
       if (phone) setErrors({ phone: validationText(tAll, phone) });
-      else toast.error(errorText(tAll, outcome.failure));
+      else {
+        toast.error(errorText(tAll, outcome.failure));
+        // A body this API cannot read (a page newer than it, mid-deploy): the page reloads from it,
+        // and what the reader typed stays (story 15-15).
+        router.refresh();
+      }
       // Too many attempts (story 14-03): nothing was written, the key stays for the next « Payer ».
     } else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
     else toast.error(t("errors.failed"));
