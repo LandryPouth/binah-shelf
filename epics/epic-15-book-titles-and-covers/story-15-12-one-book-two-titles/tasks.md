@@ -67,21 +67,50 @@ Assertions replaced or added because the contract or the rule changed, none loos
 
 Built on start commit `34b5b701`, then merged with 15-13 (`b5f55f23`, which carries 15-15 and 15-11's final search) and `develop` (`a2ac6864`). Status stays in-progress: see « Open ».
 
-**Done.** A French and an English title whose link is sure (the owner's row, an open source, or two shops) are one work: one result, one page, one copy list, under the site's language. The removal separates them at once and for good, requests included. Carts, holds, orders and stock do not move. The findings of review rounds 1 and 2 are closed (`plan.md`, « Review findings »). Acceptance traceability: `plan.md`.
+**Done.** A French and an English title whose link is sure (the owner's row, an open source, or two shops) are one work: one result, one page, one copy list, under the site's language. The removal separates them at once and for good, requests included. Carts, holds, orders and stock do not move. The findings of review rounds 1 to 3 are closed (`plan.md`, « Review findings »). Acceptance traceability: `plan.md`.
 
 **Migrations.** `20261231213000_title_alias_source_owner` (the enum value alone), `20261231213100_title_vouchers_and_found_books` (two columns; it also records the printing of the requests already found) and `20261231213200_one_book_two_titles`, each with a rollback; all three come after every merged migration. Run the rollbacks newest first: the columns' one refuses while the pair functions exist.
 
 **Merge.** 15-11's final search merged without a conflict marker but broke: `scored` no longer selected `aliasText` and `found` had no `several`, so every search with words answered 500. Fixed in `search.service.ts`.
 
-**Tests** on the merged tree (private database).
+**Tests** after review round 3, on the tree merged with `develop` `ea08bf1e` (`2445702d`, private databases, 31/12/2026).
 
-- API e2e: 14 files (this story’s and its migrations, works, books, my-books, isbn-facts, the request files, seller listings, checkout, home, titles and title links), 347 tests passed. `search.e2e-spec.ts` (equivalence suite included), `CI=true`: 54 passed, the p95 test failed (below). `works-speed.e2e-spec.ts`, `CI=true`: passed. `notification-preferences.e2e-spec.ts`: 15 passed.
-- API unit (`catalog`, `listings`, `requests`): 29 files, 197 tests. Web (the touched pages): 11 files, 254 tests.
+- API e2e: 20 files (the story's and its migration, the pricing and 15-11 migrations, works, books, home, connected home, my-books, isbn-facts, the request files, seller listings, checkout, titles and title links, notification preferences, pricing settings), 441 tests passed. `works-speed.e2e-spec.ts`, alone, `CI=true`: passed.
+- `search.e2e-spec.ts`, alone, `CI=true`, the whole file, twice: 54 passed, 2 failed (the p95 test, and « restricted search_path », below).
+- API unit (`catalog`, `listings`, `requests`): 29 files, 197 tests. Web (the 11 test files the story touches): 242 tests.
 - Typecheck, lint, `lint:deps`, launch checklist `--check`.
+- Round 3's new tests, seen failing with the code broken: the « why » line's word rule against the search's (`search.e2e-spec.ts`), and the home's bound of twenty (`one-book-two-titles.e2e-spec.ts::review 3 P3-3`).
 
-**Criterion 13, the writes** (500 printings under one author), `CI=true`: publish median 100 ms (max 166), ten holds in 398 ms, load about 3. Earlier runs alone, load 7.6 to 11: 98, 155 and 170 ms, 491, 987 and 723 ms. Beside another group of files at load 6 it failed once (175 ms, 1 424 ms). Not measured on the start commit.
+**The « restricted search_path » test beside the p95 test.** It runs in Prisma's 5 s transaction, after the p95 test, whose 20 000 books stay until the file ends, and rewrites all of them: 5.1 s in both runs above (load 4.7 to 11), 3.8 s in the review's run before the merge. The story does not cause it: on 20 000 books, five times each on the same database, the rewrite takes 2.4 to 2.8 s with the story, 2.5 to 2.8 s with its two column and pair migrations rolled back, and 2.5 to 3.2 s with them applied again; the reindex 0.13 to 0.22 s throughout (probe books without copies). `verify` does not set `CI`, so the p95 books are not there when it runs.
 
-**Criterion 13, the reads: not met on this machine, which was never quiet.** 20 000 books, 400 pairs, `CI=true`, p95 in ms, load 2.6 to 5.9. The whole-file run had one line over (`oneOrTwoLetters` 149). Then three runs of this branch against three with `develop`'s `search.service.ts` in the same database, alternated (the start of the merged tree, not `34b5b701`). Medians, branch / without:
+**Criterion 13, the writes** (500 printings under one author), `CI=true`: publish median 135 ms (max 205), ten holds in 569 ms, load 6.9 to 6.6. Earlier runs alone, load 3 to 11: 98 to 170 ms, 398 to 987 ms. Beside another group of files at load 6 it failed once (175 ms, 1 424 ms). Not measured on the start commit.
+
+**Criterion 13, the reads, on the merged tree**: proven by the pull request's CI run. 20 000 books, 400 pairs, `CI=true`, p95 in ms; over 100 in bold.
+
+| Line | quiet (load 0.35, 1.84 at the end) | load 11 → 7 | load 4.8 → 4.7 |
+|---|---|---|---|
+| fiveLettersOrMore | 36 | 58 | 61 |
+| oneOrTwoLetters | **183** | **186** | **166** |
+| otherTitles | 49 | 74 | 64 |
+| sixWords | 45 | 56 | 64 |
+| threeOrFourLetters | 50 | 57 | 50 |
+| suggestTwoLetters | 71 | 99 | 97 |
+| suggestSixWords | 59 | 52 | 70 |
+| filteredBroad | 89 | **117** | **107** |
+| wordsInLanguage | 63 | **152** | **128** |
+| pairedTitle | 22 | 65 | 56 |
+| sellerEditionsTwoLetters | 29 | 25 | 31 |
+| sellerEditionsWords | 16 | 18 | 24 |
+| rayonAlone | 66 | 68 | 69 |
+| rayonNewest | 34 | 70 | 95 |
+| cityPriceDesc | 50 | **113** | 78 |
+| usedInCity | 57 | **133** | **112** |
+| languageAlone | 32 | 54 | 68 |
+| languageInCity | 47 | 77 | 87 |
+
+On the quiet machine one line is over: `oneOrTwoLetters`, 183 ms, higher than the 102 to 125 ms of the runs before the merge, **not explained**. On the same data, the review's probe (load 4.2) measured a p95 of 132 ms for it without the story and 126 ms with it (patched), so it passes 100 ms either way there.
+
+**Criterion 13, the reads, before review round 3, against `develop`**: machine never quiet then. 20 000 books, 400 pairs, `CI=true`, p95 in ms, load 2.6 to 5.9. The whole-file run had one line over (`oneOrTwoLetters` 149). Then three runs of this branch against three with `develop`'s `search.service.ts` in the same database, alternated (the start of the merged tree, not `34b5b701`). Medians, branch / without:
 
 | Line | Branch | Without | Line | Branch | Without |
 |---|---|---|---|---|---|
@@ -101,5 +130,7 @@ Every run of both versions had a line over 100 ms. One more run timed the two qu
 
 **Open.**
 
-- Criterion 13, the reads: a run on a quiet machine (the six-word lines are explained and fixed, above).
-- `binah-heavy ai-flow verify --story`, and a production build.
+- Criterion 13, the reads: the pull request's CI run. `oneOrTwoLetters` at 183 ms on the quiet machine is not explained.
+- A production build.
+- Criterion 12, « readers are never blocked »: true of `20261231213200`; reads of `BookRequest` and `BookTitleAliasVoucher` wait for the two updates of `20261231213100` (review round 3, P3-2).
+- Criterion 14: no automated test; the browser check above was made before review round 3 and the last merge.

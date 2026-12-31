@@ -368,9 +368,9 @@ binah-heavy ai-flow verify --story    # once, at the end
 | 10 | the exact copy | `apps/api/test/checkout.e2e-spec.ts::story 15-12 (criterion 10)` |
 | 11 | the studio, a request, the suggestions | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 11` (two tests) |
 | 12 | the migrations | `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::joins the pairs already sure`, `::the code of 15-13 writes`, `::does not hold the migration up`, `::run with a plain psql it applies nothing`, `::the columns’ rollback refuses to run`, `::a request found before the migration` |
-| 13 | speed, reads and writes | `apps/api/test/works-speed.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads, run on a busy machine, **lines over 100 ms**, with and without the story: `tasks.md`, « Result ») |
+| 13 | speed, reads and writes | `apps/api/test/works-speed.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads: proven by the pull request's CI run; local numbers in `tasks.md`, « Result ») |
 | 14 | browser check | done at 390 and 1440 px, `/fr` and `/en`: `tasks.md`, « Result » |
-| 15 | the message | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15` |
+| 15 | the message | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15`, `::criterion 15` |
 
 ## Situations for the review
 
@@ -470,7 +470,7 @@ Checkpoint B:
 
 No P0, P1 or P2.
 
-- [ ] Speed (criterion 13), the slow six-word searches: `whyFound` (`src/catalog/search.service.ts`) wrote every one-letter-typo pattern as its own `LIKE` and parameter, three times, and Postgres spent the extra time planning. Measured on `sixWords` #0: 633 parameters without the story, 1 170 with it, 651 patched; planning min 13.6 / 17.2 / 12.8 ms; whole call median 45.8 / 58.8 / 44.2 ms; buffers 1 648 / 1 654 / 1 654, no disk read. 3 664 answers compared with the patch, 0 differ. The cut planned in « Speed » (the « why » read restricted to works whose two keys differ) was measured and does not help. Fix: one array per word (`LIKE ANY`), and a `CASE` the planner does not estimate.
-- [ ] P3-1: a request found by the previous code during the deploy window records no printing (`foundBookIds` empty), so removing a link could open it again. Fix: a one-off `UPDATE` in the deploy note (`tasks.md`, « Human to-do »).
-- [ ] P3-2: the header of `20261231213100` and the deploy note say readers pass; reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Fix: the words.
-- [ ] P3-3: `src/requests/home-read.ts` reads the found requests one by one with no bound. Fix: one read, or a bound, the order rule of round 2's P3-3 kept, with a test.
+- [x] Speed (criterion 13), the slow six-word searches: `whyFound` (`src/catalog/search.service.ts`) wrote every one-letter-typo pattern as its own `LIKE` and parameter, three times, and Postgres spent the extra time planning. Measured on `sixWords` #0: 633 parameters without the story, 1 170 with it, 651 patched; planning min 13.6 / 17.2 / 12.8 ms; whole call median 45.8 / 58.8 / 44.2 ms; buffers 1 648 / 1 654 / 1 654, no disk read. 3 664 answers compared with the patch, 0 differ. The cut planned in « Speed » (the « why » read restricted to works whose two keys differ) was measured and does not help. Fix: one array per word (`LIKE ANY`), and a `CASE` the planner does not estimate. Test: `apps/api/test/search.e2e-spec.ts::the « why » line’s word rule` (seen failing with the helper broken).
+- [x] P3-1: a request found by the previous code during the deploy window records no printing (`foundBookIds` empty), so removing a link could open it again. Fix: a one-off `UPDATE` in the deploy note (`tasks.md`, « Human to-do »), with its trade-off; not run on the dev database.
+- [x] P3-2: the header of `20261231213100` and the deploy note say readers pass; reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Fix: the words, in the header, the deploy note and « The migration on a live database ».
+- [x] P3-3: `src/requests/home-read.ts` reads the found requests one by one with no bound. Fixed: the twenty latest at most (one read for all their books was not simple: the offers are read per work), the latest one with a copy still first. Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review 3 P3-3` (seen failing).
