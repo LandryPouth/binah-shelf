@@ -132,9 +132,10 @@ describe("/stores", () => {
     // Only true figures: no followers, delivery modes or delays.
     expect(screen.queryByText(/abonnés|Prépare|Livraison/)).toBeNull();
 
-    // The call to booksellers: rule A1's 10 %, never the board's 5 %.
+    // The call to booksellers: no rate since story 08-03 (the reader pays the service fee).
     const call = screen.getByRole("region", { name: "Vous tenez une librairie ou un stand ?" });
-    expect(call).toHaveTextContent("10 % seulement sur les livres remis");
+    expect(call).toHaveTextContent("publication gratuite, sans abonnement.");
+    expect(call).not.toHaveTextContent(/%/);
     expect(within(call).getByRole("link", { name: "Vendre sur Binah Shelf" })).toHaveAttribute("href", "/sell");
 
     expect(asked).toEqual([{ path: "/v1/stores", query: {} }]);

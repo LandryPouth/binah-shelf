@@ -1,0 +1,72 @@
+import pg from 'pg';
+
+/**
+ * Two writes made to block each other (story 15-11): a session holds the keys of the work of
+ * `bookId`, `write` starts and waits for them, then the session asks for a row `write` already
+ * holds (`row`, a `SELECT … FOR UPDATE`). Postgres breaks the cycle against the session that
+ * detects it first: this one waits longer (`deadlock_timeout`, a superuser's setting), so `write`'s
+ * transaction is the one cancelled. The session then commits, and the answer of `write` (run again
+ * by the service, or not) is answered. `victimWasTheWrite` says the session's statement went
+ * through, so the cycle was broken against the write.
+ */
+export async function forcedDeadlock<T>(
+  bookId: string,
+  row: { sql: string; params: unknown[] },
+  write: () => Promise<T>,
+): Promise<{ answer: T; victimWasTheWrite: boolean }> {
+  const session = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await session.connect();
+  try {
+    await session.query(`SET deadlock_timeout = '10s'`);
+    await session.query('BEGIN');
+    await session.query('SELECT public.binah_lock_works(ARRAY[$1]::uuid[], NULL, NULL)', [bookId]);
+    const answering = write();
+    await waiter(session);
+    const taken = await session.query(row.sql, row.params).then(
+      () => true,
+      () => false,
+    );
+    await session.query(taken ? 'COMMIT' : 'ROLLBACK');
+    return { answer: await answering, victimWasTheWrite: taken };
+  } finally {
+    await session.end();
+  }
+}
+
+/**
+ * The one lock order (story 15-11), seen from the write: a session holds the key of the work of
+ * `bookId`, `write` starts, and once it waits for that key the session asks for the work's "Book"
+ * row (`FOR UPDATE NOWAIT`). Free: the write took the key before it locked or wrote that row. The
+ * session then ends and the write goes on; answers its answer and `bookRowFree`.
+ */
+export async function whileWorkKeyHeld<T>(bookId: string, write: () => Promise<T>): Promise<{ answer: T; bookRowFree: boolean }> {
+  const session = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await session.connect();
+  try {
+    await session.query('BEGIN');
+    await session.query('SELECT public.binah_lock_works(ARRAY[$1]::uuid[], NULL, NULL)', [bookId]);
+    const answering = write();
+    await waiter(session);
+    const bookRowFree = await session.query('SELECT 1 FROM "Book" WHERE "id" = $1 FOR UPDATE NOWAIT', [bookId]).then(
+      () => true,
+      () => false,
+    );
+    await session.query('ROLLBACK');
+    return { answer: await answering, bookRowFree };
+  } finally {
+    await session.end();
+  }
+}
+
+/** Waits until a transaction waits for one of the works' keys (advisory class 506) `session` holds (10 s at most). */
+async function waiter(session: pg.Client): Promise<void> {
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const { rows } = await session.query<{ waiting: number }>(
+      `SELECT count(*)::int AS "waiting" FROM pg_locks
+       WHERE "locktype" = 'advisory' AND "classid" = 506 AND NOT "granted" AND pg_backend_pid() = ANY (pg_blocking_pids("pid"))`,
+    );
+    if (rows[0]!.waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('Nothing waited for the works’ keys');
+}

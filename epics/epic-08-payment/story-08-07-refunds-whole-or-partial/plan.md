@@ -9,7 +9,7 @@ Likely files:
 - `payout-batch.service.ts` (debts first);
 - `apps/api/test/refunds.e2e-spec.ts`; web order page, owner screen, fr/en.
 
-Search anchors: `REFUND_ITEMS`, `DISPUTE_DECIDED`, `SUSPENSE`, `PAYMENT_UNMATCHED`, `sellerPayoutXaf`.
+Search anchors: `REFUND_ITEMS`, `DISPUTE_DECIDED`, `SUSPENSE`, `PAYMENT_UNMATCHED`, `refundedFees`, `shopShareXaf`.
 
 Execution mode: `STRICT`. Scout pre-step: no.
 
@@ -32,7 +32,7 @@ Validation focus:
 
 ## Test Plan
 
-Unit: amounts table (pro rata, rounding, caps), debt order. e2e: each cause, held vs released, debt then payout, failure, roles. Web: states.
+Unit: amounts table (08-03's R1–R4, caps), debt order. e2e: each cause, held vs released, debt then payout, failure, roles. Web: states.
 
 ## Acceptance Traceability
 

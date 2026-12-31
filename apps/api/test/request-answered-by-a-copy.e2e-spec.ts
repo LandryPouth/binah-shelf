@@ -153,8 +153,9 @@ describe('a request answered by a copy (story 11-09)', () => {
     const aicha = await world.reader('found');
     const paul = await world.reader('found-paul');
     const awa = await world.reader('found-awa');
+    // A title of its own: the earlier tests' copies of « Le Monde s’effondre » are the same book (story 15-11).
     const id = await ask(aicha.cookie, {
-      title: 'Le Monde s’effondre',
+      title: 'Le Malaise',
       acceptedCondition: 'USED',
     });
     for (const fan of [paul, awa])

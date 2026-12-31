@@ -45,6 +45,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   shopsCount: 1,
   minPriceXaf: 3000,
   matchedAlias: null,
+  languages: ["fr"],
   ...over,
 });
 

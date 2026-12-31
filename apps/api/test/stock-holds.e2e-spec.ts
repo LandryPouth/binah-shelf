@@ -252,8 +252,10 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
     const swept = await copy(shop.store.id, 1);
     expect((await holds.reserve(ask([[swept.id, 1]]), t0)).ok).toBe(true);
     expect(await searchCount(swept.word)).toBe(0);
-    expect(await holds.expireOverdue(at(14))).toBe(0);
+    // The sweep counts the whole database's overdue holds: only this test's copy is asserted on.
+    await holds.expireOverdue(at(14));
     expect(await stockOf(swept.id)).toEqual({ quantity: 1, reservedQuantity: 1 });
+    expect((await linesOf(swept.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toHaveLength(0);
     expect(await holds.expireOverdue(at(16))).toBeGreaterThanOrEqual(1);
     expect(await stockOf(swept.id)).toEqual({ quantity: 1, reservedQuantity: 0 });
     expect(await searchCount(swept.word)).toBe(1);

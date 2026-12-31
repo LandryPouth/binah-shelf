@@ -27,6 +27,8 @@ export type OfferRowProps = {
   where: string;
   /** The shop's page (`@/lib/stores` reads the server's API client: built on the server). */
   shopHref: string;
+  /** The copy's language, named when the offers' differ (story 15-11); null: not said. */
+  language: string | null;
   /** The offer's edition label, when the offers are of several editions (server-rendered). */
   edition: ReactNode;
   /** The offer's heart (story 06-06), server-rendered with its first state. */
@@ -37,7 +39,7 @@ export type OfferRowProps = {
   report: ReactNode;
   /** The address's `?listing=` names this offer: the row is marked and scrolled to. */
   marked: boolean;
-  /** Quantity 1 and no other offer of this shop on the page: « Dernier exemplaire ». */
+  /** Quantity 1 and no other offer of this shop in this language on the page: « Dernier exemplaire ». */
   lastCopy: boolean;
   /** City names, for a delivery zone « Reste de Yaoundé » (story 07-03). */
   cityNames: Record<string, string>;
@@ -67,7 +69,7 @@ function useOverflows(element: RefObject<HTMLElement | null>, active: boolean): 
  * edition — a drawer on a phone, a window on a computer, where the row already shows the same
  * content and « Ce que veut dire » opens the condition's explanation alone.
  */
-export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, report, marked, lastCopy, cityNames }: OfferRowProps) {
+export function OfferRow({ offer, title, author, where, shopHref, language, edition, heart, addToCart, report, marked, lastCopy, cityNames }: OfferRowProps) {
   const format = useFormat();
   const t = useTranslations("book");
   const [open, setOpen] = useState<null | { photo: number }>(null);
@@ -90,7 +92,8 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
   const main = offer.photos[0];
   const mainAlt = coverAlt && offer.photos.length === 1 ? coverAlt : alt;
   const last = lastCopy;
-  const priced = { condition, price: format.price(offer.priceXaf) };
+  // In a button's name the language follows the condition when the offers' differ (story 15-11).
+  const priced = { condition: language ? t("offers.conditionAndLanguage", { condition, language }) : condition, price: format.price(offer.priceXaf) };
 
   useEffect(() => {
     // The offer a shared link, the shelf or a shop page pointed to: brought into view once.
@@ -135,6 +138,11 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
           {shop}
         </Link>
         <span className="block text-[12.5px] text-muted desktop:text-[13px]">{where}</span>
+        {language ? (
+          <span data-slot="offer-language" className="block text-[12.5px] text-ink-2 desktop:text-[13px]">
+            {language}
+          </span>
+        ) : null}
         {edition ? <span className="block">{edition}</span> : null}
         <p className="mt-2 flex flex-wrap items-center gap-2.5">
           <ConditionTag condition={offer.condition} />
@@ -268,6 +276,12 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
             <div className="mt-2.5 border-b border-line py-3">
               <span className="block text-[12.5px] text-muted">{t("offers.shopWords")}</span>
               <ShopWords field={offer.description} className="mt-1 whitespace-pre-line text-ink [overflow-wrap:anywhere]" />
+            </div>
+          ) : null}
+          {language ? (
+            <div className="flex items-baseline justify-between gap-4 border-b border-line py-3 text-sm">
+              <span className="text-muted">{t("offers.language")}</span>
+              <span className="text-right">{language}</span>
             </div>
           ) : null}
           {edition ? (

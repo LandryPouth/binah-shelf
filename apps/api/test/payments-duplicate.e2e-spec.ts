@@ -59,7 +59,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
   });
 
   type Reader = Awaited<ReturnType<typeof world.reader>>;
-  /** An order of `reader` awaiting payment, 14 000 F unless another price. */
+  /** An order of `reader` awaiting payment, 15 820 F (14 000 F of books and their fee) unless another price. */
   async function orderOf(reader: Reader, priceXaf = 7000) {
     const copy = await world.copy(shop.id, 2, priceXaf);
     await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 2 }).expect(200);
@@ -225,11 +225,11 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
     it('a 600 for another total is not the same request: no wait, no header (no story changes a total today: a guard)', async () => {
       const order = await pending('new-total');
       await pay(order, DUPLICATE).expect(202);
-      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
+      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 + 1820 } });
       expect((await current(order).expect(200)).body).toMatchObject({ failure: 'DUPLICATE', duplicate: null });
       const sent = vi.spyOn(provider, 'collect');
       await pay(order, DUPLICATE).expect(202);
-      expect(sent.mock.calls.map(([request]) => [request.amountXaf, request.confirmDuplicate])).toEqual([[14_500, undefined]]);
+      expect(sent.mock.calls.map(([request]) => [request.amountXaf, request.confirmDuplicate])).toEqual([[16_320, undefined]]);
     });
 
     it('criterion 2: during the 5 minutes, 409 with the seconds left, confirmed or not, whatever the app’s clock says: nothing written nor sent', async () => {
@@ -270,9 +270,9 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const asked = await pay(order, DUPLICATE, { confirmDuplicate: true }).expect(202);
       expect(asked.body).toMatchObject({ state: 'WAITING_PHONE', duplicate: null });
       const [, confirmed] = await operations(order.id);
-      expect(sent.mock.calls).toEqual([[{ msisdn: DUPLICATE, amountXaf: 14_000, partnerRef: confirmed!.id, confirmDuplicate: true }]]);
+      expect(sent.mock.calls).toEqual([[{ msisdn: DUPLICATE, amountXaf: 15_820, partnerRef: confirmed!.id, confirmDuplicate: true }]]);
       const lines = await confirmedLines(order.id);
-      expect(lines).toMatchObject([{ actorId: order.readerId, subjectType: 'Order', after: { orderRef: order.ref, amountXaf: 14_000, operationId: confirmed!.id, refusedOperationId: refusal!.id } }]);
+      expect(lines).toMatchObject([{ actorId: order.readerId, subjectType: 'Order', after: { orderRef: order.ref, amountXaf: 15_820, operationId: confirmed!.id, refusedOperationId: refusal!.id } }]);
       expect(Object.keys(lines[0]!.after as object).sort()).toEqual(['amountXaf', 'operationId', 'orderRef', 'refusedOperationId']);
       expect(inspect(lines, { depth: 10 })).not.toContain(DUPLICATE);
       expect(inspect(lines, { depth: 10 })).not.toContain('msisdn');
@@ -354,7 +354,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const payFrom = (msisdn: string, more: object = {}) => pay(order, msisdn, more).set('x-binah-client-ip', '203.0.113.11').set('x-binah-edge', 'test-only-edge-proof');
       const sent = answering({ ETAT: 600, IDOPER: 'SOMEBODY-ELSE' });
       await payFrom(PAYS).expect(202);
-      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
+      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 + 1820 } });
       expect((await current(order).expect(200)).body).toMatchObject({ failure: 'DUPLICATE', duplicate: { step: 'CLOSED' } });
       expect((await payFrom(PAYS, { confirmDuplicate: true }).expect(409)).body.error).toMatchObject({ code: 'PAYMENT_DUPLICATE_WAIT', details: { here: true } });
       expect(sent).toHaveBeenCalledTimes(1);
@@ -498,15 +498,15 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       // The total changes between the read that finds the order and « Payer »'s transaction (no story does that today: a guard).
       const transaction = prisma.$transaction.bind(prisma) as (run: unknown) => Promise<unknown>;
       const change = vi.spyOn(prisma, '$transaction').mockImplementationOnce((async (run: unknown) => {
-        await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
+        await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 + 1820 } });
         return transaction(run);
       }) as never);
       const sent = vi.spyOn(provider, 'collect');
       const asked = await pay(order, PAYS).expect(202);
       expect(change).toHaveBeenCalled();
-      expect(sent.mock.calls.map(([request]) => request.amountXaf)).toEqual([14_500]);
-      expect(asked.body.amountXaf).toBe(14_500);
-      expect((await prisma.paymentIntent.findFirstOrThrow({ where: { orderId: order.id } })).amountXaf).toBe(14_500);
+      expect(sent.mock.calls.map(([request]) => request.amountXaf)).toEqual([16_320]);
+      expect(asked.body.amountXaf).toBe(16_320);
+      expect((await prisma.paymentIntent.findFirstOrThrow({ where: { orderId: order.id } })).amountXaf).toBe(16_320);
     });
 
     it.each([
@@ -575,7 +575,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       await pay(second, PAYS, { confirmDuplicate: true, confirmOther: other }).expect(202);
       expect(sentAs(sent)).toEqual([undefined]);
       const lines = await confirmedLines(second.id);
-      expect(lines).toMatchObject([{ actorId: second.readerId, after: { orderRef: second.ref, amountXaf: 14_000, otherOrderRef: first.ref, otherState: 'OPEN' } }]);
+      expect(lines).toMatchObject([{ actorId: second.readerId, after: { orderRef: second.ref, amountXaf: 15_820, otherOrderRef: first.ref, otherState: 'OPEN' } }]);
       expect(lines[0]!.after).not.toHaveProperty('refusedOperationId');
       expect(inspect(lines, { depth: 10 })).not.toContain(PAYS);
 

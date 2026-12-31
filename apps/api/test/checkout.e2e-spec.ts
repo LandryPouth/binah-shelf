@@ -3,8 +3,10 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartKeyOfView, cartWorld, READER_PASS } from './fixtures/cart-world.js';
+import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'checkout-e2e-';
@@ -71,7 +73,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
   /** The books total and the lines the page shows now (`GET /v1/cart`), as « Payer » sends them (review rounds 1 and 2). */
   const cartNow = async (cookie: string) => {
     const cart = (await http().get('/v1/cart').set('Cookie', cookie).expect(200)).body;
-    return { booksXaf: cart.booksXaf as number, cartKey: cartKeyOfView(cart) };
+    return { booksXaf: cart.booksXaf as number, serviceFeeXaf: cart.serviceFeeXaf as number, cartKey: cartKeyOfView(cart) };
   };
   /** A delivery order with the zone's fee and the cart as shown now; `extra` overrides any field. */
   const deliver = (cookie: string, zone: Zone, extra: Record<string, unknown> = { address: NEW_ADDRESS }) => {
@@ -115,7 +117,8 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
       mode: 'SELLER_DELIVERY',
       booksXaf: 13_000,
       deliveryFeeXaf: 1000,
-      totalXaf: 14_000,
+      serviceFeeXaf: 1690,
+      totalXaf: 15_690,
       handover: {
         zoneLabel: 'Bastos, Nlongkak',
         delayLabel: 'Demain',
@@ -136,6 +139,38 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     expect(row).toMatchObject({ mode: 'SELLER_DELIVERY', recipientPhoneVerified: false });
     expect(row).not.toHaveProperty('carrier');
     expect(row.termsAcceptedAt).toBeInstanceOf(Date);
+  });
+
+  it('story 15-11 (criterion 8): the French copy added from the grouped page is the one in the cart, the order, the stock and the shop’s parcel', async () => {
+    const shop = await page237();
+    const owner = await world.reader('works-owner');
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'SELLER', emailVerifiedAt: new Date() } });
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id } });
+    const printing = async (language: string, edition: { isbn: string; publisher: string; publishedYear: number }, priceXaf: number) => {
+      const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: 'Profondeur commandée', author: 'Cal Témoin', language }, edition);
+      const listing = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf, condition: 'VERY_GOOD', quantity: 2 } });
+      return { slug: book.slug, listingId: listing.id };
+    };
+    const en = await printing('en', { isbn: '9782379351150', publisher: 'Grand Central', publishedYear: 2016 }, 3000);
+    const fr = await printing('fr', { isbn: '9782379351167', publisher: 'Alisio', publishedYear: 2017 }, 6000);
+
+    // The page reached by the English address: the French copy is picked on it.
+    const page = (await http().get(`/v1/books/${en.slug}`).set('Accept-Language', 'fr').expect(200)).body as { offers: Array<{ listingId: string; language: string }> };
+    const picked = page.offers.find((offer) => offer.language === 'fr')!;
+    expect(picked.listingId).toBe(fr.listingId);
+    const reader = await readerWithCart('works', [[picked.listingId, 1]]);
+    const cart = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body as { booksXaf: number; items: Array<{ copy: { listingId: string } }> };
+    expect([cart.booksXaf, cart.items.map((item) => item.copy.listingId)]).toEqual([6000, [fr.listingId]]);
+
+    const ref = (await world.orderPickup(reader.cookie).expect(201)).body.ref as string;
+    const order = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true, items: true } });
+    expect(order.items).toMatchObject([{ listingId: fr.listingId, unitPriceXaf: 6000, isbn: '9782379351167', editionLabel: expect.stringContaining('Alisio') }]);
+    expect((await app.get(OrderPayments).markPaid(order.id)).ok).toBe(true);
+    // The stock taken is the French copy's; the English one keeps both.
+    const stock = await prisma.listing.findMany({ where: { id: { in: [fr.listingId, en.listingId] } }, select: { id: true, quantity: true } });
+    expect(Object.fromEntries(stock.map((row) => [row.id, row.quantity]))).toEqual({ [fr.listingId]: 1, [en.listingId]: 2 });
+    const parcel = (await http().get(`/v1/seller/orders/${ref}`).set('Cookie', owner.cookie).expect(200)).body as { items: Array<{ editionLabel: string; unitPriceXaf: number }> };
+    expect(parcel.items).toMatchObject([{ unitPriceXaf: 6000, editionLabel: expect.stringContaining('Alisio') }]);
   });
 
   it('delivery to a rest-of-city district: SELLER_DELIVERY, its fee and label; old mode 400; stale fee 409', async () => {
@@ -169,7 +204,8 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     expect(made.body).toMatchObject({
       mode: 'SELLER_DELIVERY',
       deliveryFeeXaf: 2000,
-      totalXaf: 8000,
+      serviceFeeXaf: 780,
+      totalXaf: 8780,
       handover: { zoneLabel: 'Reste de Yaoundé', delayLabel: 'Sous 48 h', district: 'Mvog-Mbi' },
     });
   });
@@ -182,12 +218,13 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     const res = await http()
       .post('/v1/orders')
       .set('Cookie', reader.cookie)
-      .send({ idempotencyKey: randomUUID(), mode: 'CUSTOMER_PICKUP', feeXaf: 0, booksXaf: 6000, cartKey: `${copy.id}:1`, acceptTerms: true, pickupSlot: slot.key, recipient: { name: 'Aïcha N.', phone: '+237 6 90 12 34 56' } })
+      .send({ idempotencyKey: randomUUID(), mode: 'CUSTOMER_PICKUP', feeXaf: 0, booksXaf: 6000, serviceFeeXaf: 780, cartKey: `${copy.id}:1`, acceptTerms: true, pickupSlot: slot.key, recipient: { name: 'Aïcha N.', phone: '+237 6 90 12 34 56' } })
       .expect(201);
     expect(res.body).toMatchObject({
       mode: 'CUSTOMER_PICKUP',
       deliveryFeeXaf: 0,
-      totalXaf: 6000,
+      serviceFeeXaf: 780,
+      totalXaf: 6780,
       handover: {
         pickupAddress: 'Rue de Page 237, Bastos · en face de la pharmacie',
         pickupSlot: slot.label,
@@ -233,13 +270,13 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     // The 409s wrote nothing under that key: the same key with the fee now makes the order (201),
     // and once more answers that one order (200), never a second.
     const made = await deliver(reader.cookie, fresh, { address: NEW_ADDRESS, idempotencyKey: key }).expect(201);
-    expect(made.body).toMatchObject({ deliveryFeeXaf: 1500, totalXaf: 14_500 });
+    expect(made.body).toMatchObject({ deliveryFeeXaf: 1500, serviceFeeXaf: 1690, totalXaf: 16_190 });
     const again = await deliver(reader.cookie, fresh, { address: NEW_ADDRESS, idempotencyKey: key }).expect(200);
     expect(again.body.ref).toBe(made.body.ref);
     expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(1);
 
     const kept = (await http().get(`/v1/orders/${first.body.ref}`).set('Cookie', early.cookie).expect(200)).body;
-    expect(kept).toMatchObject({ deliveryFeeXaf: 1000, totalXaf: 14_000 });
+    expect(kept).toMatchObject({ deliveryFeeXaf: 1000, totalXaf: 15_690 });
   });
 
   it('the cart changed after the page (another tab, a new price): 409 CART_CHANGED with the books total now, no order, no hold, no address saved; the total now then orders (review round 1, P2)', async () => {
@@ -270,7 +307,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
 
     // The page refreshed shows 13 500 F: the same key with that total makes the order.
     const made = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, idempotencyKey: key, booksXaf: 13_500 }).expect(201);
-    expect(made.body).toMatchObject({ booksXaf: 13_500, deliveryFeeXaf: 1000, totalXaf: 14_500 });
+    expect(made.body).toMatchObject({ booksXaf: 13_500, deliveryFeeXaf: 1000, serviceFeeXaf: 1755, totalXaf: 16_255 });
   });
 
   it('a book swapped for another at the same total: 409 CART_CHANGED, nothing written; the lines now then order (review round 2)', async () => {
@@ -279,8 +316,8 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     const c = await world.copy(shop.id, 2, 5000, 'Munyal');
     const reader = await readerWithCart('swapped', [[a.id, 1]]);
     const view = await checkout(reader.cookie);
-    const shown = { booksXaf: view.cart.booksXaf, cartKey: cartKeyOfView(view.cart as never) };
-    expect(shown).toEqual({ booksXaf: 5000, cartKey: `${a.id}:1` });
+    const shown = { booksXaf: view.cart.booksXaf, serviceFeeXaf: 650, cartKey: cartKeyOfView(view.cart as never) };
+    expect(shown).toEqual({ booksXaf: 5000, serviceFeeXaf: 650, cartKey: `${a.id}:1` });
     const zone = view.options!.zones[0]!;
     const key = randomUUID();
 
@@ -305,7 +342,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     const reader = await readerWithCart('validation', [[copy.id, 1]]);
     const view = await checkout(reader.cookie);
     const bastos = view.options!.zones[0]!;
-    const shown = { booksXaf: view.cart.booksXaf, cartKey: cartKeyOfView(view.cart as never) };
+    const shown = { booksXaf: view.cart.booksXaf, serviceFeeXaf: 520, cartKey: cartKeyOfView(view.cart as never) };
     const pickupShown = { idempotencyKey: randomUUID(), mode: 'CUSTOMER_PICKUP', feeXaf: 0, ...shown, acceptTerms: true, pickupSlot: view.options!.pickup.slots[0]!.key };
 
     const uncovered = await deliver(reader.cookie, bastos, { address: { ...NEW_ADDRESS, district: 'Mvog-Mbi' } }).expect(409);

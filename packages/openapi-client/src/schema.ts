@@ -2559,6 +2559,18 @@ export interface components {
          * @enum {string}
          */
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
+        BookAddressesDto: {
+            /**
+             * @description The slug of the canonical address of the French page
+             * @example deep-work-newport-fr
+             */
+            fr: string;
+            /**
+             * @description The slug of the canonical address of the English page
+             * @example deep-work-newport-en
+             */
+            en: string;
+        };
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
         /**
@@ -2722,6 +2734,11 @@ export interface components {
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
+            /**
+             * @description The language (ISO 639-1) of the copy's printing (story 15-11); null: not given
+             * @example fr
+             */
+            language: string | null;
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
@@ -2763,6 +2780,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
         };
         BookPageTitleDto: {
             /**
@@ -2797,10 +2822,12 @@ export interface components {
             /** @description null: not given (story 04-07): no tag, no « Du même rayon » */
             rayon: components["schemas"]["Rayon"] | null;
             /**
-             * @description ISO 639-1; null: not given (story 04-07), no row
+             * @description ISO 639-1, the language of every offer (with none, of the printing shown); null: they differ, or it is not given: no tag
              * @example fr
              */
             language: string | null;
+            /** @description The canonical address per interface language: it moves only when a printing in that language appears or is deleted, never with the stock */
+            addresses: components["schemas"]["BookAddressesDto"];
             /** @example Emmanuelle Collas */
             publisher: string | null;
             /** @example 2020 */
@@ -3070,6 +3097,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
             /** @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds */
             badge: components["schemas"]["DiscoverBadge"] | null;
         };
@@ -3654,6 +3689,14 @@ export interface components {
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
             /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
+            /**
              * @description The share of the reader’s signals the book meets (signals met ÷ signals, owner decision « only if honest »)
              * @example 96
              */
@@ -4206,6 +4249,16 @@ export interface components {
              */
             booksXaf: number;
             /**
+             * @description « Frais de service » the reader pays on those books at the rates of now (story 08-03), whole CFA francs: what `POST /v1/orders` sends back as `serviceFeeXaf`
+             * @example 1690
+             */
+            serviceFeeXaf: number;
+            /**
+             * @description `booksXaf + serviceFeeXaf`: the total before delivery
+             * @example 14690
+             */
+            totalBeforeDeliveryXaf: number;
+            /**
              * @description Copies in the cart (Σ quantity): the navigation's bag count
              * @example 2
              */
@@ -4451,6 +4504,11 @@ export interface components {
              */
             booksXaf: number;
             /**
+             * @description The service fee the page showed (the cart’s `serviceFeeXaf`): another fee now is 409 SERVICE_FEE_CHANGED, never charged
+             * @example 1690
+             */
+            serviceFeeXaf: number;
+            /**
              * @description The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED
              * @example 00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2
              */
@@ -4595,7 +4653,15 @@ export interface components {
             booksXaf: number;
             /** @example 0 */
             deliveryFeeXaf: number;
-            /** @example 13000 */
+            /**
+             * @description « Frais de service » this reader pays (story 08-03), as computed when the order was placed; 0 on an order of before
+             * @example 1690
+             */
+            serviceFeeXaf: number;
+            /**
+             * @description `booksXaf + deliveryFeeXaf + serviceFeeXaf`: what the reader pays
+             * @example 14690
+             */
             totalXaf: number;
             /**
              * Format: date-time
@@ -4670,8 +4736,11 @@ export interface components {
              * @example Nlongkak
              */
             district: string | null;
-            /** @example 9000 */
-            totalXaf: number;
+            /**
+             * @description « Pour vous » (story 08-03): what the shop receives of the order, never the reader’s total
+             * @example 9000
+             */
+            payoutXaf: number;
             mode: components["schemas"]["HandoverMode"];
             /**
              * @description Delivery: the delay promised; pickup: the half-day chosen
@@ -4801,25 +4870,20 @@ export interface components {
             /** @example 11800 */
             booksXaf: number;
             /**
-             * @description The delivery fee, 0 for a pickup; no commission on it (rule A1)
+             * @description The delivery fee, 0 for a pickup; no fee on it (rule A1)
              * @example 2000
              */
             deliveryFeeXaf: number;
             /**
-             * @description Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`
-             * @example 1000
+             * @description The part of the service fee this shop bears (story 08-03), as kept on the order; 0: no line to show
+             * @example 0
              */
-            commissionRateBps: number | null;
+            shopFeeXaf: number;
             /**
-             * @description The commission on the books at the copied rate, rounded half up; null when the rate is
-             * @example 1180
+             * @description « Pour vous, après la remise »: `booksXaf + deliveryFeeXaf − shopFeeXaf`
+             * @example 13800
              */
-            commissionXaf: number | null;
-            /**
-             * @description « Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is
-             * @example 12620
-             */
-            payoutXaf: number | null;
+            payoutXaf: number;
         };
         SellerParcelDto: {
             /** @example BNH-2611-0469 */
@@ -10672,7 +10736,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept */
+            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14186,7 +14250,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line */
+            /** @description Removed from every printing of the book, with the linked books' reverse titles; one `TITLE_ALIAS_REMOVED` journal line */
             204: {
                 headers: {
                     [name: string]: unknown;

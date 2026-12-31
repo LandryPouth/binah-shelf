@@ -63,6 +63,9 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
         },
       ],
       booksXaf: 6500,
+      // Story 08-03: 13 % of the books at the suite's rates.
+      serviceFeeXaf: 845,
+      totalBeforeDeliveryXaf: 7345,
       // Story 07-02: the bag's count, and no other copy in stock at Page 237 to suggest.
       count: 1,
       suggestions: [],
@@ -77,7 +80,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
 
   it('an empty cart reads as empty, no shop', async () => {
     const reader = await world.reader('empty');
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] });
   });
 
   it("reader B never sees A's cart; no session is 401; a userId in the query or body is refused", async () => {
@@ -128,7 +131,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     const res = await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
     expect(res.body.error.code).toBe('SHOP_PAUSED');
     expect(res.body.error.message).toMatch(/pause/);
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] });
 
     // Check order (review 07-03 round 2): the pause comes before the stock, so more than the stock is SHOP_PAUSED…
     expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 5 }).expect(409)).body.error.code).toBe('SHOP_PAUSED');
@@ -138,7 +141,7 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
       expect((await http().put(`/v1/cart/items/${copy}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409)).body.error.code).toBe('COPY_UNAVAILABLE');
     }
     await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED' } });
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] });
 
     // The pause's last day is still paused; the day after, and a pause to come, are not.
     await pause(-2, 0);
@@ -179,14 +182,14 @@ describe('/v1/cart (story 07-01): a reader\'s one-shop cart, their own only', ()
     const gone = (await world.copy(page237.id, 1, 9000, 'Retiré')).id;
     await http().put(`/v1/cart/items/${twoLeft}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
     await http().put(`/v1/cart/items/${gone}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body.booksXaf).toBe(15500);
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toMatchObject({ booksXaf: 15500, serviceFeeXaf: 2015, totalBeforeDeliveryXaf: 17_515 });
     await prisma.listing.update({ where: { id: gone }, data: { status: 'WITHDRAWN' } });
     const res = await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200);
     expect(res.body.items.map((i: { copy: { listingId: string }; available: number }) => [i.copy.listingId, i.available])).toEqual([
       [twoLeft, 2],
       [gone, 0],
     ]);
-    expect(res.body.booksXaf).toBe(6500);
+    expect(res.body).toMatchObject({ booksXaf: 6500, serviceFeeXaf: 845 });
   });
 
   it('a cart with no line still available gives way to a copy of another shop; one available line keeps 409 CART_OTHER_SHOP', async () => {

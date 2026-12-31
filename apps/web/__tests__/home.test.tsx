@@ -47,6 +47,7 @@ const card = (item: SearchItem, index: number): BookCard => ({
   shopsCount: 1 + (index % 2),
   minPriceXaf: item.priceXaf,
   matchedAlias: null,
+  languages: ["fr"],
 });
 
 function home({ count = 12, thisWeek = true, example = true, stores = true }: { count?: number; thisWeek?: boolean; example?: boolean; stores?: boolean } = {}): HomeData {
@@ -144,7 +145,7 @@ describe("/ (public home)", () => {
     expect(screen.queryByText(/Livraison ·/)).toBeNull();
 
     expect(screen.getByText("Phase 2")).toBeInTheDocument();
-    expect(screen.getByText("10 % de commission, seulement sur les livres remis.")).toBeInTheDocument();
+    expect(screen.getByText("Votre argent arrive par Mobile Money après chaque remise.")).toBeInTheDocument();
     const sellerBlock = screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." }).closest("section")!;
     expect(within(sellerBlock).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
   });

@@ -21,6 +21,8 @@ const NO_PERSONAL_DATA = [
   'PickupHours',
   'RequestAnswer',
   'RequestVisit',
+  'WorkOfferSummary',
+  'WorkStockSummary',
 ];
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');

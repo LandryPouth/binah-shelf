@@ -1,7 +1,6 @@
 "use client";
 
 import type { BookCondition, SellerEdition } from "@binah/openapi-client";
-import { COMMISSION_RATE_PERCENT } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { useTranslations } from "next-intl";
 import { conditionTone } from "@/components/catalog/listing-card";
@@ -11,8 +10,8 @@ import { useFormat } from "@/lib/format";
 /**
  * « Ce que verront les lecteurs » (boards Vendeur-ajout, Vendeur-ajout-mobile): the copy as a
  * reader will meet it — the main photo (story 04-03) or else its generated cover, the title, the author,
- * the price and the shop — then what the seller receives at the shared rate (rule A1, 10 %,
- * `COMMISSION_RATE_PERCENT` through `commissionXaf`; not the board's « pilote · 5 % »).
+ * the price and the shop — then what the seller receives: the price in full, the service fee
+ * being the reader's (story 08-03).
  */
 export function ListingPreview({
   edition,
@@ -74,12 +73,6 @@ export function ListingPreview({
           <dt>{t("receive")}</dt>
           <dd data-slot="preview-receive" className="font-mono text-[15px] whitespace-nowrap text-ink">
             {money ? format.price(money.receivedXaf) : "—"}
-          </dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.75">
-          <dt>{t("commission", { rate: COMMISSION_RATE_PERCENT })}</dt>
-          <dd data-slot="preview-commission" className="font-mono text-[15px] whitespace-nowrap text-muted">
-            {money ? format.price(money.commissionXaf) : "—"}
           </dd>
         </div>
       </dl>

@@ -33,6 +33,7 @@ const order = (status: Order["status"]) =>
     items: [],
     booksXaf: 14_000,
     deliveryFeeXaf: 0,
+    serviceFeeXaf: 0,
     totalXaf: 14_000,
     holdExpiresAt: "2026-12-15T10:15:00.000Z",
     createdAt: "2026-12-15T10:00:00.000Z",

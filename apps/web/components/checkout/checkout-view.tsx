@@ -41,6 +41,7 @@ import {
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
 import { useFormat } from "@/lib/format";
+import { ServiceFeeLine } from "@/components/orders/service-fee-line";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
@@ -141,7 +142,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const saved = savedId === "new" ? undefined : served.find((a) => a.id === savedId && a.price);
   const price = mode?.kind === "delivery" ? (saved ? saved.price : pickPrice(options, pick, draft.district)) : null;
   const fee = mode?.kind === "pickup" ? 0 : (price?.feeXaf ?? null);
-  const total = cart.booksXaf + (fee ?? 0);
+  const total = cart.totalBeforeDeliveryXaf + (fee ?? 0);
   const lowest = lowestFee(options);
 
   function chooseMode(next: ModeChoice) {
@@ -194,7 +195,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (window.matchMedia?.("(max-width: 700px)").matches) setSheet(mode?.kind === "pickup" ? "slot" : "address");
       return;
     }
-    const body = orderBody(input, idempotencyKey, { booksXaf: cart.booksXaf, cartKey: cartKeyOf(cart) });
+    const body = orderBody(input, idempotencyKey, { booksXaf: cart.booksXaf, serviceFeeXaf: cart.serviceFeeXaf, cartKey: cartKeyOf(cart) });
     setBusy(true);
     const outcome = await trackLoading(placeOrder(body));
     if (outcome.ok) {
@@ -213,8 +214,8 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (!still) setMode(firstMode(outcome.options));
       if (mode?.kind === "pickup" && !outcome.options.pickup.slots.some((s) => s.key === slot)) setSlot(outcome.options.pickup.slots[0]?.key ?? "");
       router.refresh();
-    } else if (outcome.error === "cartChanged") {
-      // A line or a price changed since the page: it reloads the cart and its total, the reader
+    } else if (outcome.error === "cartChanged" || outcome.error === "feeChanged") {
+      // A line, a price or the service fee (story 08-03) changed since the page: it reloads the cart and its total, the reader
       // checks « Payer » again. The key stays: the 409 wrote nothing under it.
       toast.error(errorText(tAll, outcome.failure));
       router.refresh();
@@ -373,6 +374,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
                 </dd>
               </div>
             ) : null}
+            <ServiceFeeLine fee={cart.serviceFeeXaf} />
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
               <dd data-slot="checkout-total" className="font-mono text-[22px] text-ink">
@@ -410,6 +412,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <span className="flex-1">
             <span className="block text-xs text-muted">{t("totalShort")}</span>
             <b className="font-serif text-2xl font-normal">{format.price(total)}</b>
+            {cart.serviceFeeXaf > 0 ? <span className="block text-xs text-muted">{tAll("serviceFee.included", { fee: format.price(cart.serviceFeeXaf) })}</span> : null}
           </span>
           <Button type="button" onClick={pay} disabled={busy} aria-busy={busy || undefined} className="h-11.5 px-5.5">
             {payLabel}

@@ -80,7 +80,7 @@ main :
 #### 07-06 · Vos colis ([story](../epics/epic-07-cart-and-order/story-07-06-seller-parcels/))
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
-- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–10000, default 1000 = 10 %) in the API's environment; the API refuses to start on a bad value.
+- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value.
 
 #### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
 
@@ -95,7 +95,7 @@ main :
 
 - [ ] (before: deploy) Ask MMGate to raise the user ceiling (0 today: every payout would answer 305) and top up the balance for the test plan.
 - [ ] (before: deploy) Create the MMGate user « binah-api » (server only, ceiling = daily payouts), put its token in the API host's env as `MMGATE_API_TOKEN` and its v1 login and password as `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD` (08-05); never in the repo.
-- [ ] (before: deploy) Run the real-money test plan with the owner's MTN and Orange numbers, about 1 000 F in total (study §8); read the real fees in the dashboard and set the provider fee rate in « Réglages » (08-03).
+- [ ] (before: deploy) Run the real-money test plan with the owner's MTN and Orange numbers, about 1 000 F in total (study §8); read the real fees in the dashboard and set the provider fee rate in « Réglages » (08-12): the dearer collection fee plus the dearer payout fee. Until then it is 0 and MMGate's fees come out of our 10 %.
 - [ ] (before: deploy) Send MMGate the questions of study §7 (fees, ceilings, webhook, v2 identity, duplicates, Orange's code: 14 to 18).
 - [ ] (before: deploy) A real Orange payment on an iPhone and on an Android before opening Orange (08-02's tasks.md).
 
@@ -107,7 +107,7 @@ main :
 - [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).
 - [ ] (before: deploy) Before opening, one real payment with real money through MMGate (small amount, MTN, the user ceiling raised first, study §8): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
 - [ ] (before: deploy) Confirm the assumptions of plan.md « Decisions », among them: Orange numbers refused until 08-02, 5 requests an hour to one number (3 from one account), no payment with less than 2 minutes of hold, no cancel while a payment is open.
-- [ ] (before: deploy) Before payment opens: update the published terms and privacy policy, fr and en (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider), have a lawyer read them, and raise `TERMS_VERSION`, which asks every account to accept again.
+- [ ] (before: deploy) Before payment opens: update the published terms of use and sale and the privacy policy, fr and en, in one change (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider; and in `legal.terms.sections.payment`, which still says Binah Shelf takes a commission on the price of the books: since 08-03 the reader pays a service fee and the shop receives its whole price). Have a lawyer read them, and raise `TERMS_VERSION`: the published terms promise a new number for any change, and every account then accepts again (`docs/deployment.md`, « Changer les conditions »).
 
 #### 08-02 · Payer avec Orange Money ([story](../epics/epic-08-payment/story-08-02-orange-and-duplicates/))
 
@@ -121,9 +121,10 @@ main :
 - [ ] (before: deploy) Send MMGate questions 14 to 18 of `docs/plans/payment-mmgate.md` §7, and question 9 (is our account in passive Orange mode?).
 - [ ] (before: deploy) As 08-01 says: payment stays closed to readers until refunds (08-07) and the review queue (08-09) are live; and until 08-11, or a refused payment can hardly be retried with the same number.
 
-#### 08-03 · Frais de service et taux réglables ([story](../epics/epic-08-payment/story-08-03-service-fees-and-rates/))
+#### 08-03 · Les frais de service sur la commande ([story](../epics/epic-08-payment/story-08-03-service-fees-and-rates/))
 
-- [ ] (before: deploy) After the real-money test plan, set the provider fee rate in « Réglages » from the commissions read in MMGate's dashboard.
+- [ ] (before: deploy) In the real-money tests: is the payer charged exactly the amount asked, or more? Read MMGate's fees for a collection and for a payout, MTN and Orange, then set the provider rate (dearer collection + dearer payout) in « Réglages » (08-12), or `PROVIDER_FEE_BPS` (3 % = 300) if 08-12 is not there yet.
+- [ ] (before: deploy) Deploying 08-03, in this order: check that payment is still closed and nobody orders; Manual Deploy of `binah-api` (its pre-deploy applies `20261231120000_order_service_fees` while the old API serves: every « Payer » answers 500 until the new one takes over); then at once Promote the web build (until then an old page's « Payer » answers 400; a page left open is reloaded). No order is written in that window. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
 
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 
@@ -137,6 +138,10 @@ main :
 
 - [ ] (before: deploy) In the real-money session: refuse an MTN request on the phone, then pay again at once with the same number. Does MMGate answer `600`? After 5 minutes, « Payer quand même »: one charge only.
 - [ ] (before: deploy) In the same session: leave an MTN request unanswered. How long can it still be approved on the phone, and does MMGate end by answering 403? If it can be approved after 10 minutes, raise `OTHER_REQUEST_LIVE_MS`.
+
+#### 08-12 · Régler les taux dans le guichet ([story](../epics/epic-08-payment/story-08-12-adjust-rates/))
+
+- [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
 
 #### 08-14 · L'argent qui sort ([story](../epics/epic-08-payment/story-08-14-money-going-out/))
 
@@ -331,6 +336,11 @@ main :
 #### 15-05 · Les titres trouvés dans les sources ouvertes ([story](../epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data/))
 
 - [ ] (before: deploy) set `OPEN_LIBRARY_CONTACT` on the API host (a real contact address, never committed): without it the job does nothing.
+
+#### 15-11 · Un livre, un seul résultat ([story](../epics/epic-15-book-titles-and-covers/story-15-11-one-book-one-result/))
+
+- [ ] (before: deploy) 15-11: deploy at a quiet hour. Its migration is applied by the usual `prisma migrate deploy`; while it runs, every write of a copy, a shop or a book waits, and so does every read of `Book` (search, book pages): about 12 s for 20 000 printings (measured by the final review).
+  It is one transaction. If a transaction still crosses it (a publish that had written its book before its copy, one that had only read a book and then locks its copy, or a shop suspension under way), Postgres may cancel the migration: nothing is applied, run it again, that is `prisma migrate resolve --rolled-back 20261230120000_one_book_one_result`, then deploy. The rollback script is cancelled more easily (a write that holds its shop and then locks its copy): nothing is applied, run it again.
 
 ### Autres échéances
 
