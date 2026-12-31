@@ -3,11 +3,11 @@ import { routes } from "./navigation";
 /** One tab of the guichet: where it goes, its words, and its count when it has one (« Idées », story 10-01). */
 export type AdminNavItem = { key: string; href: string; label: string; count?: number | null; countLabel?: string };
 
-type NavTranslate = (key: "todo" | "shops" | "catalogue" | "ideas" | "orders" | "translation" | "journal" | "unread", values?: { count: number }) => string;
+type NavTranslate = (key: "todo" | "shops" | "catalogue" | "ideas" | "orders" | "disputes" | "translation" | "journal" | "unread", values?: { count: number }) => string;
 
 /**
  * The guichet's tabs, in order (story 10-01): « À traiter » (the whole queue), « Boutiques » (its
- * shops' chip), « Catalogue » (story 10-04), « Idées » with its unread count, « Commandes » (story 09-03: an order by its ref), « Traduction » (story 12-05),
+ * shops' chip), « Catalogue » (story 10-04), « Idées » with its unread count, « Commandes » (story 09-03: an order by its ref), « Litiges » (story 09-05: the escalated disputes), « Traduction » (story 12-05),
  * « Journal » (story 10-02). Ideas never enter
  * the queue: « À traiter » counts applications only.
  */
@@ -18,6 +18,7 @@ export function adminNavItems(t: NavTranslate, unreadIdeas: number | null): Admi
     { key: "catalogue", href: routes.adminCatalogue, label: t("catalogue") },
     { key: "ideas", href: routes.adminIdeas, label: t("ideas"), count: unreadIdeas, ...(unreadIdeas ? { countLabel: t("unread", { count: unreadIdeas }) } : {}) },
     { key: "orders", href: routes.adminOrders, label: t("orders") },
+    { key: "disputes", href: routes.adminDisputes, label: t("disputes") },
     { key: "translation", href: routes.adminTranslation, label: t("translation") },
     { key: "journal", href: routes.adminJournal, label: t("journal") },
   ];

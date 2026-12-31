@@ -3,7 +3,7 @@ import { AuditService } from '../../audit/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { ImageHostUnavailable } from '../../common/images/cloudinary-client.js';
 import { ImageHost } from '../../common/images/image-host.js';
-import type { CoverCount } from '../listing-photos.js';
+import { type CoverCount, pictureCount } from '../listing-photos.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { type Allowance, isbn13Of } from '../../catalog/public/index.js';
@@ -215,6 +215,11 @@ export async function coverCount(tx: Prisma.TransactionClient, editionId: string
   if (!kept) return 'NONE';
   const edition = await tx.bookEdition.findUnique({ where: { id: editionId }, select: { isbn: true } });
   return coverCountOfIsbn(tx, edition?.isbn ?? null);
+}
+
+/** The pictures the copy counts now (story 15-08), `before` a change to it: its photos, its kept cover. */
+export async function copyPictures(tx: Prisma.TransactionClient, copy: { editionId: string; useEditionCover: boolean; photos: readonly unknown[] }): Promise<number> {
+  return pictureCount(copy.photos.length, await coverCount(tx, copy.editionId, copy.useEditionCover));
 }
 
 /** The held cover's preview path for `isbn` (under the API's root, as the web client calls it through `/api`). */

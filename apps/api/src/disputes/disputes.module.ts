@@ -5,7 +5,9 @@ import { DisputePhotosModule } from '../listings/public/index.js';
 import { NotificationsModule, NotificationsService } from '../notifications/public/index.js';
 import { DisputeSweeps } from './dispute-sweeps.service.js';
 import { DisputesController } from './disputes.controller.js';
-import { DisputesService } from './disputes.service.js';
+import { DISPUTE_REF, DisputesService } from './disputes.service.js';
+import { OwnerDisputesModule } from './owner-disputes.module.js';
+import { OwnerDisputes } from './owner-disputes.service.js';
 import { SellerDisputesController } from './seller-disputes.controller.js';
 
 /**
@@ -17,7 +19,7 @@ import { SellerDisputesController } from './seller-disputes.controller.js';
  * (`dispute-writes.spec.ts`). No money moves here: epic 08 reads the outcome.
  */
 @Module({
-  imports: [AuditModule, NotificationsModule, AccountDeletionHooksModule, DisputePhotosModule],
+  imports: [AuditModule, NotificationsModule, AccountDeletionHooksModule, DisputePhotosModule, OwnerDisputesModule],
   controllers: [DisputesController, SellerDisputesController],
   providers: [DisputesService, DisputeSweeps],
 })
@@ -26,11 +28,15 @@ export class DisputesModule implements OnModuleInit {
     private readonly hooks: AccountDeletionHooks,
     private readonly notifications: NotificationsService,
     private readonly disputes: DisputesService,
+    private readonly owner: OwnerDisputes,
   ) {}
 
   onModuleInit(): void {
     this.hooks.register((tx, userId) => this.disputes.forgetAccount(tx, userId));
     this.notifications.render('DISPUTE_OPENED', (disputeId, language) => this.disputes.openedMessage(disputeId, language));
     this.notifications.render('DISPUTE_ANSWERED', (disputeId, language) => this.disputes.answeredMessage(disputeId, language));
+    // Story 09-05: the owner's decision, told to the reader and the shop's owner.
+    this.owner.onDecided((tx, userId, disputeId, at) => this.notifications.notify(tx, { userId, kind: 'DISPUTE_DECIDED', ref: { type: DISPUTE_REF, id: disputeId }, at }));
+    this.notifications.render('DISPUTE_DECIDED', (disputeId, language, userId) => this.owner.decidedMessage(disputeId, language, userId));
   }
 }

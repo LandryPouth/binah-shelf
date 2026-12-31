@@ -86,11 +86,11 @@ describe("/account", () => {
     expect(desktop().getByRole("link", { name: "Mes commandes ↗" })).toHaveAttribute("href", "/orders");
   });
 
-  it("shows the two « à venir » sections in their place, each a full state under a section heading like the others", () => {
+  it("shows the « à venir » section in its place, a full state under a section heading like the others", () => {
     show();
     const profileHeading = desktop().getByRole("heading", { level: 2, name: "Profil" });
     // « Ce qu'on vous envoie » is no longer « à venir » (story 11-03): its own test, account-notifications.
-    for (const title of ["Adresses de livraison", "Numéros Mobile Money"]) {
+    for (const title of ["Numéros Mobile Money"]) {
       const heading = desktop().getByRole("heading", { level: 2, name: title });
       const state = heading.closest("section")!;
       // The heading comes first and has the size of the real sections' (board: every `.grp h2`).
@@ -99,7 +99,14 @@ describe("/account", () => {
       expect(within(state).getByText("À venir")).toBeInTheDocument();
       expect(state.querySelector('[aria-hidden="true"]')).not.toBeNull();
     }
-    expect(mobile().getByRole("button", { name: /Adresses.*À venir, avec la commande/ })).toBeInTheDocument();
+  });
+
+  it("says what the order does with delivery addresses, no longer « à venir »", () => {
+    show();
+    const section = desktop().getByRole("heading", { level: 2, name: "Adresses de livraison" }).closest("section")!;
+    expect(within(section).getByText("L’adresse saisie pour une livraison est enregistrée et vous est proposée à la commande suivante.")).toBeInTheDocument();
+    expect(within(section).queryByText("À venir")).not.toBeInTheDocument();
+    expect(mobile().getByRole("button", { name: /Adresses.*Enregistrées à la commande/ })).toBeInTheDocument();
   });
 
   it("lists the devices: « Cet appareil » on this one, « Appareil inconnu » when the browser could not be told", () => {

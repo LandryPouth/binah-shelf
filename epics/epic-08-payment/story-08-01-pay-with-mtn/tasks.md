@@ -1,11 +1,11 @@
 # Tasks — Story 08-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
-- [ ] Epic 07 and 09-01 landed (`ai-flow status`); read spec.md, plan.md, `docs/plans/payment-mmgate.md` §3–4, boards Checkout-payer-mobile and Paiement
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] Epic 07 and 09-01 landed (`ai-flow status`); read spec.md, plan.md, `docs/plans/payment-mmgate.md` §3–4, boards Checkout-payer-mobile and Paiement
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
@@ -15,13 +15,17 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
 
 - [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-09) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
+- [ ] (before: deploy) Send MMGate the questions of `docs/plans/payment-mmgate.md` §7, this story's 11 to 13 included (`ETAT 201`, `500` / `501`, an IDOPER beside an error code): 08-01 takes the careful reading until they answer.
 - [ ] (before: deploy) `MMGATE_API_TOKEN` of the « binah-api » user and `PAYMENT_PROVIDER=mmgate` on the API host; `MMGATE_BASE_URL` if MMGate changes it.
-- [ ] (before: deploy) One real payment with real money through MMGate (small amount, MTN): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
+- [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).
+- [ ] (before: deploy) Before opening, one real payment with real money through MMGate (small amount, MTN, the user ceiling raised first, study §8): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
+- [ ] (before: deploy) Confirm the assumptions of plan.md « Decisions », among them: Orange numbers refused until 08-02, 5 requests an hour to one number (3 from one account), no payment with less than 2 minutes of hold, no cancel while a payment is open.
+- [ ] (before: deploy) Before payment opens: update the published terms and privacy policy, fr and en (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider), have a lawyer read them, and raise `TERMS_VERSION`, which asks every account to accept again.
 - [ ] (before: later) Drop the story's throwaway databases `binah_s0801_test` and `binah_s0801_browser`.
 
 ## Result
@@ -50,15 +54,20 @@
   - `/fr/help`: « MTN MoMo, sur votre téléphone ». No horizontal overflow.
   - Not looked at: the account and dispute texts (unit test on the messages only).
 - Found, not caused here: `seed:demo` stops at its book requests (`prisma.bookRequest.create()` is refused, `prisma/seed-demo.ts:1325`); the readers' requests are not seeded on a new database. Not fixed.
-
-## Test Exemption
-
-Renamed or reworded with the behaviour they describe, none removed:
-- `apps/web/__tests__/help-page.test.tsx` « the FAQ says « bientôt » for what a later epic brings: payment… » → « …for what a later story brings: Orange Money; paying with MTN (story 08-01)… are here »: payment by MTN exists now, so the FAQ must explain it.
-- `apps/web/__tests__/checkout.test.tsx` « …« Commande créée · paiement à venir »… » → « …« Commande créée »… »: « Payer » stands right below.
-- `apps/web/__tests__/orders.test.tsx` and `order-timeline.test.tsx`: the expired order's words, « Réservation terminée » (plan.md Decisions, round 3).
-- `apps/api/src/payments/provider/normalise.spec.ts` « 600 with an IDOPER »: a duplicate, no longer followed (round 3).
+- Review round 4: PASS, 0 P0/P1/P2, 5 P3, all handled (plan.md). The two code fixes (lost review alert, Orange's 64) and the refusal notice have tests seen failing first. Targeted runs: API unit (`common`, `payments`) 824 passed; e2e `payments`, `mark-paid` 52 passed; web 54 passed; `packages/shared` phone 3 passed.
+- `origin/develop` merged (48 commits): journal kinds, `audit.ts` and docs/deployment.md keep both sides; Prisma client, `openapi.json` and the client regenerated. Targeted runs after it: API unit (`common`, `payments`, `admin`) 832 passed, e2e `payments`, `mark-paid`, `migrations/payments` 53 passed, web config tests with `CI=true` 13 passed, typecheck green. Two dispute sentences of 09-05 reworded (plan.md Decisions).
+- Closure, 30-31/12: `origin/develop` merged again (#161, #167), no conflict. First full verify red on one file: `test/identity/account-emails-logs.e2e-spec.ts` boots the API in production mode, which refuses the simulated provider; the test now replaces the provider (commit f63d0da9), never reaching MMGate. Full verify then green on f63d0da9 (`.coding-flow/runs/2026-12-30T21-36-44-885Z-verify.json`). `develop` has gained #168 to #170 since, no conflict (`git merge-tree`); the merged result is left to the PR's CI.
+- 31/12, after the PR's CI: 13-03's register guard was red, so both payment tables are marked `/// @personal` and named in the register (87808f6d, `origin/develop` #168 to #170 merged). The full verify was then red on the token test's 20 s limit: its readers are now made in parallel, limit unchanged, and two tests use new operation ids at each run (d11bc9fd). Full verify green on d11bc9fd (`.coding-flow/runs/2026-12-31T02-37-54-543Z-verify.json`).
 
 ### Rollback Notes
 
 Revert the story's commits, then `prisma/rollbacks/20261218300000_payments.down.sql` (drops both tables and their enums; orders are untouched, proved by `test/migrations/payments.e2e-spec.ts`). With real payments in the tables, export them first: they are the only record of the IDOPERs.
+
+## Test Exemption
+
+Renamed or reworded with the behaviour they describe, none removed:
+- `apps/web/__tests__/help-page.test.tsx` « the FAQ says « bientôt » for what a later epic brings: payment; the 4-digit code (story 09-01) and the dispute (story 09-04) are here » → « …for what a later story brings: Orange Money; paying with MTN (story 08-01)… are here »: payment by MTN exists now, so the FAQ must explain it.
+- `apps/web/__tests__/checkout.test.tsx` « the order page after « Payer »: « Commande créée · paiement à venir », the mode, its fee and the address » → « …« Commande créée »… »: « Payer » stands right below.
+- `apps/web/__tests__/orders.test.tsx` and `order-timeline.test.tsx`: the expired order's words, « Réservation terminée » (plan.md Decisions, round 3).
+- `apps/web/__tests__/disputes.test.tsx` (09-05): the decided dispute's sentence, « Tout remboursement décidé est dû au lecteur » (plan.md Decisions, round 4).
+- `apps/api/src/payments/provider/normalise.spec.ts` « 600 with an IDOPER »: a duplicate, no longer followed (round 3).

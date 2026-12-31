@@ -1,4 +1,5 @@
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ShelfView } from "@/components/shelf/shelf-view";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
@@ -14,6 +15,7 @@ import { firstName, readShelf } from "@/lib/shelf";
 export default async function ShelfPage() {
   const access = await requireSession(routes.shelf);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
 
   const shelf = await readShelf(await visitorApi());
   // Signed out between the guard and the data (revoked, expired): the browser renews or signs in.

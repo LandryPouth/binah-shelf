@@ -13,6 +13,7 @@ import {
   type StoreActivityType,
   type StoreSpeciality,
 } from '../src/generated/prisma/client.js';
+import { TERMS_VERSION } from '../src/identity/terms.js';
 import { editionLabel } from '../src/catalog/catalog-copies.service.js';
 import { CloudinaryAssetStore } from '../src/common/images/cloudinary-client.js';
 import { ImageHost } from '../src/common/images/image-host.js';
@@ -686,6 +687,9 @@ async function seedUsers(
       locale: user.locale,
       passwordHash,
       emailVerifiedAt: verifiedAt,
+      // The demo accounts have accepted the current terms (story 13-03).
+      termsAcceptedAt: verifiedAt,
+      termsVersion: TERMS_VERSION,
       deletedAt: null,
     };
     const row = existing
@@ -1295,21 +1299,18 @@ async function seedReaders(
       title: 'The Lean Startup',
       author: 'Eric Ries',
       details: 'En anglais de préférence, même usé.',
-      budgetXaf: 8000,
     },
     {
       key: 'reader-2',
       title: 'Le management de l’entreprise africaine',
       author: null,
       details: 'Pour un cours de gestion à l’université.',
-      budgetXaf: 6000,
     },
     {
       key: 'reader-3',
       title: 'Comptabilité générale OHADA',
       author: null,
       details: null,
-      budgetXaf: 10000,
     },
   ];
   for (const [i, request] of requests.entries()) {
@@ -1328,7 +1329,6 @@ async function seedReaders(
         title: request.title,
         author: request.author,
         details: request.details,
-        budgetXaf: request.budgetXaf,
         city: 'YAOUNDE',
         createdAt,
         expiresAt: new Date(createdAt.getTime() + 60 * DAY),

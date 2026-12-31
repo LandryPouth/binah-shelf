@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
 import { visitorApi } from "@/lib/api";
 import { type Locale, withLocale } from "@/lib/locale";
 import { routes, studioHref } from "@/lib/navigation";
 import { putOnSalePrefill } from "@/lib/requests";
 import { prefillDraft, startDraft } from "@/lib/seller-drafts-server";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("studio");
@@ -31,6 +33,7 @@ export default async function NewBookPage({
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const { locale } = await params;
   const prefill = putOnSalePrefill(await searchParams);
   const api = await visitorApi();

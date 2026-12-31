@@ -46,9 +46,9 @@ describe('normalizeCameroonPhone', () => {
 
 describe('operatorOf (story 08-01): whose number it is, by its first digits', () => {
   it('Orange, MTN, or null for any other: an unknown one is never taken for Orange', () => {
-    for (const orange of ['640123456', '655123456', '659123456', '686123456', '689123456', '690123456', '699123456']) expect([orange, operatorOf(orange)]).toEqual([orange, 'ORANGE']);
+    for (const orange of ['640123456', '641123456', '655123456', '659123456', '686123456', '689123456', '690123456', '699123456']) expect([orange, operatorOf(orange)]).toEqual([orange, 'ORANGE']);
     for (const mtn of ['650123456', '654123456', '671731430', '680123456', '683123456']) expect([mtn, operatorOf(mtn)]).toEqual([mtn, 'MTN']);
-    for (const unknown of ['620123456', '641123456', '660123456', '684123456', '685123456', '222123456', '69012345', '']) expect([unknown, operatorOf(unknown)]).toEqual([unknown, null]);
+    for (const unknown of ['620123456', '660123456', '684123456', '685123456', '222123456', '69012345', '']) expect([unknown, operatorOf(unknown)]).toEqual([unknown, null]);
   });
 });
 

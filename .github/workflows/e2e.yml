@@ -17,9 +17,22 @@ concurrency:
 
 jobs:
   journeys:
-    name: Browser journeys (Chromium, 390 and 1440 px, fr and en)
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    # Each suite on its own machine, with its own 40 minutes and its own report: one red never hides
+    # or stops the other (story 13-02).
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Browser journeys (Chromium, 390 and 1440 px, fr and en)
+            script: test:e2e
+            report: playwright-report
+          # Story 13-02: the production build under its enforced Content-Security-Policy.
+          - name: Production build under the enforced CSP (390 and 1440 px, fr and en)
+            script: test:e2e:csp
+            report: playwright-report-csp
     services:
       postgres:
         image: postgres:16-alpine
@@ -42,27 +55,27 @@ jobs:
       TURBO_TELEMETRY_DISABLED: "1"
       CI: "true"
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Cache Playwright's Chromium
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm --filter @binah/e2e-tests exec playwright install --with-deps chromium
       # Migrates and seeds binah_e2e, then Playwright starts the API and the web itself.
-      - run: pnpm --filter @binah/e2e-tests test:e2e
+      - run: pnpm --filter @binah/e2e-tests ${{ matrix.script }}
       - name: Upload the report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: ${{ matrix.report }}
           path: |
-            packages/e2e-tests/playwright-report
-            packages/e2e-tests/test-results
+            packages/e2e-tests/playwright-report*
+            packages/e2e-tests/test-results*
           retention-days: 14

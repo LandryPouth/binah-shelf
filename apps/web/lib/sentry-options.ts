@@ -29,6 +29,20 @@ export const SENTRY_DATA_COLLECTION = {
 export const SCRUB_STATIC_SPAN: SpanScrubber = Sentry.withStaticSpan(scrubErrorSpan);
 
 /**
+ * Sentry's name for this deployment: the operator's variable, else Vercel's own (a preview that
+ * lacks it is not taken for production; the browser only has the `NEXT_PUBLIC_` copy), else
+ * NODE_ENV.
+ */
+export function sentryEnvironment(): string | undefined {
+  return (
+    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ||
+    process.env.VERCEL_ENV ||
+    process.env.NEXT_PUBLIC_VERCEL_ENV ||
+    process.env.NODE_ENV
+  );
+}
+
+/**
  * The options shared by the browser, the server and the edge (story 14-01), or null: then
  * Sentry is never started and nothing is sent. It starts only with `NEXT_PUBLIC_SENTRY_DSN` AND
  * in a production build or a named `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (never under `next dev`).
@@ -43,7 +57,7 @@ export function sentryOptions(
   if (process.env.NODE_ENV !== "production" && !process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT) return null;
   return {
     dsn,
-    environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? process.env.NODE_ENV,
+    environment: sentryEnvironment(),
     release,
     dataCollection: SENTRY_DATA_COLLECTION,
     tracesSampler,

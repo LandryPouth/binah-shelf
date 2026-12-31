@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { TRANSLATION_SWITCH_ID, TranslationSwitchService } from '../../src/translation/translation-switch.service.js';
+import { TERMS_VERSION } from '../../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-shoptext-';
@@ -189,7 +190,7 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
     async function seller(label: string, locale: 'fr' | 'en' | null) {
       const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
       const ip = nextIp();
-      const res = await http(ip).post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+      const res = await http(ip).post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
       const user = await prisma.user.update({ where: { email }, data: { role: 'SELLER', locale }, select: { id: true } });
       const slug = `${PREFIX}${label}-${randomUUID().slice(0, 8)}`;
       const store = await prisma.store.create({
@@ -239,7 +240,7 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
     it('the onboarding form writes the tagline’s language, and reads it back as written', async () => {
       const email = `${PREFIX}candidat-${randomUUID().slice(0, 8)}@example.com`;
       const ip = nextIp();
-      const reg = await http(ip).post('/v1/auth/register').send({ name: 'Candidat', email, password: PASS }).expect(201);
+      const reg = await http(ip).post('/v1/auth/register').send({ name: 'Candidat', email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
       const cookie = cookieHeader(reg);
       await prisma.user.update({ where: { email }, data: { locale: null } });
       const created = await http(ip)

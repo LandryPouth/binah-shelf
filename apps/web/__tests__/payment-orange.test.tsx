@@ -400,6 +400,15 @@ describe("the Orange screens (story 08-02)", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("a 429 on the payment’s read is a lost answer: the reading goes on and says « C’est payé »", async () => {
+    fetchMock.mockImplementation(async () => json({ error: { code: "RATE_LIMITED" } }, 429));
+    await show(payment({ dial: dial("NONE") }));
+    expect(refresh).not.toHaveBeenCalled();
+    answers(payment({ state: "PAID", dial: null }));
+    await wait(6_000);
+    expect(title()).toContain("C’est payé.");
+  });
+
   it("asking past 5 minutes: « Vérification en cours », with a way to check", async () => {
     answers(payment({ dial: dial("ASKING") }));
     await show(payment({ dial: dial("ASKING") }));

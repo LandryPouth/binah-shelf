@@ -2,9 +2,11 @@ import { getTranslations } from "next-intl/server";
 import { OrderSearch } from "@/components/admin/orders/order-search";
 import { OwnerOrderView } from "@/components/admin/orders/owner-order";
 import { eyebrowClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { getOwnerOrder } from "@/lib/admin-orders";
 import { visitorApi } from "@/lib/api";
+import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * `/admin/orders/BNH-…` (story 09-03): one order for the owner, from `@Roles('ADMIN')` with the
@@ -12,6 +14,7 @@ import { visitorApi } from "@/lib/api";
  * is ready. An unknown ref says so under the search, which stays to type another.
  */
 export default async function AdminOrderPage({ params }: { params: Promise<{ ref: string }> }) {
+  if (await awaitsTerms("admin")) return <TermsPending />;
   const ref = decodeURIComponent((await params).ref).toUpperCase();
   const read = await getOwnerOrder(await visitorApi(), ref);
   // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).

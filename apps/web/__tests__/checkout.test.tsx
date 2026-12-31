@@ -183,7 +183,11 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(row("Livraison")).toBe("dès 1 000 F");
     expect(row("Total à payer")).toBe("13 000 F");
     expect(screen.getByText(/Vos 2 livres sont réservés 15 minutes à partir du moment où vous payez/)).toBeInTheDocument();
-    expect(screen.getByText(/En payant, vous acceptez les conditions de Page 237/)).toBeInTheDocument();
+    // Story 13-03: one sentence that is true, with the link to the terms it names.
+    const terms = screen.getByRole("link", { name: "conditions d’utilisation et de vente" });
+    expect(terms).toHaveAttribute("href", "/legal/terms");
+    expect(terms).toHaveAttribute("target", "_blank");
+    expect(terms.parentElement).toHaveTextContent("En passant commande, vous acceptez les conditions d’utilisation et de vente de Binah Shelf.");
 
     await pickDistrict(/^Bastos/);
     expect(row("Total à payer")).toBe("14 000 F");

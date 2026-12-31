@@ -24,6 +24,8 @@ function client(pages: Record<string, Page[]>) {
 }
 
 const urls = (entries: { url: string }[]) => entries.map((entry) => entry.url);
+/** A legal page's two addresses (story 13-03). */
+const legal = (name: string) => [`https://binah.example/fr/legal/${name}`, `https://binah.example/en/legal/${name}`];
 
 describe("/sitemap.xml (story 14-06)", () => {
   it("books and approved shops in both locales: home, search, 3 books (over 2 pages), 2 shops, each with its other language", async () => {
@@ -41,6 +43,10 @@ describe("/sitemap.xml (story 14-06)", () => {
       "https://binah.example/en",
       "https://binah.example/fr/search",
       "https://binah.example/en/search",
+      ...legal("terms"),
+      ...legal("privacy"),
+      ...legal("notice"),
+      ...legal("cookies"),
       "https://binah.example/fr/books/a",
       "https://binah.example/en/books/a",
       "https://binah.example/fr/books/b",
@@ -78,6 +84,10 @@ describe("/sitemap.xml (story 14-06)", () => {
       "https://binah.example/en",
       "https://binah.example/fr/search",
       "https://binah.example/en/search",
+      ...legal("terms"),
+      ...legal("privacy"),
+      ...legal("notice"),
+      ...legal("cookies"),
     ]);
   });
 
@@ -107,6 +117,10 @@ describe("/sitemap.xml (story 14-06)", () => {
         "https://binah.example/en",
         "https://binah.example/fr/search",
         "https://binah.example/en/search",
+        ...legal("terms"),
+        ...legal("privacy"),
+        ...legal("notice"),
+        ...legal("cookies"),
       ]);
       expect(Date.now() - started).toBeLessThan(2000);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("sitemap: books cut short after 0"));

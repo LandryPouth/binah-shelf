@@ -59,6 +59,12 @@ describe('the production start-up check (story 13-01)', () => {
     for (const value of ['short-secret-value', 'hunter2', 'dG9vLXNob3J0', 'not a url']) expect(refusal).not.toContain(value);
   });
 
+  it('refuses a web origin over plain http in production (story 13-02)', () => {
+    for (const FRONTEND_URL of ['http://binah.cm', 'https://binah.cm, http://www.binah.cm'])
+      expect(startupRefusal({ ...productionExample(), FRONTEND_URL }) ?? '', FRONTEND_URL).toContain('FRONTEND_URL must be a https: URL');
+    expect(startupRefusal({ ...productionExample(), FRONTEND_URL: 'https://binah.cm, https://www.binah.cm' })).toBeNull();
+  });
+
   // Review round 1, P2: render.yaml sets TRANSLATION_PROVIDER=deepl; an empty key threw after the check.
   it('requires DEEPL_API_KEY when TRANSLATION_PROVIDER is deepl', () => {
     expect(productionProblems({ ...productionExample(), TRANSLATION_PROVIDER: 'deepl' })).toEqual(['DEEPL_API_KEY is missing (TRANSLATION_PROVIDER is deepl)']);
@@ -72,7 +78,7 @@ describe('the production start-up check (story 13-01)', () => {
       expect(problems, first).toEqual(others.map((name) => `${name} is missing (set together with ${first}, or none of them)`));
       expect(productionProblems({ ...productionExample(), ...Object.fromEntries(group.map((name) => [name, 'set'])) }), first).toEqual([]);
     }
-    expect(ALL_OR_NONE.find((group) => group.includes('WHATSAPP_TEMPLATE_ORDER_READY'))).toHaveLength(9);
+    expect(ALL_OR_NONE.find((group) => group.includes('WHATSAPP_TEMPLATE_ORDER_READY'))).toHaveLength(10);
   });
 
   // Story 08-01: production never pays through the simulated provider.
@@ -108,6 +114,10 @@ describe('the preview start-up check (SENTRY_ENVIRONMENT=preview)', () => {
   it('lets a preview on its own database start', () => {
     expect(previewProblems(preview)).toEqual([]);
     expect(startupRefusal(preview)).toBeNull();
+  });
+
+  it('refuses a site address over plain http: the preview is on a public address (story 13-02)', () => {
+    expect(previewProblems({ ...preview, FRONTEND_URL: 'http://binah-preview.vercel.app' })).toEqual(['FRONTEND_URL must be a https: URL']);
   });
 
   it('refuses the production database, in its direct or pooled spelling', () => {

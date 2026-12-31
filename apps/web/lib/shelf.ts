@@ -1,5 +1,5 @@
 import type { ApiClient, ShelfCopy } from "@binah/openapi-client";
-import { fetchWithSession } from "./session-client";
+import { fetchWithSession, refusedForTerms } from "./session-client";
 
 /**
  * « Mon étagère » (story 06-06). The API keys every call on the session (its httpOnly
@@ -33,7 +33,7 @@ export async function readKeptIds(client: ApiClient): Promise<Set<string>> {
 }
 
 /** Why keeping or removing did not happen: keys of `shelf.errors` in fr.json. */
-export type ShelfError = "signedOut" | "full" | "gone" | "failed";
+export type ShelfError = "signedOut" | "full" | "gone" | "terms" | "failed";
 export type ShelfOutcome = { ok: true } | { ok: false; error: ShelfError };
 
 /**
@@ -55,6 +55,7 @@ export async function setKept(listingId: string, kept: boolean, send: typeof fet
   if (res.status === 401) return { ok: false, error: "signedOut" };
   if (res.status === 404) return { ok: false, error: "gone" };
   if (res.status === 409) return { ok: false, error: "full" };
+  if (await refusedForTerms(res)) return { ok: false, error: "terms" };
   return { ok: false, error: "failed" };
 }
 
@@ -79,6 +80,7 @@ export async function seeDrops(listingIds: string[], send: typeof fetch = fetch)
       "/api/v1/shelf/price-drops/seen",
       { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ listingIds }) },
       send,
+      { background: true },
     );
   } catch {
     // The badges stay until a later visit says they were seen.

@@ -8,6 +8,7 @@ import { grantRole } from '../../src/identity/scripts/grant-role.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import type { UserRole } from '../../src/identity/public/index.js';
 import { proveSecondFactor } from '../fixtures/second-factor.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const READER_PASS = 'lecture8';
 /** This file's own prefix: test files sharing the database clean up only their own users. */
@@ -41,7 +42,7 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     const address = email(label);
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name: label, email: address, password: READER_PASS })
+      .send({ name: label, email: address, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION })
       .expect(201);
     if (role !== 'READER') {
       const user = await prisma.user.update({

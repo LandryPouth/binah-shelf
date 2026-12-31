@@ -1,0 +1,25 @@
+# Story 13-02: dependency and action upgrades as pull requests, which go through CI like any other.
+# Actions stay pinned to full SHAs (scripts/check-pinned-actions.mjs); Dependabot updates the SHA
+# and its version comment together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Africa/Douala
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+      timezone: Africa/Douala
+    groups:
+      actions:
+        patterns: ["*"]
