@@ -1,4 +1,5 @@
 import { buttonVariants } from "@binah/ui/components/button";
+import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { LanguageChoice } from "@/lib/books";
@@ -58,8 +59,8 @@ export function LanguageChoices({
               scroll={false}
               aria-current={current ? "true" : undefined}
               aria-label={entry.name}
-              // The shadcn button's look on a link, as `EmptyState` draws its actions.
-              className={buttonVariants({ variant: current ? "ink" : "outline", className: "h-11 rounded-full px-4 text-[14px] no-underline" })}
+              // The shadcn button's look on a link; `cn` lets the outline's border win over the base's transparent one.
+              className={cn(buttonVariants({ variant: current ? "ink" : "outline" }), "h-11 rounded-full px-4 text-[14px] no-underline")}
             >
               {entry.text}
             </Link>
