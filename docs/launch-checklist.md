@@ -330,6 +330,11 @@ main :
 - [ ] (before: deploy) 15-11: deploy at a quiet hour. Its migration is applied by the usual `prisma migrate deploy`; while it runs, every write of a copy, a shop or a book waits, and so does every read of `Book` (search, book pages): about 12 s for 20 000 printings (measured by the final review).
   It is one transaction. If a transaction still crosses it (a publish that had written its book before its copy, one that had only read a book and then locks its copy, or a shop suspension under way), Postgres may cancel the migration: nothing is applied, run it again, that is `prisma migrate resolve --rolled-back 20261230120000_one_book_one_result`, then deploy. The rollback script is cancelled more easily (a write that holds its shop and then locks its copy): nothing is applied, run it again.
 
+#### 15-12 · Un livre, deux titres, un seul résultat ([story](../epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/))
+
+- [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
+- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
+
 #### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
 
 - [ ] (before: deploy) Nothing of its own: no migration, no environment variable. 15-11's deploy note still applies.

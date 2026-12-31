@@ -34,6 +34,12 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 - A request the removal had opened again is found again at the next sweep, and its readers get one new message.
 - « Retirer ce titre » undoes the owner's link like any other. Its confirmation now says that the owner can join the two titles again.
 
+## Noted by 15-12's review (31/12/2026)
+
+- The owner's link is sure and skips the volume rule: a title of another volume, or with other numbers, is in the list and can be joined. This replaces « volumes that agree » above, « of another volume » in criterion 4 and the volumes and numbers of criterion 7.
+- Lifting a removal clears the removed rows on both books and on every printing of them (15-12 writes one per printing).
+- `createAlias` must lift an existing row to `OWNER`: today an existing row keeps its source unless an open source lifts it.
+
 ## Acceptance Criteria
 
 - [ ] 1. Given « Une vie de boy » and « Houseboy » by Ferdinand Oyono with no link, when the owner picks « Houseboy » in the list on the page of « Une vie de boy » and confirms, then one result, one page and one journal line; the same from the page of « Houseboy ».

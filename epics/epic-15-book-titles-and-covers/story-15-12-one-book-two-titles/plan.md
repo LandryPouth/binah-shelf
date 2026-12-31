@@ -38,14 +38,14 @@
 2. **Evidence**, grouped by `(keyFr, keyEn)` over both directions, the best kind that holds and its date:
    - `0`, the owner: an alias from `OWNER`; its `createdAt`. Nothing writes one before 15-16 (« Size »);
    - `1`, an open source: an alias from `OPEN_LIBRARY`, `WIKIDATA` or `BNF`; the oldest `createdAt`;
-   - `2`, the shops: two distinct `BookTitleAliasVoucher."storeId"`; the date of the **second** shop's first voucher.
+   - `2`, the shops: two distinct `BookTitleAliasVoucher."storeId"` with a `"publishedAt"` (a published copy carried the title; a draft vouches for nothing); the date of the **second** shop's first one.
    - The date is never before both printings exist: `greatest(date, min(createdAt) of each key's printings)`. A book listed later never takes a title's partner because its link is older.
 3. **Refused**:
-   - a removed alias on a printing of one key, **in the language of the other key's printing**, names the other key. A removed alias in a third language refuses nothing here;
-   - the volumes: `binah_title_volume(title)` differs (`IS DISTINCT FROM`), or both titles have digits and their digit groups, in order, differ (`regexp_replace(title, '[^0-9]+', ' ', 'g')`, trimmed).
+   - a removed alias on a French or English printing of one key, **in the other of the two languages**, names the other key. A removed alias in a third language, or on a printing in a third language, refuses nothing here;
+   - the volumes: `binah_title_volume(title)` differs (`IS DISTINCT FROM`), or both titles have digits and their digit groups, in order, differ (`binah_title_digits`: a thousands separator is read through, « 20 000 » is « 20000 »).
 4. **One partner each**: a loop in the order kind, date, a `TRANSLATION` before a `VARIANT`, then `id`; a pair is taken when neither key has a partner.
 
-- `binah_title_volume(title)`, immutable, on `binah_normalise(title)`: the number after the whole word `tome`, `volume`, `vol`, `book`, `livre` (a dot and spaces allowed) or after `t.`, in digits or in Roman numerals from 1 to 39, as an integer; null when none. « Tome II » is 2. « Livre civil » has none (`civil` is no Roman number of the pattern).
+- `binah_title_volume(title)`, immutable, on `binah_normalise(title)`: every number after the whole word `tome`, `volume`, `vol`, `book`, `livre`, `partie`, `part` (a dot and spaces allowed) or after `t.`, in digits or in Roman numerals from 1 to 39, as a sorted array; « vol » as the title's first word is none (« Vol 714 »); null when none. « Tome II » is 2. « Livre civil » has none (`civil` is no Roman number of the pattern).
 - `createAlias`, when an open source lifts an existing alias to its source, sets `createdAt` to now: it is the day that link became sure. Without it an old one-shop title would outrank an open source's link already in place. `createdAt` only orders a book's titles elsewhere.
 - Vouchers count, not claims: a book does not split when a copy leaves. Only an approved shop can write one (`ownApprovedShop`, on every route that reaches `setCopyOtherTitle`). A shop suspended later still counts: the owner removes the title if it was wrong.
 - An `OWNER` alias is always live and of full weight (`aliasIsLive`, `aliasIsFull`), like an open source's; it is not in `OPEN_SOURCES` (no record to name).
@@ -96,7 +96,7 @@
 |---|---|---|
 | `Book_stock_summary*` (exist) | every write of a book | `binah_book_stock_changed()`, new body: old and new **authors** locked, then regrouped |
 | `BookTitleAlias_pairs_insert`, `_update`, `_delete` | `AFTER`, per statement, transition tables | only the rows of the owner, of an open source, or removed, and in an update only when `source`, `removedAt`, `title`, `language` or `bookId` changed |
-| `BookTitleAliasVoucher_pairs_insert`, `_delete` | `AFTER`, per statement | the vouchers' authors |
+| `BookTitleAliasVoucher_pairs_insert`, `_update`, `_delete` | `AFTER`, per statement | the vouchers' authors (insert and update: those with a `publishedAt`) |
 
 - All end in one function, `binah_regroup_authors(authors text[], lone uuid[])`: lock the authors, compute their pairs, set `workId` and `workRayon` where they differ, answer the works left and joined; the caller refreshes those with `binah_refresh_work_stock`.
 - It regroups every printing of the author: simplest, and right after an undo. Dev data: six books at most by one author. A collection or a publisher typed as the author (« Hachette ») shares one key and regroups all its books: criterion 13 bounds it at 500 printings. Over the bound, regroup only the keys the write touches and their partners, before and after; the lock stays the author's.
@@ -218,13 +218,25 @@ Start commit `34b5b701` (15-13 at `19f0aaf4`, then 15-11 at `2a12a0a4`). Where t
 - `releaseClaims` keeps a `SELLER` alias only when a catalogue printing has the title it names, and it is of the same work or two shops vouched across the alias and its reverse. Two vouchers for a title no printing has keep nothing (15-03's removal stands).
 - The book page's other titles still hide a link inside one title (15-11); only the pair's other title is added.
 - The « why » line is read in `pageItems` (`whyFound`), for works of several printings only.
-- The hourly sweep reads the offers again under the work's key before it turns a request found (not in the plan): a removal committed between its read and its write would otherwise be undone.
+- The sweep (every ten minutes) reads the offers again under the work's key before it turns a request found (not in the plan): a removal committed between its read and its write would otherwise be undone.
 - The lock is keyed on the compared author; a printing whose author names nobody keeps its own id, as before. `setCopyOtherTitle` takes the key of a book the publish already holds (re-entrant).
 - `linkNewBook` runs on creation only (15-13): a relabelled printing does not refresh `linkedBookId`. The pair itself is recomputed by the book's trigger.
 - A source may now change the case or accents of a printing's title (15-13): titles are compared normalised, never exactly.
 - A title typed after a removal is also refused across the two books (`tombstoned` reads the typed title's printings).
 - `binah_title_volume` reads « The Book I Read » as volume 1: two books stay apart, the safe side.
 - Contract added: `BookCardDto.titleLanguage`, `OfferDto.title`, `BookPageTitleDto.separates`.
+
+Review round 1 (Opus) changed (31/12/2026):
+
+- Migration `20261231175000_title_vouchers_and_found_books`, between the two, additive: `BookTitleAliasVoucher.publishedAt` and `BookRequest.foundBookIds`, with its rollback (run after `20261231180000`'s).
+- A voucher is still written when the title is typed (15-03's `standsApart` asks which shops took part). Its vote for a pair is `publishedAt`: set at once on a published copy, else at publication (`vouchPublished`: « Publier » and the studio). The previous code names no column: the default keeps its vouchers voting.
+- `createAlias`: an open source lifts a `CATALOGUE_MATCH` row too. The one-time queue also takes the `FOUND` editions whose book has a live catalogue match.
+- `withdraw` takes the work's key before it writes.
+- A found request records the printings it was found with (`foundBookIds`); each sweep looks again at those with a printing no longer of the request's work, so a pair ended by a source or a correction opens them again. A request found by the previous code records none: it is left as it is.
+- The home's « Demande exaucée » reads the offers live, as « Mes demandes » does.
+- One request that fails in the sweep is reported and left for the next run.
+- The « why » line leaves aside the words the author matches.
+- A hidden request keeps its found facts, at an undo and in the sweep: no route unhides one, so this stays a limit.
 
 Limits found while building:
 
@@ -349,7 +361,7 @@ binah-heavy ai-flow verify --story    # once, at the end
 | 4 | one shop, then two | `apps/api/test/works.e2e-spec.ts::criterion 4` |
 | 5 | never two books in one | `apps/api/test/works.e2e-spec.ts::criterion 5`, `::a removed title refuses the pair in its own language only`, `::the pair ends with a printing deleted`, `::the links of one kind`, `::a book listed after its link` |
 | 6 | the undo | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 6`, `apps/web/__tests__/book-page.test.tsx::story 15-12: removing the book's own other title` |
-| 7 | a late link, and requests | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15`, `::the hourly sweep reads the copies again under the work's key` |
+| 7 | a late link, and requests | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15`, `::the sweep reads the copies again under the work's key` |
 | 8 | writes that cross | `apps/api/test/works.e2e-spec.ts::criterion 8, twenty rounds`, `::the admin's removal and a seller's other title take the work's key` |
 | 9 | one language in stock, filters, the bar | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 3 and 9`, `apps/web/__tests__/book-page.test.tsx::every copy under it: the phone bar` |
 | 10 | the exact copy | `apps/api/test/checkout.e2e-spec.ts::story 15-12 (criterion 10)` |
@@ -419,23 +431,23 @@ Checkpoint B:
 
 **P1**
 
-- [ ] P1-1. `createAlias` lifts only a `SELLER` row: a shop's title first, the reverse is `CATALOGUE_MATCH` and an open source's answer is lost. Lift `CATALOGUE_MATCH` too, one test per side; queue again the editions already `FOUND` beside such a row.
-- [ ] P1-2. A removed title on a German printing refuses the French/English pair for ever (`refused`). Only a French or English printing, naming the other language, refuses; same in `recomputedPairs`; both effects tested.
+- [x] P1-1. `createAlias` lifts only a `SELLER` row: a shop's title first, the reverse is `CATALOGUE_MATCH` and an open source's answer is lost. Lift `CATALOGUE_MATCH` too, one test per side; queue again the editions already `FOUND` beside such a row. Tests: `apps/api/test/works.e2e-spec.ts::review P1-1` (the English side seen failing; the French side already passed, its row being `SELLER`), `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::joins the pairs already sure` (edition 8 queued).
+- [x] P1-2. A removed title on a German printing refuses the French/English pair for ever (`refused`). Only a French or English printing, naming the other language, refuses; same in `recomputedPairs`; both effects tested. Tests: `apps/api/test/works.e2e-spec.ts::review P1-2`, `apps/api/test/one-book-two-titles.e2e-spec.ts::review P1-2` (both seen failing). `removeAlias` answers no separation for a third language.
 
 **P2**
 
-- [ ] P2-1. A withdrawn sold-out copy releases its claims without the author's key.
-- [ ] P2-2. After a removal the home still says « Demande exaucée » for a request past 60 days: the home applies the live rule of « Mes demandes ».
-- [ ] P2-3. A pair ended without the admin leaves its requests found with nothing to show: the sweep reopens a found request only when the book it was found with left its work, never for a copy sold.
-- [ ] P2-4. A draft counts as a shop's vote: it vouches for nothing, the vote is written at publication, on every path.
-- [ ] P2-5. Tests that redden when the code breaks: `separateTitles`; `releaseClaims` « same work » and « two shops »; the hook's fallback to the request's own answers; the retry around the removal; every open request listed; web: the cart title on the row and in the phone bar, the cover title, the live search's `titleLanguage`.
+- [x] P2-1. A withdrawn sold-out copy releases its claims without the author's key. Test: `apps/api/test/works.e2e-spec.ts::review P2-1` (seen failing).
+- [x] P2-2. After a removal the home still says « Demande exaucée » for a request past 60 days: the home applies the live rule of « Mes demandes ». Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15` (seen failing).
+- [x] P2-3. A pair ended without the admin leaves its requests found with nothing to show: the sweep reopens a found request only when the book it was found with left its work, never for a copy sold. Tests: `apps/api/test/one-book-two-titles.e2e-spec.ts::review P2-3` (a title corrected; a source takes the place; both seen failing).
+- [x] P2-4. A draft counts as a shop's vote: it vouches for nothing, the vote is written at publication, on every path. Tests: `apps/api/test/works.e2e-spec.ts::review P2-4` (three paths, seen failing), `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::a title a shop typed on a draft only is no vote`. `two shop-made printings of a pair` now pairs its two drafts by an open source: a draft no longer vouches.
+- [x] P2-5. Tests that redden when the code breaks: `separateTitles`; `releaseClaims` « same work » and « two shops »; the hook's fallback to the request's own answers; the retry around the removal; every open request listed; web: the cart title on the row and in the phone bar, the cover title, the live search's `titleLanguage`. Tests: `apps/api/test/works.e2e-spec.ts::review P2-5` (two), `apps/api/test/one-book-two-titles.e2e-spec.ts::review P2-5` (four), `apps/web/__tests__/book-page.test.tsx` (two), `live-search.test.tsx::story 15-12`; each seen failing with its line broken.
 
 **P3**
 
-- [ ] P3-1. Three pairs in the search equivalence suite.
-- [ ] P3-2. « houseboy oyono » says why (the words the author matches are left aside).
-- [ ] P3-3. Volumes: a thousands separator; « vol » as the first word is no volume. The owner's link skipping the volume rule: 15-16's spec.
-- [ ] P3-4. Volumes: « partie » / « part »; every volume number compared.
-- [ ] P3-5. One failing request does not stop the sweep.
-- [ ] P3-6. The sweep runs every ten minutes, not hourly: texts and names.
-- [ ] P3-7. A hidden request keeps its found facts: known limit unless a request can be unhidden.
+- [x] P3-1. Three pairs in the search equivalence suite. `apps/api/test/search.e2e-spec.ts` (added cases, nothing to see failing).
+- [x] P3-2. « houseboy oyono » says why (the words the author matches are left aside). Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review P3-2` (seen failing).
+- [x] P3-3. Volumes: a thousands separator; « vol » as the first word is no volume. The owner's link skipping the volume rule: 15-16's spec. Test: `apps/api/test/works.e2e-spec.ts::criterion 5` (new rows seen failing).
+- [x] P3-4. Volumes: « partie » / « part »; every volume number compared. Test: `apps/api/test/works.e2e-spec.ts::criterion 5` (new rows seen failing).
+- [x] P3-5. One failing request does not stop the sweep. Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review P3-5` (seen failing).
+- [x] P3-6. The sweep runs every ten minutes, not hourly: the test's name and this plan's two lines.
+- [x] P3-7. A hidden request keeps its found facts: known limit unless a request can be unhidden. No route unhides one (`request-moderation.service.ts` only hides).

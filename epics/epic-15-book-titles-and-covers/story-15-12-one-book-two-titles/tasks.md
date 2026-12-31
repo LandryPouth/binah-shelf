@@ -47,7 +47,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 ## Human to-do
 
 - [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
-- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass). If the second one is cancelled, nothing is applied: `prisma migrate resolve --rolled-back 20261231180000_one_book_two_titles`, then deploy again.
+- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
 
 ## Result
 
@@ -55,7 +55,7 @@ Built on start commit `34b5b701`. Status stays in-progress: what is below under 
 
 **Done.** A French and an English title whose link is sure (the owner's row, an open source, or two shops) are one work: one result, one page, one copy list, under the site's language. The removal separates them at once and for good, requests included. Carts, holds, orders and stock do not move. Acceptance traceability: `plan.md`, « Acceptance Traceability ».
 
-**Migrations.** `20261231170000_title_alias_source_owner` (the enum value alone) and `20261231180000_one_book_two_titles`, each with a rollback.
+**Migrations.** `20261231170000_title_alias_source_owner` (the enum value alone), `20261231175000_title_vouchers_and_found_books` (two columns, review round 1) and `20261231180000_one_book_two_titles`, each with a rollback.
 
 **Tests** (targeted, private database).
 

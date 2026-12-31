@@ -38,7 +38,7 @@ All of these must hold:
    - **two different shops** typed it, each on its own copy, on either side of the link.
 4. The owner did not remove the link between these two titles, in either direction.
 5. The volumes agree:
-   - a number after « tome », « volume », « vol », « t. », « book » or « livre », in digits or Roman, must be in both titles and be the same: « Les Misérables, tome 2 » is never « Les Misérables »;
+   - every number after « tome », « volume », « vol » (not the title's first word: « Vol 714 »), « t. », « book », « livre », « partie » or « part », in digits or Roman, must be in both titles and be the same: « Les Misérables, tome 2 » is never « Les Misérables »;
    - when both titles carry other numbers, these are the same too. « 1984 » and « Nineteen Eighty-Four » pass.
 6. Each title has **one** partner at most. An open source's link comes first, then two shops' (15-16 puts the owner's before both). Between links of one kind, the one that became sure first: the day the source gave it, or the day the second shop typed it.
    - So an open source replaces a pair made by two shops; otherwise a new link never changes a title's partner.
