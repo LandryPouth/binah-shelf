@@ -26,6 +26,6 @@ Right after 15-12. In order; tests first, seen failing; then the named files onl
 
 ## Human to-do
 
-- None blocks. After the deploy, only if wanted: join « Une vie de boy » and « Houseboy » from the page.
+None blocks. After the deploy, only if wanted: join « Une vie de boy » and « Houseboy » from the page.
 
 ## Result

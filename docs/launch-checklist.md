@@ -505,6 +505,10 @@ main :
 
 - [ ] (later) Try « Scanner » once on a real Android phone (Chrome) on a book's back, before telling the shops about it: the check above used a mocked detector and camera.
 
+#### 15-12 · Un livre, deux titres, un seul résultat ([story](../epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/))
+
+- [ ] (after: deploy) Once, when the new API serves, on the production database: a draft the previous code published during the deploy, after the migration, has no vote for its title. `UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c JOIN "Listing" l ON l."id" = c."listingId" WHERE c."aliasId" = v."aliasId" AND c."storeId" = v."storeId" AND v."publishedAt" IS NULL AND l."publishedAt" IS NOT NULL;` (run again if it is cancelled by a deadlock).
+
 #### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
 
 - [ ] (before: later) Try « Je l’ai » on a book sold in two languages without choosing a language: the copy is listed as « Langue non précisée » (the table, « never a guess »). Say if the studio should ask for the language there.

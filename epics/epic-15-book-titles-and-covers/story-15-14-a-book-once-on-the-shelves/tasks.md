@@ -36,6 +36,6 @@ After 15-12; it does not wait for 15-16. In order; tests first, seen failing; th
 
 ## Human to-do
 
-- None blocks. After the deploy, if a search console is used: send `/sitemap.xml` again, so the old addresses leave sooner.
+None blocks. After the deploy, if a search console is used: send `/sitemap.xml` again, so the old addresses leave sooner.
 
 ## Result
