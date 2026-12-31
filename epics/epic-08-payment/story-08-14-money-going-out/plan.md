@@ -50,6 +50,7 @@ model Disbursement {
   pieceMaxXaf Int?               // the last usable capacity a 311 gave
   nextStepAt  DateTime           // QUEUED: not sent before. IN_PROGRESS: not ended again before (a hook that threw)
   triesFrom   DateTime           // refusals are counted from here: creation, then the last resume
+  alertedAt   DateTime?          // when the owner was last told it waits; null again at each new status
   createdAt, updatedAt, settledAt?
   operations  ProviderOperation[]
   @@unique([kind, originId], map: "Disbursement_once_per_origin", where: raw("\"retryOfId\" IS NULL"))
@@ -193,7 +194,7 @@ One tick, in this order: (1) stale `SENDING` older than 2 min → `UNKNOWN`; (2)
 
 A capacity is usable when, rounded down, it is at least 500 and below the amount refused. The refusals counted: operations `CANCELLED` with `raw.kind` `modem_liquidity` or `duplicate`, created after the later of `triesFrom` and now − 24 h.
 
-**The request a 600 repeats:** another operation, of either kind, with an IDOPER, same number, same amount, created less than 1 h before. Without one, something outside our records sent it (a proxy that repeats a POST, a payout from the dashboard): the money may already have left. So `UNKNOWN`, never sent again.
+**The request a 600 repeats:** another operation, of either kind, with an IDOPER, same number, same amount, created less than 15 min before (MMGate's window is about 10). Without one, something outside our records sent it (a proxy that repeats a POST, a payout from the dashboard): the money may already have left. So `UNKNOWN`, never sent again.
 
 ## `normalise('disburse')`
 
@@ -202,6 +203,9 @@ A capacity is usable when, rounded down, it is at least 500 and below the amount
 - 500 / 501 → `unknown`. `common` keeps `auth` for the balance route.
 - 302, 303, 304, 306 → new kind `identification`; 310 stays `bad_number`. `stepAfterCollect` puts the new kind with the answers a collection never gives (`UNKNOWN`, reported); `stepAfterStatus`, with `WAIT`.
 - 301 without IDOPER stays `not_sent`: `disbursement-rule.ts` reads it as unknown.
+- A payout's IDOPER that is there but cannot be read (not a string, not a number) → `unknown`, whatever the code.
+- A payout's answer is compared with what was asked (`MONT`, `BENO`): `accepted` with `mismatch`, which names the field, never its value.
+- A status 403 naming no operation → `cancelled` with `unnamed`: final for a collection, not for a payout.
 - `collect`, `status`, `balance`: every existing row of `normalise.spec.ts` unchanged.
 
 ## Collections: the only edits
@@ -305,6 +309,16 @@ One reason each. « Assumption (owner absent 31/12) » = the prudent side was ta
 - Assumption (owner absent 31/12): numbers masked 30 days after the end for everyone, as 08-01 keeps a paid number 30 days after the handover.
 - Assumption (owner absent 31/12): Sentry and the « Journal » are enough until 08-06 and 08-09 bring screens.
 
+Taken after review round 1 (31/12):
+
+- A 600 is explained by a request under 15 min old only: past MMGate's window, it repeats something we did not send.
+- A « 403 » naming no operation is unknown for a payout (`normalise` marks it, the payout's book does not take it); collections keep 08-01's reading.
+- An answer naming another amount or number than asked stops everything (`MISMATCH`), and is followed: never resent. A `MONT` or `BENO` that is absent says nothing; one that cannot be read, masked included, is a mismatch.
+- Nothing leaves while an operation is `SENDING`, checked under the gate's lock: it covers the answer that could not be written and two instances.
+- `Disbursement.alertedAt` says when each row was last reported; a new status clears it. `MoneyOutGate.alertedAt` is the stop's only.
+- Past 24 h, 12 reads without any answer, 5 min apart, before review: counted in the operation's `raw`.
+- A balance read answering 500 or 501 keeps the `AUTH` stop; the runbook says so.
+
 Taken while building (31/12):
 
 - A 600 is explained by a collection only when that operation is its intent's latest try: the intent keeps the number of the latest try only. Otherwise `UNKNOWN`: stricter than the plan.
@@ -356,17 +370,24 @@ Test files: `apps/api/test/`; the unit specs are in `apps/api/src/payments/disbu
 9. `disbursements.e2e-spec.ts::criterion 9: a 310 fails this one and the others go on; a 302 holds it and stops everything`
 10. `disbursements.e2e-spec.ts::we know the request it repeats: sent again after 15 min, never with the confirmation`; `disbursements.e2e-spec.ts::%s: unknown, everything stopped` (under « criterion 10: a 600 »)
 11. `disbursements.e2e-spec.ts::criterion 11: a %i that carries an IDOPER is followed to its end, never sent again`
-12. `disbursements-crash.e2e-spec.ts::criterion 12` (one test per row of « What a crash leaves »)
+12. `disbursements-crash.e2e-spec.ts::criterion 12` (one test per row of « What a crash leaves »); `disbursements-crash.e2e-spec.ts::an answer that cannot be written stops the sends: nothing leaves beside an operation left SENDING`
 13. `disbursements-crash.e2e-spec.ts::criterion 13: races`
 14. `disbursements.e2e-spec.ts::criterion 14: a settled that throws keeps the answer and moves nothing; 5 min later it commits once`
 15. `disbursements.e2e-spec.ts::criterion 15: maySend says no before the first call, or between two pieces: held, the paid part said`; `disbursements.e2e-spec.ts::criterion 15: a maySend that throws sends nothing and is asked again 5 min later, holding up no other`
-16. `disbursements.e2e-spec.ts::criterion 16: the day’s limit counts what was asked in 24 h; above it everything stops`
-17. `money-out.config.spec.ts::unset or blank: on in development and tests with the simulated provider, off in every other case`; `money-out.config.spec.ts::is read when the API starts: a wrong value stops it, naming the variable`; `disbursements.e2e-spec.ts::criterion 17: switched off, queue writes, nothing is sent, and what left is followed to its end`
+16. `disbursements.e2e-spec.ts::criterion 16: the day’s limit counts what was asked in 24 h; above it everything stops`; `disbursements-crash.e2e-spec.ts::the 24 h limit holds when runs cross: the second waits for the gate, and sends nothing`; `disbursements-crash.e2e-spec.ts::four runs at once, six of 300 000 F: never above 1 000 000 F`
+17. `money-out.config.spec.ts::unset or blank: on in development and tests with the simulated provider, off in every other case`; `money-out.config.spec.ts::is read when the API starts: a wrong value stops it, naming the variable`; `disbursements.e2e-spec.ts::criterion 17: switched off, queue writes, nothing is sent, and what left is followed to its end`; `money-out.config.spec.ts::never above the 1 000 000 F written in the code: one zero too many is refused`
 18. `disbursements-collections.e2e-spec.ts::criterion 18: the payment job reads and changes no payout, the payout job no collection`; `disbursements-collections.e2e-spec.ts::criterion 18: a stale call is given up by its own job only`. « Every existing payment e2e file passes »: `payments`, `payments-orange`, `payments-duplicate`, `mark-paid` were run here; `migrations/payments*` replay only the migrations before their own and were left to the full verify.
 19. `migrations/disbursements.e2e-spec.ts::criterion 19: the rows, constraints and indexes of before are unchanged and valid`; `migrations/disbursements.e2e-spec.ts::criteria 3 and 19: in plain SQL, nothing above the total, nothing asked twice, nothing changed`
 20. `migrations/disbursements.e2e-spec.ts::criterion 20: the rollback refuses while one disbursement exists, else removes all; the migration applies again`
 21. `disbursements.e2e-spec.ts::criterion 21: no log line, report, journal line or raw holds a number; 30 days after its end, its last two digits` (its own scenarios, not every scenario of the other files)
-22. `disbursements.e2e-spec.ts::criterion 22: what lasts is told at once, then once a day, until it is over`
+22. `disbursements.e2e-spec.ts::criterion 22: what lasts is told at once, then once a day, until it is over`; `disbursements.e2e-spec.ts::one a dead process never reported is told at once, though another was told an hour before`; `disbursements.e2e-spec.ts::one already told as late is owed a new report as soon as it is held or unknown`; `disbursements.e2e-spec.ts::more than 100 waiting: the oldest are named first, the rest counted and named at the next run`
+
+The spec's tables, the rows added by review round 1:
+
+- A status 403 naming no operation: `disbursements.e2e-spec.ts::a status 403 naming no operation is no refusal: read again, unknown after 24 h, never paid again`; `src/payments/provider/normalise.spec.ts::a « refused » naming no operation says so: a payout does not take it as final (story 08-14)`
+- No answer after 24 h: `disbursements.e2e-spec.ts::after a long stop of the API, one read without an answer gives nothing up: the answer that follows pays`; `disbursements.e2e-spec.ts::past 24 h, an hour of reads without any answer goes to the owner`
+- Another amount or number answered: `disbursements.e2e-spec.ts::an answer naming %s: followed, reported, everything stopped, nothing sent again`; `disbursement-rule.spec.ts::another amount or number than asked: followed all the same, and everything stops`
+- An IDOPER that cannot be read: `src/payments/provider/normalise.spec.ts::a payout’s %i beside an IDOPER nobody can read is not « nothing sent » (story 08-14)`
 
 ## Commands
 
@@ -387,18 +408,33 @@ pnpm run test
 
 ### Round 1 — FAIL (money, Opus, full diff at b11fcceb, 31/12/2026)
 
-- [ ] P1-1 `apps/api/test/migrations/disbursements.e2e-spec.ts:118`, `apps/api/test/disbursements-collections.e2e-spec.ts:97` — since 08-03 was merged in, the migration spec cannot insert its `Order` (`commissionRateBps` null: AC 19, 20 and the SQL half of AC 3 unproven) and the « refund equal to a collection » test is red (the total now holds the reader's fee); the last test of that file passes for the wrong reason — fix: give the insert 08-03's five columns, take the refund amount from the `PaymentIntent` in both collection tests, rerun on the merged tree, correct the Result.
-- [ ] P2-1 `payments/provider/normalise.ts` (`status`) — a 403 naming no operation is final (`FAILED/REFUSED`), so `retryOf` is accepted and the payout can be paid again — fix: an unnamed 403 is unknown for a payout, as an unnamed 400 already is; collections keep 08-01's behaviour.
-- [ ] P2-2 `disbursement-rule.ts:27` (`TWIN_WINDOW_MS`), `disbursement-book.ts:241` — a 600 is explained by a request up to 1 h old, while MMGate's window is about 10 min: a 50 min twin gives `CANCELLED` then a second send — fix: 15 min, `UNKNOWN` beyond; spec AC 10 changes with it.
-- [ ] P2-3 `disbursement-book.ts:417-441` — one `alertedAt` for everything: a row that becomes `HELD` or `UNKNOWN` just before a crash, within 24 h of another report, stays unreported up to 23 h — fix: an `alertedAt` per row, or the gate's reset in the transaction that writes the state.
-- [ ] P2-4 tasks.md `## Test Exemption` — does not name the renamed and widened guard test of `payments-writes.spec.ts:41`.
-- [ ] P2-5 plan.md « Left open » — the unconfirmed assumptions (302 to 306 stop everyone, 6 refusals, 10 pieces, 30-day mask) are only prose — fix: a `## Human to-do` line.
-- [ ] P3-1 `normalise.ts` `idoperOf` — a 305, 310 or 311 beside an unreadable non-empty IDOPER reads as « nothing sent » — fix: `unknown`.
-- [ ] P3-2 the send loop — when the four write tries of an unknown answer fail, another payout can still leave until the 2 min sweep — fix: end the loop when `writeAnswer` gives up.
-- [ ] P3-3 an operation followed for more than 24 h goes to `REQUIRES_REVIEW` on one unreachable first read after a long stop of the API — fix: ask at least once with an answer before giving up.
-- [ ] P3-4 `money-out.config.ts` — `MONEY_OUT_DAILY_MAX_XAF` has no upper bound: one extra zero passes the owner's 1 000 000 F silently — fix: refuse above a constant to be changed in code.
-- [ ] P3-5 `remind` — 100 rows with no order: some may never be named — fix: oldest first, and count the rest.
-- [ ] P3-6 `docs/ops/alerts.md` — `PAYMENT_ANSWER_LOST` and `PAYMENT_IDOPER_TAKEN` on a payout fall outside the « each event » rule.
-- [ ] P3-7 a balance read answering 500 or 501 stops everything as `AUTH`, and the runbook then points to the token — fix: its own reason, or a line in the runbook.
-- [ ] P3-8 the amount and the recipient MMGate answers (`MONT`, `BENO`) are never compared with what was asked — fix: report a mismatch and stop the gate, never resend.
-- [ ] P3-9 no story test checks the 24 h limit under concurrency (four runs at once; the reviewer's probe passes today) — fix: add it; also match `provider['disburse']` in the write guard.
+- [x] P1-1 `apps/api/test/migrations/disbursements.e2e-spec.ts:118`, `apps/api/test/disbursements-collections.e2e-spec.ts:97` — since 08-03 was merged in, the migration spec cannot insert its `Order` (`commissionRateBps` null: AC 19, 20 and the SQL half of AC 3 unproven) and the « refund equal to a collection » test is red (the total now holds the reader's fee); the last test of that file passes for the wrong reason — fix: give the insert 08-03's five columns, take the refund amount from the `PaymentIntent` in both collection tests, rerun on the merged tree, correct the Result.
+  - Done: the insert has 08-03's five columns, both refunds take the `PaymentIntent` amount; green on the merged tree.
+- [x] P2-1 `payments/provider/normalise.ts` (`status`) — a 403 naming no operation is final (`FAILED/REFUSED`), so `retryOf` is accepted and the payout can be paid again — fix: an unnamed 403 is unknown for a payout, as an unnamed 400 already is; collections keep 08-01's behaviour.
+  - Done: `normalise` marks a 403 naming no operation `unnamed`, the payout's book reads it as unknown; collections unchanged.
+- [x] P2-2 `disbursement-rule.ts:27` (`TWIN_WINDOW_MS`), `disbursement-book.ts:241` — a 600 is explained by a request up to 1 h old, while MMGate's window is about 10 min: a 50 min twin gives `CANCELLED` then a second send — fix: 15 min, `UNKNOWN` beyond; spec AC 10 changes with it.
+  - Done: 15 min; spec AC 10, the edge of the rule and the e2e say the same.
+- [x] P2-3 `disbursement-book.ts:417-441` — one `alertedAt` for everything: a row that becomes `HELD` or `UNKNOWN` just before a crash, within 24 h of another report, stays unreported up to 23 h — fix: an `alertedAt` per row, or the gate's reset in the transaction that writes the state.
+  - Done: `Disbursement.alertedAt`, cleared at each new status; migration amended.
+- [x] P2-4 tasks.md `## Test Exemption` — does not name the renamed and widened guard test of `payments-writes.spec.ts:41`.
+  - Done: row added in `## Test Exemption`.
+- [x] P2-5 plan.md « Left open » — the unconfirmed assumptions (302 to 306 stop everyone, 6 refusals, 10 pieces, 30-day mask) are only prose — fix: a `## Human to-do` line.
+  - Done: two `## Human to-do` lines in tasks.md (the assumptions, and `MONT`/`BENO`); launch checklist regenerated.
+- [x] P3-1 `normalise.ts` `idoperOf` — a 305, 310 or 311 beside an unreadable non-empty IDOPER reads as « nothing sent » — fix: `unknown`.
+  - Done: a payout's IDOPER that is there and cannot be read is `unknown`, whatever the code.
+- [x] P3-2 the send loop — when the four write tries of an unknown answer fail, another payout can still leave until the 2 min sweep — fix: end the loop when `writeAnswer` gives up.
+  - Done: nothing is taken while an operation is `SENDING`, checked under the gate's lock: the loop ends, and so do the next runs.
+- [x] P3-3 an operation followed for more than 24 h goes to `REQUIRES_REVIEW` on one unreachable first read after a long stop of the API — fix: ask at least once with an answer before giving up.
+  - Done: past 24 h, a read without any answer is retried 12 times, 5 min apart, before review.
+- [x] P3-4 `money-out.config.ts` — `MONEY_OUT_DAILY_MAX_XAF` has no upper bound: one extra zero passes the owner's 1 000 000 F silently — fix: refuse above a constant to be changed in code.
+  - Done: above 1 000 000 the API refuses to start.
+- [x] P3-5 `remind` — 100 rows with no order: some may never be named — fix: oldest first, and count the rest.
+  - Done: oldest first; past 100, `DISBURSEMENT_MORE_WAITING` with the count in the log, the rest named at the next run.
+- [x] P3-6 `docs/ops/alerts.md` — `PAYMENT_ANSWER_LOST` and `PAYMENT_IDOPER_TAKEN` on a payout fall outside the « each event » rule.
+  - Done: the « each event » rule also takes `PAYMENT_ANSWER_LOST` and `PAYMENT_IDOPER_TAKEN`; runbook rows.
+- [x] P3-7 a balance read answering 500 or 501 stops everything as `AUTH`, and the runbook then points to the token — fix: its own reason, or a line in the runbook.
+  - Done: runbook line under `MONEY_OUT_STOPPED_AUTH`; the code is unchanged.
+- [x] P3-8 the amount and the recipient MMGate answers (`MONT`, `BENO`) are never compared with what was asked — fix: report a mismatch and stop the gate, never resend.
+  - Done: gate stop `MISMATCH` and report `DISBURSEMENT_MISMATCH`; the operation is followed, nothing is resent; `raw` keeps which field only.
+- [x] P3-9 no story test checks the 24 h limit under concurrency (four runs at once; the reviewer's probe passes today) — fix: add it; also match `provider['disburse']` in the write guard.
+  - Done: two concurrency tests of the 24 h limit, both seen failing without the gate's lock; the guard also matches `['disburse']`.

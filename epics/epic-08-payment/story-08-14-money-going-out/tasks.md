@@ -34,7 +34,9 @@ Tests first in each step: see them fail for the right reason, then the code. Tar
 - [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07 and 08-09 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.
 - [ ] (before: deploy) Create the Sentry rule « L'argent qui sort » of `docs/ops/alerts.md` (each event, not only new issues) and check that its email arrives.
 - [ ] (before: deploy) Ask MMGate: is a 301 without an IDOPER always « nothing sent »? Do 302 to 306 speak of us or of the person paid? Can a 500 or 501 to a payout have sent the money? Until it answers, we never send again in these cases.
-- [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less.
+- [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less (never above 1 000 000).
+- [ ] (before: deploy) Confirm or change what the build assumed for the money going out: a 302 to 306 holds the payout and stops every send; a payout is held at its 6th refusal in 24 h; more than 10 pieces waits; numbers are masked 30 days after the end.
+- [ ] (before: deploy) During the real-money tests, read how MMGate writes `MONT` and `BENO` in its answer to a payout: an amount with fees or a masked number would stop every send (`MISMATCH`).
 
 ## Result
 
@@ -47,11 +49,18 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 - The payment job reads collections only. `payment-settlement.service.ts` and `.dependency-cruiser.cjs` are not touched.
 - Journal codes, write guards (`disburse` is called by the job's file only), legal register, runbook, alert rule, launch checklist.
 
+### Review round 1, fixed (31/12)
+
+- A 600 is explained by a request under 15 min old; a 403 naming no operation is unknown for a payout; a payout answer naming another amount or number stops everything (`MISMATCH`); an IDOPER that cannot be read is unknown.
+- Nothing leaves while an operation is `SENDING`; past 24 h a status without any answer is asked 12 more times; `MONEY_OUT_DAILY_MAX_XAF` above 1 000 000 refuses the start.
+- `Disbursement.alertedAt` (migration 20261231190000 amended, not yet merged: a database migrated with its earlier text must be recreated; the rollback drops the whole table).
+- The migration and collection e2e follow 08-03's order columns and reader's fee.
+
 ### Tested
 
-- Unit: `payments`, `common/config`, `admin`, legal register: 381 passed; web `audit-actions`: 8 passed.
-- e2e on the private database: `disbursements` 37, `-crash` 27, `-collections` 4, migration 3, all passed; `payments`, `payments-orange`, `payments-duplicate`, `mark-paid`, `journal` green, no assertion changed.
-- Typecheck `api`, `web`, `shared`; oxlint `api`, `shared`; `lint:deps`; `check-messages`; launch checklist `--check`: green.
+- Unit: `payments`, `common/config`, `admin`, legal register: 390 passed; with `CI=true`, the config specs too. Web `audit-actions`: 8 passed before the fixes, not rerun (no journal code added).
+- e2e on a fresh private database (`binah_s0814b_test`), one run of 9 files, 194 passed: `disbursements` 45, `-crash` 30, `-collections` 4, migration 3, then `payments`, `payments-orange`, `payments-duplicate`, `mark-paid`, `journal` (112), their files unchanged.
+- `pnpm run typecheck`, `pnpm run lint`, `lint:deps` (`.dependency-cruiser.cjs` untouched), `check-messages`, launch checklist `--check`: green.
 - Schema against the migrated database: only the partial and raw-SQL index lines Prisma always shows; no table, column or type differs.
 
 ### Broken on purpose (each turned a test red)
@@ -67,10 +76,13 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 | kind filter removed: payment claim, payment stale sweep, payout claim, payout stale sweep | « criterion 18 » (one each) |
 | switch ignored | « criterion 17 » |
 | `asked` left empty | rule spec (6); « criterion 4 » |
+| no `SENDING` check before a call | crash, « an answer that cannot be written stops the sends » |
+| gate read without its row lock | crash, « the 24 h limit holds when runs cross » and « four runs at once » |
 
 ### Left open
 
 - Not run: the full verify and suite (closure), `migrations/payments*` e2e (they replay only the migrations before their own), `generate:api`.
+- Not proven: how MMGate writes `MONT` and `BENO` on a payout (a fee included or a masked number would stop every send); the « unnamed 403 » shape; no real call was made.
 - For the reviewer: `REQUIRES_REVIEW` does not stop the gate; a 600 explained by an older try of a collection is `UNKNOWN` (plan.md « Decisions »).
 - Not confirmed by the owner: the other assumptions of plan.md « Decisions ».
 
@@ -87,3 +99,4 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 |---|---|---|
 | `apps/api/src/payments/provider/normalise.spec.ts` | « payout: identification 302 », « 304 », « 306 » | `bad_number` becomes `identification`: the study does not say whose identification, so a good number must not be marked wrong |
 | `apps/api/src/payments/provider/normalise.spec.ts` | « payout: partner 500 » | `auth` becomes `unknown`: the money may have left; « final » would send it twice (left by 08-01) |
+| `apps/api/src/payments/payments-writes.spec.ts` | « only payments writes PaymentIntent and ProviderOperation » | renamed « … Disbursement and MoneyOutGate » and widened to the story's two tables: it refuses more than before |

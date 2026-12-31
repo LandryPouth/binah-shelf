@@ -15,7 +15,7 @@ limite de débit, pour ne pas vider le quota de la production. Destinataire de c
 | Nouvelle erreur en production | `binah-api` et `binah-web` | alerte sur les *issues* : une *issue* nouvelle ou redevenue ouverte, filtre `environment:production` | `runbook.md`, « Nouvelle erreur » |
 | Pic d'erreurs | les deux | alerte sur les métriques : nombre d'erreurs, `environment:production`, plus de 20 en 10 min | `runbook.md`, « Pic d'erreurs » |
 | Tâche planifiée en échec | `binah-api` | alerte sur les *issues* : tag `source:cron`, `environment:production`, à chaque événement (au plus un email par heure) | `runbook.md`, « Tâche planifiée » |
-| L'argent qui sort (story 08-14) | `binah-api` | alerte sur les *issues* : tag `source:payment`, `errorCode` commençant par `MONEY_OUT_` ou `DISBURSEMENT_`, `environment:production`, **à chaque événement** (un deuxième arrêt n'est pas une *issue* « nouvelle ») | `runbook.md`, « L'argent ne sort plus » |
+| L'argent qui sort (story 08-14) | `binah-api` | alerte sur les *issues* : tag `source:payment`, `errorCode` commençant par `MONEY_OUT_` ou `DISBURSEMENT_`, ou valant `PAYMENT_ANSWER_LOST` ou `PAYMENT_IDOPER_TAKEN` (réponse perdue ou numéro d'opération déjà pris, d'un envoi comme d'un paiement), `environment:production`, **à chaque événement** (un deuxième arrêt n'est pas une *issue* « nouvelle ») | `runbook.md`, « L'argent ne sort plus » |
 | Messages WhatsApp en échec | `binah-api` | alerte sur les métriques : erreurs avec `source:notification`, `environment:production`, plus de 5 en 1 h | `runbook.md`, « WhatsApp » |
 
 Les seuils (20 en 10 min, 5 en 1 h) sont un point de départ pour un faible trafic : à revoir après

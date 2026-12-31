@@ -58,14 +58,18 @@ fois ne se reprend pas. Ne jamais refaire un envoi à la main chez MMGate sans a
 |---|---|---|
 | `MONEY_OUT_STOPPED_CEILING` | plafond MMGate atteint (305) | demander à MMGate de le relever |
 | `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | recharger le compte MMGate |
-| `MONEY_OUT_STOPPED_AUTH` | jeton refusé | vérifier `MMGATE_API_TOKEN` chez l'hébergeur |
+| `MONEY_OUT_STOPPED_AUTH` | jeton refusé, ou la lecture du solde a répondu 500 ou 501 (problème partenaire chez MMGate) | vérifier `MMGATE_API_TOKEN` chez l'hébergeur ; s'il est bon, voir avec MMGate avant de relancer |
 | `MONEY_OUT_STOPPED_IDENTIFICATION` | MMGate ne reconnaît pas le partenaire ou le compte | voir avec MMGate |
 | `MONEY_OUT_STOPPED_UNKNOWN_ANSWER` | on ne sait pas si un envoi est parti | lire chez MMGate, puis l'inscrire (story 08-09) |
 | `MONEY_OUT_STOPPED_DAILY_LIMIT` | plafond de 24 h du site atteint | vérifier les demandes ; relever `MONEY_OUT_DAILY_MAX_XAF` seulement si elles sont justes |
+| `MONEY_OUT_STOPPED_MISMATCH`, `DISBURSEMENT_MISMATCH` | MMGate a répondu un autre montant ou un autre numéro que demandé (l'envoi est suivi, jamais renvoyé) | lire l'opération chez MMGate et comparer avec la demande ; ne relancer qu'une fois l'écart expliqué |
 | `MONEY_OUT_STOPPED_GATE_MISSING` | la ligne `MoneyOutGate` manque : tout est arrêté | la base a été modifiée à la main : comprendre avant de la recréer |
 | `DISBURSEMENT_HELD` | un versement attend une décision | le relancer ou l'annuler (story 08-06) |
 | `DISBURSEMENT_UNKNOWN` | un envoi dont on ne connaît pas le résultat | lire chez MMGate (story 08-09), ne jamais le renvoyer |
 | `DISBURSEMENT_LATE` | en file depuis plus de 2 h | MMGate répond-il ? la tâche 18 tourne-t-elle ? `MONEY_OUT` est-il à `on` ? |
+| `DISBURSEMENT_MORE_WAITING` | plus de 100 versements à signaler d'un coup : les plus anciens sont nommés, les autres au passage suivant | chercher la cause commune (arrêt, MMGate muet) |
+| `PAYMENT_ANSWER_LOST` | la réponse de MMGate n'a pas pu être écrite : plus rien ne part, puis tout s'arrête | noter le `providerRef` (`IDOPER-…`), lire chez MMGate |
+| `PAYMENT_IDOPER_TAKEN` | MMGate a rendu un numéro d'opération déjà suivi : on ne sait pas si l'envoi est parti | lire chez MMGate, ne jamais renvoyer |
 | `DISBURSEMENT_HOOK_FAILED` | la suite d'un versement n'a pas pu s'écrire | la pile dans Sentry ; reprise seule toutes les 5 min, rien n'est renvoyé |
 | `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` | une étape de la tâche 18 a échoué (souvent la base) | la pile dans Sentry ; la tâche reprend seule, rien n'est renvoyé |
 
