@@ -6,6 +6,7 @@ import { configureApp } from '../src/app.setup.js';
 import type { DiscoverDto } from '../src/catalog/discover.dto.js';
 import { DiscoverService } from '../src/catalog/discover.service.js';
 import { Prisma } from '../src/generated/prisma/client.js';
+import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { createWork } from './fixtures/works.js';
@@ -13,6 +14,9 @@ import { createWork } from './fixtures/works.js';
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-discover-';
 const DAY = 24 * 60 * 60 * 1000;
+
+/** The rates of an order written straight in the table: the suite's (10 % + 3 %, on the reader). */
+const RATES = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
 
 describe('GET /v1/discover (story 16-03)', () => {
   let app: INestApplication;
@@ -71,7 +75,9 @@ describe('GET /v1/discover (story 16-03)', () => {
         mode: 'CUSTOMER_PICKUP',
         booksXaf: 3000,
         deliveryFeeXaf: 0,
-        totalXaf: 3000,
+        ...RATES,
+        ...serviceFees({ booksXaf: 3000, rates: RATES }),
+        totalXaf: 3390,
         holdExpiresAt: new Date(at.getTime() + 15 * 60_000),
         idempotencyKey: randomUUID(),
         createdAt: at,

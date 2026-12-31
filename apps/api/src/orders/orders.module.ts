@@ -6,6 +6,7 @@ import { recentSalesSql } from './recent-sales.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { InventoryModule } from '../inventory/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
+import { PricingModule } from '../pricing/public/index.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
 import { forgetAddresses } from './delivery-addresses.js';
@@ -36,7 +37,7 @@ import { ReaderOrdersService } from './reader-orders.service.js';
  * Story 09-02: the reader's order tracking on WhatsApp, through epic 11's outbox (`notifications/public`).
  */
 @Module({
-  imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule, NotificationsModule, OwnerHandoverModule],
+  imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule, NotificationsModule, OwnerHandoverModule, PricingModule],
   controllers: [CheckoutController, OrdersController, SellerOrdersController],
   providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments, OrderTracking, OrderCancelGuards],
   // Epic 08's polling job pays through `OrderPayments` (story 08-01) and holds the reader's cancel meanwhile.

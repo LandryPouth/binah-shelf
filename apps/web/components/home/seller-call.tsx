@@ -1,4 +1,3 @@
-import { COMMISSION_RATE_PERCENT } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
@@ -17,8 +16,8 @@ const SPINES = [
 
 /**
  * The seller block (board Main): « Ouvrez votre boutique en une après-midi. », its three
- * lines and « Ouvrir ma boutique » (→ `/sell`, story 03-05). The commission line states rule
- * A1 from the shared rate (`COMMISSION_RATE_PERCENT`, 10 %), not the board's pilot rate.
+ * lines and « Ouvrir ma boutique » (→ `/sell`, story 03-05). The money line says when the seller
+ * is paid; no rate, the reader pays the service fee (story 08-03).
  */
 export function SellerCall() {
   const t = useTranslations("home.seller");
@@ -36,7 +35,7 @@ export function SellerCall() {
             {t("title")}
           </h2>
           <ul className="mt-7 flex flex-col gap-3 text-base text-mist">
-            {[t("free"), t("commission", { rate: COMMISSION_RATE_PERCENT }), t("control")].map((line) => (
+            {[t("free"), t("payout"), t("control")].map((line) => (
               <li key={line} className="flex gap-3">
                 <span aria-hidden="true" className="text-sky">
                   —

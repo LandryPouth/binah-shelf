@@ -1,4 +1,3 @@
-import { COMMISSION_RATE_PERCENT, commissionXaf } from "@binah/shared";
 import { buttonVariants } from "@binah/ui/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@binah/ui/components/table";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -28,14 +27,12 @@ const openClass = buttonVariants({ className: "h-14 rounded-full px-7 text-base 
 /**
  * `/sell` (story 03-05, boards Vendre and Vendre-mobile): why and how to sell on Binah Shelf,
  * and « Ouvrir ma boutique » → `/sell/onboarding` (signed out, its guard signs in first and
- * comes back). Only what is true (decision of 01/12/2026): the rate and the example follow the
- * shared commission rate (rule A1), « Validation sous 48 h »; no pilot counter, no testimonial.
+ * comes back). Only what is true (decision of 01/12/2026): the seller is paid the price in full,
+ * the reader pays the service fee (story 08-03), « Validation sous 48 h »; no pilot counter, no testimonial.
  */
 export function SellPage() {
   const format = useFormat();
   const t = useTranslations("sell");
-  const rate = COMMISSION_RATE_PERCENT;
-  const commission = commissionXaf(SELL_EXAMPLE.priceXaf, rate);
   return (
     <div data-slot="sell-page">
       <section aria-labelledby="sell-title" className="relative -mx-[18px] overflow-hidden bg-ink pt-14 text-paper desktop:mx-0 desktop:rounded-drawer desktop:pt-[90px]">
@@ -78,7 +75,7 @@ export function SellPage() {
       <section id="tarif" aria-labelledby="sell-tariff" className="scroll-mt-24 pt-16 pb-10 desktop:pt-[100px] desktop:pb-[60px]">
         <p className={eyebrowClass}>{t("tariff.eyebrow")}</p>
         <h2 id="sell-tariff" className={cn("mt-3 text-ink", sectionTitleClass)}>
-          {t("tariff.title", { rate })}
+          {t("tariff.title")}
           {" "}
           <br />
           {t("tariff.titleEnd")}
@@ -86,8 +83,8 @@ export function SellPage() {
         <p className="mt-[18px] max-w-[640px] text-[16.5px] text-ink-2">{t("tariff.lead")}</p>
         <dl aria-label={t("tariff.example")} className="mt-10 grid border-t-2 border-ink desktop:grid-cols-3">
           <Figure label={t("tariff.sold", { title: SELL_EXAMPLE.title })} value={format.price(SELL_EXAMPLE.priceXaf)} />
-          <Figure label={t("tariff.commission", { rate })} value={`− ${format.price(commission)}`} accent />
-          <Figure label={t("tariff.paid")} value={format.price(SELL_EXAMPLE.priceXaf - commission)} note={t("tariff.paidNote")} />
+          <Figure label={t("tariff.fee")} value={format.price(0)} accent />
+          <Figure label={t("tariff.paid")} value={format.price(SELL_EXAMPLE.priceXaf)} note={t("tariff.paidNote")} />
         </dl>
       </section>
 

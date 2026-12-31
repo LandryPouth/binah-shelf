@@ -60,7 +60,9 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
       store: { slug: shop.slug, name: 'Page 237', district: 'Bastos', address: 'Rue de Page 237, Bastos' },
       booksXaf: 6500 + 2 * 7500,
       deliveryFeeXaf: 0,
-      totalXaf: 6500 + 2 * 7500,
+      // Story 08-03: 10 % + 3 % of the books, on the reader.
+      serviceFeeXaf: 2795,
+      totalXaf: 6500 + 2 * 7500 + 2795,
     });
     expect(res.body.items).toEqual([
       {
@@ -97,7 +99,7 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
     expect(row.holdExpiresAt.getTime() - before).toBeGreaterThanOrEqual(15 * MINUTE - 5_000);
     expect(row.holdExpiresAt.getTime() - before).toBeLessThanOrEqual(15 * MINUTE + 60_000);
     expect(new Date(res.body.holdExpiresAt).getTime()).toBe(row.holdExpiresAt.getTime());
-    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, count: 0, suggestions: [] });
+    expect((await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body).toEqual({ store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] });
   });
 
   it('the order keeps its snapshot when the copy\'s price, title or shop name change', async () => {
@@ -224,11 +226,11 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
       const res = await http()
         .post('/v1/orders')
         .set('Cookie', reader.cookie)
-        .send(pickupBody(view.options.pickup.slots[0].key, randomUUID(), 6200, cartKeyOfView(view.cart)))
+        .send(pickupBody(view.options.pickup.slots[0].key, randomUUID(), 6200, cartKeyOfView(view.cart), view.cart.serviceFeeXaf))
         .expect(201);
       expect(back).toHaveBeenCalledTimes(1);
       expect(res.body.items[0]).toMatchObject({ listingId: copy.id, unitPriceXaf: 6200 });
-      expect(res.body).toMatchObject({ booksXaf: 6200, totalXaf: 6200 });
+      expect(res.body).toMatchObject({ booksXaf: 6200, serviceFeeXaf: 806, totalXaf: 7006 });
     } finally {
       back.mockRestore();
     }

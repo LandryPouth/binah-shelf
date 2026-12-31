@@ -1,6 +1,6 @@
 # Story 10-06 — Le taux de commission
 
-> **Absorbed by epic 08's story 08-03 (14/12/2026).** Kept as the record of the owner's decision of 11/12 on the commission rate, reused by 08-03.
+> **Absorbed by epic 08 (14/12/2026): « Réglages » is story 08-12, the rate on the order 08-03.** Kept as the record of the owner's decision of 11/12 on the commission rate, reused by 08-12.
 
 ## User Value
 
