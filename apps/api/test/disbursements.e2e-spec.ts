@@ -1,8 +1,10 @@
 import { Logger } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { vi } from 'vitest';
-import { ProviderUnreachable } from '../src/payments/public/index.js';
+import { CRON_LOCK, withCronLock } from '../src/common/cron-lock.js';
+import { DISBURSEMENT_JOB, ProviderUnreachable } from '../src/payments/public/index.js';
 import { DAY, disbursementWorld, HOUR, inserted, MINUTE } from './fixtures/disbursement-world.js';
 
 /**
@@ -25,6 +27,20 @@ describe('the money going out (story 08-14)', () => {
   });
 
   const refusal = (request: Promise<unknown>, code: string) => expect(request).rejects.toMatchObject({ name: 'DisbursementRefused', code });
+
+  it('the job is every 15 s under lock 18, skipped while another instance holds it, and off in a test app', async () => {
+    const scheduled = world.app.get(SchedulerRegistry).getCronJob(DISBURSEMENT_JOB);
+    expect(scheduled.isActive).toBe(false);
+    expect(scheduled.cronTime.source).toBe('*/15 * * * * *');
+    expect(CRON_LOCK.DISBURSEMENTS).toBe(18);
+
+    const { id } = await queue(number(0));
+    await withCronLock(world.prisma, CRON_LOCK.DISBURSEMENTS, async () => expect(await world.job.run()).toEqual({ status: 'skipped' }), { minHoldMs: 0 });
+    expect(world.sent).not.toHaveBeenCalled();
+    expect(await world.job.run()).toEqual({ status: 'ran', result: undefined });
+    expect(world.sent).toHaveBeenCalledTimes(1);
+    expect((await row(id)).status).toBe('IN_PROGRESS');
+  }, 30_000);
 
   it('criterion 1: one operation, written SENDING before the only call, paid, told once', async () => {
     const { id } = await queue(number(0));

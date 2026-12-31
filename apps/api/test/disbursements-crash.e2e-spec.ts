@@ -366,6 +366,29 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       await ends(sending.id, 1);
     });
 
+    it('a stop of the API waits for the call under way and sends no other', async () => {
+      const [{ id }, next] = [await queue(number(0)), await queue(number(0))];
+      const door = held();
+      const send = world.sent.getMockImplementation()!;
+      world.sent.mockImplementation(async (request) => {
+        await door.waiting;
+        return send(request);
+      });
+      const running = tick();
+      await soon();
+      let stopped = false;
+      const stop = world.job.onModuleDestroy().then(() => (stopped = true));
+      await soon();
+      expect(stopped).toBe(false);
+      door.release();
+      await Promise.all([running, stop]);
+      // The app of this file goes on: let its job send again.
+      Reflect.set(world.job, 'stopping', false);
+      expect(await operations(id)).toMatchObject([{ state: 'ACCEPTED' }]);
+      expect(await operations(next.id)).toEqual([]);
+      await ends(id, 1);
+    });
+
     it('two retries of one failed row at once: one row', async () => {
       const [msisdn, originId] = [number(0), randomUUID()];
       const { id } = await queue(msisdn, 14_000, { originId });
