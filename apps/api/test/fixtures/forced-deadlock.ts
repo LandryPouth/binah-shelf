@@ -33,11 +33,37 @@ export async function forcedDeadlock<T>(
   }
 }
 
-/** Waits until a transaction waits for one of the works' keys (advisory class 506). */
+/**
+ * The one lock order (story 15-11), seen from the write: a session holds the key of the work of
+ * `bookId`, `write` starts, and once it waits for that key the session asks for the work's "Book"
+ * row (`FOR UPDATE NOWAIT`). Free: the write took the key before it locked or wrote that row. The
+ * session then ends and the write goes on; answers its answer and `bookRowFree`.
+ */
+export async function whileWorkKeyHeld<T>(bookId: string, write: () => Promise<T>): Promise<{ answer: T; bookRowFree: boolean }> {
+  const session = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await session.connect();
+  try {
+    await session.query('BEGIN');
+    await session.query('SELECT public.binah_lock_works(ARRAY[$1]::uuid[], NULL, NULL)', [bookId]);
+    const answering = write();
+    await waiter(session);
+    const bookRowFree = await session.query('SELECT 1 FROM "Book" WHERE "id" = $1 FOR UPDATE NOWAIT', [bookId]).then(
+      () => true,
+      () => false,
+    );
+    await session.query('ROLLBACK');
+    return { answer: await answering, bookRowFree };
+  } finally {
+    await session.end();
+  }
+}
+
+/** Waits until a transaction waits for one of the works' keys (advisory class 506) `session` holds (5 s at most). */
 async function waiter(session: pg.Client): Promise<void> {
   for (let attempt = 0; attempt < 250; attempt++) {
     const { rows } = await session.query<{ waiting: number }>(
-      `SELECT count(*)::int AS "waiting" FROM pg_locks WHERE "locktype" = 'advisory' AND "classid" = 506 AND NOT "granted"`,
+      `SELECT count(*)::int AS "waiting" FROM pg_locks
+       WHERE "locktype" = 'advisory' AND "classid" = 506 AND NOT "granted" AND pg_backend_pid() = ANY (pg_blocking_pids("pid"))`,
     );
     if (rows[0]!.waiting > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 20));

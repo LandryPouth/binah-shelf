@@ -11,6 +11,7 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import type { BookCondition, City, Rayon, Role } from '../src/generated/prisma/enums.js';
 import { StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 import { prismaRun, recomputedWorks, storedWorks, type WorkState } from './fixtures/stock-summary.js';
 import { createWork } from './fixtures/works.js';
@@ -332,6 +333,16 @@ describe('the printings of one work (story 15-11)', () => {
   const bookOfListing = async (id: string) => (await prisma.listing.findUniqueOrThrow({ where: { id }, select: { bookId: true } })).bookId;
 
   describe('writes that cross', () => {
+    it('a copy of a known book takes its work’s key before it locks the book (the one lock order)', async () => {
+      const seller = await shop('ordered-publish');
+      const t = title('Ordered');
+      const known = await printing({ title: t });
+      const { answer, bookRowFree } = await whileWorkKeyHeld(known.id, () => publish(seller, { title: t, author: known.author! }).then((res) => res));
+      expect(bookRowFree, 'the book was not locked while the publish waited for its key').toBe(true);
+      expect(answer.status).toBe(201);
+      expect(await bookOfListing(answer.body.id)).toBe(known.id);
+    });
+
     it('two shops creating the two printings at the same instant: one work, its summaries right (criterion 11)', async () => {
       const [a, b] = await Promise.all([shop('instant-a'), shop('instant-b')]);
       for (let round = 0; round < 10; round++) {
