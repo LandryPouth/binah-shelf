@@ -13,7 +13,7 @@ import { RadioGroup, RadioGroupItem } from "@binah/ui/components/radio-group";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTrackLoading } from "@/lib/loading";
 import { ChevronDownIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -392,7 +392,15 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
             </p>
           ) : null}
           {!mode ? <p className="mt-3 text-[13.5px] text-ink-2">{t("noMode")}</p> : null}
-          <p className="mt-3.5 text-[12.5px] text-muted">{t("terms", { shop })}</p>
+          <p className="mt-3.5 text-[12.5px] text-muted">
+            {t.rich("terms", {
+              terms: (chunks) => (
+                <Link href={routes.legalTerms} target="_blank" className="underline underline-offset-2 hover:text-ink">
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
           <p className="mt-3 text-[12.5px] text-muted desktop:hidden">{t("holdMobile")}</p>
         </aside>
       </div>

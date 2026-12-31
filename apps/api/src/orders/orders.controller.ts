@@ -77,7 +77,7 @@ export class OrdersController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: OrderDto, description: 'Cancelled (story 07-05): its holds released, its copies back on the shelf; already cancelled: the same answer' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired)' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired); ORDER_PAYMENT_UNDER_WAY: a payment is asked, unknown or received' })
   cancel(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: NoFieldsDto, @Body() _body: NoFieldsDto): Promise<OrderDto> {
     return this.mine.cancel(user.id, ref.toUpperCase());
   }

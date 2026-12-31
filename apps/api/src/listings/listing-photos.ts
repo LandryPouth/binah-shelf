@@ -35,6 +35,14 @@ export function pictureCount(photos: number, cover: CoverCount): number {
 }
 
 /**
+ * Whether `total` pictures are refused for a copy that counted `before` (0: a new copy): past
+ * `PHOTOS_MAX` only when the total grows (review P3). One rule for the publication and the draft.
+ */
+export function overPicturesCap(total: number, before: number): boolean {
+  return total > PHOTOS_MAX && total > before;
+}
+
+/**
  * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
  * edition's cover when the seller keeps it, at most `PHOTOS_MAX` in all (400 `VALIDATION_FAILED` on
  * `photoUploadIds`, rule `picturesWithCover`), and at least one to publish (400 `PHOTO_REQUIRED`).
@@ -42,13 +50,12 @@ export function pictureCount(photos: number, cover: CoverCount): number {
  * whatever its state (FOUND or KEPT), so the copy never goes past 6 when the cover arrives. A draft may have none.
  * Story 11-05: its table-of-contents photo (`tableOfContents`) counts toward the 6 too, never as
  * the one a public copy needs.
- * `before`, the copy's pictures before the write (`pictureCount`): past `PHOTOS_MAX` is refused only
- * when the total grows (review P3), so a copy that reached 7 because its kept cover was found after
+ * `before`, the copy's pictures before the write (`pictureCount`), for `overPicturesCap`: so a copy that reached 7 because its kept cover was found after
  * its 6 photos is never stuck: it can still be edited, published and lose a photo.
  */
 export function checkPictures(publish: boolean, photos: number, cover: CoverCount, before = 0, tableOfContents = 0): void {
   const total = pictureCount(photos, cover) + tableOfContents;
-  if (total > PHOTOS_MAX && total > before) throw picturesTooMany();
+  if (overPicturesCap(total, before)) throw picturesTooMany();
   if (publish && photos + (cover === 'FOUND' ? 1 : 0) === 0) throw photoRequired();
 }
 

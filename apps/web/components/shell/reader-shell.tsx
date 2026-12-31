@@ -65,6 +65,10 @@ export function ReaderShell({
               links: [
                 { href: routes.help, label: t("about.help") },
                 { href: routes.help, label: t("about.disputes") },
+                { href: routes.legalTerms, label: t("about.terms") },
+                { href: routes.legalPrivacy, label: t("about.privacy") },
+                { href: routes.legalNotice, label: t("about.notice") },
+                { href: routes.legalCookies, label: t("about.cookies") },
               ],
             },
           ]}

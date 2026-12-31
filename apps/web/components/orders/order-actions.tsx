@@ -16,9 +16,10 @@ import { cancelOrder, orderBackToCart, type OrderFailure } from "@/lib/orders";
  * commande » behind a confirmation (`AlertOverlay`: a bottom drawer on a phone); once its payment
  * did not come or it was cancelled, « Remettre dans le panier ». Each answer is the API's: the page
  * is read again after a cancel, and the toast names the books that could not go back (a copy
- * deleted since the order included, by its title).
+ * deleted since the order included, by its title). Story 08-01: neither while its payment holds money
+ * (`paymentHolds`); « Remettre dans le panier » neither while its payment cannot be read.
  */
-export function OrderActions({ order }: { order: Pick<Order, "ref" | "status"> }) {
+export function OrderActions({ order, paymentHolds = false, paymentUnread = false }: { order: Pick<Order, "ref" | "status">; paymentHolds?: boolean; paymentUnread?: boolean }) {
   const t = useTranslations("orders");
   const router = useRouter();
   const trackLoading = useTrackLoading();
@@ -59,6 +60,7 @@ export function OrderActions({ order }: { order: Pick<Order, "ref" | "status"> }
     router.refresh();
   }
 
+  if (paymentHolds) return null;
   if (order.status === "PENDING_PAYMENT")
     return (
       <>
@@ -77,7 +79,7 @@ export function OrderActions({ order }: { order: Pick<Order, "ref" | "status"> }
         />
       </>
     );
-  if (order.status === "PAYMENT_EXPIRED" || order.status === "CANCELLED")
+  if (!paymentUnread && (order.status === "PAYMENT_EXPIRED" || order.status === "CANCELLED"))
     return (
       <Button type="button" variant="ink" className="h-11.5 px-5.5" disabled={busy} onClick={() => void backToCart()}>
         {t("backToCart.action")}

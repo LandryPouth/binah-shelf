@@ -186,7 +186,7 @@ describe("disputes (story 09-04)", () => {
       const thread = screen.getByRole("list", { name: "Échanges" });
       expect(thread.textContent).toContain("A tranché : remboursement de Ville cruelle");
       expect(thread.textContent).toContain("Les photos montrent les pages collées.");
-      expect(thread.textContent).toContain("Le remboursement éventuel sera traité avec le paiement.");
+      expect(thread.textContent).toContain("Tout remboursement décidé est dû au lecteur.");
       expect(document.body.textContent).toContain("L’équipe Binah Shelf a tranché.");
       expect(document.body.textContent).not.toMatch(/En faveur|Sans suite/);
       expect(screen.queryByRole("button", { name: "Rembourser" })).toBeNull();

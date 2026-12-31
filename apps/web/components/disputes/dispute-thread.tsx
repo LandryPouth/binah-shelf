@@ -9,8 +9,8 @@ import { useFormat } from "@/lib/format";
  * « Échanges » of a dispute (story 09-04, boards Litige and Vendeur-commande): every step in order,
  * whoever wrote it (« Vous », the shop, the reader, Binah Shelf, « Compte supprimé »), when, its
  * words and its photos. The thread is the record; talking happens on WhatsApp (story 11-08).
- * Story 09-05: Binah Shelf's decision, its outcome and its reason as written, then « Le remboursement
- * éventuel sera traité avec le paiement. » on both parties' pages; the owner's desk shows the same
+ * Story 09-05: Binah Shelf's decision, its outcome and its reason as written, then « Tout
+ * remboursement décidé est dû au lecteur. » on both parties' pages; the owner's desk shows the same
  * thread (`side="owner"`: the owner's own steps are « Vous », the reader is « Le lecteur »).
  */
 type ThreadDispute = Pick<DisputeDetail, "entries" | "outcome" | "reason" | "status" | "decisionReason">;
