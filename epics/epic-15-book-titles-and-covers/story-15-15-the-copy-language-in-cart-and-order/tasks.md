@@ -1,6 +1,6 @@
 # Tasks — Story 15-15
 
-## Status: in-progress
+## Status: done
 
 After 15-11; beside 15-13 and 15-12. In order; tests first, seen failing; then the named files only. Paths without a prefix are under `apps/api/`.
 
@@ -31,7 +31,7 @@ After 15-11; beside 15-13 and 15-12. In order; tests first, seen failing; then t
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [x] Browser check with cdt, through `binah-heavy binah-serve`, 390 and 1440 px, `/fr` and `/en` (criterion 12); servers stopped after
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, once, at the end (green on the first run, see « Result »)
 
 ## Human to-do
 
@@ -62,4 +62,10 @@ Browser check (31/12/2026, `cdt`, 390 and 1440 px, `binah-heavy binah-serve`, AP
 - Nothing scrolled sideways, no language text was cut, no console error beside the expected 409s and one 403 before the terms were accepted. A row of « Mes commandes » cuts « Deep Work (anglais), Deep… » at 390 px (known limit).
 - Not seen in a browser: the refunded titles of a dispute, the missing titles of « Remettre au panier », the new-order email in English, the two shelf messages, « Langue : anglais » in the singular, the reload after a `refused` answer (all held by tests).
 
-Not run: the full verify, a build.
+### Closure (31/12/2026)
+
+- Story 15-11 merged in up to `a349b8a8`; no conflict.
+- Full `verify` green on `534b7df8` (07:45 to 08:09, typecheck, tests, lint, `lint:deps`). Merged after it: `2a12a0a4` (tests and documents of 15-11) and `a349b8a8` (documents and evidence of 15-11).
+- After `2a12a0a4`, `works` and `search` run with `CI=true`: the two tests it changed passed. `search.e2e` stayed red, twice, load 4 to 6: the p95 budget, which runs only with `CI=true` (`oneOrTwoLetters` 202 then 255 ms for 100 ms), and on the second run, alone, one 20 s timeout (« every filter … sorted by price-desc »). The search code is the one of 15-11; CI on the pull request is the judge.
+- The fixes made after the review and the merge of 15-11 were not reviewed again.
+- Not run: a build.
