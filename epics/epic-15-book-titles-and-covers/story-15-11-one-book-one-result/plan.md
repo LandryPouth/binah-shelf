@@ -283,3 +283,17 @@ Checkpoint B:
 10. An other title removed, then typed again on the other printing.
 
 ## Review findings
+
+### Final review, 31/12 — PASS (Opus: concurrency, migration, tests)
+
+- [ ] P2 migrations/20261230120000_one_book_one_result/migration.sql:29 — no lock after `BEGIN`: a stock write under way during the migration leaves wrong `Work*` summaries (reproduced) — fix: `LOCK TABLE "Book", "Store", "Listing" IN SHARE ROW EXCLUSIVE MODE;` right after `BEGIN`; same in the rollback script; a test of the race.
+- [ ] P2 my-listings.service.ts:340, book-resolution.ts:369, isbn-facts.service.ts:387 — removing `lockWorks` keeps the tests green — fix: one deterministic test per path: a second session holds the work's key, the write starts, it waits on class 506 and holds no `Book` row lock (`FOR UPDATE NOWAIT` succeeds).
+- [ ] P2 books/[slug]/page.tsx:275, 287, 295 — same button names for two languages of one shop at one price — fix: when `mixed`, the language in the three labels, fr and en, with a test.
+- [ ] P3 seller-requests.service.ts:296, works.ts `isWork` — « Collectif »: no warning and no answer when the copy joins another printing — fix: warn when the copy would not join the requested printing.
+- [ ] P3 title-aliases.ts `tombstoned` — cross-printing removal untested — fix: title on the French printing only, removed, typed again on the English one.
+- [ ] P3 title-aliases.ts:415 — the studio suggests a title removed on a sibling printing — fix: use the work's printings.
+- [ ] P3 search.service.ts:1026 — « Paru en… » over several printings untested — fix: a case where one printing only matches by its own text.
+- [ ] P3 isbn-facts.service.ts:400 — correcting to another printing's exact title and author answers 409 — fix: known limit, deferred to 15-13.
+- [ ] P3 the migration blocks reads of `Book` (about 12 s for 20 000 printings) — fix: note it for the deploy.
+- [ ] P3 stock-holds.e2e-spec.ts:254 counts overdue holds of the whole database — fix: only the test's own copy.
+
