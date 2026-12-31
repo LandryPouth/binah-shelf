@@ -1,6 +1,6 @@
 # Tasks — Story 08-11
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -24,17 +24,18 @@ Tests first in each step: write them, see them fail for the right reason, then t
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close)
-- [ ] Browser, look first at these five (review round 1):
+- [x] Commands green via `heavy` (one verify at close)
+- [x] Browser, look first at these five (review round 1; item 5 on the markup and its test, no screen reader):
   1. `/pay` reached offline or throttled: the screen gets its countdown (or « Payer quand même ») once the network is back, without a reload.
   2. Sheet → Held → « Payer avec un autre numéro » → sheet, at 390 and 1440 px: then the page is still clickable and the focus is right.
   3. « Payer quand même » with the Orange box at 390 px in French: the box, its notice and both buttons are reachable.
   4. The Held overlay with its three buttons (also with the longer `heldLate` words): no overflow at 390 and 1440 px.
   5. The change at 0:00 is announced once, the seconds never.
-- [ ] Browser 390/1440, `/fr` and `/en`, through `binah-heavy binah-serve` and `cdt`: …6 through the real 5 minutes (Wait, Ready, Overlay, paid); Orange …6 with the box; two orders of the same total, order 1 with …9: Held, then Confirm; Closed with and without another number; Ended. Keyboard only once, at each size
+- [x] Browser 390/1440, `/fr` and `/en`, through `binah-heavy binah-serve` and `cdt`: …6 through the real 5 minutes (Wait, Ready, Overlay, paid); Orange …6 with the box; two orders of the same total, order 1 with …9: Held, then Confirm; Closed with and without another number; Ended. Keyboard only once, at each size
 
 ## Human to-do
 
+- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0811*`).
 - [ ] (before: deploy) In the real-money session: refuse an MTN request on the phone, then pay again at once with the same number. Does MMGate answer `600`? After 5 minutes, « Payer quand même »: one charge only.
 - [ ] (before: deploy) In the same session: leave an MTN request unanswered. How long can it still be approved on the phone, and does MMGate end by answering 403? If it can be approved after 10 minutes, raise `OTHER_REQUEST_LIVE_MS`.
 
@@ -62,6 +63,16 @@ Browser check (criterion 15 and the items above), `binah-serve` on `binah_s0811_
 - Real 5 minutes: the page left open went from Wait to Ready without a reload, then paid after the confirmation. Orange confirmation reached the dial screen.
 - Items 1 to 4 above seen (offline: the countdown came back without a reload; « another number » at both widths; Escape gives the focus back, the page stays clickable). Item 5 read on the markup only (one polite region, no timer in it), no screen reader.
 - Keyboard: buttons and overlays used by focus then Enter, Space or Escape; the Tab order was not walked, so the two browser lines above stay unticked.
+
+Closure, 31/12:
+
+- Merged 08-02’s final branch (96fc1946, with develop 259ad0fe), then develop 6b333c06 (PR #172, no file differs). Conflicts only in `messages/{fr,en}.json` `errors`: the two `PAYMENT_DUPLICATE_*` texts and develop’s dispute and terms texts both kept. No payment code conflicted. Personal data register unchanged: the story adds one `AuditEntry` kind (no number, no new table), the journal already has its row; `legal-register.spec.ts` green.
+- A French time no longer breaks over two lines (`doualaTime`, non-breaking spaces; English « 03:09 » has no space). Its new test was seen failing first. MMGate question 19 added to the study.
+- Targeted: API unit `src/payments` and `legal-register` 241 passed; e2e `payments-duplicate`, `payments`, `payments-orange`, `mark-paid` and their migration specs 109 passed (`binah_s0811_test`); web payment, order, cart and date files 236 passed.
+- Verify green (`.coding-flow/runs/2026-12-31T04-28-45-251Z-verify.json`): typecheck, test, lint, lint:deps.
+- Browser, production build of the web (`next build`, `next start`, `CSP_ENFORCE=true`), local API with the simulated provider, `binah_s0811_browser`: MTN sheet (fr 390), Wait (fr 390 and 1440), Closed (en 1440 and 390, fr 390), Ready and Confirm (fr 390 and 1440), paid confirmation up to the phone screen, Orange sheet (fr 390) and code (fr 390, en 1440). Each page read carried the enforced policy with a nonce and `strict-dynamic`, no violation, no inline script without nonce; no console error or warning on the reads; no horizontal overflow.
+- Tab order walked: Wait (order link, another number, see the order, between header and footer) at 390 and 1440 px; Confirm overlay (Annuler first, Tab and Shift+Tab stay between its two buttons; Escape gives the focus back to « Payer quand même »).
+- Seen in the web server log once, not from this story’s files and not traced: next-intl `ENVIRONMENT_FALLBACK` (`i18n/request.ts` sets no time zone).
 
 ### Rollback Notes
 
@@ -94,3 +105,9 @@ Review round 2:
 | `apps/web/__tests__/payment-duplicate.test.tsx` | « Wait: the English words », « Held: the English words », « Held (/en): … », « Held: no wait is promised … » | « within N minutes » becomes « in N minutes at most » (P3: it read as a deadline), the pattern of the refused promise with it |
 
 Must stay as they are: « …6: a probable duplicate creates nothing: failed at once, with why »; « a retry whose answer is lost does not take the refusal before it for its own »; « one number is asked at most 5 times an hour, … » (five accounts); `providers.spec.ts` « …6: probable duplicate; …9: times out ».
+
+At closure:
+
+| File | Test | Change and reason |
+|---|---|---|
+| `apps/web/__tests__/cart.test.tsx` | « reads a time as Douala does: « 9 h 05 », whatever the computer’s zone » | the two French expectations hold non-breaking spaces (U+00A0): same words, still exact |
