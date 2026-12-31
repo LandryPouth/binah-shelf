@@ -2,40 +2,161 @@
 
 ## Implementation Context
 
-Likely files:
-- migration: `LedgerEntry`, `EscrowRelease`, enums (+ `.down.sql`); a DB trigger or revoked grant refusing UPDATE/DELETE on `LedgerEntry` if the project's migrations allow it;
-- `apps/api/src/ledger/{ledger.module,ledger.service,accounts}.ts`, `ledger/public/index.ts` (+ specs, `ledger-writes.spec.ts`);
-- `apps/api/src/payments/{escrow-release.service,payment-poller.service}.ts` (+ specs);
-- `.dependency-cruiser.cjs` (`ledger-only-from-payments`), `cron-lock-coverage.spec.ts`, `AUDIT_KINDS`;
-- `apps/api/test/escrow.e2e-spec.ts`; web order/parcel money line, fr/en.
+Files:
+- migration `<timestamp>_ledger` and `prisma/rollbacks/<same>.down.sql`; `schema.prisma` (three models, three enums, back-relations on `Order`, `Store`, `ProviderOperation`);
+- new `apps/api/src/ledger/{ledger.module,ledger.service,ledger-lines}.ts`, `public/index.ts`, `ledger-lines.spec.ts`, `ledger-writes.spec.ts`;
+- `apps/api/src/payments/`: new `collection-booking.ts`; `payment-settlement.service.ts` (one call), `payments.module.ts`, `payments-writes.spec.ts` (`OrderEscrow` too);
+- `apps/api/src/orders/`: new `escrow-facts.ts` (`storeId` and `totalXaf` of an order by its id), one export in `public/index.ts`;
+- `.dependency-cruiser.cjs`; `docs/legal/registre-des-traitements.md`; `docs/architecture.md`; `docs/deployment.md` (one line: the check before the migration);
+- tests: `test/ledger.e2e-spec.ts`, `test/migrations/ledger.e2e-spec.ts`, new `test/fixtures/ledger-world.ts`; clean-up of `test/{payments,payments-orange,payments-duplicate,service-fees}.e2e-spec.ts`.
 
-Search anchors: `markPaid`, `handedOverAt`, `SOLD_STATUSES`, `CronLock`, `shopShareXaf`, `disputes/public`.
+Search anchors: `PaymentSettlement.settle`, `markPaidIn`, `orderOutcome`, `OperationBook.lock`, `payments-boundaries`, `legal-register.spec.ts`, `binah_store_stock_changed` (the style of a database function).
 
-Execution mode: `STRICT`. Scout pre-step: yes (every reader of `buyerFeeXaf`, `shopFeeXaf`, `handedOverAt`).
+Execution mode: `STRICT`. Scout pre-step: no.
 
-Avoid: editing any balance; reading `disputes` internals; payouts.
+Avoid: a stored balance; a sign written by a caller; an entry in a second transaction; touching `operation-book.ts`, `payment-poller.service.ts` or `provider/` (08-05 and 08-14 change them); any screen.
 
-Validation focus:
-- balanced entries only, append-only table;
-- release exactly once, 24 h after the code, never during a dispute, never without handover.
+## What was wrong in the spec of 14/12
+
+| Sentence | Why it is wrong | Now |
+|---|---|---|
+| « `disputes/public.openOn(orderId)` » | It does not exist. `disputes/public` gives only `outcomeOf` | 08-13 adds it |
+| « no open dispute → released » | **A refund agreed by the shop or decided by the owner closes the dispute.** The job would have paid the shop the refunded books before 08-07 exists | 08-13: held too while a refund is owed and not booked |
+| « `GET /v1/orders/{ref}` gains a money line from `orderMoney` » | `orders` may use neither `ledger` nor `payments` | 08-13: two routes in `payments` |
+| `PROVIDER_CASH +total`, `ESCROW_HELD −…`, « balance reads 15 690 »; the index: both `+total` | Two conventions at once; the index's entries do not sum to 0 | One sign, `balanceOf` on the natural side |
+| « No UPDATE or DELETE grant path » | The API connects as the owner of the tables: a revoked grant stops nothing | Triggers |
+| « else it throws » | Only the code checked the balance | Deferred constraint triggers |
+| No uniqueness said | A replay could book twice | Unique origin |
+| `SHOP_PAID_OUT` (and the index's step 5) | The cash account never went down: it could not equal `SOLDE` | A payout ends in `PROVIDER_CASH`; what a shop was paid is the sum of its `PAYOUT_SETTLED` lines |
+| « A late or unmatched success » | Forgets `ALREADY_PAID`, added by 08-01 | Every outcome but `PAID` |
+| « confirmed by 09-03 » as another case | It is the same status, `HANDED_OVER`, with the same `handedOverAt` | One case |
+| « guichet “À traiter” + email » | No address of the owner exists in the code; « À traiter » is a set of separate lists | 08-13 settles both |
+| Exactly 24 h for both | A dispute may still be opened at 24 h 00 (09-04 includes it) | 08-13: a margin |
+| 24 h « UTC », no clock said | `handedOverAt` comes from the API's clock; a second instance may differ | 08-13: the database's clock and the margin |
+| « Revert; new tables only » | A rollback after a payment would lose the money's record | It refuses |
+| Nothing on orders already paid, on test clean-up, on the legal register | The demo's orders and `order:mark-paid` have no operation; four e2e files delete orders | Here |
+| « 09-04 before this story runs » | Landed, with 09-05 | Removed |
+
+## Design
+
+### Database
+
+- `amountXaf` is `BIGINT`, though an order's amounts are 32-bit integers. A shop's or our own running amount can be larger, and widening a column of a table nobody may rewrite is costly. Prisma's `bigint` never leaves `ledger`: it answers a `number` and throws above 2^53 − 1. The CHECK has the same bound. Sums are done by Postgres, which widens them to `numeric`.
+- Triggers, with functions written as the stock summary's (`SET search_path = pg_catalog, public`):
+  - `BEFORE UPDATE OR DELETE`, per row, and `BEFORE TRUNCATE`, per statement, on both tables: raise;
+  - `AFTER INSERT`, `DEFERRABLE INITIALLY DEFERRED`, on `LedgerTransaction` and on `LedgerEntry`: the transaction's lines are counted and summed; for `ESCROW_HELD`, `SUSPENSE` and `REFUNDS_PENDING`, the order's sum on that account must not be above 0 (credit side).
+- `lineCount` closes the hole a sum leaves: a balanced pair added later to an old transaction.
+- Honest limit: the owner of a table can disable its triggers. They stop code, a script and a hand in `psql`, not someone who means it. A test refuses `DISABLE TRIGGER` and `session_replication_role` in `apps/api/src`.
+- Indexes: `LedgerEntry(transactionId)`, `(account, orderId)`, `(account, storeId)`; `OrderEscrow(orderId)` where `closedAt IS NULL` (the work list).
+- Foreign keys to `Order`, `Store` and `ProviderOperation` are `RESTRICT`, on delete and update. `originId` has none (it names several tables): `expectLedger` checks it.
+- `createdAt` is the database's clock, in UTC, written by `post` in SQL.
+- CHECK on `OrderEscrow`: `closedAt` and `closedAs` both or none; `refundedBooksXaf ≥ 0`, and 0 while `refundBookedAt` is null.
+
+### The settlement's transaction
+
+One unit of work, in this order: operation `SUCCEEDED` → intent → order, holds and stock (`markPaidIn`) → journal → **`OrderEscrow`, then `post`** → commit, where the database checks the balance → the shop's email.
+
+Lock order, unchanged by this story, new locks last:
+
+`PaymentIntent` → `ProviderOperation` → `Order` → `Store` (shared) → copies → stock summary → `OrderEscrow` → ledger.
+
+| Meets | What it locks | Result |
+|---|---|---|
+| Checkout (`POST /orders`) | cart, copies, its own new order | No common order; copies in id order, as today |
+| « Payer » | account, its payments, then intent, order, shop | Same order as the settlement: they queue |
+| Cancel, expiry | order | First wins. Cancel or expiry first: the money goes to `SUSPENSE` |
+| Suspension | shop | It waits, or `markPaidIn` reads `SUSPENDED` → `SUSPENSE` |
+| Handover, dispute | order | The order is not paid yet: refused, or they wait and read `PAID` |
+| Release (08-13) | order, then `OrderEscrow`, then ledger | Same order |
+| Account deletion | account, then the payment's number | No ledger lock |
+
+The foreign keys take a key-share lock on `Order` (already held) and, for a held line, on `Store` (already shared by `markPaidIn`). A `SUSPENSE` line names no shop, so it adds no shop lock.
+
+| Crash | What is left |
+|---|---|
+| Before the commit | Nothing. The operation is due again when its lease ends |
+| After the commit, before the answer | All of it. The next try finds a final operation and stops; the unique origin is the second guard |
+| After the commit, before the email | The money is right; the email is lost, as since 08-01 |
+
+If booking fails for good (our bug), the payment stays unconfirmed and `PAYMENT_POLL_FAILED` reaches the owner at each read. This is chosen: a paid order without its entry would break rule A5 silently.
+
+### Boundaries
+
+- `ledger-boundaries`: `ledger` → `prisma`, `generated/prisma/(client|enums)`. Not `audit`: the caller writes the journal.
+- `ledger-only-from-payments`: only `payments` and `admin` import `ledger/public`; nobody imports its internals.
+- `payments-boundaries` gains `ledger/public`, `disputes/public` and `pricing/public` at once (all three are in the epic's Boundaries), so that 08-13, 08-06, 08-07 and 08-09 do not each edit the line. 08-05 edits the same line: keep both lists.
+- `orders`, `disputes` → `ledger`: forbidden by the second rule; `orders-no-payments` stays.
+- `ledger-writes.spec.ts`: only `ledger` writes the two tables, through the client or in SQL, and it holds no UPDATE, DELETE or TRUNCATE of them.
+
+### Orders already paid
+
+No backfill. In production payment has never been open: nothing to book. In development it would write the entries' rule a second time, in SQL, and make every developer's rollback refuse.
+- A reader of the ledger gets « not followed » (no `OrderEscrow` row): 08-13 shows no line and never releases it; 08-10 does not list it.
+- `order:mark-paid` books nothing: no money came. To follow an order in the browser, pay it with the simulated provider.
+- Before the migration in production: payment closed, and no `COLLECT` operation `SUCCEEDED` (query in `docs/deployment.md`). 08-09's nightly run also lists successes without an entry.
+
+### `expectLedger(prisma, orderIds)`
+
+In `test/fixtures/ledger-world.ts`. It reads `Order`, `PaymentIntent`, `ProviderOperation`, `OrderEscrow`, and imports nothing from `ledger`, `payments` or `pricing`. For the orders given it recomputes and compares:
+- cash = Σ of the amounts of `SUCCEEDED` collections;
+- held, per order = its payment if `PAID` and not closed, else 0; suspense, per order = Σ of the other successes;
+- available, per shop = Σ (books + delivery − shop's fee) of released orders; revenue = Σ of both fees of released orders;
+- every transaction sums to 0, has `lineCount` lines, and its origin exists; every success has exactly one; `OrderEscrow` exists if and only if an outcome is `PAID`.
+
+It runs after each scenario of `ledger.e2e-spec.ts`, and at the end of the four existing payment files. 08-13, 08-06 and 08-07 each add their term to it.
+
+The clean-up of those files deletes orders: the same fixture gets `forgetLedger(prisma, orderIds)`, which disables the triggers, deletes and enables them again in one transaction. Each worker has its own database, so no other file sees it.
+
+### Legal register and account deletion
+
+- The three models are marked `/// @personal`: they name an order and a shop, so an income. The register's « Paiements » row gains the three tables, the purpose (« tenir le compte de l'argent reçu, retenu et versé ») and the duration (« écritures : jamais modifiées ni effacées, sans nom ni numéro ; durée non fixée »).
+- No deletion hook: nothing of the person is in the rows, and the order they point to stays.
+- The published privacy text: human to-do.
 
 ## Decisions
 
-- A ledger module apart from `payments` so rule A5 has one door (`post`).
-- Release by a job, not at the code: the 24 h is a promise to the reader; the trust option (08-08) changes only the delay.
+« Assumption (owner absent) » on 31/12/2026.
+
+- **Split in two.** 08-04 writes the money that comes in, 08-13 moves it. The first touches payment confirmation, the database's guards and no screen; the second a job, disputes, an alert and two pages. Each is safe alone: without 08-13, money is recorded and stays held.
+- **Debit +, credit −**, helpers instead of signs: the zero sum is then plain, and a wrong sign cannot be typed.
+- **All accounts and origins now**, though seven stories use them: otherwise four stories running together would each change the same enums. Nothing writes the unused ones.
+- **All `OrderEscrow` columns now**, for the same reason: 08-13 then has no migration, and 08-07 never edits the release (parallel.md).
+- `OrderEscrow` replaces the index's `EscrowRelease`: the job, the alert and the pages need the orders *still held*; a table of releases does not give them without reading the whole ledger.
+- A transaction row apart from its lines: the origin is unique once, not per line.
+- Not in the journal: `PAYMENT_SUCCEEDED` and `PAYMENT_UNMATCHED` already say it.
+
+## Lines to change in `index.md` (when this plan is accepted)
+
+- Escrow (G4): the accounts and sign of this story; step 1 `PROVIDER_CASH` debit, `ESCROW_HELD` credit; step 5 `SHOP_AVAILABLE` → `PAYOUT_IN_FLIGHT` → `PROVIDER_CASH`; the invariant becomes « balance of `PROVIDER_CASH` = `SOLDE`, but for the operations in flight ».
+- Boundaries: `ledger` → `prisma` only; `OrderEscrow` written by `payments`. Migrations: s4 (`LedgerTransaction`, `LedgerEntry`, `OrderEscrow`).
+- Stories 13, 14, 15, the backbone and the appetite: `parallel.md`.
 
 ## Security Questions (for the STRICT review)
 
-- Can any code path write a ledger line outside `ledger.post`, or edit one?
-- Can a release run twice, or during an open dispute?
+- Can any code path write a line without `post`, or change one?
+- Can a payment be confirmed without its entry, or an entry exist without its payment?
+- Can the same success be booked twice?
+- Does a failure at commit reach the caller as an error (Prisma's interactive transaction), or is it lost?
 
 ## Test Plan
 
-Unit: balanced posts, account sums, release eligibility. e2e: pay → hand over → 24 h → release; freeze; 7-day alert; concurrency. Web: money line.
+Unit: lines (sum, helpers, bounds), sources (who writes). e2e: 1 to 5 and 8 to 12, with transactions held open for the races of 10. Migration on a scratch database, in plain SQL: 6, 7, 9, 13 (`psql -f` without `ON_ERROR_STOP`). Break on purpose, one at a time, and see a test fail: the booking line removed; the origin's uniqueness; each trigger. No browser.
 
 ## Acceptance Traceability
 
-(filled by the implementer)
+1.
+2.
+3.
+4.
+5.
+6.
+7.
+8.
+9.
+10.
+11.
+12.
+13.
 
 ## Commands
 
@@ -47,4 +168,6 @@ pnpm run test
 
 ## Rollback
 
-Revert; new tables only. Never delete ledger rows in production: a revert leaves them readable.
+- **Migration's lock:** new tables only; no existing row is read or rewritten. The foreign keys take a short lock that stops writes on `Order`, `Store` and `ProviderOperation`. The file sets `lock_timeout` to 5 s first and resets it last: behind a long transaction it fails and leaves nothing, rather than queue every order. Then `docs/deployment.md`, « Si une migration échoue ».
+- **Code only:** close payment first, then revert. The tables stay readable. The old code books nothing: never leave payment open on it.
+- **Tables:** API stopped, then the rollback file. One `DO` block: it locks the three tables, refuses if one has a row, else drops tables, functions and types and removes its `_prisma_migrations` row. One block, so a refusal changes nothing under a plain `psql -f`. After the first payment there is no way back: correct forward.
