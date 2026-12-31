@@ -1,0 +1,103 @@
+{
+  "generatedAt": "2026-12-31T09:59:36.663Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-03-service-fees-and-rates",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-31T09:59:36.664Z",
+    "git": {
+      "commit": "7730e24aab85d6c21e60c00c2a45a3f9d2c9b6a1",
+      "shortCommit": "7730e24",
+      "branch": "service-fees-0803",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a69e1377333cb77c3ddd5cb2b365abfc37aa64d7"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-03-service-fees-and-rates",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "cb22c282d5ab8dc2adfc4047de9b21415aa8076b",
+    "source": "default",
+    "scope": "branch"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261231120000_order_service_fees/migration.sql",
+      "apps/api/prisma/rollbacks/20261231120000_order_service_fees.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/orders/checkout.dto.ts",
+      "apps/api/src/orders/payment-facts.ts",
+      "apps/api/src/orders/payment.config.spec.ts",
+      "apps/api/src/orders/payment.config.ts",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/migrations/order-service-fees.e2e-spec.ts",
+      "apps/api/test/payments-duplicate.e2e-spec.ts",
+      "apps/api/test/payments-orange.e2e-spec.ts",
+      "apps/api/test/payments.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/order-page-payment.test.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/lib/checkout.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261231120000_order_service_fees/migration.sql, apps/api/prisma/rollbacks/20261231120000_order_service_fees.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-08-payment/story-08-03-service-fees-and-rates/plan.md",
+    "epics/epic-08-payment/story-08-03-service-fees-and-rates/spec.md",
+    "epics/epic-08-payment/story-08-03-service-fees-and-rates/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the story's commits, then `apps/api/prisma/rollbacks/20261231120000_order_service_fees.down.sql` (`psql -v ON_ERROR_STOP=1 -1 -f …`), API stopped. It refuses, changing nothing, if an order has a reader's fee or if a shop's kept share differs from the old commission formula. Once a fee has been charged, correct forward; to stop charging: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart. Proved by `test/migrations/order-service-fees.e2e-spec.ts`.",
+  "remainingRisks": []
+}

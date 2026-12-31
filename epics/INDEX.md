@@ -83,9 +83,9 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 08 — Paiement & argent (`epics/epic-08-payment/`)
 
-- 08-01 · Payer avec MTN · planned
-- 08-02 · Payer avec Orange Money · planned
-- 08-03 · Frais de service et taux réglables · planned
+- 08-01 · Payer avec MTN · in-progress
+- 08-02 · Payer avec Orange Money · in-progress
+- 08-03 · Les frais de service sur la commande · planned
 - 08-04 · Le grand livre et le séquestre · planned
 - 08-05 · Le numéro de versement vérifié · planned
 - 08-06 · Les versements de 10 h · planned
@@ -94,13 +94,14 @@ the proof-derived state comes from `ai-flow status`.
 - 08-09 · Rapprochement et vue de l'argent · planned
 - 08-10 · Les relevés de la boutique · planned
 - 08-11 · Un paiement identique : attendre, puis confirmer · planned
+- 08-12 · Régler les taux dans le guichet · planned
 
 ### Epic 09 — Remise & litiges (`epics/epic-09-handover-and-disputes/`)
 
 - 09-01 · Le code de remise · done
-- 09-02 · Suivre sa commande · planned
-- 09-03 · Code perdu, refusé ou bloqué · planned
-- 09-04 · Ouvrir un litige · planned
+- 09-02 · Suivre sa commande · done
+- 09-03 · Code perdu, refusé ou bloqué · done
+- 09-04 · Ouvrir un litige · done
 - 09-05 · Les litiges pour le propriétaire · planned
 - 09-06 · Reversement et remboursement (après l'epic 08) · parked
 
@@ -109,10 +110,10 @@ the proof-derived state comes from `ai-flow status`.
 - 10-01 · Aide et boîte à idées · done
 - 10-02 · Le journal · done
 - 10-03 · Suspendre une boutique · done
-- 10-04 · Retirer un exemplaire · planned
-- 10-05 · Signaler un exemplaire · planned
+- 10-04 · Retirer un exemplaire · done
+- 10-05 · Signaler un exemplaire · done
 - 10-06 · Le taux de commission · parked
-- 10-07 · Le guichet caché, derrière un second facteur · planned
+- 10-07 · Le guichet caché, derrière un second facteur · done
 
 ### Epic 11 — Accueil connecté & demandes (`epics/epic-11-connected-home-and-requests/`)
 
@@ -120,10 +121,11 @@ the proof-derived state comes from `ai-flow status`.
 - 11-02 · Un webhook Meta partagé : statuts, « STOP », boîte simulée · done
 - 11-03 · « Ce qu'on vous envoie » · done
 - 11-04 · « On cherche… » : la page des demandes du lecteur · done
-- 11-05 · « Demandes des lecteurs » côté boutique · planned
+- 11-05 · « Demandes des lecteurs » côté boutique · done
 - 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · done
-- 11-07 · L'accueil connecté · planned
+- 11-07 · L'accueil connecté · done
 - 11-08 · WhatsApp débloqué à la confirmation · done
+- 11-09 · Une demande sans budget, exaucée par un exemplaire en vente · done
 
 ### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
 
@@ -138,7 +140,7 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 13 — Mise en ligne (`epics/epic-13-go-live/`)
 
-- 13-01 · L'application se déploie · planned
+- 13-01 · L'application se déploie · done
 - 13-02 · La plateforme se protège · planned
 - 13-03 · Pages légales et conditions acceptées à l'inscription · planned
 - 13-04 · Sauvegardes chiffrées et restauration prouvée · planned
@@ -165,9 +167,9 @@ the proof-derived state comes from `ai-flow status`.
 - 15-05 · Les titres trouvés dans les sources ouvertes · done
 - 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul · done
 - 15-07 · L'ISBN d'abord · done
-- 15-08 · Les couvertures en arrière-plan, gardées à la publication · planned
-- 15-09 · L'ISBN se complète en tapant · planned
-- 15-10 · Scanner le code-barres · planned
+- 15-08 · Les couvertures en arrière-plan, gardées à la publication · done
+- 15-09 · L'ISBN se complète en tapant · done
+- 15-10 · Scanner le code-barres · done
 
 ### Epic 16 — Une app qui paraît rapide et jamais vide (`epics/epic-16-feels-fast-and-full/`)
 

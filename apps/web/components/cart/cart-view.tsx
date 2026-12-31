@@ -20,6 +20,7 @@ import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { CartLine } from "./cart-line";
 import { useFormat } from "@/lib/format";
+import { ServiceFeeLine } from "@/components/orders/service-fee-line";
 
 /** The shop's row, built on the server: its page (`lib/stores` is server-only) and « Bastos, Yaoundé ». */
 export type CartShop = { href: string; where: string };
@@ -132,13 +133,14 @@ function OrderButton({ ready, label, className }: { ready: boolean; label: strin
 }
 
 /**
- * « Récapitulatif » (computer) and the glass bar (phone): the API's count and books' total,
- * the handover chosen at the next step, and the way to `/checkout`. Disabled while a line is not
+ * « Récapitulatif » (computer) and the glass bar (phone): the API's count, books' total, service
+ * fee (story 08-03) and total before delivery, the handover chosen at the next step, and the way to `/checkout`. Disabled while a line is not
  * orderable or a change is on its way (`waiting`).
  */
 function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable: boolean; onlyLow: boolean; waiting: boolean }) {
   const format = useFormat();
   const t = useTranslations("cart");
+  const tFee = useTranslations("serviceFee");
   const ready = orderable && !waiting;
   return (
     <>
@@ -152,13 +154,14 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
               <dt className="text-ink-2">{t("books", { count: cart.count })}</dt>
               <dd className="font-mono text-ink">{format.price(cart.booksXaf)}</dd>
             </div>
+            <ServiceFeeLine fee={cart.serviceFeeXaf} />
             <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
               <dt className="text-ink-2">{t("handover")}</dt>
               <dd className="text-[13.5px] text-muted">{t("pickup")}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
-              <dd className="font-mono text-[22px] text-ink">{format.price(cart.booksXaf)}</dd>
+              <dd className="font-mono text-[22px] text-ink">{format.price(cart.totalBeforeDeliveryXaf)}</dd>
             </div>
           </dl>
           <OrderButton ready={ready} label={t("order")} className="mt-3 h-12 w-full text-[15px]" />
@@ -173,7 +176,8 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
       >
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="text-xs text-muted">{t("barBooks", { count: cart.count })}</span>
-          <span className="font-mono text-xl text-ink">{format.price(cart.booksXaf)}</span>
+          <span className="font-mono text-xl text-ink">{format.price(cart.totalBeforeDeliveryXaf)}</span>
+          {cart.serviceFeeXaf > 0 ? <span className="text-xs text-muted">{tFee("included", { fee: format.price(cart.serviceFeeXaf) })}</span> : null}
         </span>
         <OrderButton ready={ready} label={t("barOrder")} className="h-11 px-5 text-[14.5px]" />
       </GlassBar>

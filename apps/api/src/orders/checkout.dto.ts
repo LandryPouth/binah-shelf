@@ -7,9 +7,9 @@ import { City, DeliveryDelay, HandoverMode } from '../generated/prisma/enums.js'
 
 /*
  * The checkout (story 07-04): what `GET /v1/checkout` answers and what `POST /v1/orders` takes.
- * Every amount is the API's; the browser sends only what the reader chose, the fee it showed and
- * the books total it showed: a changed option (409 HANDOVER_CHANGED) or a changed cart (409
- * CART_CHANGED) is refused, never repriced (review round 1).
+ * Every amount is the API's; the browser sends only what the reader chose, and the delivery fee, the
+ * books total and the service fee it showed: a changed option (409 HANDOVER_CHANGED), cart (409
+ * CART_CHANGED) or rate (409 SERVICE_FEE_CHANGED, story 08-03) is refused, never repriced (review round 1).
  */
 
 export const ADDRESS_LABEL_MAX = 30;
@@ -118,6 +118,12 @@ export class PlaceOrderDto {
   @Min(0)
   @Max(BOOKS_XAF_MAX)
   booksXaf: number;
+
+  @ApiProperty({ minimum: 0, maximum: BOOKS_XAF_MAX, example: 1690, description: 'The service fee the page showed (the cart’s `serviceFeeXaf`): another fee now is 409 SERVICE_FEE_CHANGED, never charged' })
+  @IsInt()
+  @Min(0)
+  @Max(BOOKS_XAF_MAX)
+  serviceFeeXaf: number;
 
   @ApiProperty({
     maxLength: CART_KEY_MAX,

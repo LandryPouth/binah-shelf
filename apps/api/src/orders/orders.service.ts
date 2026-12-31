@@ -6,6 +6,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
+import { Pricing, serviceFees } from '../pricing/public/index.js';
 import { StockHolds } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
@@ -38,6 +39,8 @@ const handoverChanged = (options: CheckoutDeliveryOptions) =>
   new ApiError(HttpStatus.CONFLICT, 'HANDOVER_CHANGED', 'Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.', { options: optionsDto(options) });
 const cartChanged = (booksXaf: number) =>
   new ApiError(HttpStatus.CONFLICT, 'CART_CHANGED', `Votre panier a changé : ses livres font maintenant ${formatPrice('fr', booksXaf)}. Vérifiez le total avant de payer.`, { booksXaf });
+const serviceFeeChanged = (serviceFeeXaf: number) =>
+  new ApiError(HttpStatus.CONFLICT, 'SERVICE_FEE_CHANGED', `Les frais de service ont changé : ils sont maintenant de ${formatPrice('fr', serviceFeeXaf)}. Vérifiez le total avant de payer.`, { serviceFeeXaf });
 const badPhone = (field: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Numéro camerounais attendu (6XX XX XX XX).', [{ field, rules: ['cameroonPhone'] }]);
 const badChoice = (field: string, rule: string) =>
@@ -67,6 +70,7 @@ const ORDER_SELECT = {
   storeId: true,
   booksXaf: true,
   deliveryFeeXaf: true,
+  buyerFeeXaf: true,
   totalXaf: true,
   holdExpiresAt: true,
   createdAt: true,
@@ -108,7 +112,7 @@ const ORDER_SELECT = {
  * The handover asked by `POST /v1/orders`, its shape checked and its phone normalised before any
  * read: a pickup (slot and recipient), or a delivery to a saved address or to a new one.
  */
-export type OrderChoice = { booksXaf: number; cartKey: string } & (
+export type OrderChoice = { booksXaf: number; serviceFeeXaf: number; cartKey: string } & (
   | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
   | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
   | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
@@ -116,24 +120,24 @@ export type OrderChoice = { booksXaf: number; cartKey: string } & (
 
 /** The order's request: 400 VALIDATION_FAILED for a field its mode does not take or lacks, or a phone not from Cameroon. */
 export function orderChoice(body: Omit<PlaceOrderDto, 'idempotencyKey' | 'acceptTerms'>): OrderChoice {
-  const { mode, feeXaf, booksXaf, cartKey } = body;
+  const { mode, feeXaf, booksXaf, serviceFeeXaf, cartKey } = body;
   if (mode === 'CUSTOMER_PICKUP') {
     for (const field of ['zoneId', 'addressId', 'address'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForPickup');
     if (!body.pickupSlot) throw badChoice('pickupSlot', 'isNotEmpty');
     if (!body.recipient) throw badChoice('recipient', 'isNotEmpty');
     const phone = normalizeCameroonPhone(body.recipient.phone);
     if (!phone) throw badPhone('recipient.phone');
-    return { mode, slot: body.pickupSlot, feeXaf, booksXaf, cartKey, recipient: { name: body.recipient.name, phone } };
+    return { mode, slot: body.pickupSlot, feeXaf, booksXaf, serviceFeeXaf, cartKey, recipient: { name: body.recipient.name, phone } };
   }
   for (const field of ['pickupSlot', 'recipient'] as const) if (body[field] !== undefined) throw badChoice(field, 'notForDelivery');
   if (!body.zoneId) throw badChoice('zoneId', 'isNotEmpty');
   if (body.addressId && body.address) throw badChoice('address', 'oneOfAddressIdOrAddress');
-  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, booksXaf, cartKey, addressId: body.addressId };
+  if (body.addressId) return { mode, zoneId: body.zoneId, feeXaf, booksXaf, serviceFeeXaf, cartKey, addressId: body.addressId };
   if (!body.address) throw badChoice('address', 'isNotEmpty');
   const { label, name, phone: typed, district, addressLine, landmark } = body.address;
   const phone = normalizeCameroonPhone(typed);
   if (!phone) throw badPhone('address.phone');
-  return { mode, zoneId: body.zoneId, feeXaf, booksXaf, cartKey, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
+  return { mode, zoneId: body.zoneId, feeXaf, booksXaf, serviceFeeXaf, cartKey, address: { label: label ?? 'Maison', recipientName: name, phone, district, addressLine, landmark: landmark ?? null } };
 }
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof ORDER_SELECT }>;
@@ -156,6 +160,7 @@ export class OrdersService {
     private readonly catalog: CatalogCopiesService,
     private readonly holds: StockHolds,
     private readonly expiry: OrderExpiry,
+    private readonly pricing: Pricing,
   ) {}
 
   /**
@@ -199,7 +204,7 @@ export class OrdersService {
    * (`reserveIn`, `holderRef` = the new order's id), the order, its items and first history row,
    * then the cart emptied. Story 07-04: the shop's pause and the handover choice are checked
    * against the shop's options read in the same transaction, before any hold; a new address is
-   * saved with the order. Run once more if Postgres broke a deadlock against it.
+   * saved with the order. Story 08-03: the rates are read and the fees computed here, and kept on the order. Run once more if Postgres broke a deadlock against it.
    */
   private createOnce(buyerId: string, idempotencyKey: string, choice: OrderChoice, now: Date): Promise<{ ref: string; created: boolean }> {
     return onceMoreIfCrossed(
@@ -266,6 +271,11 @@ export class OrdersService {
           // round 1, P2): « Payer N F » never commits to another amount. The lines are checked too
           // (review round 2): a book swapped for another at the same total is not what the page listed.
           if (booksXaf !== choice.booksXaf || cartKeyOf(cart.lines) !== choice.cartKey) throw cartChanged(booksXaf);
+          // Story 08-03: the rates of now, kept on the order (rule A2). Another fee for the reader than
+          // the one the page showed is refused, and the holds roll back the same way.
+          const rates = await this.pricing.current(tx);
+          const fees = serviceFees({ booksXaf, rates });
+          if (fees.buyerFeeXaf !== choice.serviceFeeXaf) throw serviceFeeChanged(fees.buyerFeeXaf);
           // The address the order uses: a saved one comes first next time; a new one is saved now.
           let used: SavedAddress | null = address;
           if (address) await touchAddress(tx, address.id, now);
@@ -281,7 +291,9 @@ export class OrdersService {
               mode: decided.mode,
               booksXaf,
               deliveryFeeXaf: decided.feeXaf,
-              totalXaf: booksXaf + decided.feeXaf,
+              ...rates,
+              ...fees,
+              totalXaf: booksXaf + decided.feeXaf + fees.buyerFeeXaf,
               ...decided.snapshot,
               recipientPhoneVerified: used?.phoneVerifiedAt != null,
               termsAcceptedAt: now,
@@ -362,6 +374,7 @@ export class OrdersService {
       items: row.items.map(({ storeName: _name, storeDistrict: _district, ...item }) => ({ ...item, photoUrl: item.photoUrl && removed.has(item.photoUrl) ? null : item.photoUrl })),
       booksXaf: row.booksXaf,
       deliveryFeeXaf: row.deliveryFeeXaf,
+      serviceFeeXaf: row.buyerFeeXaf,
       totalXaf: row.totalXaf,
       holdExpiresAt: row.holdExpiresAt,
       createdAt: row.createdAt,

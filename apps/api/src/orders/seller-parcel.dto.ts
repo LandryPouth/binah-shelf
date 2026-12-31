@@ -34,16 +34,12 @@ export class SellerParcelBuyerDto {
   @ApiProperty({ type: 'integer', minimum: 1, example: 4, description: '« 4e commande chez vous »: this buyer’s paid orders at this shop up to this one' }) nthOrder: number;
 }
 
-/** « L’argent »: the order's amounts and the rate copied at payment; the page computes the commission and « Pour vous » with `@binah/shared`. */
+/** « L’argent »: the shop's side of the order's amounts (story 08-03), all computed by the API. */
 export class SellerParcelMoneyDto {
   @ApiProperty({ example: 11800 }) booksXaf: number;
-  @ApiProperty({ example: 2000, description: 'The delivery fee, 0 for a pickup; no commission on it (rule A1)' }) deliveryFeeXaf: number;
-  @ApiProperty({ type: Number, nullable: true, example: 1000, description: 'Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`' })
-  commissionRateBps: number | null;
-  @ApiProperty({ type: Number, nullable: true, example: 1180, description: 'The commission on the books at the copied rate, rounded half up; null when the rate is' })
-  commissionXaf: number | null;
-  @ApiProperty({ type: Number, nullable: true, example: 12620, description: '« Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is' })
-  payoutXaf: number | null;
+  @ApiProperty({ example: 2000, description: 'The delivery fee, 0 for a pickup; no fee on it (rule A1)' }) deliveryFeeXaf: number;
+  @ApiProperty({ example: 0, description: 'The part of the service fee this shop bears (story 08-03), as kept on the order; 0: no line to show' }) shopFeeXaf: number;
+  @ApiProperty({ example: 13800, description: '« Pour vous, après la remise »: `booksXaf + deliveryFeeXaf − shopFeeXaf`' }) payoutXaf: number;
 }
 
 /** The parcel's page (story 07-07): where it stands, the books, the buyer, the money. */

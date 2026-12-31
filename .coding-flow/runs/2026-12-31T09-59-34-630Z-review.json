@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T09:59:34.630Z",
+  "story": "epics/epic-08-payment/story-08-03-service-fees-and-rates",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T09:59:32.355Z",
+    "git": {
+      "commit": "7730e24aab85d6c21e60c00c2a45a3f9d2c9b6a1",
+      "shortCommit": "7730e24",
+      "branch": "service-fees-0803",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a69e1377333cb77c3ddd5cb2b365abfc37aa64d7"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -53,11 +53,13 @@ describe('markPaid (story 07-06): the order side of a payment, all or nothing, i
 
     const first = await payments.markPaid(orderId, now);
     const second = await payments.markPaid(orderId, new Date(now.getTime() + 60_000));
-    expect(first).toMatchObject({ ok: true, status: 'PAID', commissionRateBps: 1000 });
+    expect(first).toMatchObject({ ok: true, status: 'PAID' });
     expect(second).toEqual(first);
 
-    const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, paidAt: true, acceptBy: true, commissionRateBps: true, acceptedAt: true } });
-    expect(order).toEqual({ status: 'PAID', paidAt: now, acceptBy: new Date(now.getTime() + 2 * HOUR), commissionRateBps: 1000, acceptedAt: null });
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, paidAt: true, acceptBy: true, commissionRateBps: true, providerFeeBps: true, buyerFeeXaf: true, shopFeeXaf: true, totalXaf: true, acceptedAt: true } });
+    expect(order).toEqual({ status: 'PAID', paidAt: now, acceptBy: new Date(now.getTime() + 2 * HOUR), acceptedAt: null,
+      // Story 08-03: kept at the order's creation (13 % of 21 500 F), the payment moves none of them.
+      commissionRateBps: 1000, providerFeeBps: 300, buyerFeeXaf: 2795, shopFeeXaf: 0, totalXaf: 24_295 });
     // Each copy's on-hand and held counts dropped once.
     expect(await copyState(a.id)).toEqual({ quantity: 2, reservedQuantity: 0 });
     expect(await copyState(b.id)).toEqual({ quantity: 0, reservedQuantity: 0 });
@@ -92,7 +94,8 @@ describe('markPaid (story 07-06): the order side of a payment, all or nothing, i
       status: 'PENDING_PAYMENT',
       paidAt: null,
       acceptBy: null,
-      commissionRateBps: null,
+      // Story 08-03: written at the order's creation, not by a payment.
+      commissionRateBps: 1000,
     });
     expect({ a: await copyState(a.id), b: await copyState(b.id) }).toEqual(before);
     expect((await prisma.stockReservation.findMany({ where: { holderRef: orderId }, select: { status: true } })).map((h) => h.status)).toEqual(['ACTIVE', 'ACTIVE']);

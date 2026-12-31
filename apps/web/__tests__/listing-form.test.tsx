@@ -109,9 +109,9 @@ describe("the rules the form checks before the API", () => {
     expect(readPrice("")).toBeNull();
   });
 
-  it("computes the preview from the shared rate, rounded as the commission is", () => {
-    expect(payout(2500)).toEqual({ priceXaf: 2500, commissionXaf: 250, receivedXaf: 2250, ratePercent: 10 });
-    expect(payout(105)).toEqual({ priceXaf: 105, commissionXaf: 11, receivedXaf: 94, ratePercent: 10 });
+  it("the preview: the seller receives the price in full, the service fee is the reader's (story 08-03)", () => {
+    expect(payout(2500)).toEqual({ priceXaf: 2500, receivedXaf: 2500 });
+    expect(payout(105)).toEqual({ priceXaf: 105, receivedXaf: 105 });
     expect(payout(null)).toBeNull();
   });
 
