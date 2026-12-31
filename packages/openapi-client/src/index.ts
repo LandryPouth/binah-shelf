@@ -200,3 +200,7 @@ export type RequestSupport = components['schemas']['RequestSupportDto'];
 
 /** Story 08-01: where the reader's payment of an order stands. */
 export type Payment = components['schemas']['PaymentDto'];
+// Story 08-05: a shop's payout number, and the admin's numbers to decide.
+export type PayoutNumberView = components['schemas']['PayoutNumberViewDto'];
+export type PendingPayoutNumber = components['schemas']['PendingPayoutNumberDto'];
+export type OwnerPayoutNumber = components['schemas']['OwnerPayoutNumberDto'];

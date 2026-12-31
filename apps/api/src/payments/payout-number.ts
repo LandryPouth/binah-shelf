@@ -1,0 +1,102 @@
+import type { AuditService } from '../audit/public/index.js';
+import type { PayoutNumber, Prisma } from '../generated/prisma/client.js';
+import type { PaymentOperator, PayoutNumberStatus } from '../generated/prisma/enums.js';
+import { maskPhone } from '../phone-verification/public/index.js';
+
+/*
+ * A shop's payout number (story 08-05): the rules every writer of `PayoutNumber` shares. The states
+ * and who moves them are in the story's plan; the database's own guards in the migration.
+ */
+
+export const PAYOUT_NUMBER_SET = 'PAYOUT_NUMBER_SET';
+export const PAYOUT_NUMBER_CHANGED = 'PAYOUT_NUMBER_CHANGED';
+export const PAYOUT_NUMBER_DECIDED = 'PAYOUT_NUMBER_DECIDED';
+export const PAYOUT_NUMBER_CANCELLED = 'PAYOUT_NUMBER_CANCELLED';
+
+/** Rule A7: a change takes effect 72 h after it is confirmed. */
+export const CHANGE_PROTECTION_MS = 72 * 3600_000;
+
+/** A shop has at most one row in these states (`PayoutNumber_one_in_progress`). */
+export const IN_PROGRESS: readonly PayoutNumberStatus[] = ['CODE_SENT', 'HOLDER_PENDING', 'AWAITING_SHOP', 'NEEDS_OWNER', 'SCHEDULED'];
+
+export const e164Of = (msisdn: string) => `+237${msisdn}`;
+export const maskedNumber = (msisdn: string) => maskPhone(e164Of(msisdn));
+
+/**
+ * One write of a shop's numbers at a time, held to the transaction's end: taken before any read a
+ * write rests on, so two changes, or a change and a cancel, happen one after the other.
+ */
+export async function lockStore(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, storeId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payout-number:${storeId}`}))`;
+}
+
+/**
+ * A change whose 72 h passed, on the database's clock, becomes the active number. Under
+ * `lockStore`. Reads never wait for this: they compute the same from the clock.
+ */
+export async function promoteDue(tx: Prisma.TransactionClient, storeId: string): Promise<void> {
+  const [due] = await tx.$queryRaw<{ id: string; activeFrom: Date }[]>`
+    SELECT "id", "activeFrom" FROM "PayoutNumber"
+    WHERE "storeId" = ${storeId}::uuid AND "status" = 'SCHEDULED' AND "activeFrom" <= clock_timestamp() AT TIME ZONE 'UTC'`;
+  if (!due) return;
+  await tx.payoutNumber.updateMany({ where: { storeId, status: 'ACTIVE' }, data: { status: 'REPLACED', replacedAt: due.activeFrom } });
+  await tx.payoutNumber.updateMany({ where: { id: due.id, status: 'SCHEDULED' }, data: { status: 'ACTIVE' } });
+}
+
+/** The number paid at `now`, and the one still on its way, out of a shop's rows. */
+export function effective(rows: readonly PayoutNumber[], now: Date): { active: PayoutNumber | null; pending: PayoutNumber | null } {
+  const due = (row: PayoutNumber) => row.status === 'SCHEDULED' && row.activeFrom !== null && row.activeFrom <= now;
+  const active = rows.find(due) ?? rows.find((row) => row.status === 'ACTIVE') ?? null;
+  const pending = rows.find((row) => IN_PROGRESS.includes(row.status) && !due(row)) ?? null;
+  return { active, pending };
+}
+
+/** What 08-06 pays to. */
+export type ReadyPayoutNumber = { payoutNumberId: string; operator: PaymentOperator; msisdn: string };
+
+/**
+ * The number the shop may be paid on now, on the database's clock, or null: the only way another
+ * module reads one. Null means « pay nothing ». A change not yet due leaves the old number; a number
+ * waiting for its code, its holder check or the admin is never answered. It says nothing of the
+ * shop itself (suspended, closed): the caller decides that.
+ *
+ * It takes the shop's lock, so a cancel still being written is waited for. Pass the transaction that
+ * records the payout: the number then cannot move before it commits. Keep that transaction short
+ * (no provider call in it): the shop's writes wait for it.
+ */
+export async function payoutNumberReady(db: Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'>, storeId: string): Promise<ReadyPayoutNumber | null> {
+  await lockStore(db, storeId);
+  const [row] = await db.$queryRaw<ReadyPayoutNumber[]>`
+    SELECT "id" AS "payoutNumberId", "operator"::text AS "operator", "msisdn" FROM "PayoutNumber"
+    WHERE "storeId" = ${storeId}::uuid AND "status" IN ('ACTIVE', 'SCHEDULED')
+      AND "activeFrom" <= clock_timestamp() AT TIME ZONE 'UTC' AND "msisdn" ~ '^6[0-9]{8}$'
+    ORDER BY "activeFrom" DESC LIMIT 1`;
+  return row ?? null;
+}
+
+/** Who confirmed: the shop (« Oui ») or the admin's decision. */
+export type Confirmation = { confirmedByShopAt: Date } | { decidedAt: Date; decidedById: string; decisionReason: string };
+
+/**
+ * The confirmation, the one place a number becomes payable: the shop's first is paid at once, any
+ * later one 72 h after `now` (the database's clock), the old one paid until then. Writes the
+ * journal line (the masked number, never the holder's name). Under `lockStore`.
+ */
+export async function confirmNumber(tx: Prisma.TransactionClient, audit: AuditService, row: PayoutNumber, actorId: string, by: Confirmation, now: Date): Promise<PayoutNumber> {
+  const change = (await tx.payoutNumber.count({ where: { storeId: row.storeId, activeFrom: { not: null } } })) > 0;
+  const current = change ? await tx.payoutNumber.findFirst({ where: { storeId: row.storeId, status: 'ACTIVE' }, select: { id: true, msisdn: true } }) : null;
+  const activeFrom = change ? new Date(now.getTime() + CHANGE_PROTECTION_MS) : now;
+  const confirmed = await tx.payoutNumber.update({
+    where: { id: row.id },
+    data: { ...by, confirmedAt: now, change, replacesId: current?.id ?? null, activeFrom, status: change ? 'SCHEDULED' : 'ACTIVE' },
+  });
+  await audit.record(tx, {
+    actorId,
+    action: change ? PAYOUT_NUMBER_CHANGED : PAYOUT_NUMBER_SET,
+    subjectType: 'Store',
+    subjectId: row.storeId,
+    ...(current && { before: { phone: maskedNumber(current.msisdn) } }),
+    after: { phone: maskedNumber(row.msisdn), operator: row.operator, activeFrom: activeFrom.toISOString() },
+  });
+  return confirmed;
+}

@@ -6436,6 +6436,496 @@
         ]
       }
     },
+    "/v1/seller/payout-number": {
+      "get": {
+        "operationId": "SellerPayoutNumberController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The number paid, the one on its way, the last one refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutNumberViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "post": {
+        "operationId": "SellerPayoutNumberController_submit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPayoutNumberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A code left for this number; an unconfirmed number typed before is void",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutNumberViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_PHONE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_UNCHANGED; PAYOUT_NUMBER_CHANGE_PENDING: cancel the waiting change first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PAYOUT_NUMBER_OPERATOR_UNKNOWN; PHONE_NOT_ON_WHATSAPP; PHONE_REFUSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_CODES, NUMBER_TOO_MANY_CODES, RESEND_TOO_SOON (`details.retryAfter`), RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PHONE_PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/payout-number/{id}/code": {
+      "post": {
+        "operationId": "SellerPayoutNumberController_resend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A new code to the number on its way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutNumberViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NUMBER_NOT_FOUND: unknown, or another shop's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_STALE: no longer at this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_CODES, NUMBER_TOO_MANY_CODES, RESEND_TOO_SOON, RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/payout-number/{id}/verification": {
+      "post": {
+        "operationId": "SellerPayoutNumberController_verify",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The code spent; the holder’s name read, or `HOLDER_CHECK` while the operator does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutNumberViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NUMBER_NOT_FOUND: unknown, or another shop's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_STALE: no longer at this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CODE_DEAD: expired, spent, three tries, replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CODE_INVALID (`details.attemptsLeft`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/payout-number/{id}/answer": {
+      "post": {
+        "operationId": "SellerPayoutNumberController_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmed (active, or in 72 h), or left to the admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutNumberViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved shop; EMAIL_NOT_CONFIRMED where a code is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NUMBER_NOT_FOUND: unknown, or another shop's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_STALE: no longer at this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/payout-number/{id}/cancel": {
+      "post": {
+        "operationId": "SellerPayoutNumberController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The number on its way dropped; also while the shop is suspended or not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutNumberViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NUMBER_NOT_FOUND: unknown, or another shop's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_ALREADY_ACTIVE: its 72 h ended; PAYOUT_NUMBER_STALE: no longer at this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -11317,6 +11807,127 @@
           },
           "409": {
             "description": "DISPUTE_ALREADY_DECIDED; DISPUTE_NOT_ESCALATED: the parties are still settling it, or settled it; OWN_ORDER: the admin is the buyer or owns the shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payout-numbers": {
+      "get": {
+        "operationId": "AdminPayoutNumbersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The numbers waiting for a decision, oldest first, at most 100",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPayoutNumberListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payout-numbers/{id}/decision": {
+      "post": {
+        "operationId": "AdminPayoutNumbersController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePayoutNumberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ACTIVE, SCHEDULED (a change, 72 h) or REFUSED; journaled with the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecidedPayoutNumberDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NUMBER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_ALREADY_DECIDED; PAYOUT_NUMBER_STALE: the shop has not answered, or cancelled it; OWN_SHOP: the admin owns the shop; SHOP_NOT_APPROVED: no confirmation for a shop suspended since",
             "content": {
               "application/json": {
                 "schema": {
@@ -18537,6 +19148,210 @@
           "duplicate"
         ]
       },
+      "PayoutOperator": {
+        "type": "string",
+        "enum": [
+          "MTN",
+          "ORANGE"
+        ]
+      },
+      "ActivePayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutOperator"
+              }
+            ]
+          },
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the holder’s name was read"
+          },
+          "activeFrom": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "operator",
+          "phoneMasked",
+          "holderName",
+          "checkedAt",
+          "activeFrom"
+        ]
+      },
+      "PayoutStep": {
+        "type": "string",
+        "enum": [
+          "CODE",
+          "HOLDER_CHECK",
+          "CONFIRM",
+          "REVIEW",
+          "SCHEDULED"
+        ]
+      },
+      "PendingPayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "step": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutStep"
+              }
+            ]
+          },
+          "operator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutOperator"
+              }
+            ]
+          },
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Once read; the shop answers it at CONFIRM"
+          },
+          "activeFrom": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "SCHEDULED: when it takes over"
+          }
+        },
+        "required": [
+          "id",
+          "step",
+          "operator",
+          "phoneMasked",
+          "holderName",
+          "activeFrom"
+        ]
+      },
+      "RefusedPayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "phoneMasked",
+          "reason",
+          "decidedAt"
+        ]
+      },
+      "PayoutNumberViewDto": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "nullable": true,
+            "description": "The number paid now",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivePayoutNumberDto"
+              }
+            ]
+          },
+          "pending": {
+            "nullable": true,
+            "description": "The number on its way",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PendingPayoutNumberDto"
+              }
+            ]
+          },
+          "refused": {
+            "nullable": true,
+            "description": "The last number typed, when the admin refused it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefusedPayoutNumberDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active",
+          "pending",
+          "refused"
+        ]
+      },
+      "SubmitPayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "6 77 12 34 56",
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "PayoutCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "471905",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "PayoutAnswerDto": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "true: « Oui, c’est mon compte »; false: « Non »"
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
       "VerifiedPhoneDto": {
         "type": "object",
         "properties": {
@@ -22922,6 +23737,146 @@
           "outcome",
           "decidedAgainst",
           "reason"
+        ]
+      },
+      "PayoutReviewReason": {
+        "type": "string",
+        "enum": [
+          "SHOP_REJECTED",
+          "NAME_MISMATCH",
+          "REFUSED_BEFORE"
+        ]
+      },
+      "OwnerPayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The account of the shop’s owner; null once deleted"
+          },
+          "operator": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutOperator"
+              }
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "example": "+237677123421",
+            "description": "Whole: the admin calls it"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutReviewReason"
+              }
+            ]
+          },
+          "change": {
+            "type": "boolean",
+            "description": "It would take over from an earlier number, 72 h after a confirmation"
+          },
+          "currentPhoneMasked": {
+            "type": "string",
+            "nullable": true,
+            "example": "+237 6•• •• •• 21"
+          },
+          "askedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "storeName",
+          "ownerName",
+          "operator",
+          "phone",
+          "holderName",
+          "reason",
+          "change",
+          "currentPhoneMasked",
+          "askedAt"
+        ]
+      },
+      "OwnerPayoutNumberListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerPayoutNumberDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "DecidePayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "true: this number may be paid; false: refused"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Appel à la boutique : le numéro est bien celui de la propriétaire."
+          }
+        },
+        "required": [
+          "confirm",
+          "reason"
+        ]
+      },
+      "PayoutNumberStatus": {
+        "type": "string",
+        "enum": [
+          "CODE_SENT",
+          "HOLDER_PENDING",
+          "AWAITING_SHOP",
+          "NEEDS_OWNER",
+          "SCHEDULED",
+          "ACTIVE",
+          "REPLACED",
+          "CANCELLED",
+          "REFUSED"
+        ]
+      },
+      "DecidedPayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutNumberStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
         ]
       }
     }

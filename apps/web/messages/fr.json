@@ -1098,14 +1098,16 @@
       "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
       "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques.",
       "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
-      "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}."
+      "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}.",
+      "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}"
     },
     "filters": {
       "label": "Filtrer le guichet",
       "all": "Tout · {count}",
       "shops": "Boutiques · {count}",
       "sheets": "Fiches · {count}",
-      "reports": "Signalements · {count}"
+      "reports": "Signalements · {count}",
+      "payouts": "Versements · {count}"
     },
     "empty": {
       "label": "Guichet à jour",
@@ -1125,6 +1127,11 @@
         "label": "Aucun signalement",
         "title": "Aucun exemplaire n’a été signalé.",
         "description": "Les exemplaires signalés par les lecteurs apparaîtront ici, un par ligne."
+      },
+      "payouts": {
+        "label": "Versements",
+        "title": "Aucun numéro à vérifier",
+        "description": "Les numéros de versement qu’une boutique ne peut pas confirmer seule arrivent ici."
       }
     },
     "wait": {
@@ -1386,6 +1393,48 @@
         "gone": "Ces signalements ont déjà été traités : la liste est à jour.",
         "signedOut": "Votre session a expiré : reconnectez-vous.",
         "failed": "L’action n’a pas abouti. Réessayez."
+      }
+    },
+    "payouts": {
+      "kind": "Versement",
+      "owner": "Compte : {name}",
+      "ownerDeleted": "Compte supprimé",
+      "holder": "Titulaire lu chez l’opérateur : {name}",
+      "reasons": {
+        "SHOP_REJECTED": "La boutique ne reconnaît pas ce titulaire",
+        "NAME_MISMATCH": "Le nom diffère du compte",
+        "REFUSED_BEFORE": "Numéro déjà refusé"
+      },
+      "operators": {
+        "MTN": "MTN",
+        "ORANGE": "Orange"
+      },
+      "replaces": "Remplacerait {number}, 72 h après la confirmation",
+      "first": "Premier numéro de la boutique",
+      "call": "Appeler",
+      "callNamed": "Appeler le {phone}",
+      "confirm": "Confirmer",
+      "refuse": "Refuser",
+      "confirmNamed": "Confirmer le numéro de {shop}",
+      "refuseNamed": "Refuser le numéro de {shop}",
+      "confirmTitle": "Confirmer le numéro de {shop} ?",
+      "refuseTitle": "Refuser le numéro de {shop} ?",
+      "confirmFirst": "La boutique pourra être payée sur ce numéro tout de suite.",
+      "confirmChange": "Ce numéro sera payé dans 72 h ; l’ancien est prévenu.",
+      "refuseDescription": "La boutique ne sera jamais payée sur ce numéro sans une nouvelle décision. Elle lit le motif.",
+      "reason": "Motif (lu par la boutique en cas de refus)",
+      "reasonShort": "Écrivez le motif en 10 caractères au moins.",
+      "cancel": "Annuler",
+      "confirmedToast": "Numéro de {shop} confirmé.",
+      "refusedToast": "Numéro de {shop} refusé.",
+      "errors": {
+        "refused": "Votre accès au guichet a expiré : rechargez la page.",
+        "alreadyDecided": "Ce numéro a déjà été décidé.",
+        "moved": "La boutique a changé ce numéro entre-temps.",
+        "ownShop": "C’est votre boutique : un autre administrateur doit décider.",
+        "notApproved": "La boutique n’est plus validée : son numéro ne peut pas être confirmé.",
+        "invalid": "Le motif n’est pas valable.",
+        "failed": "La décision n’a pas été enregistrée. Réessayez."
       }
     }
   },
@@ -2305,7 +2354,8 @@
     "sections": "Sections",
     "tabs": {
       "delivery": "Livraison",
-      "pickup": "Retrait & horaires"
+      "pickup": "Retrait & horaires",
+      "payout": "Versements"
     },
     "notApproved": {
       "label": "Réglages",
@@ -2402,6 +2452,59 @@
         "notApproved": "Votre boutique n’est plus validée : rien n’a été enregistré.",
         "signedOut": "Votre session a expiré : reconnectez-vous.",
         "failed": "L’enregistrement n’a pas abouti. Réessayez."
+      }
+    },
+    "payout": {
+      "title": "Où recevoir votre argent",
+      "hint": "Le numéro Mobile Money où Binah Shelf vous verse ce qui vous revient. Un code prouve qu’il est à vous, puis son titulaire est vérifié auprès de l’opérateur.",
+      "operators": {
+        "MTN": "MTN MoMo",
+        "ORANGE": "Orange Money"
+      },
+      "checkedOn": "Nom vérifié auprès de l’opérateur le {date}",
+      "change": "Changer",
+      "field": "Numéro Mobile Money (MTN ou Orange)",
+      "placeholder": "6 XX XX XX XX",
+      "send": "Recevoir le code sur WhatsApp",
+      "keep": "Garder ce numéro",
+      "code": {
+        "sent": "Saisissez le code envoyé sur WhatsApp au {number}.",
+        "label": "Code à 6 chiffres",
+        "resend": "Renvoyer le code",
+        "other": "Changer de numéro"
+      },
+      "holder": {
+        "question": "Titulaire : {name} — c’est bien vous ?",
+        "number": "Numéro : {number}",
+        "yes": "Oui, c’est mon compte",
+        "no": "Non"
+      },
+      "checking": {
+        "title": "Vérification du titulaire en cours",
+        "description": "L’opérateur ne répond pas encore pour le {number}. Nous réessayons chaque heure : revenez un peu plus tard."
+      },
+      "review": {
+        "title": "Binah Shelf vérifie ce numéro",
+        "description": "Le {number} ne sera utilisé qu’après la vérification par notre équipe."
+      },
+      "scheduled": {
+        "title": "Nouveau numéro actif le {date}",
+        "description": "{operator} · {number}. D’ici là, vos versements vont toujours à l’ancien numéro.",
+        "cancel": "Annuler le changement"
+      },
+      "refused": "Le numéro {number} a été refusé : {reason}",
+      "oldStillPaid": "En attendant, vos versements vont toujours au {number}.",
+      "drop": "Abandonner ce numéro",
+      "saved": "Numéro de versement enregistré.",
+      "changeAsk": {
+        "title": "Changer de numéro ?",
+        "description": "Pour protéger votre argent, on envoie un code à 6 chiffres sur WhatsApp au nouveau numéro. L’ancien reste payé pendant 72 h après votre confirmation, et il est prévenu.",
+        "confirm": "Saisir un nouveau numéro"
+      },
+      "cancelAsk": {
+        "title": "Annuler le changement ?",
+        "description": "Vos versements continueront d’aller au {number}.",
+        "back": "Revenir"
       }
     }
   },
@@ -3045,6 +3148,14 @@
     "OWN_APPLICATION": "Votre propre demande : un autre admin doit la traiter.",
     "OWN_ORDER": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
     "OWN_REQUEST": "C’est votre propre demande : elle compte déjà pour vous.",
+    "OWN_SHOP": "C’est votre boutique : un autre administrateur doit décider.",
+    "PAYOUT_NUMBER_ALREADY_ACTIVE": "Ce numéro est déjà actif. Saisissez-en un autre pour le changer.",
+    "PAYOUT_NUMBER_ALREADY_DECIDED": "Ce numéro a déjà été décidé.",
+    "PAYOUT_NUMBER_CHANGE_PENDING": "Un changement est déjà prévu. Annulez-le avant d’en saisir un autre.",
+    "PAYOUT_NUMBER_NOT_FOUND": "Ce numéro est introuvable.",
+    "PAYOUT_NUMBER_OPERATOR_UNKNOWN": "Ce numéro n’est ni MTN ni Orange. Entrez votre numéro Mobile Money.",
+    "PAYOUT_NUMBER_STALE": "Ce numéro n’en est plus à cette étape. Rechargez la page.",
+    "PAYOUT_NUMBER_UNCHANGED": "C’est déjà votre numéro de versement.",
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
     "PAYMENT_NOT_FOUND": "Aucun paiement pour cette commande.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
@@ -3936,6 +4047,10 @@
       "PAYMENT_FAILED": "Paiement non abouti",
       "PAYMENT_UNMATCHED": "Paiement reçu pour une commande qui ne pouvait plus être payée",
       "PAYMENT_DUPLICATE_CONFIRMED": "Nouvelle demande confirmée par le lecteur",
+      "PAYOUT_NUMBER_SET": "Numéro de versement enregistré",
+      "PAYOUT_NUMBER_CHANGED": "Changement de numéro de versement",
+      "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",
+      "PAYOUT_NUMBER_CANCELLED": "Changement de numéro annulé",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
@@ -4010,7 +4125,9 @@
       "amountXaf": "Montant (F)",
       "operator": "Opérateur",
       "cause": "Cause",
-      "orderOutcome": "Commande"
+      "orderOutcome": "Commande",
+      "activeFrom": "Actif à partir du",
+      "outcome": "Décision"
     },
     "values": {
       "status": {
@@ -4106,7 +4223,8 @@
         "CANCELLED": "Commande annulée",
         "SHOP_SUSPENDED": "Boutique suspendue",
         "NOT_FOUND": "Commande introuvable"
-      }
+      },
+      "outcome": {"CONFIRMED": "Confirmé", "REFUSED": "Refusé"}
     },
     "older": "Plus ancien",
     "loading": "Chargement…",

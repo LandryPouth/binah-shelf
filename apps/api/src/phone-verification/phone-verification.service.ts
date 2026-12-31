@@ -99,7 +99,15 @@ export class PhoneVerificationService {
    */
   async issue(user: SessionUser, typed: string, clock?: Date): Promise<PhoneCodeSentDto> {
     if (!user.emailVerified) throw emailFirst();
-    const phoneE164 = this.normalise(typed);
+    return this.send(user, this.normalise(typed), null, clock);
+  }
+
+  /**
+   * One code to `phoneE164`, proving what `context` names (null: the account's own phone). Every
+   * context shares the account's and the number's limits; a new code replaces its context's only.
+   */
+  async send(user: SessionUser, phoneE164: string, context: string | null, clock?: Date): Promise<PhoneCodeSentDto> {
+    if (!user.emailVerified) throw emailFirst();
     const code = generateCode();
     const codeHash = hashCode(code, { pepper: this.pepper, userId: user.id, phoneE164 });
 
@@ -124,7 +132,7 @@ export class PhoneVerificationService {
       const shared = numberDecision(toNumber, now);
       if (!shared.ok) throw tooMany(shared);
       return tx.phoneVerification.create({
-        data: { userId: user.id, phoneE164, codeHash, createdAt: now, expiresAt: new Date(now.getTime() + CODE_TTL_MS) },
+        data: { userId: user.id, phoneE164, context, codeHash, createdAt: now, expiresAt: new Date(now.getTime() + CODE_TTL_MS) },
         select: { id: true, createdAt: true },
       });
     });
@@ -145,7 +153,7 @@ export class PhoneVerificationService {
       // « Le nouveau code remplace l'ancien »: only codes created before this one, whichever
       // send finishes last (two tabs: the older answers 410).
       this.prisma.phoneVerification.updateMany({
-        where: { userId: user.id, createdAt: { lt: created.createdAt }, consumedAt: null, expiresAt: { gt: sentAt } },
+        where: { userId: user.id, context, createdAt: { lt: created.createdAt }, consumedAt: null, expiresAt: { gt: sentAt } },
         data: { expiresAt: sentAt },
       }),
     ]);
@@ -166,15 +174,47 @@ export class PhoneVerificationService {
    * wrong → 422 with the tries left; dead (expired, spent, 3 tries, replaced) → 410.
    */
   async check(user: SessionUser, code: string, now = new Date()): Promise<PhoneVerifiedDto> {
+    const row = await this.matching(user.id, null, code, now);
+    await this.prisma.$transaction(async (tx) => {
+      // Before the row turns verified: a yes being written for this account or number waits, then sees it (11-03 round 2).
+      await lockNumberFacts(tx, user.id, row.phoneE164);
+      const spent = await tx.phoneVerification.updateMany({
+        where: { id: row.id, consumedAt: null },
+        data: { consumedAt: now, verifiedAt: now },
+      });
+      if (spent.count !== 1) throw dead();
+      await this.closeCallbacks(tx, user.id);
+      // Other modules' facts about numbers (a reader's yes, story 11-03) change now, not on a later read.
+      await this.verifiedHooks.run(tx, user.id, row.phoneE164);
+    });
+    return { phoneMasked: maskPhone(row.phoneE164), verifiedAt: now.toISOString() };
+  }
+
+  /**
+   * The code asked for `context` on `phoneE164`: the same three tries, spent once, in one
+   * transaction with `within` (what it proves is written with it, or the code is not spent). Never a
+   * verification of the account's phone (`verifiedAt` stays empty).
+   */
+  async checkFor(user: SessionUser, context: string, phoneE164: string, code: string, within: (tx: Prisma.TransactionClient) => Promise<void>, now = new Date()): Promise<void> {
+    const row = await this.matching(user.id, context, code, now, phoneE164);
+    await this.prisma.$transaction(async (tx) => {
+      const spent = await tx.phoneVerification.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: now } });
+      if (spent.count !== 1) throw dead();
+      await within(tx);
+    });
+  }
+
+  /** The live code of `context` that `code` matches, its try counted; 410 or 422 otherwise. */
+  private async matching(userId: string, context: string | null, code: string, now: Date, to?: string): Promise<{ id: string; phoneE164: string }> {
     const row = await this.prisma.phoneVerification.findFirst({
-      where: { userId: user.id, sentAt: { not: null } },
+      where: { userId, context, ...(to && { phoneE164: to }), sentAt: { not: null } },
       orderBy: { createdAt: 'desc' },
       select: { id: true, phoneE164: true, codeHash: true, expiresAt: true, attempts: true, consumedAt: true },
     });
     if (!row || codeState(row, now) === 'dead') throw dead();
-    const right = codesMatch(code, row.codeHash, { pepper: this.pepper, userId: user.id, phoneE164: row.phoneE164 });
+    const right = codesMatch(code, row.codeHash, { pepper: this.pepper, userId, phoneE164: row.phoneE164 });
     // A code a newer one replaced (another tab): « ne marche plus », not « ne correspond pas ».
-    if (!right && (await this.isReplacedCode(user.id, row.id, code, now))) throw dead();
+    if (!right && (await this.isReplacedCode(userId, context, row.id, code, now))) throw dead();
 
     const counted = await this.prisma.phoneVerification.updateMany({
       where: { id: row.id, consumedAt: null, attempts: { lt: MAX_ATTEMPTS }, expiresAt: { gt: now } },
@@ -198,20 +238,7 @@ export class PhoneVerificationService {
         { attemptsLeft },
       );
     }
-
-    await this.prisma.$transaction(async (tx) => {
-      // Before the row turns verified: a yes being written for this account or number waits, then sees it (11-03 round 2).
-      await lockNumberFacts(tx, user.id, row.phoneE164);
-      const spent = await tx.phoneVerification.updateMany({
-        where: { id: row.id, consumedAt: null },
-        data: { consumedAt: now, verifiedAt: now },
-      });
-      if (spent.count !== 1) throw dead();
-      await this.closeCallbacks(tx, user.id);
-      // Other modules' facts about numbers (a reader's yes, story 11-03) change now, not on a later read.
-      await this.verifiedHooks.run(tx, user.id, row.phoneE164);
-    });
-    return { phoneMasked: maskPhone(row.phoneE164), verifiedAt: now.toISOString() };
+    return row;
   }
 
   /**
@@ -228,7 +255,7 @@ export class PhoneVerificationService {
     const phoneE164 = this.normalise(typed);
     const dayAgo = new Date(now.getTime() - CALLBACK_WINDOW_MS);
     const lastSend = await this.prisma.phoneVerification.findFirst({
-      where: { userId: user.id, phoneE164, createdAt: { gt: dayAgo } },
+      where: { userId: user.id, context: null, phoneE164, createdAt: { gt: dayAgo } },
       orderBy: { createdAt: 'desc' },
       select: { failure: true, deliveryStatus: true },
     });
@@ -282,7 +309,7 @@ export class PhoneVerificationService {
    */
   async current(userId: string, id?: string): Promise<CurrentPhoneCodeDto> {
     const row = await this.prisma.phoneVerification.findFirst({
-      where: { userId, ...(id && { id }), sentAt: { not: null } },
+      where: { userId, context: null, ...(id && { id }), sentAt: { not: null } },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -342,9 +369,9 @@ export class PhoneVerificationService {
    * Whether `code` is one of the account's earlier codes of the last hour (at most a few, the
    * hourly limit bounds them), never spent. Typing one costs no try of the live code.
    */
-  private async isReplacedCode(userId: string, liveId: string, code: string, now: Date): Promise<boolean> {
+  private async isReplacedCode(userId: string, context: string | null, liveId: string, code: string, now: Date): Promise<boolean> {
     const earlier = await this.prisma.phoneVerification.findMany({
-      where: { userId, id: { not: liveId }, consumedAt: null, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
+      where: { userId, context, id: { not: liveId }, consumedAt: null, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
       select: { phoneE164: true, codeHash: true },
     });
     return earlier.some((r) => codesMatch(code, r.codeHash, { pepper: this.pepper, userId, phoneE164: r.phoneE164 }));

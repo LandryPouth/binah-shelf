@@ -82,6 +82,7 @@ const PER_ACCOUNT_LIMITS = [
   'FACTS_REPORT_ACCOUNT_LIMIT',
   'DISPUTE_ACCOUNT_LIMIT',
   'PAYMENT_ACCOUNT_LIMIT',
+  'PAYOUT_NUMBER_ACCOUNT_LIMIT',
 ];
 
 const WHATSAPP_TEMPLATES = [
@@ -95,6 +96,7 @@ const WHATSAPP_TEMPLATES = [
   'WHATSAPP_TEMPLATE_DISPUTE_OPENED',
   'WHATSAPP_TEMPLATE_DISPUTE_ANSWERED',
   'WHATSAPP_TEMPLATE_DISPUTE_DECIDED',
+  'WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING',
 ];
 
 export const API_ENV: readonly EnvVariable[] = [
@@ -177,7 +179,7 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'WHATSAPP_PHONE_NUMBER_ID', requiredInProduction: true, secret: false, description: 'The WhatsApp Business number id.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   operator({ name: 'WHATSAPP_TEMPLATE_NAME', requiredInProduction: true, secret: false, description: 'Approved authentication template of the phone codes.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   ...WHATSAPP_TEMPLATES.map((name) =>
-    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all ten or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
+    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all eleven or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
   ),
   operator({ name: 'WHATSAPP_APP_SECRET', requiredInProduction: true, secret: true, description: 'Meta app secret: the signature key of the WhatsApp webhook.', checkedBy: 'meta-webhook/config.ts' }),
   operator({ name: 'WHATSAPP_VERIFY_TOKEN', requiredInProduction: true, secret: true, description: 'Verify token of the WhatsApp webhook, the same in the Meta app.', checkedBy: 'meta-webhook/config.ts' }),
@@ -234,6 +236,22 @@ export const API_ENV: readonly EnvVariable[] = [
     description: 'X-Partner-Token of the « binah-api » MMGate user (v2 API). Read by the payment adapter only, never logged.',
     developmentDefault: 'unused: the simulated provider pays (set PAYMENT_PROVIDER=mmgate to use it)',
     checkedBy: 'payments/provider/provider.config.ts',
+  }),
+  operator({
+    name: 'MMGATE_V1_USER',
+    requiredInProduction: true,
+    secret: true,
+    description: 'v1 user of « binah-api » (never the owner’s login): reads a payout number’s holder name (story 08-05).',
+    developmentDefault: 'unused: the simulated provider names the holder',
+    checkedBy: 'payments/provider/holder-names.ts',
+  }),
+  operator({
+    name: 'MMGATE_V1_PASSWORD',
+    requiredInProduction: true,
+    secret: true,
+    description: 'Its v1 password: MMGate wants it inside the URL, so it is never logged, traced nor reported.',
+    developmentDefault: 'unused: the simulated provider names the holder',
+    checkedBy: 'payments/provider/holder-names.ts',
   }),
   operator({
     name: 'MMGATE_BASE_URL',

@@ -112,6 +112,11 @@ export const PER_USER_LIMITS = {
    * script must not ring a number in a loop.
    */
   perUserPayment: { ttl: 3_600_000, limit: () => limitFrom('PAYMENT_ACCOUNT_LIMIT', 10) },
+  /**
+   * « Versements » writes (story 08-05): 30 an hour. A seller types a number, its code and an answer;
+   * the codes have their own limits (3 an hour an account), this bounds the rest.
+   */
+  perUserPayoutNumber: { ttl: 3_600_000, limit: () => limitFrom('PAYOUT_NUMBER_ACCOUNT_LIMIT', 30) },
 } as const;
 
 /**
@@ -152,6 +157,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'DISPUTE_ACCOUNT_LIMIT',
   'PAYMENT_ACCOUNT_LIMIT',
   'PAYMENT_NUMBER_LIMIT',
+  'PAYOUT_NUMBER_ACCOUNT_LIMIT',
 ] as const;
 
 /**

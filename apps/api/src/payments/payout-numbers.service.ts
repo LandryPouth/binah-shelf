@@ -1,0 +1,194 @@
+import { randomUUID } from 'node:crypto';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/public/index.js';
+import { ApiError } from '../common/errors/api-error.js';
+import { normalizeCameroonPhone, operatorOf } from '../common/phone/cameroon-phone.js';
+import type { PayoutNumber, Prisma } from '../generated/prisma/client.js';
+import { accountAuthors, type SessionUser } from '../identity/public/index.js';
+import { PurposeCodes } from '../phone-verification/public/index.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { ownApprovedShop, ownShop } from '../shops/public/index.js';
+import { databaseNow } from './database-clock.js';
+import { PayoutHolderChecks } from './payout-holder-checks.service.js';
+import { holderMatches } from './payout-name.js';
+import { confirmNumber, e164Of, effective, IN_PROGRESS, lockStore, maskedNumber, PAYOUT_NUMBER_CANCELLED, promoteDue } from './payout-number.js';
+import type { PayoutNumberViewDto, PayoutStep } from './payout-number.dto.js';
+import { payoutNumberId, payoutNumberNotFound, payoutNumberStale } from './payout-number.errors.js';
+import { PayoutNumberNotices } from './payout-number-notices.js';
+
+/** The code of a row is asked and checked under this context: it proves this number for this attempt only. */
+const contextOf = (id: string) => `payout:${id}`;
+
+const STEPS: Partial<Record<PayoutNumber['status'], PayoutStep>> = {
+  CODE_SENT: 'CODE',
+  HOLDER_PENDING: 'HOLDER_CHECK',
+  AWAITING_SHOP: 'CONFIRM',
+  NEEDS_OWNER: 'REVIEW',
+  SCHEDULED: 'SCHEDULED',
+};
+
+/**
+ * « Versements » of the shop's owner (story 08-05): the shop is always the session's, never one the
+ * request names. Every write runs under the shop's lock and moves a row only from the state it
+ * expects; every one needs an approved shop, but the cancel, which only keeps the old number.
+ */
+@Injectable()
+export class PayoutNumbers {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly codes: PurposeCodes,
+    private readonly checks: PayoutHolderChecks,
+    private readonly audit: AuditService,
+    private readonly notices: PayoutNumberNotices,
+  ) {}
+
+  async read(userId: string): Promise<PayoutNumberViewDto> {
+    const shop = await ownApprovedShop(this.prisma, userId);
+    return this.view(shop.id);
+  }
+
+  /** A new number: its code leaves first, then it takes the place of an unconfirmed one. */
+  async submit(user: SessionUser, typed: string): Promise<PayoutNumberViewDto> {
+    const phoneE164 = normalizeCameroonPhone(typed);
+    if (!phoneE164) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_PHONE', 'Entrez un numéro camerounais : 9 chiffres commençant par 6.', [{ field: 'phone', rules: ['cameroonPhone'] }]);
+    const msisdn = phoneE164.slice(4);
+    const operator = operatorOf(msisdn);
+    if (!operator) throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYOUT_NUMBER_OPERATOR_UNKNOWN', 'Ce numéro n’est ni MTN ni Orange : entrez votre numéro Mobile Money.');
+    const shop = await ownApprovedShop(this.prisma, user.id);
+    // Refused before a code is paid for, and again under the lock.
+    await this.allowed(this.prisma, shop.id, msisdn);
+
+    const id = randomUUID();
+    await this.codes.send(user, contextOf(id), phoneE164);
+    await this.prisma.$transaction(async (tx) => {
+      await lockStore(tx, shop.id);
+      await ownApprovedShop(tx, user.id, { lock: 'update' });
+      await promoteDue(tx, shop.id);
+      await this.allowed(tx, shop.id, msisdn);
+      // The number typed before is void, its code and its holder check with it.
+      await tx.payoutNumber.updateMany({
+        where: { storeId: shop.id, status: { in: ['CODE_SENT', 'HOLDER_PENDING', 'AWAITING_SHOP', 'NEEDS_OWNER'] } },
+        data: { status: 'CANCELLED', holderName: null, cancelledAt: await databaseNow(tx) },
+      });
+      await tx.payoutNumber.create({ data: { id, storeId: shop.id, operator, msisdn } });
+    });
+    return this.view(shop.id);
+  }
+
+  /** « Renvoyer le code » to the number on its way. */
+  async resend(user: SessionUser, id: string): Promise<PayoutNumberViewDto> {
+    const shop = await ownApprovedShop(this.prisma, user.id);
+    const row = await this.ownRow(this.prisma, shop.id, id);
+    if (row.status !== 'CODE_SENT') throw payoutNumberStale();
+    await this.codes.send(user, contextOf(row.id), e164Of(row.msisdn));
+    return this.view(shop.id);
+  }
+
+  /** The code proves this number for this shop, once; then the holder is asked at once. */
+  async verify(user: SessionUser, id: string, code: string): Promise<PayoutNumberViewDto> {
+    const shop = await ownApprovedShop(this.prisma, user.id);
+    const row = await this.ownRow(this.prisma, shop.id, id);
+    if (row.status !== 'CODE_SENT') throw payoutNumberStale();
+    await this.codes.check(user, contextOf(row.id), e164Of(row.msisdn), code, async (tx) => {
+      await lockStore(tx, shop.id);
+      await ownApprovedShop(tx, user.id, { lock: 'update' });
+      const now = await databaseNow(tx);
+      // Cancelled or replaced meanwhile: the code is not spent on it.
+      const moved = await tx.payoutNumber.updateMany({ where: { id: row.id, status: 'CODE_SENT' }, data: { status: 'HOLDER_PENDING', codeVerifiedAt: now, nextHolderCheckAt: now } });
+      if (moved.count !== 1) throw payoutNumberStale();
+    });
+    await this.checks.one(row.id);
+    return this.view(shop.id);
+  }
+
+  /** « Titulaire : … — c’est bien vous ? » */
+  async answer(user: SessionUser, id: string, confirm: boolean): Promise<PayoutNumberViewDto> {
+    const shop = await ownApprovedShop(this.prisma, user.id);
+    const deliver = await this.prisma.$transaction(async (tx) => {
+      await lockStore(tx, shop.id);
+      await ownApprovedShop(tx, user.id, { lock: 'update' });
+      await promoteDue(tx, shop.id);
+      const row = await this.ownRow(tx, shop.id, id);
+      if (row.status !== 'AWAITING_SHOP') throw payoutNumberStale();
+      const now = await databaseNow(tx);
+      if (!confirm) {
+        await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'NEEDS_OWNER', reviewReason: 'SHOP_REJECTED' } });
+        return null;
+      }
+      const account = (await accountAuthors(tx, [user.id])).get(user.id);
+      const matches = account && !account.deleted && holderMatches(account.name, row.holderName ?? '');
+      const refused = await tx.payoutNumber.count({ where: { storeId: shop.id, msisdn: row.msisdn, status: 'REFUSED' } });
+      if (!matches || refused > 0) {
+        await tx.payoutNumber.update({ where: { id: row.id }, data: { status: 'NEEDS_OWNER', confirmedByShopAt: now, reviewReason: matches ? 'REFUSED_BEFORE' : 'NAME_MISMATCH' } });
+        return null;
+      }
+      const confirmed = await confirmNumber(tx, this.audit, row, user.id, { confirmedByShopAt: now }, now);
+      return this.notices.confirmed(tx, confirmed);
+    });
+    deliver?.();
+    return this.view(shop.id);
+  }
+
+  /** The number on its way is dropped; a change not yet due never takes effect. */
+  async cancel(user: SessionUser, id: string): Promise<PayoutNumberViewDto> {
+    const shop = await ownShop(this.prisma, user.id);
+    await this.prisma.$transaction(async (tx) => {
+      await lockStore(tx, shop.id);
+      await promoteDue(tx, shop.id);
+      const row = await this.ownRow(tx, shop.id, id);
+      if (row.status === 'ACTIVE') throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NUMBER_ALREADY_ACTIVE', 'Ce numéro est déjà actif : saisissez-en un autre pour le changer.');
+      if (!IN_PROGRESS.includes(row.status)) throw payoutNumberStale();
+      // On the database's clock once more: never a number whose 72 h ended since.
+      const cancelled = await tx.$executeRaw`
+        UPDATE "PayoutNumber" SET "status" = 'CANCELLED', "holderName" = NULL,
+          "cancelledAt" = clock_timestamp() AT TIME ZONE 'UTC', "updatedAt" = clock_timestamp() AT TIME ZONE 'UTC'
+        WHERE "id" = ${row.id}::uuid AND "status" = ${row.status}::"PayoutNumberStatus"
+          AND ("activeFrom" IS NULL OR "activeFrom" > clock_timestamp() AT TIME ZONE 'UTC')`;
+      if (cancelled !== 1) throw payoutNumberStale();
+      if (row.status === 'SCHEDULED')
+        await this.audit.record(tx, { actorId: user.id, action: PAYOUT_NUMBER_CANCELLED, subjectType: 'Store', subjectId: shop.id, after: { phone: maskedNumber(row.msisdn), operator: row.operator } });
+    });
+    return this.view(shop.id);
+  }
+
+  private async allowed(db: Prisma.TransactionClient, storeId: string, msisdn: string): Promise<void> {
+    const rows = await db.payoutNumber.findMany({ where: { storeId, status: { in: ['ACTIVE', ...IN_PROGRESS] } } });
+    const { active, pending } = effective(rows, await databaseNow(db));
+    if (pending?.status === 'SCHEDULED') throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NUMBER_CHANGE_PENDING', 'Un changement est déjà prévu : annulez-le avant d’en saisir un autre.');
+    if (active?.msisdn === msisdn) throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NUMBER_UNCHANGED', 'C’est déjà votre numéro de versement.');
+  }
+
+  /** A row of this shop, or 404: another shop's id says nothing. */
+  private async ownRow(db: Prisma.TransactionClient, storeId: string, id: string): Promise<PayoutNumber> {
+    const row = await db.payoutNumber.findFirst({ where: { id: payoutNumberId(id), storeId } });
+    if (!row) throw payoutNumberNotFound();
+    return row;
+  }
+
+  private async view(storeId: string): Promise<PayoutNumberViewDto> {
+    const rows = await this.prisma.payoutNumber.findMany({ where: { storeId }, orderBy: { createdAt: 'desc' }, take: 20 });
+    const { active, pending } = effective(rows, await databaseNow(this.prisma));
+    // Older rows than the latest attempts never hold the active or the pending one, but be sure.
+    const current = active ?? (await this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'ACTIVE' } }));
+    const last = rows[0];
+    return {
+      active: current && {
+        id: current.id,
+        operator: current.operator,
+        phoneMasked: maskedNumber(current.msisdn),
+        holderName: current.holderName,
+        checkedAt: current.holderCheckedAt?.toISOString() ?? null,
+        activeFrom: current.activeFrom!.toISOString(),
+      },
+      pending: pending && {
+        id: pending.id,
+        step: STEPS[pending.status]!,
+        operator: pending.operator,
+        phoneMasked: maskedNumber(pending.msisdn),
+        holderName: pending.holderName,
+        activeFrom: pending.activeFrom?.toISOString() ?? null,
+      },
+      refused: last?.status === 'REFUSED' ? { phoneMasked: maskedNumber(last.msisdn), reason: last.decisionReason ?? '', decidedAt: last.decidedAt!.toISOString() } : null,
+    };
+  }
+}

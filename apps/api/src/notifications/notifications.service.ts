@@ -19,6 +19,7 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   DISPUTE_OPENED: 'dispute_opened',
   DISPUTE_ANSWERED: 'dispute_answered',
   DISPUTE_DECIDED: 'dispute_decided',
+  PAYOUT_NUMBER_CHANGING: 'payout_number_changing',
 };
 
 /**
@@ -26,7 +27,7 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
  * message off there, never a template. Several kinds may share one switch: a found request is news
  * about a request, so it follows « Réponses à mes demandes » (story 11-04 spec).
  */
-export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationPreferenceKind>> = {
+export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationPreferenceKind | null>> = {
   REQUEST_ANSWERED: 'REQUEST_ANSWERED',
   REQUEST_FOUND: 'REQUEST_ANSWERED',
   SHELF_PRICE_DROP: 'SHELF_PRICE_DROP',
@@ -40,6 +41,8 @@ export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationP
   DISPUTE_ANSWERED: 'ORDER_TRACKING',
   // Story 09-05: the owner's decision, to both parties.
   DISPUTE_DECIDED: 'ORDER_TRACKING',
+  // Story 08-05: a security notice, no switch turns it off (see `addressTo`).
+  PAYOUT_NUMBER_CHANGING: null,
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */
@@ -101,6 +104,7 @@ type Claimed = { userId: string; kind: NotificationKind; refId: string; attempts
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly renderers = new Map<NotificationKind, NotificationRenderer>();
+  private readonly addresses = new Map<NotificationKind, (refId: string) => Promise<string | null>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -113,6 +117,15 @@ export class NotificationsService {
   /** Called once by the domain that owns `kind`, at module init. */
   render(kind: NotificationKind, renderer: NotificationRenderer): void {
     this.renderers.set(kind, renderer);
+  }
+
+  /**
+   * For a security notice only (story 08-05): the number it goes to is the one its domain names
+   * (E.164, or null: skipped), not the account's consented number, and no switch turns it off.
+   * A « STOP » of that number still does.
+   */
+  addressTo(kind: NotificationKind, address: (refId: string) => Promise<string | null>): void {
+    this.addresses.set(kind, address);
   }
 
   /** Writes the QUEUED row in `tx`; the caller delivers it once `tx` committed. */
@@ -233,19 +246,13 @@ export class NotificationsService {
    * Checked at each send, never cached (story 11-03): the reader said yes for a number that is still
    * theirs (another number verified since: a new yes is needed), and the kind's switch is on. A
    * number another account verified since is not theirs any more (11-01): NO_VERIFIED_NUMBER.
+   * A security notice (`addressTo`) goes to the number its domain names instead.
    */
   private async attempt({ userId, kind, refId }: { userId: string; kind: NotificationKind; refId: string }): Promise<Outcome> {
-    const consent = await this.prisma.notificationConsent.findUnique({ where: { userId }, select: { phoneE164: true, consentedAt: true } });
-    if (!consent) return { status: 'SKIPPED', skipReason: 'NO_CONSENT' };
-    const holding = await this.phones.holdingSince(userId, consent.phoneE164, consent.consentedAt);
-    if (holding === 'CHANGED') return { status: 'SKIPPED', skipReason: 'NO_CONSENT' };
-    if (holding === 'TAKEN') return { status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' };
-    const preference = await this.prisma.notificationPreference.findUnique({
-      where: { userId_kind: { userId, kind: PREFERENCE_KIND_OF[kind] } },
-      select: { enabled: true },
-    });
-    if (!preference?.enabled) return { status: 'SKIPPED', skipReason: 'KIND_OFF' };
-    const phone = consent.phoneE164;
+    const address = this.addresses.get(kind);
+    const to = address ? ((await address(refId)) ?? { status: 'SKIPPED' as const, skipReason: 'REF_GONE' as const }) : await this.consentedNumber(userId, kind);
+    if (typeof to !== 'string') return to;
+    const phone = to;
     // The number answered « STOP » (story 11-02): nothing goes to it until « START ».
     if ((await this.prisma.whatsAppOptOut.count({ where: { phoneE164: phone, optedOut: true } })) > 0) return { status: 'SKIPPED', skipReason: 'OPTED_OUT' };
     if (!this.sender.configured) return { status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' };
@@ -263,6 +270,19 @@ export class NotificationsService {
       this.logger.warn(`WhatsApp ${TEMPLATE_OF[kind]} not sent: ${error instanceof Error ? error.name : 'unknown error'}`);
       return { status: 'FAILED', skipReason: 'PROVIDER_ERROR' };
     }
+  }
+
+  /** The number the reader said yes for, still theirs and with the kind's switch on; else why nothing goes. */
+  private async consentedNumber(userId: string, kind: NotificationKind): Promise<string | Outcome> {
+    const consent = await this.prisma.notificationConsent.findUnique({ where: { userId }, select: { phoneE164: true, consentedAt: true } });
+    if (!consent) return { status: 'SKIPPED', skipReason: 'NO_CONSENT' };
+    const holding = await this.phones.holdingSince(userId, consent.phoneE164, consent.consentedAt);
+    if (holding === 'CHANGED') return { status: 'SKIPPED', skipReason: 'NO_CONSENT' };
+    if (holding === 'TAKEN') return { status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' };
+    const switchOf = PREFERENCE_KIND_OF[kind];
+    const preference = switchOf && (await this.prisma.notificationPreference.findUnique({ where: { userId_kind: { userId, kind: switchOf } }, select: { enabled: true } }));
+    if (!preference?.enabled) return { status: 'SKIPPED', skipReason: 'KIND_OFF' };
+    return consent.phoneE164;
   }
 
   /** The account's language (story 12-01), French when unset. */

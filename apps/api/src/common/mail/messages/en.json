@@ -48,5 +48,15 @@
     "subject": "More information needed for {shop}",
     "line": "The Binah Shelf team needs more information to approve {shop}: “{note}” Edit your request, then send it again.",
     "button": "Edit my request"
+  },
+  "payoutNumberSet": {
+    "subject": "Your payout number is saved",
+    "line": "Payouts for {shop} will now go to {number}. Not you? Reply to this email.",
+    "button": "See my payouts"
+  },
+  "payoutNumberChanging": {
+    "subject": "Your payout number is about to change",
+    "line": "The payout number of {shop} changes on {date}: {number} will then receive your payouts. Not you? Cancel the change, then reply to this email.",
+    "button": "See or cancel"
   }
 }
