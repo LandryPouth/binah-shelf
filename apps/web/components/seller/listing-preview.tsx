@@ -4,14 +4,16 @@ import type { BookCondition, SellerEdition } from "@binah/openapi-client";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { useTranslations } from "next-intl";
 import { conditionTone } from "@/components/catalog/listing-card";
+import { percentText } from "@/lib/admin-pricing";
 import { payout } from "@/lib/seller-listings";
 import { useFormat } from "@/lib/format";
 
 /**
  * « Ce que verront les lecteurs » (boards Vendeur-ajout, Vendeur-ajout-mobile): the copy as a
  * reader will meet it — the main photo (story 04-03) or else its generated cover, the title, the author,
- * the price and the shop — then what the seller receives: the price in full, the service fee
- * being the reader's (story 08-03).
+ * the price and the shop — then what the seller receives, following the split of the service fee
+ * (story 08-12): the price in full while the reader pays it all, the price less the shop's rate
+ * otherwise, and nothing promised when the rate is unknown.
  */
 export function ListingPreview({
   edition,
@@ -20,6 +22,7 @@ export function ListingPreview({
   shopName,
   photoUrl = null,
   photoIsCover = false,
+  shopRateBps = null,
 }: {
   edition: SellerEdition | null;
   condition: BookCondition | null;
@@ -29,6 +32,8 @@ export function ListingPreview({
   photoUrl?: string | null;
   /** `photoUrl` is the edition's cover the seller keeps (story 15-01): no photo of the copy, so no tag says so. */
   photoIsCover?: boolean;
+  /** The shop's share of the service fee, in basis points of the price; null when unknown. */
+  shopRateBps?: number | null;
 }) {
   const format = useFormat();
   const t = useTranslations("listingForm.preview");
@@ -68,15 +73,17 @@ export function ListingPreview({
           </p>
         </div>
       </div>
-      <dl className="mt-5.5 border-t border-line text-[14.5px]">
-        <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.75">
-          <dt>{t("receive")}</dt>
-          <dd data-slot="preview-receive" className="font-mono text-[15px] whitespace-nowrap text-ink">
-            {money ? format.price(money.receivedXaf) : "—"}
-          </dd>
-        </div>
-      </dl>
-      <p className="mt-3 text-[12.5px] text-muted">{t("note")}</p>
+      {shopRateBps === null ? null : (
+        <dl className="mt-5.5 border-t border-line text-[14.5px]">
+          <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.75">
+            <dt>{t("receive")}</dt>
+            <dd data-slot="preview-receive" className="font-mono text-[15px] text-ink">
+              {shopRateBps > 0 ? t("receiveLess", { rate: percentText(shopRateBps, format.locale) }) : money ? format.price(money.receivedXaf) : "—"}
+            </dd>
+          </div>
+        </dl>
+      )}
+      <p className="mt-3 text-[12.5px] text-muted">{shopRateBps === 0 ? t("note") : shopRateBps === null ? t("unknownNote") : t("sharedNote")}</p>
     </div>
   );
 }

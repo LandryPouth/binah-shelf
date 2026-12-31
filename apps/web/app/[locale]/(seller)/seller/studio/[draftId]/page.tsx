@@ -9,6 +9,7 @@ import { ListingStudio } from "@/components/seller/studio/listing-studio";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { studioHref } from "@/lib/navigation";
+import { getShopRateBps } from "@/lib/pricing-server";
 import { getDraft } from "@/lib/seller-drafts-server";
 import { getListingShop, getMyListing, getPhotosAvailable } from "@/lib/seller-listings-server";
 import { getMySuspension } from "@/lib/shops";
@@ -50,10 +51,10 @@ export default async function StudioPage({ params }: { params: Promise<{ draftId
     // The copy cannot be read: still never the form, the removal said without its reason.
     return <DraftUnavailable kind="removed" />;
   }
-  const [shop, photosAvailable, suspension] = await Promise.all([getListingShop(api), getPhotosAvailable(api), getMySuspension(api)]);
+  const [shop, photosAvailable, suspension, shopRateBps] = await Promise.all([getListingShop(api), getPhotosAvailable(api), getMySuspension(api), getShopRateBps()]);
   return (
     <ClientMessages segment="listingForm">
-      <ListingStudio key={read.draft.id} draft={read.draft} shopName={shop.kind === "shop" ? shop.shop.name : ""} photosAvailable={photosAvailable} suspension={suspension} />
+      <ListingStudio key={read.draft.id} draft={read.draft} shopName={shop.kind === "shop" ? shop.shop.name : ""} photosAvailable={photosAvailable} suspension={suspension} shopRateBps={shopRateBps} />
     </ClientMessages>
   );
 }

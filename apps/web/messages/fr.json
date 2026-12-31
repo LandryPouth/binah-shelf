@@ -1544,6 +1544,12 @@
       "title": "Votre prix,",
       "titleEnd": "versé en entier.",
       "lead": "Publier est gratuit, sans abonnement. Le lecteur paie des frais de service en plus du prix de vos livres, et les voit avant de commander.",
+      "sharedTitle": "Vos frais :",
+      "sharedTitleEnd": "{rate} des livres remis.",
+      "sharedLead": "Publier est gratuit, sans abonnement. Votre part des frais de service est retirée du prix de vos livres, jamais de la livraison.",
+      "unknownTitle": "Publier est gratuit,",
+      "unknownTitleEnd": "sans abonnement.",
+      "unknownLead": "Votre part des frais de service est écrite sur chaque commande.",
       "example": "Un exemple de vente",
       "sold": "Vous vendez « {title} »",
       "fee": "Frais à votre charge",
@@ -1855,6 +1861,9 @@
       "noPrice": "Prix à fixer",
       "receive": "Vous recevrez",
       "note": "Votre prix en entier, après la remise. Le lecteur paie des frais de service en plus.",
+      "receiveLess": "Votre prix moins {rate}",
+      "sharedNote": "Après la remise. Votre part des frais de service est retirée du prix de vos livres.",
+      "unknownNote": "Votre part des frais de service est écrite sur chaque commande.",
       "cover": "Couverture de l'édition"
     },
     "errors": {
@@ -3763,7 +3772,9 @@
       "items": {
         "commission": {
           "q": "Que me coûte une vente ?",
-          "a": "Rien : vous recevez le prix de vos livres et vos frais de livraison en entier. Le lecteur paie des frais de service en plus. Ce partage est fixé au moment de la commande et ne change plus ensuite."
+          "a": "Rien : vous recevez le prix de vos livres et vos frais de livraison en entier. Le lecteur paie des frais de service en plus. Ce partage est fixé au moment de la commande et ne change plus ensuite.",
+          "shared": "{rate} du prix de vos livres, jamais sur la livraison. Ce partage est fixé au moment de la commande et ne change plus ensuite.",
+          "unknown": "Votre part des frais de service est écrite sur chaque commande."
         },
         "stock": {
           "q": "Qui gère mon stock ?",

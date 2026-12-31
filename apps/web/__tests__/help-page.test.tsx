@@ -8,11 +8,12 @@ import fr from "../messages/fr.json";
 import { leafKeys, messageAt, type MessageTree } from "./text-checks";
 
 /** Story 10-01: `/help` (boards Aide, Aide-mobile) and its « Une idée ? ». */
-const page = vi.hoisted(() => ({ locale: "fr" as "fr" | "en", user: null as null | { id: string } }));
+const page = vi.hoisted(() => ({ locale: "fr" as "fr" | "en", user: null as null | { id: string }, shopRateBps: 0 as number | null }));
+vi.mock("@/lib/pricing-server", () => ({ getShopRateBps: async () => page.shopRateBps }));
 vi.mock("next-intl/server", async () => {
   const { createTranslator: translator } = await import("next-intl");
   const all = { fr: (await import("../messages/fr.json")).default, en: (await import("../messages/en.json")).default };
-  return { getTranslations: async (namespace: string) => translator({ locale: page.locale, messages: all[page.locale], namespace: namespace as "help" }) };
+  return { getLocale: async () => page.locale, getTranslations: async (namespace: string) => translator({ locale: page.locale, messages: all[page.locale], namespace: namespace as "help" }) };
 });
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/lib/session", () => ({ getSessionUser: async () => page.user }));
@@ -42,6 +43,7 @@ async function show({ locale = "fr", env = CONTACT, signedIn = false }: { locale
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
+  page.shopRateBps = 0;
   openModal.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
@@ -198,6 +200,18 @@ describe("help messages (story 10-01)", () => {
       const tree = locale as unknown as MessageTree;
       expect(leafKeys(tree).filter((key) => waits.test(messageAt(tree, key)!))).toEqual([]);
     }
+  });
+
+  it.each<[number | null, "fr" | "en", RegExp]>([
+    [0, "fr", /^Rien : vous recevez le prix de vos livres et vos frais de livraison en entier\./],
+    [650, "fr", /^6,5\s% du prix de vos livres, jamais sur la livraison\./],
+    [650, "en", /^6\.5% of the price of your books, never on delivery\./],
+    [null, "fr", /^Votre part des frais de service est écrite sur chaque commande\.$/],
+  ])("story 08-12, AC 7: « Que me coûte une vente ? » with a shop share of %j in %s", async (shopRateBps, locale, answer) => {
+    page.shopRateBps = shopRateBps;
+    await show({ locale });
+    fireEvent.click(screen.getByRole("button", { name: (locale === "fr" ? fr : en).help.sellers.items.commission.q }));
+    expect(screen.getByText(answer)).toBeInTheDocument();
   });
 
   it("fr and en hold the same keys for help, ideas and adminIdeas", () => {

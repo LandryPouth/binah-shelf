@@ -14,9 +14,10 @@ function sentences(node: unknown, path = ""): [string, string][] {
  * is never on delivery) and the guichet's own words for our commission and its rate change (story
  * 08-12: the owner sets it there, it says nothing of who pays it). The legal terms
  * (`legal.`, story 13-03) are left out: changing them asks every account to accept them again, the
- * owner's decision.
+ * owner's decision. `{rate}` is kept in the three seller texts that show the shop's share the owner
+ * set, only while that share is above 0 (story 08-12).
  */
-const KEPT = ["help.faq.items.delivery.a", "adminSettings.commission", "adminSettings.example.commission", "journal.fields.commissionRateBps"];
+const KEPT = ["help.faq.items.delivery.a", "adminSettings.commission", "adminSettings.example.commission", "journal.fields.commissionRateBps", "sell.tariff.sharedTitleEnd", "listingForm.preview.receiveLess", "help.sellers.items.commission.shared"];
 
 describe("the catalogues after the service fee", () => {
   it.each([

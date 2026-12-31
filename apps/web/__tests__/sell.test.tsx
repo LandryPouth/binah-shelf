@@ -9,17 +9,22 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "sell" }),
 }));
 
+/** The shop's share of the service fee, as `GET /v1/pricing` answers it (story 08-12). */
+const pricing = vi.hoisted(() => ({ shopRateBps: 0 as number | null }));
+vi.mock("@/lib/pricing-server", () => ({ getShopRateBps: async () => pricing.shopRateBps }));
+
 /** A whitespace-tolerant match: amounts use narrow no-break spaces (`7 500 F`). */
 const loose = (text: string) => new RegExp(text.replace(/ /g, "\\s"));
 
 afterEach(() => {
+  pricing.shopRateBps = 0;
   vi.resetModules();
 });
 
 describe("/sell", () => {
   it("the tariff (story 08-03): the price paid in full, the fee on the reader, the example's three figures", async () => {
     const { default: SellRoute, generateMetadata } = await import("@/app/[locale]/(reader)/sell/page");
-    renderWithIntl(<SellRoute />);
+    renderWithIntl(await SellRoute());
     expect(screen.getByRole("heading", { level: 1, name: "Votre rayon, ouvert à tout le pays." })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Votre prix, versé en entier." })).toBeInTheDocument();
     expect(screen.getByText(/Le lecteur paie des frais de service en plus du prix de vos livres/)).toBeInTheDocument();
@@ -47,6 +52,25 @@ describe("/sell", () => {
     expect(document.body).not.toHaveTextContent(/commission|10 %/i);
   });
 
+  it("story 08-12, AC 7: the shop pays a share: its rate, and no « en entier » nor example", async () => {
+    pricing.shopRateBps = 650;
+    const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
+    renderWithIntl(await SellRoute());
+    expect(screen.getByRole("heading", { name: loose("Vos frais : 6,5 % des livres remis.") })).toBeInTheDocument();
+    expect(screen.getByText(/Votre part des frais de service est retirée du prix de vos livres/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/versé en entier|Le lecteur paie|Frais à votre charge/);
+    expect(screen.queryByText("Vous vendez « Les Impatientes »")).toBeNull();
+  });
+
+  it("story 08-12: the rate unknown: no promise about who pays", async () => {
+    pricing.shopRateBps = null;
+    const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
+    renderWithIntl(await SellRoute());
+    expect(screen.getByRole("heading", { name: loose("Publier est gratuit, sans abonnement.") })).toBeInTheDocument();
+    expect(screen.getByText("Votre part des frais de service est écrite sur chaque commande.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/versé en entier|Le lecteur paie|Frais à votre charge|%/);
+  });
+
   it("the home's seller line says when the money comes, no rate (story 08-03)", async () => {
     const { SellerCall } = await import("@/components/home/seller-call");
     renderWithIntl(<SellerCall />);
@@ -56,7 +80,7 @@ describe("/sell", () => {
 
   it("links to onboarding and from the home", async () => {
     const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
-    const view = renderWithIntl(<SellRoute />);
+    const view = renderWithIntl(await SellRoute());
     // Both « Ouvrir ma boutique » lead to the application; signed out, its guard signs in and comes back.
     const opens = screen.getAllByRole("link", { name: "Ouvrir ma boutique" });
     expect(opens).toHaveLength(2);
