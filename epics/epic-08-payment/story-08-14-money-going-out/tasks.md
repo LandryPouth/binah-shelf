@@ -67,9 +67,11 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 
 ### Tested
 
-- Unit: `payments`, `common/config`, `admin`, legal register: 390 passed; with `CI=true`, the config specs too. Web `audit-actions`: 8 passed before the fixes, not rerun (no journal code added).
-- e2e on a fresh private database (`binah_s0814b_test`), one run of 9 files, 194 passed: `disbursements` 45, `-crash` 30, `-collections` 4, migration 3, then `payments`, `payments-orange`, `payments-duplicate`, `mark-paid`, `journal` (112), their files unchanged.
-- `pnpm run typecheck`, `pnpm run lint`, `lint:deps` (`.dependency-cruiser.cjs` untouched), `check-messages`, launch checklist `--check`: green.
+On 31/12, after the round 2 fixes (code of commit 69260221), on a private database (`binah_s0814d_test`):
+
+- Unit: `payments`, `common/reporting`, legal register: 17 files, 506 passed. `common/config` and `admin` not rerun (unchanged this round).
+- e2e, one run of 10 files, 220 passed: `disbursements`, `-crash`, `-collections`, migration, `payments`, `payments-orange`, `payments-duplicate`, `mark-paid`, `error-reporting`, `health`.
+- `typecheck`, `lint` (0 errors), `lint:deps`, `scripts/launch-checklist` and `backup` tests (57), launch checklist `--check`: green.
 - Schema against the migrated database: only the partial and raw-SQL index lines Prisma always shows; no table, column or type differs.
 
 ### Broken on purpose (each turned a test red)
