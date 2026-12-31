@@ -39,6 +39,8 @@ function scratchUrl(): { url: string; admin: string; name: string } {
 
 const USER = '00000000-0000-4000-8000-000000000841';
 const STORE = '00000000-0000-4000-8000-000000000842';
+/** A second shop, which none of these orders is of. */
+const OTHER_STORE = '00000000-0000-4000-8000-000000000846';
 const ORDER = '00000000-0000-4000-8000-000000000843';
 /** An order paid before this migration, its collection succeeded: the migration books nothing for it. */
 const PAID_ORDER = '00000000-0000-4000-8000-000000000844';
@@ -101,17 +103,41 @@ describe(`migration ${MIGRATION}`, () => {
       line.storeId ?? null,
     ]);
 
-  const insertTransaction = (lineCount: number, id: string = randomUUID(), originId: string = randomUUID(), client: pg.Client = db) =>
-    client.query(`INSERT INTO "LedgerTransaction" ("id", "originKind", "originId", "lineCount") VALUES ($1, 'COLLECTION', $2, $3)`, [id, originId, lineCount]);
+  const insertTransaction = (lineCount: number, id: string = randomUUID(), originId: string = randomUUID(), client: pg.Client = db, kind = 'COLLECTION') =>
+    client.query(`INSERT INTO "LedgerTransaction" ("id", "originKind", "originId", "lineCount") VALUES ($1, $4::"LedgerOriginKind", $2, $3)`, [id, originId, lineCount, kind]);
 
   /** A whole entry written by hand, without `post`, committed; `lineCount` as declared unless the lines say it. */
-  async function book(lines: Line[], lineCount = lines.length): Promise<string> {
+  async function book(lines: Line[], lineCount = lines.length, origin: { kind?: string; id?: string } = {}): Promise<string> {
     const id = randomUUID();
     await inTransaction(db, async () => {
-      await insertTransaction(lineCount, id);
+      await insertTransaction(lineCount, id, origin.id ?? randomUUID(), db, origin.kind);
       for (const line of lines) await insertLine(id, line);
     });
     return id;
+  }
+
+  /** A payout's three entries (08-06), all under its disbursement: queued, confirmed, returned. */
+  const inFlight = (amount: number, storeId: string): Line => ({ account: 'PAYOUT_IN_FLIGHT', amount, storeId });
+  const queuedLines = (amount: number, storeId = OTHER_STORE): Line[] => [{ account: 'SHOP_AVAILABLE', amount, storeId }, inFlight(-amount, storeId)];
+  const settledLines = (amount: number, storeId = OTHER_STORE): Line[] => [inFlight(amount, storeId), { account: 'PROVIDER_CASH', amount: -amount }];
+  const returnedLines = (amount: number, storeId = OTHER_STORE): Line[] => [inFlight(amount, storeId), { account: 'SHOP_AVAILABLE', amount: -amount, storeId }];
+  const queued = (id: string, amount: number) => book(queuedLines(amount), 2, { kind: 'PAYOUT_QUEUED', id });
+  const settled = (id: string, amount: number, storeId?: string) => book(settledLines(amount, storeId), 2, { kind: 'PAYOUT_SETTLED', id });
+  const returned = (id: string, amount: number) => book(returnedLines(amount), 2, { kind: 'PAYOUT_RETURNED', id });
+
+  /** Whether `work`, started while another session holds what it needs, is seen waiting for a lock before it ends. */
+  async function waitsForLock(work: Promise<unknown>): Promise<boolean> {
+    let ended = false;
+    void work.then(
+      () => (ended = true),
+      () => (ended = true),
+    );
+    const deadline = Date.now() + 10_000;
+    while (!ended && Date.now() < deadline) {
+      const waiting = await db.query(`SELECT 1 FROM pg_stat_activity WHERE "datname" = current_database() AND cardinality(pg_blocking_pids("pid")) > 0`);
+      if (waiting.rowCount) return true;
+    }
+    return false;
   }
 
   /** Every row of the three tables: what a refused write must leave as it found it. */
@@ -140,14 +166,16 @@ describe(`migration ${MIGRATION}`, () => {
     functions: (await db.query(`SELECT "proname" AS n FROM pg_proc WHERE "proname" LIKE 'binah\\_ledger%' ORDER BY 1`)).rows.map((r) => r.n),
     types: (await db.query(`SELECT "typname" AS n FROM pg_type WHERE "typname" IN ('LedgerAccount', 'LedgerOriginKind', 'EscrowClosing') ORDER BY 1`)).rows.map((r) => r.n),
     feeCheck: (await db.query(`SELECT count(*)::int AS n FROM pg_constraint WHERE "conname" = 'Order_fees_match_rates'`)).rows[0].n,
+    shopKey: (await db.query(`SELECT count(*)::int AS n FROM pg_indexes WHERE "indexname" = 'Order_id_storeId_key'`)).rows[0].n,
   });
   const PRESENT = {
     tables: ['LedgerEntry', 'LedgerTransaction', 'OrderEscrow'],
     functions: ['binah_ledger_check_transaction', 'binah_ledger_forbid_change'],
     types: ['EscrowClosing', 'LedgerAccount', 'LedgerOriginKind'],
     feeCheck: 1,
+    shopKey: 1,
   };
-  const ABSENT = { tables: [], functions: [], types: [], feeCheck: 0 };
+  const ABSENT = { tables: [], functions: [], types: [], feeCheck: 0, shopKey: 0 };
 
   /** The rollback file through `psql`, as an operator runs it: what it said and how it ended. */
   const psql = (flags: string[]) => {
@@ -165,7 +193,7 @@ describe(`migration ${MIGRATION}`, () => {
     db = await connect();
     for (const name of before.filter((n) => n < FEES_MIGRATION)) await db.query(migrationSql(name));
     await db.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ('${USER}', 'Aïcha', 'aicha@example.test', now())`);
-    await db.query(`INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt") VALUES ('${STORE}', 'page-237', 'Page 237', 'Bastos', now())`);
+    await db.query(`INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt") VALUES ('${STORE}', 'page-237', 'Page 237', 'Bastos', now()), ('${OTHER_STORE}', 'feuillets', 'Feuillets', 'Mvan', now())`);
     for (const [i, [books, delivery, rate]] of OLD_ORDERS.entries()) {
       await db.query(
         `INSERT INTO "Order" ("id", "ref", "buyerId", "storeId", "mode", "status", "booksXaf", "deliveryFeeXaf", "totalXaf", "holdExpiresAt", "idempotencyKey", "commissionRateBps")
@@ -360,6 +388,103 @@ describe(`migration ${MIGRATION}`, () => {
     const id = await book([{ account: 'PROVIDER_CASH', amount: 3_000_000_000 }, { account: 'PLATFORM_REVENUE', amount: -3_000_000_000 }]);
     const lines = await db.query(`SELECT "amountXaf"::text AS a FROM "LedgerEntry" WHERE "transactionId" = $1 ORDER BY "amountXaf"`, [id]);
     expect(lines.rows.map((r) => r.a)).toEqual(['-3000000000', '3000000000']);
+  });
+
+  it('a line, or an escrow row, never names a shop that is not its order’s; one entry names one shop', async () => {
+    const id = randomUUID();
+    await insertOrder(id, 'BNH-3112-0120', 1_000, 0, [1000, 0], [100, 0]);
+    await book(held(1_100, id));
+    const kept = await contents();
+    const other = { orderId: id, storeId: OTHER_STORE };
+    const right = { orderId: id, storeId: STORE };
+    const cash = (amount: number): Line => ({ account: 'PROVIDER_CASH', amount });
+    // Every account a line can name an order and a shop on.
+    for (const account of ['ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', 'PLATFORM_REVENUE', 'PROVIDER_CASH']) {
+      await expect(book([{ account, amount: -5, ...other }, cash(5)]), account).rejects.toThrow(/LedgerEntry_orderId_storeId_fkey/);
+    }
+    // The release of the order's money to another shop.
+    const release = (heldOf: object, to: object): Line[] => [
+      { account: 'ESCROW_HELD', amount: 1_100, ...heldOf },
+      { account: 'SHOP_AVAILABLE', amount: -1_000, ...to },
+      { account: 'PLATFORM_REVENUE', amount: -100 },
+    ];
+    await expect(book(release(other, { storeId: OTHER_STORE }))).rejects.toThrow(/LedgerEntry_orderId_storeId_fkey/);
+    // The held line right, the shop's line alone wrong: it need not name the order.
+    await expect(book(release(right, { storeId: OTHER_STORE }))).rejects.toThrow(/names more than one shop/);
+    // A shop's line with its order and no shop, which the composite key would not see.
+    for (const account of ['ESCROW_HELD', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT']) {
+      await expect(book([{ account, amount: -5, orderId: id }, cash(5)]), account).rejects.toThrow(/LedgerEntry_account_needs/);
+    }
+    expect(await contents()).toEqual(kept);
+
+    const intentId = randomUUID();
+    const operationId = randomUUID();
+    await db.query(`INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "updatedAt") VALUES ($1, $2, 'COLLECTION', 1100, 'MTN', '671731430', now())`, [intentId, id]);
+    await db.query(`INSERT INTO "ProviderOperation" ("id", "intentId", "kind", "state", "idoper", "settledAt", "orderOutcome") VALUES ($1, $2, 'COLLECT', 'SUCCEEDED', 'OP-SHOP', now(), 'PAID')`, [operationId, intentId]);
+    const escrow = (storeId: string) => db.query(`INSERT INTO "OrderEscrow" ("orderId", "storeId", "operationId", "heldAt") VALUES ($1, $2, $3, now())`, [id, storeId, operationId]);
+    await expect(escrow(OTHER_STORE)).rejects.toThrow(/OrderEscrow_orderId_storeId_fkey/);
+    await escrow(STORE);
+    await expect(db.query(`UPDATE "OrderEscrow" SET "storeId" = '${OTHER_STORE}' WHERE "orderId" = $1`, [id])).rejects.toThrow(/OrderEscrow_orderId_storeId_fkey/);
+    // Nothing cascades: an order with lines keeps its shop, and stays.
+    await expect(db.query(`UPDATE "Order" SET "storeId" = '${OTHER_STORE}' WHERE "id" = $1`, [id])).rejects.toThrow(/_fkey/);
+    await expect(db.query(`DELETE FROM "Order" WHERE "id" = $1`, [id])).rejects.toThrow(/_fkey/);
+    // To its own shop, the release goes.
+    await book(release(right, { storeId: STORE }));
+  });
+
+  it('what is in flight for a payout never goes below 0: never both confirmed and returned', async () => {
+    const [a, b, c, d] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await queued(a, 10_000);
+    await queued(b, 8_000);
+    // All of it confirmed: nothing is left to return, though another payout of the shop is in flight.
+    await settled(a, 10_000);
+    const kept = await contents();
+    await expect(returned(a, 10_000)).rejects.toThrow(/below 0/);
+    // A payout never queued, and one queued for another shop.
+    await expect(settled(randomUUID(), 1)).rejects.toThrow(/below 0/);
+    await expect(settled(b, 1, STORE)).rejects.toThrow(/below 0/);
+    expect(await contents()).toEqual(kept);
+    // Paid in part: the rest returns, not a franc more.
+    await settled(b, 6_000);
+    await expect(returned(b, 2_001)).rejects.toThrow(/below 0/);
+    await returned(b, 2_000);
+    // What came back leaves again: a new disbursement, queued again.
+    await queued(c, 2_000);
+    await settled(c, 2_000);
+    // All of it returned: nothing is left to confirm.
+    await queued(d, 500);
+    await returned(d, 500);
+    await expect(settled(d, 500)).rejects.toThrow(/below 0/);
+  });
+
+  it('a payout confirmed and returned at the same time: the second waits for the first, and is refused', async () => {
+    const id = randomUUID();
+    const other = randomUUID();
+    await queued(id, 700);
+    await queued(other, 700);
+    const first = await connect();
+    const second = await connect();
+    try {
+      const write = async (client: pg.Client, kind: string, lines: Line[]) => {
+        const transactionId = randomUUID();
+        await client.query('BEGIN');
+        await insertTransaction(2, transactionId, id, client, kind);
+        for (const line of lines) await insertLine(transactionId, line, client);
+      };
+      await write(first, 'PAYOUT_SETTLED', settledLines(700));
+      await write(second, 'PAYOUT_RETURNED', returnedLines(700));
+      // The checks of the commit, run now: each has seen only its own lines and what is committed.
+      await first.query('SET CONSTRAINTS ALL IMMEDIATE');
+      const late = second.query('SET CONSTRAINTS ALL IMMEDIATE').then(() => second.query('COMMIT'));
+      const refused = expect(late).rejects.toThrow(/below 0/);
+      const waited = await waitsForLock(late);
+      await first.query('COMMIT');
+      await refused;
+      expect(waited).toBe(true);
+    } finally {
+      await first.end();
+      await second.end();
+    }
   });
 
   it('AC 13: with entries, the rollback refuses however psql is called, and changes nothing', async () => {

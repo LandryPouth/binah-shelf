@@ -2,9 +2,10 @@
 -- a balanced, unchangeable entry, held for its order or set aside; the database enforces it, whoever
 -- writes. A debit is positive, a credit negative, and every transaction sums to 0.
 --
--- New tables only, plus one CHECK on "Order" that reads its rows and changes none. Nothing is booked
--- for payments received before: such an order has no line and no "OrderEscrow" row, « not followed ».
--- The foreign keys and the CHECK stop writes on "Order", "Store" and "ProviderOperation" for a moment:
+-- New tables only, plus one CHECK and one unique index on "Order" that read its rows and change none.
+-- Nothing is booked for payments received before: such an order has no line and no "OrderEscrow" row,
+-- « not followed ». The foreign keys, the CHECK and the index stop writes on "Order", "Store" and
+-- "ProviderOperation" for a moment:
 -- behind a long transaction the file fails and leaves nothing (docs/deployment.md, « Si une migration
 -- échoue ») rather than queue every order.
 --
@@ -16,6 +17,9 @@ SET lock_timeout = '5s';
 ALTER TABLE "Order" ADD CONSTRAINT "Order_fees_match_rates" CHECK (
   "buyerFeeXaf"::bigint + "shopFeeXaf" = ("booksXaf"::bigint * ("commissionRateBps" + "providerFeeBps") + 5000) / 10000
 );
+
+-- What the composite foreign keys below point to: an order together with its own shop.
+CREATE UNIQUE INDEX "Order_id_storeId_key" ON "Order"("id", "storeId");
 
 -- CreateEnum
 CREATE TYPE "LedgerAccount" AS ENUM ('PROVIDER_CASH', 'ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', 'REFUNDS_PENDING', 'PLATFORM_REVENUE', 'PROVIDER_FEES', 'OWNER_WITHDRAWN');
@@ -100,6 +104,15 @@ ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_storeId_fkey" FOREIGN KEY 
 -- AddForeignKey
 ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_operationId_fkey" FOREIGN KEY ("operationId") REFERENCES "ProviderOperation"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
+-- A line or an escrow row that names an order and a shop names that order's shop, so money held for one
+-- shop's order is never written to another. A null "orderId" or "storeId" is not checked here (MATCH
+-- SIMPLE): the keys above still check each, and "LedgerEntry_account_needs" says which an account needs.
+-- AddForeignKey
+ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_orderId_storeId_fkey" FOREIGN KEY ("orderId", "storeId") REFERENCES "Order"("id", "storeId") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_orderId_storeId_fkey" FOREIGN KEY ("orderId", "storeId") REFERENCES "Order"("id", "storeId") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
 
 -- Checks the schema cannot say.
 ALTER TABLE "LedgerTransaction" ADD CONSTRAINT "LedgerTransaction_two_lines" CHECK ("lineCount" >= 2);
@@ -138,8 +151,10 @@ CREATE TRIGGER "LedgerEntry_append_only" BEFORE UPDATE OR DELETE ON "LedgerEntry
 CREATE TRIGGER "LedgerEntry_no_truncate" BEFORE TRUNCATE ON "LedgerEntry" FOR EACH STATEMENT EXECUTE FUNCTION public.binah_ledger_forbid_change();
 
 -- At commit, for each transaction written to: it has exactly "lineCount" lines and they sum to 0 (so a
--- line, or a balanced pair, added later to an old one is refused), and no order's money held, set aside
--- or to be refunded goes below 0. These are credit accounts: the signed sum never goes above 0.
+-- line, or a balanced pair, added later to an old one is refused), its lines name one shop at most (a
+-- release credits the shop it takes from), no order's money held, set aside or to be refunded goes below
+-- 0, and no payout's money in flight does (a payout is not both confirmed and returned). These are
+-- credit accounts: the signed sum never goes above 0.
 CREATE FUNCTION public.binah_ledger_check_transaction()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -150,6 +165,8 @@ DECLARE
   expected integer;
   counted bigint;
   total numeric;
+  shops bigint;
+  payout_id uuid;
 BEGIN
   IF TG_TABLE_NAME = 'LedgerTransaction' THEN
     transaction_id := NEW."id";
@@ -157,12 +174,15 @@ BEGIN
     transaction_id := NEW."transactionId";
   END IF;
   SELECT "lineCount" INTO expected FROM "LedgerTransaction" WHERE "id" = transaction_id;
-  SELECT count(*), COALESCE(sum("amountXaf"), 0) INTO counted, total FROM "LedgerEntry" WHERE "transactionId" = transaction_id;
+  SELECT count(*), COALESCE(sum("amountXaf"), 0), count(DISTINCT "storeId") INTO counted, total, shops FROM "LedgerEntry" WHERE "transactionId" = transaction_id;
   IF counted <> expected THEN
     RAISE EXCEPTION 'Ledger transaction % has % lines, % expected', transaction_id, counted, expected USING ERRCODE = 'check_violation';
   END IF;
   IF total <> 0 THEN
     RAISE EXCEPTION 'Ledger transaction % does not sum to 0', transaction_id USING ERRCODE = 'check_violation';
+  END IF;
+  IF shops > 1 THEN
+    RAISE EXCEPTION 'Ledger transaction % names more than one shop', transaction_id USING ERRCODE = 'check_violation';
   END IF;
 
   IF TG_TABLE_NAME = 'LedgerEntry' THEN
@@ -174,6 +194,18 @@ BEGIN
       SELECT COALESCE(sum("amountXaf"), 0) INTO total FROM "LedgerEntry" WHERE "account" = NEW."account" AND "orderId" = NEW."orderId";
       IF total > 0 THEN
         RAISE EXCEPTION 'Ledger account % of order % would go below 0', NEW."account", NEW."orderId" USING ERRCODE = 'check_violation';
+      END IF;
+    END IF;
+    -- A payout's entries (08-06) all carry their disbursement as origin: "queued" puts its money in flight,
+    -- "settled" and "returned" take it out, together no more than what was queued for that shop.
+    IF NEW."amountXaf" > 0 AND NEW."account" = 'PAYOUT_IN_FLIGHT' THEN
+      SELECT "originId" INTO payout_id FROM "LedgerTransaction" WHERE "id" = transaction_id;
+      -- Its "queued" row, so a "settled" and a "returned" committing together queue, as for an order above.
+      PERFORM 1 FROM "LedgerTransaction" WHERE "originKind" = 'PAYOUT_QUEUED' AND "originId" = payout_id FOR NO KEY UPDATE;
+      SELECT COALESCE(sum(e."amountXaf"), 0) INTO total FROM "LedgerEntry" e JOIN "LedgerTransaction" t ON t."id" = e."transactionId"
+        WHERE e."account" = 'PAYOUT_IN_FLIGHT' AND e."storeId" = NEW."storeId" AND t."originId" = payout_id;
+      IF total > 0 THEN
+        RAISE EXCEPTION 'Ledger account PAYOUT_IN_FLIGHT of payout % would go below 0', payout_id USING ERRCODE = 'check_violation';
       END IF;
     END IF;
   END IF;

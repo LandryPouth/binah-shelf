@@ -19,5 +19,6 @@ BEGIN
   DROP FUNCTION public.binah_ledger_forbid_change();
   DROP TYPE "LedgerAccount", "LedgerOriginKind", "EscrowClosing";
   ALTER TABLE "Order" DROP CONSTRAINT "Order_fees_match_rates";
+  DROP INDEX "Order_id_storeId_key";
   DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231200000_ledger';
 END $$;

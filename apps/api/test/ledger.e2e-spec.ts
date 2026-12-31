@@ -10,6 +10,7 @@ import { OrderExpiry, OrderPayments } from '../src/orders/public/index.js';
 import { PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
 import { Pricing } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { StockHolds } from '../src/inventory/public/index.js';
 import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
 import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 
@@ -164,6 +165,15 @@ describe('every payment received is booked (story 08-04), through the simulated 
       expect(await escrowOf(o.id)).toEqual({ orderId: o.id, storeId: o.storeId, operationId: operation!.id, heldAt: operation!.settledAt, refundedBooksXaf: 0, refundBookedAt: null, closedAt: null, closedAs: null, lateAlertAt: null });
       expect((await orderRow(o.id)).status).toBe('PAID');
     }
+  });
+
+  it('AC 1: the amount booked is the one asked at « Payer », though the order’s total moved since', async () => {
+    const o = await asked('moved');
+    await prisma.order.update({ where: { id: o.id }, data: { deliveryFeeXaf: 1_500, totalXaf: o.totalXaf + 500 } });
+    await pollIn(12_000);
+    const [operation] = await operations(o.id);
+    expect(operation).toMatchObject({ state: 'SUCCEEDED', orderOutcome: 'PAID' });
+    expect(await booked(o.id)).toEqual([{ originKind: 'COLLECTION', originId: operation!.id, lineCount: 2, lines: [cash(15_690), heldLine(o, 15_690)] }]);
   });
 
   it('AC 2: paid for an order expired, cancelled, whose holds ran out or were released, or whose shop was suspended: set aside, no escrow, the order unmoved', async () => {
@@ -348,6 +358,60 @@ describe('every payment received is booked (story 08-04), through the simulated 
         if ((await orderRow(o.id)).status === 'PAID') await kept(o);
         else await aside(o, 'PAYMENT_EXPIRED');
       }
+      clean();
+    });
+
+    /**
+     * The settlement first, forced: stopped inside its transaction with its order and shop locked,
+     * nothing of the payment written yet; `other` then starts, and is seen waiting for the database
+     * before the settlement goes on. Without that lock `other` ends first, and this answers false.
+     */
+    async function duringSettlement(other: () => Promise<unknown>): Promise<boolean> {
+      const holds = app.get(StockHolds);
+      const real = holds.convertHolderToSaleIn.bind(holds);
+      let reached = () => {};
+      const stopped = new Promise<void>((resolve) => (reached = resolve));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const sale = vi.spyOn(holds, 'convertHolderToSaleIn').mockImplementationOnce(async (...args) => {
+        reached();
+        await gate;
+        return real(...args);
+      });
+      const polled = pollIn(12_000);
+      await stopped;
+      let ended = false;
+      const second = other().finally(() => (ended = true));
+      let waited = false;
+      const deadline = Date.now() + 3_000;
+      while (!ended && !waited && Date.now() < deadline) {
+        const blocked = await prisma.$queryRaw<unknown[]>`
+          SELECT 1 FROM pg_stat_activity WHERE "datname" = current_database() AND cardinality(pg_blocking_pids("pid")) > 0`;
+        waited = blocked.length > 0;
+      }
+      release();
+      await Promise.all([polled, second]);
+      sale.mockRestore();
+      return waited;
+    }
+
+    it('the settlement first: the expiry sweep waits for it, and leaves the order paid', async () => {
+      const o = await asked('before-sweep');
+      const clean = watch();
+      expect(await duringSettlement(() => app.get(OrderExpiry).expireOverdue(new Date(Date.now() + 20 * MINUTE)))).toBe(true);
+      expect((await orderRow(o.id)).status).toBe('PAID');
+      await kept(o);
+      clean();
+    });
+
+    it('the settlement first: a suspension of the shop waits for it, and the money stays held', async () => {
+      const store = await world.shop('Feuillets après paiement');
+      const o = await asked('before-suspension', store);
+      const clean = watch();
+      expect(await duringSettlement(async () => prisma.store.update({ where: { id: store.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } }))).toBe(true);
+      expect((await orderRow(o.id)).status).toBe('PAID');
+      expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id }, select: { status: true } })).status).toBe('SUSPENDED');
+      await kept(o);
       clean();
     });
 

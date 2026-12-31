@@ -1070,8 +1070,13 @@ model Order {
   /// The order's ledger lines and, once its payment is held, its place in the escrow work list (story 08-04).
   ledgerEntries          LedgerEntry[]
   escrow                 OrderEscrow?
+  /// The same rows by order and shop together: the database refuses one that names another shop.
+  shopLedgerEntries      LedgerEntry[]         @relation("LedgerEntryShopOfOrder")
+  shopEscrows            OrderEscrow[]         @relation("OrderEscrowShopOfOrder")
 
   @@unique([buyerId, idempotencyKey])
+  /// What the ledger's and the escrow's composite keys point to (story 08-04).
+  @@unique([id, storeId])
   @@index([buyerId, createdAt])
   @@index([storeId, status])
   /// « Les plus demandés » (story 16-03): the orders paid over the last 30 days.
@@ -2245,6 +2250,7 @@ model LedgerEntry {
   order         Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   storeId       String?           @db.Uuid
   store         Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderOfStore  Order?            @relation("LedgerEntryShopOfOrder", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([transactionId])
   @@index([account, orderId])
@@ -2260,6 +2266,7 @@ model OrderEscrow {
   order            Order             @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   storeId          String            @db.Uuid
   store            Store             @relation(fields: [storeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderOfStore     Order             @relation("OrderEscrowShopOfOrder", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict, onUpdate: Restrict)
   /// The collection that brought the money.
   operationId      String            @unique @db.Uuid
   operation        ProviderOperation @relation(fields: [operationId], references: [id], onDelete: Restrict, onUpdate: Restrict)

@@ -181,3 +181,18 @@ pnpm run test
 - **Migration's lock:** new tables, and one CHECK on `Order` that reads its rows (none is rewritten) and stops reads and writes of `Order` for that scan: a small table while payment has never been open. The foreign keys take a short lock that stops writes on `Order`, `Store` and `ProviderOperation`. The file sets `lock_timeout` to 5 s first and resets it last: behind a long transaction it fails and leaves nothing, rather than queue every order. Then `docs/deployment.md`, « Si une migration échoue ».
 - **Code only:** close payment first, then revert. The tables stay readable. The old code books nothing: never leave payment open on it.
 - **Tables:** API stopped, then the rollback file. One `DO` block: it locks the three tables, refuses if one has a row, else drops tables, functions, types and `Order_fees_match_rates` and removes its `_prisma_migrations` row. One block, so a refusal changes nothing under a plain `psql -f`. After the first payment there is no way back: correct forward.
+
+## Review findings
+
+### Round 1 — PASS (Opus, full diff: money, locks, database rules; HEAD 4e09963a)
+
+- [ ] P2-1 `migration.sql` `binah_ledger_check_transaction` — held money of shop A's order can be released to shop B: nothing ties a line's or an escrow's `storeId` to the order's shop — fix: composite foreign key `(orderId, storeId)` to `Order(id, storeId)` on `LedgerEntry` and `OrderEscrow`, with an SQL test
+- [ ] P2-2 `tasks.md`, launch checklist — the two deploy gates are missing, and the to-do names only one of the two queries — fix: name both, run `node scripts/launch-checklist.mjs`
+- [ ] P3-1 "the amount booked is the one we asked for" has no test — fix: move delivery and total by 500 F between "Payer" and the success
+- [ ] P3-2 origins are not complete as the spec says: correcting a wrong entry, the owner paying a shop's debt, closing a refund without paying it — fix: add them, or correct the sentence
+- [ ] P3-3 `PAYOUT_IN_FLIGHT` may go below 0: settled and returned both pass for one payout — fix: guard, or written for 08-06
+- [ ] P3-4 `docs/deployment.md` — old code still serving confirms payments without an entry — fix: a query to run after the deploy, and what to do if a count is not 0
+- [ ] P3-5 the second pre-check query fails when 08-03 is not applied yet — fix: say when to run it
+- [ ] P3-6 a replayed paid operation never goes to review — fix: note for 08-09 (accepted here, only a hand edit causes it)
+- [ ] P3-7 `ledger-writes.spec.ts` — case-sensitive patterns, no DROP TRIGGER / DROP FUNCTION / CREATE OR REPLACE, later migrations not read
+- [ ] P3-8 "settlement first, the other waits" has no forced-order test (expiry sweep, suspension)
