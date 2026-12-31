@@ -49,6 +49,15 @@ vi.mock("@/components/shell/client-messages", () => ({
 }));
 const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
+/** The router's link as it is, its « replace » and « scroll » readable in the test (story 15-13). */
+vi.mock("next/link", async (importOriginal) => {
+  const { default: NextLink } = await importOriginal<typeof import("next/link")>();
+  return {
+    default: (props: React.ComponentProps<typeof NextLink>) => (
+      <NextLink {...props} data-replace={props.replace ? "" : undefined} data-scroll={props.scroll === false ? "false" : undefined} />
+    ),
+  };
+});
 const fetchMock = vi.fn<typeof fetch>();
 
 const { default: BookPage } = await import("@/app/[locale]/(reader)/books/[slug]/page");
@@ -122,11 +131,11 @@ const book: BookPageData = {
 };
 
 /** `listing`: the address's `?listing=` (null: none). */
-async function renderPage(page: BookPageData | null, listing: string | string[] | null = null, locale: "fr" | "en" = "fr") {
+async function renderPage(page: BookPageData | null, listing: string | string[] | null = null, locale: "fr" | "en" = "fr", language?: string | string[]) {
   getBookPage.mockResolvedValue(page);
   const element = await BookPage({
-    params: Promise.resolve({ slug: "les-impatientes" }),
-    searchParams: Promise.resolve(listing === null ? {} : { listing }),
+    params: Promise.resolve({ slug: "les-impatientes", locale }),
+    searchParams: Promise.resolve({ ...(listing === null ? {} : { listing }), ...(language === undefined ? {} : { language }) }),
   });
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : messages}>
@@ -420,6 +429,119 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await renderPage({ ...book, language: "fr" });
       expect(rows().map(where)).toEqual([null, null, null]);
       expect(screen.getByText("Français")).toBeInTheDocument();
+    });
+  });
+
+  describe("the choice of language (story 15-13, criterion 8)", () => {
+    const ngoa: Offer["store"] = { slug: "ngoa", name: "Kiosque Ngoa-Ekellé", district: "Ngoa", city: "YAOUNDE" };
+    const comptoir: Offer["store"] = { slug: "comptoir", name: "Le Comptoir", district: "Akwa", city: "DOUALA" };
+    const ENGLISH = offer(4, "Kiosque Ngoa-Ekellé", 3000, { language: "en", store: ngoa });
+    const FRENCH = offer(5, "Kiosque Ngoa-Ekellé", 6000, { language: "fr", store: ngoa });
+    const OTHER = offer(6, "Le Comptoir", 8500, { language: "fr", store: comptoir });
+    const UNKNOWN = offer(7, "Feuillets", 9000, { language: null });
+    const two: BookPageData = { ...book, language: null, offers: [ENGLISH, FRENCH, OTHER], shopsCount: 2, minPriceXaf: 3000, maxPriceXaf: 8500 };
+    const choices = (name = "Langue des exemplaires") => within(screen.getByRole("navigation", { name })).getAllByRole("link");
+    const bar = () => document.querySelector("[data-slot=glass-bar]")!;
+    const header = () => document.querySelector("[data-slot=offers-count]")!.textContent;
+    const range = (from: string, to: string) => `${from.replace(" ", RANGE_SPACE)}${RANGE_SPACE}–${RANGE_SPACE}${to.replace(" ", RANGE_SPACE)}${RANGE_SPACE}F`;
+
+    it("above the list: « Toutes les langues », then each language with its copies, the page's first; links that replace the address", async () => {
+      await renderPage(two);
+      expect(choices().map((a) => [a.textContent, a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
+        ["Toutes les langues", null, "/books/les-impatientes"],
+        ["Français · 2", "Français, 2 exemplaires", "/books/les-impatientes?language=fr"],
+        ["Anglais · 1", "Anglais, 1 exemplaire", "/books/les-impatientes?language=en"],
+      ]);
+      for (const link of choices()) {
+        expect(link).toHaveAttribute("data-replace");
+        expect(link).toHaveAttribute("data-scroll", "false");
+        expect(link.className).toContain("h-11");
+      }
+      expect(choices()[0]).toHaveAttribute("aria-current", "true");
+      expect(choices()[1]).not.toHaveAttribute("aria-current");
+      const nav = screen.getByRole("navigation", { name: "Langue des exemplaires" });
+      expect(nav.compareDocumentPosition(document.querySelector("[data-slot=offers]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(rows()).toHaveLength(3);
+    });
+
+    it("« Français »: the French copies, « 2 boutiques » and their prices, in the header and the phone's bar; title and picture unchanged", async () => {
+      const pictured: BookPageData = { ...two, offers: [{ ...ENGLISH, photos: [photo("en")] }, FRENCH, OTHER] };
+      await renderPage(pictured, null, "fr", "fr");
+      expect(rows()).toHaveLength(2);
+      expect(header()).toContain("2 boutiques");
+      expect(header()).toContain(range("6 000", "8 500"));
+      expect(bar().textContent).toContain("2 boutiques");
+      expect(bar().textContent).toContain(range("6 000", "8 500"));
+      expect(choices()[1]).toHaveAttribute("aria-current", "true");
+      expect(choices()[0]).not.toHaveAttribute("aria-current");
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Les Impatientes");
+      expect(document.querySelector("[data-slot=book-stand] img")?.getAttribute("src")).toContain("/listings/en");
+      // The rows still say their language, as the page's offers are in two.
+      expect(rows()[0]).toHaveTextContent("Français");
+    });
+
+    it("one copy left after the choice: the phone's bar adds it to the cart, the header « 1 boutique »", async () => {
+      await renderPage(two, null, "fr", "en");
+      expect(rows()).toHaveLength(1);
+      expect(header()).toContain("1 boutique");
+      expect(within(bar() as HTMLElement).getByRole("button", { name: /Ajouter au panier l’exemplaire de Kiosque Ngoa-Ekellé/ })).toBeInTheDocument();
+      expect(within(bar() as HTMLElement).queryByRole("link")).toBeNull();
+    });
+
+    it("« Langue non précisée » is a choice of its own: ?language=unknown", async () => {
+      await renderPage({ ...two, offers: [ENGLISH, FRENCH, UNKNOWN], maxPriceXaf: 9000 }, null, "fr", "unknown");
+      expect(choices().at(-1)).toHaveTextContent("Langue non précisée · 1");
+      expect(choices().at(-1)).toHaveAttribute("href", "/books/les-impatientes?language=unknown");
+      expect(choices().at(-1)).toHaveAttribute("aria-current", "true");
+      expect(rows()).toHaveLength(1);
+      expect(header()).toContain("1 boutique");
+    });
+
+    it("?language= unknown here, repeated, or of no copy: ignored", async () => {
+      for (const asked of ["de", ["fr", "en"], "nope"]) {
+        const { unmount } = await renderPage(two, null, "fr", asked);
+        expect(rows(), String(asked)).toHaveLength(3);
+        expect(choices()[0]).toHaveAttribute("aria-current", "true");
+        unmount();
+      }
+    });
+
+    it("?listing= of the other language: the language is ignored, its copy marked; of the language asked: both hold", async () => {
+      const { unmount } = await renderPage(two, ENGLISH.listingId, "fr", "fr");
+      expect(rows()).toHaveLength(3);
+      expect(choices()[0]).toHaveAttribute("aria-current", "true");
+      // A link to « Français » would be ignored with the English copy in the address: it leaves it.
+      expect(choices()[1]).toHaveAttribute("href", "/books/les-impatientes?language=fr");
+      expect(choices()[2]).toHaveAttribute("href", `/books/les-impatientes?listing=${ENGLISH.listingId}&language=en`);
+      expect(choices()[0]).toHaveAttribute("href", `/books/les-impatientes?listing=${ENGLISH.listingId}`);
+      unmount();
+      await renderPage(two, FRENCH.listingId, "fr", "fr");
+      expect(rows()).toHaveLength(2);
+      expect(rows()[0]).toHaveAttribute("data-marked");
+    });
+
+    it("in English", async () => {
+      await renderPage({ ...two, offers: [ENGLISH, FRENCH, OTHER, UNKNOWN] }, null, "en");
+      expect(choices("Language of the copies").map((a) => [a.textContent, a.getAttribute("aria-label")])).toEqual([
+        ["All languages", null],
+        ["English · 1", "English, 1 copy"],
+        ["French · 2", "French, 2 copies"],
+        ["Language not given · 1", "Language not given, 1 copy"],
+      ]);
+    });
+
+    it("one language only: no choice, whatever the address asks", async () => {
+      await renderPage({ ...book, language: "fr" }, null, "fr", "fr");
+      expect(screen.queryByRole("navigation", { name: "Langue des exemplaires" })).toBeNull();
+      expect(rows()).toHaveLength(3);
+    });
+
+    it("the structured data keeps every offer and the address without ?language=", async () => {
+      await renderPage(two, null, "fr", "en");
+      const data = JSON.parse(document.querySelector('script[type="application/ld+json"]')!.innerHTML) as { url: string; inLanguage: string[]; offers: { offerCount: number } };
+      expect(data.url).toMatch(/\/fr\/books\/les-impatientes$/);
+      expect(data.offers.offerCount).toBe(3);
+      expect(data.inLanguage).toEqual(["en", "fr"]);
     });
   });
 

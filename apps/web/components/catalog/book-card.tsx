@@ -37,8 +37,9 @@ const LAYOUT = {
  * `tile`: the desktop tile at every width, for a rail (the home's arrivals, « Du même rayon »).
  * `badge`: one badge's words, over the picture's top-left (story 16-03, the idle search page's
  * shelves); read after the author, so the link's name still starts with the title.
+ * `language`: the search's language filter, which the book page then opens on (story 15-13).
  */
-export function BookCard({ book, layout = "responsive", badge }: { book: Book; layout?: keyof typeof LAYOUT; badge?: string }) {
+export function BookCard({ book, layout = "responsive", badge, language }: { book: Book; layout?: keyof typeof LAYOUT; badge?: string; language?: string | null }) {
   const format = useFormat();
   const l = LAYOUT[layout];
   const t = useTranslations("search.card");
@@ -61,7 +62,7 @@ export function BookCard({ book, layout = "responsive", badge }: { book: Book; l
     </>
   );
   return (
-    <Link href={bookHref(book.slug)} className={cn("group grid rounded-sm", l.link, focusRing)}>
+    <Link href={bookHref(book.slug, language)} className={cn("group grid rounded-sm", l.link, focusRing)}>
       <div className="relative">
         <BookCover
           title={book.title}
