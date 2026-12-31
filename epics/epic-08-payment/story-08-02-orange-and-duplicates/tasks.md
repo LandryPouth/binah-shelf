@@ -25,6 +25,7 @@
 ## Human to-do
 
 - [ ] (before: later) Drop the story’s throwaway databases `binah_s0802_test` and `binah_s0802_browser`.
+- [ ] (before: deploy) Open the payment screens once on a production build with the policy enforced (`CSP_ENFORCE=true`): `next dev` sends none and `test:e2e:csp` visits no payment page.
 - [ ] (before: deploy) A real Orange payment, about 100 F, on an iPhone and on an Android, before opening Orange to readers. On each: the code shown is the one to dial; « Composer » fills the keypad on Android; whether the iPhone would have dialed a link; « C'est payé » and after how long.
 - [ ] (before: deploy) In the same session: leave one code undialed (does MMGate ever answer 403, and when?), dial one after 3 minutes, dial one from another SIM. Write the raw answer's fields, without the number, in the study, and note:
   - the code's prefix (if it is always `#150*`, narrow the rule of `dial-code.ts`: today `*21*…#` would still pass);
@@ -57,6 +58,11 @@ Browser check, beyond criterion 11:
 - The API log holds neither a code nor a paying number; the two `PROVIDER_DIAL_CODE_UNUSABLE` alerts are the …5 payments.
 - Not seen in a real browser: the 30 s reads after 5 minutes (the switch came before the slow ones began; `payment-orange.test.tsx` covers them), « Copier le code » itself (tests only), a real phone.
 
+Closure, 31/12:
+- Merged the 08-01 branch (87808f6d with develop f3225d26, then d11bc9fd). Message files: both sides kept, no key lost. The « Paiements » row of the personal data register now names the Orange code.
+- Browser check again, on the simulated provider: MTN paid (…0), MTN refused (…3) and Orange paid (…0), each at 390 and 1440 px in /fr and /en, 12 flows ending as expected; no console error, no horizontal overflow, no resource from another origin. One run lost its tab (the agents’ browser is shared) and passed when run again.
+- Content-Security-Policy: `next dev` sends none, so the check added the production policy to each loaded page without `default-src` and `script-src` (development needs `eval`): no violation. The enforced script rule was not tried on these screens (to-do above).
+
 ### Rollback Notes
 
 Revert the story's commits, then `apps/api/prisma/rollbacks/20261230000000_orange_dial_code.down.sql` (two nullable columns; operations stay and are followed by their IDOPER, proved by `test/migrations/payments-orange.e2e-spec.ts`). No configuration and no new environment variable.
@@ -83,4 +89,13 @@ The titles of 08-01 that a scan of this diff finds removed or changed, each with
 | `apps/web/__tests__/payment.test.tsx` | « an Orange number on the order is not proposed for MTN, and says so in English on /en » | void in part: it is prefilled and selects Orange; the English sheet is `payment-orange.test.tsx` « criterion 10: the sheet… (/en) » |
 | `apps/web/__tests__/payment.test.tsx` | « %s and no payment to read: it says the answer is missing and to look at the phone, never that nothing was asked » | renamed: the words are « reload before trying », the claim not to say nothing was asked is kept |
 
-`payment.test.tsx` has 4 assertion lines fewer than at the base: they belonged to the Orange refusals named above, whose behaviour is gone and is now asserted in `payment-orange.test.tsx`.
+`payment.test.tsx` has 4 assertion lines fewer than at the base. Checked line by line on 31/12: the two Orange refusal tests lose 6, the test that replaces them adds 2. Nothing to restore:
+
+| Lost assertion | Where it stands now |
+|---|---|
+| « C’est un numéro Orange… » under the field | behaviour removed by the spec |
+| Orange number, « Payer »: nothing sent | `payment-orange.test.tsx`, criterion 1: box unticked, the form sends nothing |
+| Retyping the number clears the field’s alert | `payment-orange.test.tsx` « retyping the number clears the field’s error » |
+| Unknown number: one request | kept, in « an unknown number goes as the radio says » (which now reads the body too) |
+| /en: an Orange number is not prefilled | reversed by the spec: criterion 1 asserts it is prefilled |
+| /en: “This is an Orange number…” | behaviour removed; the /en sheet is criterion 10 |
