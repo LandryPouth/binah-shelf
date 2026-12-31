@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { bookHref } from "@/lib/search";
 import { useFormat } from "@/lib/format";
+import { LanguagesLine } from "./languages-line";
 import { PublishedAs } from "./title-alias";
 
 /** The classes of each layout, written out in full so Tailwind sees them. */
@@ -94,6 +95,8 @@ export function BookCard({ book, layout = "responsive", badge }: { book: Book; l
           <span className="font-mono text-sm whitespace-nowrap text-ink">{price}</span>
         </p>
         <p className={`mt-0.5 text-[13px] text-ink-2 ${l.rowOnly}`}>{shops}</p>
+        {/* Story 15-11: one card per book, all languages together. */}
+        <LanguagesLine languages={book.languages} className="mt-0.5 block truncate text-[13px] text-muted" />
         {copyPhoto ? (
           <p className={`mt-1.5 ${l.rowOnly}`}>
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">

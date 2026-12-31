@@ -29,12 +29,14 @@ const offer = (priceXaf: number, photos: string[] = []): Offer => ({
   photos,
   coverIncluded: false,
   tableOfContentsUrl: null,
+  language: "fr",
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
 const PHOTO = "https://res.cloudinary.com/binah/image/upload/v1/couverture.jpg";
 const BOOK: BookPage = {
   slug: "ville-cruelle",
+  addresses: { fr: "ville-cruelle", en: "ville-cruelle" },
   title: "Ville cruelle",
   author: "Eza Boto",
   isbn: null,
@@ -61,6 +63,19 @@ const metadata = (locale: string, book: BookPage | null = BOOK) => {
 };
 
 describe("book page metadata (story 14-06)", () => {
+  it("one canonical per language: the printing in that language (story 15-11)", async () => {
+    const two = { ...BOOK, slug: "deep-work-en", addresses: { fr: "deep-work-fr", en: "deep-work-en" } };
+    const languages = {
+      fr: "http://localhost:3000/fr/books/deep-work-fr",
+      en: "http://localhost:3000/en/books/deep-work-en",
+      "x-default": "http://localhost:3000/fr/books/deep-work-fr",
+    };
+    const meta = await metadata("en", two);
+    expect(meta.alternates).toEqual({ canonical: languages.en, languages });
+    expect(meta.openGraph).toMatchObject({ url: languages.en });
+    expect((await metadata("fr", { ...two, slug: "deep-work-fr" })).alternates).toEqual({ canonical: languages.fr, languages });
+  });
+
   it("title, a description of the offers it shows, canonical, hreflang and the cover", async () => {
     const meta = await metadata("fr");
     expect(meta.title).toBe("Ville cruelle, Eza Boto");

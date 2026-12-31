@@ -1,12 +1,15 @@
 import { HttpStatus, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AuditService } from '../../audit/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
+import { onceMoreIfCrossed } from '../../common/errors/crossed-transaction.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { BookFactsSource as FactsSourceName } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockIsbnFacts, SUGGESTED_EDITION, toSellerEdition } from '../book-resolution.js';
 import { isbn13Of } from '../isbn.js';
 import type { SellerEditionDto } from '../seller-editions.dto.js';
+import { referenceDecided } from '../seller-editions.service.js';
+import { lockWorks } from '../works.js';
 import { checkPlainText } from '../../common/text-guard/text-guard.js';
 import { type Allowance, OPEN_LIBRARY_ACCOUNT_SHARES } from './account-allowance.js';
 import { AccountShareSpent, type BookFacts, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type FactName, type FoundFacts } from './book-facts-source.js';
@@ -371,13 +374,17 @@ export class IsbnFactsService implements OnModuleInit, OnModuleDestroy {
       pages: correction.pages,
       language: correction.language,
     };
-    await this.prisma.$transaction(async (tx) => {
+    // Story 15-11: a correction moves a printing to another work; one that crosses another write of
+    // that work is run again, then 409, never a 500.
+    await onceMoreIfCrossed(() => this.prisma.$transaction(async (tx) => {
       const open = await this.openOf(tx, isbn13);
       // Review P2: a publish reading these facts holds their lock shared (`withSourceFacts`) while it
       // creates the edition. Taken first, exclusive, the edition such a publish made is seen and
       // corrected — even when no row was stored yet (review round 2, P3).
       await lockIsbnFacts(tx, isbn13, 'exclusive');
       const before = await this.current(tx, isbn13);
+      // The works left and joined by the corrected title, locked before the first write of a "Book".
+      if (before.edition) await lockWorks(tx, [before.edition.workId], { title: correction.title, author: correction.author });
       await tx.isbnFacts.upsert({
         where: { isbn: isbn13 },
         create: { isbn: isbn13, status: 'FOUND', source: 'ADMIN', ...after, checkedAt: now },
@@ -407,7 +414,7 @@ export class IsbnFactsService implements OnModuleInit, OnModuleDestroy {
         before: { isbn: isbn13, ...before.facts },
         after: { isbn: isbn13, ...after },
       });
-    });
+    }), referenceDecided);
   }
 
   /** « Ignorer » (`POST /v1/admin/isbn-facts/:isbn/dismiss`): every open report DISMISSED, journaled `ISBN_FACTS_REPORT_DISMISSED`. */

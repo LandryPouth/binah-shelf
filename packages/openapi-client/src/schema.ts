@@ -2559,6 +2559,18 @@ export interface components {
          * @enum {string}
          */
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
+        BookAddressesDto: {
+            /**
+             * @description The slug of the canonical address of the French page
+             * @example deep-work-newport-fr
+             */
+            fr: string;
+            /**
+             * @description The slug of the canonical address of the English page
+             * @example deep-work-newport-en
+             */
+            en: string;
+        };
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
         /**
@@ -2722,6 +2734,11 @@ export interface components {
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
+            /**
+             * @description The language (ISO 639-1) of the copy's printing (story 15-11); null: not given
+             * @example fr
+             */
+            language: string | null;
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
@@ -2763,6 +2780,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
         };
         BookPageTitleDto: {
             /**
@@ -2797,10 +2822,12 @@ export interface components {
             /** @description null: not given (story 04-07): no tag, no « Du même rayon » */
             rayon: components["schemas"]["Rayon"] | null;
             /**
-             * @description ISO 639-1; null: not given (story 04-07), no row
+             * @description ISO 639-1, the language of every offer (with none, of the printing shown); null: they differ, or it is not given: no tag
              * @example fr
              */
             language: string | null;
+            /** @description The canonical address per interface language: it moves only when a printing in that language appears or is deleted, never with the stock */
+            addresses: components["schemas"]["BookAddressesDto"];
             /** @example Emmanuelle Collas */
             publisher: string | null;
             /** @example 2020 */
@@ -3070,6 +3097,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
             /** @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds */
             badge: components["schemas"]["DiscoverBadge"] | null;
         };
@@ -3653,6 +3688,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
             /**
              * @description The share of the reader’s signals the book meets (signals met ÷ signals, owner decision « only if honest »)
              * @example 96
@@ -14207,7 +14250,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line */
+            /** @description Removed from every printing of the book, with the linked books' reverse titles; one `TITLE_ALIAS_REMOVED` journal line */
             204: {
                 headers: {
                     [name: string]: unknown;
