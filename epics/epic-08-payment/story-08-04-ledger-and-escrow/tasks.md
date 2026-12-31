@@ -69,11 +69,18 @@ Review round 2 fixed (31/12/2026, plan.md « Review findings »; all 8 findings)
 - Still left open: no full suite, no `verify`, no evidence; the cost of the payout sum was not measured again.
 
 Review round 3 fixed (31/12/2026, plan.md « Review findings »; all 8 findings), then `develop` merged twice (#180; #181, 08-12) and the migration renamed `20261231230000_ledger`:
-- The ledger is written under READ COMMITTED only. A `PAYOUT_IN_FLIGHT` line belongs to the three payout kinds, and each of them keeps to its accounts. The side of a payout's line is not checked: a « returned » or a « settled » written backwards is still accepted.
+- The ledger is written under READ COMMITTED only. A `PAYOUT_IN_FLIGHT` line belongs to the three payout kinds, and each of them keeps to its accounts. The side of a payout's line was left unchecked (closed below).
 - On the final code: e2e, 39 files (ledger and its migration, payments, pricing settings, checkout, orders, handover, cart, disputes, shop suspension and their migrations): 440 of 440; unit `src/ledger src/payments src/pricing src/legal-register.spec.ts`: 315 of 315; API `typecheck`, `lint`, `api:check`, `CI=true lint:deps` (1962 modules), launch checklist `--check`; `generate:api` leaves no diff.
 - Seen red without its rule: the isolation level, each of the three account clauses (`PAYOUT_RETURNED` alone too), the origin in the in-flight sum, and AC 9 with money left in flight.
 - Private databases `binah_s0804f3_test`, `_g2`, `_red_test` hold the ledger under its old name: recreate, do not migrate. `binah_s0804f3_m_test` and `_m_g2` hold this one.
 - Still left open: no full suite, no `verify`, no evidence.
+
+The closed list (31/12/2026, plan.md « Decisions »; spec.md « What each entry may write »):
+- The partial rules on a payout's accounts are replaced by one closed list, kind × account × side: 27 of the 162 cases are accepted, any other is refused, a kind or an account added later included. Two rules beside it: an order is released once (the release's origin is the order), and never refunded more than was received for it (the order's row locked).
+- `develop` had not moved. On the final code: e2e, 29 files (ledger and its migration, payments, service fees, checkout, orders, handover, disputes and their migrations): 340 of 340; unit `src/ledger src/payments src/legal-register.spec.ts`: 261 of 261; `typecheck`, `lint`, `CI=true lint:deps` (1962 modules), launch checklist `--check`.
+- Seen red, one change of the SQL at a time (26, the text of `87fbec57` included: 10 tests red): the whole list, each kind's line, the two reverses, the refusal of an unknown value, the release's origin, the refund bound and its lock, and again each older guard whose test changed shape.
+- The migration was changed in place: `binah_s0804f3_m_test` and `_m_g2` hold the text before; `binah_s0804a_fin_test` and `binah_s0804a_fin_g2_test` hold this one.
+- Still left open: no full suite, no `verify`, no evidence. What the database does not check is listed in spec.md, each case with the story that must prove it.
 
 ### Rollback Notes
 

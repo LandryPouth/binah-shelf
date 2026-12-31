@@ -24,7 +24,9 @@ The release after 24 h, the freeze by a dispute, the 7-day alert and the line on
   - a line, or an `OrderEscrow` row, naming an order and a shop names that order's shop (composite foreign keys to `Order`), and the lines of one transaction name one order at most and one shop at most, a line without a shop counting as its order's;
   - at commit, the money in flight for one payout (`PAYOUT_IN_FLIGHT` under one origin, its disbursement) is never below 0: what was confirmed cannot be returned too;
   - at commit, a `PAYOUT_QUEUED` never takes `SHOP_AVAILABLE` below 0, two at once included; a refund may (the shop's debt);
-  - a `PAYOUT_IN_FLIGHT` line belongs to a payout's three entries only; « queued » and « returned » use `SHOP_AVAILABLE` and `PAYOUT_IN_FLIGHT` only, « settled » uses `PROVIDER_CASH` and `PAYOUT_IN_FLIGHT` only;
+  - each line is in the closed list of « What each entry may write »: for its origin's kind, an account it may touch, on the side it may touch it;
+  - at commit, an order is released once: the origin of an `ESCROW_RELEASE` is the order whose money it takes;
+  - at commit, the refunds owed for one order never add up to more than what was received for it, two at once included;
   - the ledger is written under READ COMMITTED only: under any other level those sums could read an old snapshot;
   - an order's two fees are its two rates on its books, half up: `buyerFeeXaf + shopFeeXaf = (booksXaf × (commissionRateBps + providerFeeBps) + 5 000) / 10 000`, in integers (CHECK `Order_fees_match_rates`, added by the money review of 08-03: the release and the refunds pay from these columns).
 - `OrderEscrow` (in `payments`), one row per order whose payment is held: `orderId` (key), `storeId`, `operationId` (unique), `heldAt`, `refundedBooksXaf` (0), `refundBookedAt?`, `closedAt?`, `closedAs?` (`RELEASED`, `REFUNDED`), `lateAlertAt?`. It is a work list, never a balance: no amount held is stored. This story writes the first four columns; 08-13 and 08-07 write the others.
@@ -48,7 +50,38 @@ The release after 24 h, the freeze by a dispute, the 7-day alert and the line on
 | `PROVIDER_FEES` | debit | — | 08-09 |
 | `OWNER_WITHDRAWN` | debit | — | 08-09 |
 
-Origins, one for each movement the planned stories describe: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry). Three movements have none, their shape not being decided; the story that needs one adds its value (`ALTER TYPE … ADD VALUE`): 08-09, the correction of a wrong entry (a line is never changed, only answered by another); 08-15, a shop's debt paid by the owner rather than by the shop's next payouts; 08-07, a refund closed without being paid.
+Origins, one for each movement the planned stories describe: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry). Three movements have none, their shape not being decided; the story that needs one adds its value (`ALTER TYPE … ADD VALUE`) and its line in the closed list below: 08-09, the correction of a wrong entry other than a fee or a withdrawal (those two are answered by their reverse); 08-15, a shop's debt paid by the owner rather than by the shop's next payouts; 08-07, a refund closed without being paid.
+
+## What each entry may write
+
+The closed list, held by the database: for each origin, the accounts an entry touches and on which side. Any other kind, account or side is refused, a value added later to an enum included. This is the one place it is written; 08-06, 08-07, 08-09 and 08-13 point here.
+
+| Origin (its id) | Debit | Credit | Written by |
+|---|---|---|---|
+| `COLLECTION` (the operation) | `PROVIDER_CASH` | `ESCROW_HELD`, `SUSPENSE` | 08-04 |
+| `ESCROW_RELEASE` (the order) | `ESCROW_HELD` | `SHOP_AVAILABLE`, `PLATFORM_REVENUE` | 08-13 |
+| `PAYOUT_QUEUED` (the disbursement) | `SHOP_AVAILABLE` | `PAYOUT_IN_FLIGHT` | 08-06 |
+| `PAYOUT_SETTLED` (the disbursement) | `PAYOUT_IN_FLIGHT` | `PROVIDER_CASH` | 08-06 |
+| `PAYOUT_RETURNED` (the disbursement) | `PAYOUT_IN_FLIGHT` | `SHOP_AVAILABLE` | 08-06 |
+| `REFUND_OWED` (the refund) | `ESCROW_HELD`, `SUSPENSE`, `SHOP_AVAILABLE`, `PLATFORM_REVENUE` | `REFUNDS_PENDING` | 08-07 |
+| `REFUND_SETTLED` (the disbursement) | `REFUNDS_PENDING` | `PROVIDER_CASH` | 08-07 |
+| `PROVIDER_FEE` (the owner's entry) | `PROVIDER_FEES`, `PROVIDER_CASH` | `PROVIDER_CASH`, `PROVIDER_FEES` | 08-09 |
+| `OWNER_WITHDRAWAL` (the owner's entry) | `OWNER_WITHDRAWN`, `PROVIDER_CASH` | `PROVIDER_CASH`, `OWNER_WITHDRAWN` | 08-09 |
+
+- The last two go both ways: the owner types them, no line is ever changed, so a mistake is answered by the reverse entry, under a new origin id.
+- A story that adds a kind or an account adds its line here, replaces `binah_ledger_check_transaction` in its own migration, and adds it to `PLANNED` in `test/migrations/ledger.e2e-spec.ts`. `ledger-writes.spec.ts` refuses any other migration that replaces the function: that story names its own there. Without the new line, every entry using the value is refused.
+
+### What the database does not check
+
+A balanced entry inside the list can still be wrong. Each case is held by the code of the story that writes it, and that story proves it:
+
+| Wrong entry still accepted | Held by |
+|---|---|
+| A `COLLECTION` whose operation does not exist, did not succeed, is of another order or amount, or that is held instead of set aside | 08-04: one writer, `bookCollection`, in the settlement's transaction; `expectLedger`. 08-09's nightly run lists such entries |
+| A release of less than what is held, split otherwise than the order's fees say, or while a dispute is open | 08-13: `escrowParts`, compared with the amount held |
+| A refund taken from the wrong account, or shared wrongly between the shop and our revenue; a refund id that does not exist | 08-07: `refundedFees`, one refund per cause, `expectLedger`'s refund term |
+| A payout under an id that is no disbursement, or « settled » while the provider said it failed | 08-06: written only in 08-14's hook, `expectLedger`'s payout term. No table of disbursements exists here yet |
+| A fee or a withdrawal reversed twice, or above our revenue or the cash; `PROVIDER_CASH` below 0 | 08-09: the owner's route refuses it, under a lock of its own |
 
 ## Numbers
 
@@ -85,7 +118,7 @@ Whole francs, debit +, credit −. Every row sums to 0. N1 and N2 are 08-03's or
 - [ ] 4. Given the same answer read twice, two instances settling the same operation, or an answer lost after the commit, When both end, Then one transaction exists.
 - [ ] 5. Given a booking that fails (a refused line), When the job settles, Then nothing is kept: the operation is still followed, the order is not paid, no copy is sold, no email leaves; the next read books it all.
 - [ ] 6. Given an UPDATE, a DELETE or a TRUNCATE (also `TRUNCATE "Order" CASCADE`) in plain SQL as the API's own role, Then the database refuses each, on both tables.
-- [ ] 7. Given rows written in plain SQL, without `post`: two lines that do not sum to 0, one line alone, a transaction with no line, a line added to an old transaction, a pair added to an old transaction, an escrow taken below 0, a held line without its order, an amount of 0, a line or an escrow naming another shop than its order's, two shops in one transaction, a payout returned after being confirmed, Then the commit (or the statement) fails and nothing is kept. The same for two orders in one transaction, money set aside or refunded moved to another shop, a payout queued above what the shop has, a payout entry on another account or money in flight under another kind, and a write outside READ COMMITTED.
+- [ ] 7. Given rows written in plain SQL, without `post`: two lines that do not sum to 0, one line alone, a transaction with no line, a line added to an old transaction, a pair added to an old transaction, an escrow taken below 0, a held line without its order, an amount of 0, a line or an escrow naming another shop than its order's, two shops in one transaction, a payout returned after being confirmed, Then the commit (or the statement) fails and nothing is kept. The same for two orders in one transaction, money set aside or refunded moved to another shop, a payout queued above what the shop has, any line that is not in the closed list (every kind, account and side is tried), a second release of an order, refunds above what was received for the order, and a write outside READ COMMITTED.
 - [ ] 8. Given `post` called again with the same origin, Then the same lines answer `already` and write nothing, one after the other and at the same time; other lines throw.
 - [ ] 9. Given a line of 3 000 000 000 F and its opposite, Then they are written and read back exactly.
 - [ ] 10. Given a cancellation, an expiry, a suspension of the shop, a new « Payer » or the deletion of the reader's account at the same time as the settlement, When both end, Then there is no deadlock, and the ledger matches the order's final state (held if paid, suspense if not).

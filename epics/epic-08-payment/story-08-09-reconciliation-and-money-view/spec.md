@@ -35,7 +35,9 @@ The owner, alone, must know every night that the money is where the ledger says:
 - Left by 08-04:
   - an operation already booked and followed again (only a hand edit in the database does that) fails at every read (`PAYMENT_POLL_FAILED`, the origin holds other lines) and never reaches `REQUIRES_REVIEW`: « À vérifier » must take it;
   - the nightly run lists the successful collections with no ledger entry (query in `docs/deployment.md`, « Paiement (epic 08) »);
-  - no ledger origin corrects a wrong entry: this story decides its shape and adds the value.
+  - the same run lists the reverse: a `COLLECTION` entry whose operation does not exist, did not succeed, or is of another order or amount. The database does not check it;
+  - the accounts and sides of `PROVIDER_FEE` and `OWNER_WITHDRAWAL` are in the closed list of 08-04 (`story-08-04-ledger-and-escrow/spec.md`, « What each entry may write »). Both go both ways: a fee or a withdrawal typed wrong is answered by its reverse, under a new origin id, with a reason. The database bounds neither: this story refuses, under a lock, a reverse above what was booked and a withdrawal above what can be withdrawn;
+  - no ledger origin corrects another wrong entry: this story decides its shape and adds the value and its line in the list.
 
 ## UX
 
