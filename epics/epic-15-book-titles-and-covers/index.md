@@ -166,9 +166,9 @@ Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (
 - **s16 — The owner joins two titles** · `STRICT` · right after s12
   - « Réunir avec un autre titre » on the book page, as admin: the other title is picked among the author's books, never typed. Sure alone, ranked before every other link, journaled; lifts an earlier removal.
   - No migration: s12 brings the source `OWNER` and its rank.
-- **s14 — A book once on the home and the shelves** · `STANDARD` · after s12, to plan
-  - The home, the idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language), « Demandes » (the tab of the books the shop has had): one card per work, with the page's price and shops. Sitemap: canonical addresses only. The cover follows the language of the title shown.
-  - Decided in s12's `plan.md`, « The split ».
+- **s14 — A book once on the home and the shelves** · `STANDARD` · after s12 and s16
+  - The home, the idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language): one card per work, with the page's price and shops. « Demandes »: the tab of the books the shop has had also takes the other title's requests. Sitemap: canonical addresses only. The cover follows the language of the title shown, in the search and at the top of the page too.
+  - A shop's own page keeps one card per copy.
 - **s15 — The copy's language in the cart and the order** · `STANDARD` · any time after s11, specified on its own branch
   - Written wherever a chosen copy is named after the book page; frozen on the order's lines (a new nullable column). Its own `spec.md` decides.
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
