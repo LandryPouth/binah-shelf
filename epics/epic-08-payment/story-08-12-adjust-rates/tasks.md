@@ -27,22 +27,38 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/pricing`; one e2e file a
 
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
 
+## Test Exemption
+
+No test is removed or weakened; four titles changed, which the proof scan reads as tests removed:
+- `apps/web/__tests__/admin-ideas.test.tsx`, « lists À traiter, …, Traduction, Journal (story 10-02); … »: the title and the list of tabs now include the new « Réglages ».
+- `apps/web/__tests__/admin-journal.test.tsx`, « comes last, after Traduction, … » → « comes last, after Traduction and Réglages (story 08-12), … »: the new tab sits before « Journal ».
+- `apps/web/__tests__/admin-nav.test.tsx`, « the bar's menu shows from 901 px, as before » → « … from 1101 px, one line a tab », and « below 901 px the four links stay reachable, … » → « below 1101 px … »: review P3-1 moved the switch; the same assertions, plus one line a tab.
+
 ## Result
 
 The owner sets the commission, the provider's fee and the reader's share in « Guichet · Réglages » (`/admin/settings`). `PricingSetting` is append-only (migration `20261231210000_pricing_setting`); an order reads the three rates from one row inside its own transaction; a change is journaled (`PRICING_CHANGED`) under one lock and refused when stale. `/sell`, the listing preview and the help follow the shop's share from `GET /v1/pricing`.
 
-Tested: see « Checks » below. No full verify, no browser check, no production build.
+Review round 1 (PASS): P2-1 and P3-1 to P3-6 fixed (plan.md, « Review findings »), P3-7 accepted. The shop's rate is now asked at every view; with no fee at all, no seller text says one is paid; the desk's tabs move into the bar from 1101 px.
 
-Left open: the browser pass of criterion 9; the STRICT review; the human to-do above.
+Tested: see « Checks » below. No full suite and no `ai-flow verify` yet.
+
+Left open: `ai-flow verify` at close; the form, confirmation, drawer and studio not looked at again after the fixes; the human to-do above.
 
 ### Checks
 
-- API: `tsc --noEmit` clean; unit `src/pricing src/admin src/common/errors src/legal-register.spec.ts` 80/80; `roles-coverage`, `terms-coverage`, `app.module`, `app.setup` 60/60; `src/pricing src/common/config` 91/91 after the last edits; oxlint 0 errors.
-- e2e on `binah_s0812_test`: `pricing-settings`, `migrations/pricing-setting`, `service-fees`, `journal` in one run, 64 passed and 1 failed on a mistake of the new test (an admin with no confirmed address answers 404, not 403); fixed, `pricing-settings` then 29/29.
-- `packages/shared` typecheck and tests, `packages/openapi-client` typecheck: passed.
-- Web: `tsc --noEmit` clean, lint 0 errors; whole web vitest 136 files, 2175 tests (after the guichet, before the seller texts); after the seller texts, 23 targeted files, 370 tests, and `listing-studio` 101/101.
-- `lint:deps`, `check-messages`, `check-tokens`, `check-native-elements`: clean.
-- Seen failing before the code: the seller-text tests only (step 4).
+After the review's fixes (code at `f8333b69`):
+
+- Web: 16 test files around the story’s screens, 337 passed; `next build` passed, `/sell`, `/help` and `/seller/studio/[draftId]` rendered per request.
+- API: `src/pricing` unit 54 passed; e2e `pricing-settings`, `migrations/pricing-setting`, `service-fees` on `binah_s0812_test`, 62 passed.
+- `pnpm run typecheck`, `pnpm run lint` (0 errors), `lint:deps`, `check-messages`, `launch-checklist --check`: passed.
+- Seen failing first: the web tests of P2-1, P3-2 and P3-3 (12) and of P3-1 (2); with the code broken, P3-4's test (prop removed) and P3-5's (journal line outside the transaction).
+- Browser (Playwright, dev server, `binah_s0812b_browser`): before P3-1, French overflowed by 24 px at 901 and 7 px at 918; after, no overflow at any measured width.
+
+Before the review (at `67aabf8b`):
+
+- API: unit `src/pricing src/admin src/common/errors src/legal-register.spec.ts` 80/80; `roles-coverage`, `terms-coverage`, `app.module`, `app.setup` 60/60; `journal` e2e passed; `packages/shared` tests passed.
+- Web: whole vitest 136 files, 2175 tests (after the guichet, before the seller texts).
+- Only the seller-text tests were seen failing before the code (step 4).
 
 ### Rollback Notes
 

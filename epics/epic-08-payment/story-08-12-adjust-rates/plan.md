@@ -6,7 +6,7 @@ Files:
 - migration `<timestamp>_pricing_setting` and its `.down.sql`; `schema.prisma`;
 - API `src/pricing/{pricing.service,pricing.module}.ts`, new `pricing-settings.service.ts` (read, change), `pricing.controller.ts` (`GET /v1/pricing`), `pricing-writes.spec.ts`, `public/index.ts`; `src/admin/{pricing.controller,pricing.dto}.ts`, `admin.module.ts`, `journal-kinds.ts`, `journal.presenter.ts` (subject `PricingSetting` = a setting); `roles-coverage.spec.ts`; `common/errors/error-codes.ts`; OpenAPI regenerated;
 - `packages/shared/src/{audit,errors}.ts`; `.dependency-cruiser.cjs` (`pricing` → `audit/public`, `admin` → `pricing/public`);
-- web `app/[locale]/(admin)/admin/settings/page.tsx`, new `components/admin/settings/pricing-settings.tsx`, `lib/admin-pricing.ts` (percent ↔ basis points), `lib/pricing-server.ts` (`GET /v1/pricing`, `revalidate: 60`), `lib/{admin-nav,navigation}.ts`, `components/admin/journal/journal-list.tsx`, `components/{sell/sell-page,seller/listing-preview,help/help-page}.tsx`, `messages/{fr,en}.json`;
+- web `app/[locale]/(admin)/admin/settings/page.tsx`, new `components/admin/settings/pricing-settings.tsx`, `lib/admin-pricing.ts` (percent ↔ basis points), `lib/pricing-server.ts` (`GET /v1/pricing`, `cache: "no-store"`, as the visitor), `lib/{admin-nav,navigation}.ts`, `components/admin/journal/journal-list.tsx`, `components/{sell/sell-page,seller/listing-preview,help/help-page}.tsx`, `messages/{fr,en}.json`;
 - tests: `test/pricing-settings.e2e-spec.ts`, `test/migrations/pricing-setting.e2e-spec.ts`, web `__tests__/{admin-pricing,admin-nav,admin-journal,sell,listing-form,help-page}.test.tsx`.
 
 Search anchors: `TranslationSwitch`, `translation.controller`, `AlertOverlay`, `COMMISSION_RATE_CHANGED`, `pg_advisory_xact_lock`, `Pricing`.
@@ -46,6 +46,8 @@ Taken while coding (31/12/2026):
 - The second click of a double click is ignored on the footer's buttons, so « Continuer » clicked twice never saves.
 - Message keys beyond the table: `rates`, `form.reasonInvalid`, `form.reasonHidden`, `saveFailed`, `history.{rate,reason,byline,actors}`.
 - `service-fee-messages.test.ts` keeps its ban on « commission » and `{rate}` and lists six keys as exceptions: our commission named in the guichet and the journal (three), the shop's rate in the three seller texts.
+- Review round 1 (P2-1): the seller pages ask the rate at every view (`no-store`), so each view of `/sell`, the help or the studio costs one call and one row read. It is asked as the visitor, so the limit counts each visitor; where the web server cannot name them (no `EDGE_PROXY_SECRET`), they share the web server's 120 a minute, and beyond it a text reads « rates not readable ».
+- Review round 1 (P3-1): the desk's bar takes the tabs from 1101 px (the width `book-row` already uses), not 901 px.
 
 ## Screens
 
@@ -99,7 +101,9 @@ Seller texts when the shop pays a part (`{rate}` = `shopRateBps`, « 6,5 % ») a
 | Preview, note | Après la remise. Le lecteur paie l’autre part des frais de service. | After the handover. The reader pays the other part of the service fee. |
 | Help, answer | {rate} du prix de vos livres, jamais sur la livraison. Le lecteur paie le reste des frais de service. Ce partage est fixé au moment de la commande et ne change plus ensuite. | {rate} of the price of your books, never on delivery. The reader pays the rest of the service fee. This split is set when the order is placed and never changes afterwards. |
 
-With a part to pay, `/sell` shows no worked example (the web computes no amount). Rates not readable, on `/sell` (lead and title « Publier est gratuit, / sans abonnement. »), in the note and in the help: « Votre part des frais de service est écrite sur chaque commande. » / “Your part of the service fee is written on each order.”; the preview's « Vous recevrez » row is then hidden.
+With a part to pay, `/sell` shows no worked example (the web computes no amount). Rates not readable, on `/sell` (lead and title « Publier est gratuit, / sans abonnement. »), in the note and in the help: « Votre part éventuelle des frais de service est écrite sur chaque commande. » / “Any part of the service fee that you pay is written on each order.” (review P3-3); the preview's « Vous recevrez » row is then hidden.
+
+When the shop pays nothing (`shopRateBps` 0), which is also the case when both rates are 0, the texts of 08-03 with one sentence reworded (review P3-2): « S’il y a des frais de service, le lecteur les paie en plus. » / “If there is a service fee, the reader pays it on top.” (on `/sell`: « …en plus du prix de vos livres, et les voit avant de commander. »).
 
 ## Security Questions (for the STRICT review)
 
@@ -116,14 +120,14 @@ e2e: 1 to 6, 8 (4 with two calls at once; 5 with a transaction held open). Migra
 API: `apps/api/test/pricing-settings.e2e-spec.ts` (« e2e »), `apps/api/test/migrations/pricing-setting.e2e-spec.ts` (« migration »). Web: `apps/web/__tests__/`.
 
 1. e2e « AC 1 »; `admin-pricing` « AC 1 ».
-2. e2e « AC 2 » (row, journal line, 715 F each, the earlier order unchanged); `admin-pricing` « AC 2 and 9 ».
+2. e2e « AC 2 » (row, journal line, 715 F each, the earlier order unchanged; a failure after the journal line leaves neither); `admin-pricing` « AC 2 and 9 ».
 3. e2e « AC 3 » (400 per value; 409 `PRICING_UNCHANGED` from env and from a row); migration (the CHECKs).
 4. e2e « AC 4 » (one after the other; at the same moment, from env and from a row); `admin-pricing` « AC 4 » (the form refilled).
 5. e2e « AC 5 » (change saved after, then before, the order reads its rates).
 6. e2e « AC 6 ».
-7. `sell`, `help-page`, `seller-rates`, `listing-studio` (the studio passes the rate to its preview). The studio page's own call to `GET /v1/pricing` has no test of its own.
+7. `sell`, `help-page`, `seller-rates` (asked at every visit, as the visitor), `listing-studio` (the studio passes the rate to its preview), `studio-page-removed` (the studio page gives it the rate). In a browser on the dev server: `/sell` and the help show a new rate on the first visit; `next build` lists `/sell`, `/help` and the studio as rendered per request.
 8. e2e « AC 8 ».
-9. `admin-pricing` (percent with « , » and « . », labels, bounds and error per field, confirmation, stale form, drawer), `admin-nav`, `admin-journal`. **Not proven**: the look at 390 px and 1440 px in `/fr` and `/en`, the strip on a phone, no horizontal overflow (browser pass still to do).
+9. `admin-pricing` (percent with « , » and « . », labels, bounds and error per field, confirmation, stale form, drawer), `admin-nav` (strip under 1101 px, bar from 1101 px, one line a tab), `admin-journal`. Screens: review round 1 looked at them. After its fixes, measured in `/fr` and `/en`: the desk's bar at 390, 901, 918, 1024, 1100, 1101 and 1440 px (no overflow, no wrapped tab), the help at 390 and 1440 px (no overflow). **Not looked at again after the fixes**: the form, the confirmation, the drawer and the studio.
 
 ## Commands
 
@@ -141,11 +145,11 @@ Revert, then the rollback file: it drops `PricingSetting`. The rates become the 
 
 ### Round 1 — PASS (Opus, full diff at 67aabf8b and screens, 31/12/2026)
 
-- [ ] P2-1 `apps/web/lib/pricing-server.ts:14` (`revalidate: 60`) — Next serves the expired value first: seen on screen, `/sell` and the studio showed an old split minutes after a change; on a quiet site, days (AC 7 promises a minute). A seller could price on a false promise — fix: `cache: "no-store"` (check the pages are dynamic already), and the comments and the « reused for 60 s » test with it.
-- [ ] P3-1 `apps/web/lib/admin-nav.ts:23`, `admin-nav-links.tsx` — nine tabs in French overflow the page from 901 to about 918 px; « À traiter » wraps at 901 and 1024 px — fix: the strip gives way to the bar at a wider width, or a tighter gap.
-- [ ] P3-2 both rates at 0: `/sell`, the preview and the help say the reader pays a service fee, nobody does — fix: words true in both cases, or a public `readerPays` boolean; the spec's « 0, the texts of 08-03 » changes with it.
-- [ ] P3-3 « Votre part … est écrite sur chaque commande » — `parcel-view.tsx:244` shows the line only when the shop's fee is above 0 — fix: « Votre part éventuelle… » / « Any part you pay… ».
-- [ ] P3-4 `studio/[draftId]/page.tsx:57` — removing `shopRateBps` keeps every test green — fix: a page test, or a required prop with no default.
-- [ ] P3-5 `pricing-settings.service.ts:65` — writing the journal line outside the transaction keeps every test green — fix: make the transaction fail after `record`; expect neither row nor line.
-- [ ] P3-6 08-03 `plan.md:190` (« stop charging »: env at 0 and restart) and `COMMISSION_RATE_BPS` in the launch checklist mislead once a rate is saved in « Réglages » — fix: one sentence in each.
+- [x] P2-1 `apps/web/lib/pricing-server.ts:14` (`revalidate: 60`) — Next serves the expired value first: seen on screen, `/sell` and the studio showed an old split minutes after a change; on a quiet site, days (AC 7 promises a minute). A seller could price on a false promise — fix: `cache: "no-store"` (check the pages are dynamic already), and the comments and the « reused for 60 s » test with it. **Fixed:** `no-store`, asked as the visitor (with no cache, the web server’s single address would share one 120-a-minute limit); seen on screen, `/sell` and the help show a new rate on the first visit. Test `seller-rates`.
+- [x] P3-1 `apps/web/lib/admin-nav.ts:23`, `admin-nav-links.tsx` — nine tabs in French overflow the page from 901 to about 918 px; « À traiter » wraps at 901 and 1024 px — fix: the strip gives way to the bar at a wider width, or a tighter gap. **Fixed:** the strip gives way to the bar at 1101 px and no tab wraps; measured before and after at 390, 901, 918, 1024, 1100, 1101 and 1440 px, fr and en. Test `admin-nav`.
+- [x] P3-2 both rates at 0: `/sell`, the preview and the help say the reader pays a service fee, nobody does — fix: words true in both cases, or a public `readerPays` boolean; the spec's « 0, the texts of 08-03 » changes with it. **Fixed by wording, true in both cases:** « S’il y a des frais de service, le lecteur les paie en plus. » (spec.md updated). Tests `sell`, `seller-rates`, `help-page`.
+- [x] P3-3 « Votre part … est écrite sur chaque commande » — `parcel-view.tsx:244` shows the line only when the shop's fee is above 0 — fix: « Votre part éventuelle… » / « Any part you pay… ». **Fixed:** « Votre part éventuelle… » / “Any part of the service fee that you pay…”. Tests `sell`, `seller-rates`, `help-page`.
+- [x] P3-4 `studio/[draftId]/page.tsx:57` — removing `shopRateBps` keeps every test green — fix: a page test, or a required prop with no default. **Fixed:** page test in `studio-page-removed`; seen failing with the prop removed.
+- [x] P3-5 `pricing-settings.service.ts:65` — writing the journal line outside the transaction keeps every test green — fix: make the transaction fail after `record`; expect neither row nor line. **Fixed:** e2e « AC 2: the change fails once the journal line is written »; seen failing with the line written outside the transaction.
+- [x] P3-6 08-03 `plan.md:190` (« stop charging »: env at 0 and restart) and `COMMISSION_RATE_BPS` in the launch checklist mislead once a rate is saved in « Réglages » — fix: one sentence in each. **Fixed:** a sentence in 08-03’s plan.md and tasks.md and in 07-06’s Human to-do (checklist regenerated).
 - [~] P3-7 `basedOnId: null` does not see an env default changed by a redeploy while the form is open — accepted: only before the first save, during a redeploy, by the only admin; the journal keeps the true values.
