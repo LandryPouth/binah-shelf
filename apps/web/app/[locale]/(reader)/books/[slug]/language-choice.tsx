@@ -16,12 +16,15 @@ export function LanguageChoices({
   choices,
   chosen,
   listing,
+  shops,
 }: {
   /** The address's printing: only the query changes. */
   slug: string;
   choices: LanguageChoice[];
   chosen: string | null;
   listing: { id: string; language: string } | null;
+  /** The shops of the copies shown, said with the choice. */
+  shops: number;
 }) {
   const t = useTranslations("book.offers");
   const languageName = useLanguageName();
@@ -31,31 +34,38 @@ export function LanguageChoices({
     return query ? `${bookHref(slug)}?${query}` : bookHref(slug);
   };
   const entries = [
-    { key: null, text: t("languageChoice.all"), name: undefined },
+    { key: null, text: t("languageChoice.all"), name: undefined, language: t("languageChoice.all") },
     ...choices.map(({ key, language, count }) => {
       const name = language ? languageName(language) : t("languageUnknown");
-      return { key, text: t("languageChoice.one", { language: name, count }), name: t("languageChoice.fullName", { language: name, count }) };
+      return { key, text: t("languageChoice.one", { language: name, count }), name: t("languageChoice.fullName", { language: name, count }), language: name };
     }),
   ];
+  const said = entries.find((entry) => entry.key === chosen)!;
   return (
-    <nav aria-label={t("languageChoice.name")} className="mt-3 flex flex-wrap gap-2">
-      {entries.map((entry) => {
-        const current = entry.key === chosen;
-        return (
-          <Link
-            key={entry.key ?? ""}
-            href={href(entry.key)}
-            replace
-            scroll={false}
-            aria-current={current ? "true" : undefined}
-            aria-label={entry.name}
-            // The shadcn button's look on a link, as `EmptyState` draws its actions.
-            className={buttonVariants({ variant: current ? "ink" : "outline", className: "h-11 rounded-full px-4 text-[14px] no-underline" })}
-          >
-            {entry.text}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      {/* A choice changes the list below in place: a screen reader is told (review round 1, P3-5). */}
+      <p aria-live="polite" data-slot="language-announcement" className="sr-only">
+        {t("languageChoice.shown", { language: said.language, count: shops })}
+      </p>
+      <nav aria-label={t("languageChoice.name")} className="mt-3 flex flex-wrap gap-2">
+        {entries.map((entry) => {
+          const current = entry.key === chosen;
+          return (
+            <Link
+              key={entry.key ?? ""}
+              href={href(entry.key)}
+              replace
+              scroll={false}
+              aria-current={current ? "true" : undefined}
+              aria-label={entry.name}
+              // The shadcn button's look on a link, as `EmptyState` draws its actions.
+              className={buttonVariants({ variant: current ? "ink" : "outline", className: "h-11 rounded-full px-4 text-[14px] no-underline" })}
+            >
+              {entry.text}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }

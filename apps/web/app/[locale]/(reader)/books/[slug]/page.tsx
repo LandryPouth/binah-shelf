@@ -252,6 +252,7 @@ function BookView({
                   slug={address}
                   choices={choices}
                   chosen={filtered?.chosen ?? null}
+                  shops={shown.shopsCount}
                   listing={markedCopy ? { id: markedCopy.listingId, language: markedCopy.language ?? UNKNOWN_LANGUAGE } : null}
                 />
               ) : null

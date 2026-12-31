@@ -43,7 +43,8 @@
         "name": "Language of the copies",
         "all": "All languages",
         "one": "{language} · {count}",
-        "fullName": "{language}, {count, plural, one {# copy} other {# copies}}"
+        "fullName": "{language}, {count, plural, one {# copy} other {# copies}}",
+        "shown": "{language}, {count, plural, one {# shop} other {# shops}}"
       },
       "conditionAndLanguage": "{condition}, {language}",
       "seeShop": "See the shop",

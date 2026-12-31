@@ -530,6 +530,24 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       ]);
     });
 
+    it("the choice is said politely to a screen reader: the language and its number of shops", async () => {
+      const said = async (locale: "fr" | "en", asked?: string) => {
+        const { unmount } = await renderPage({ ...two, offers: [ENGLISH, FRENCH, OTHER, UNKNOWN], shopsCount: 3 }, null, locale, asked);
+        const region = document.querySelector("[data-slot=language-announcement]")!;
+        expect(region).toHaveAttribute("aria-live", "polite");
+        expect(region).toHaveClass("sr-only");
+        const text = region.textContent;
+        unmount();
+        return text;
+      };
+      expect(await said("fr", "fr")).toBe("Français, 2 boutiques");
+      expect(await said("fr", "en")).toBe("Anglais, 1 boutique");
+      expect(await said("fr", "unknown")).toBe("Langue non précisée, 1 boutique");
+      expect(await said("fr")).toBe("Toutes les langues, 3 boutiques");
+      expect(await said("en", "fr")).toBe("French, 2 shops");
+      expect(await said("en", "en")).toBe("English, 1 shop");
+    });
+
     it("one language only: no choice, whatever the address asks", async () => {
       await renderPage({ ...book, language: "fr" }, null, "fr", "fr");
       expect(screen.queryByRole("navigation", { name: "Langue des exemplaires" })).toBeNull();
