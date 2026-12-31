@@ -242,8 +242,8 @@ describe(`migration ${MIGRATION}`, () => {
     const run = pgRun(db);
     // A second shop's claim of 5 and 6's link, carried by a draft: the first shop's claim has no copy any more.
     await db.query(
-      `INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "status", "updatedAt")
-       VALUES ($1, $2, $3, $4, 1000, 'GOOD', 1, 'DRAFT', now())`,
+      `INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "status", "publishedAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 1000, 'GOOD', 1, 'DRAFT', NULL, now())`,
       [id(4, 90), BOOK_IDS[5], EDITION(6), SHOP_YAOUNDE],
     );
     await giveTitle(6, 'L’Aventure ambiguë', 'fr', 'SELLER', [SHOP_YAOUNDE]);

@@ -167,7 +167,10 @@ export async function recomputedPairs(run: Run, family: string[]): Promise<Array
   const aliases = (await run(
     `SELECT a."id"::text AS "id", a."bookId"::text AS "bookId", a."language", public.binah_work_key(a."title", b."author") AS "named",
        a."source"::text AS "source", a."kind"::text AS "kind", a."removedAt" IS NOT NULL AS "removed", ${at('a."createdAt"')} AS "createdAt",
-       COALESCE((SELECT json_agg(json_build_array(v."storeId", ${at('v."publishedAt"')})) FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id" AND v."publishedAt" IS NOT NULL), '[]'::json) AS "vouchers"
+       COALESCE((SELECT json_agg(json_build_array(x."storeId", ${at('x."at"')})) FROM (
+         -- Through jsonb: an earlier migration's test reads a schema without "publishedAt" yet.
+         SELECT v."storeId", (CASE WHEN to_jsonb(v) ? 'publishedAt' THEN to_jsonb(v) ->> 'publishedAt' ELSE to_jsonb(v) ->> 'createdAt' END)::timestamp AS "at"
+         FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id") x WHERE x."at" IS NOT NULL), '[]'::json) AS "vouchers"
      FROM "BookTitleAlias" a JOIN "Book" b ON b."id" = a."bookId" WHERE a."bookId" = ANY($1::uuid[])`,
     [family],
   )) as PairAlias[];
