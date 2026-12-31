@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -102,6 +103,23 @@ describe(`migration ${MIGRATION}`, () => {
       fees,
     );
 
+  /** The rollback file through `psql`, as an operator runs it: what it said and how it ended. */
+  const psql = (flags: string[]) => {
+    const url = new URL(scratch.url);
+    // The connection by the environment: no password on a command line, none in a failure's message.
+    const env = { ...process.env, PGHOST: url.hostname, PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username), PGPASSWORD: decodeURIComponent(url.password), PGDATABASE: scratch.name };
+    const run = spawnSync('psql', ['-X', ...flags, '-f', `${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`], { env, encoding: 'utf8' });
+    if (run.error) throw run.error;
+    return { status: run.status, output: `${run.stdout}${run.stderr}` };
+  };
+
+  const snapshot = async () => ({
+    columns: await columns(),
+    amounts: await amounts(),
+    checks: (await db.query(`SELECT "conname" FROM pg_constraint WHERE "conrelid" = '"Order"'::regclass AND "contype" = 'c' ORDER BY 1`)).rows,
+    recorded: (await db.query(`SELECT count(*)::int AS n FROM "_prisma_migrations"`)).rows[0].n,
+  });
+
   beforeAll(async () => {
     await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
     await asAdmin(`CREATE DATABASE "${scratch.name}"`);
@@ -173,5 +191,25 @@ describe(`migration ${MIGRATION}`, () => {
     await insertNew('BNH-3112-0201', 13_000, 1_000, 14_000, [1000, 300, 0, 0, 1_690]);
     await expect(runInOneTransaction(rollbackSql(MIGRATION))).rejects.toThrow(/shop/i);
     expect((await columns()).map((row) => row.c)).toHaveLength(5);
+  });
+
+  it('the file is safe by itself: a plain « psql -f », without ON_ERROR_STOP nor -1, changes nothing when it refuses', async () => {
+    await recordApplied();
+    await insertNew('BNH-3112-0202', 13_000, 1_000, 15_690, [1000, 300, 10_000, 1_690, 0]);
+    const kept = await snapshot();
+    expect(psql([]).output).toMatch(/Rollback refused.*service fee/);
+    expect(await snapshot()).toEqual(kept);
+    // As the runbook says it: the same refusal, and psql ends in error.
+    const runbook = psql(['-v', 'ON_ERROR_STOP=1', '-1']);
+    expect(runbook.output).toMatch(/Rollback refused.*service fee/);
+    expect(runbook.status).not.toBe(0);
+    expect(await snapshot()).toEqual(kept);
+  });
+
+  it('and as the runbook runs it, it rolls back once nothing forbids it', async () => {
+    await db.query(`DELETE FROM "Order" WHERE "ref" IN ('BNH-3112-0201', 'BNH-3112-0202')`);
+    expect(psql(['-v', 'ON_ERROR_STOP=1', '-1']).status).toBe(0);
+    expect(await columns()).toEqual([{ c: 'commissionRateBps', n: 'YES', d: null }]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM "_prisma_migrations"`)).rows[0].n).toBe(0);
   });
 });

@@ -489,8 +489,10 @@ Revenir en arrière après une nouvelle version : les comptes qui l'ont accepté
   bloquer.
 - **Migration** : on n'annule pas en supprimant des tables. Soit une nouvelle migration corrige
   (en avant, par une PR), soit, si la précédente version du code ne tourne pas sur le nouveau
-  schéma, on applique son `.down.sql` à la main (`psql "$DATABASE_URL" -f …down.sql`) puis on
-  revient au déploiement précédent. Jamais `migrate reset`.
+  schéma, on applique son `.down.sql` à la main
+  (`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f …down.sql`) puis on revient au déploiement
+  précédent. Sans ces deux options, psql continue après un refus et exécute la suite du fichier.
+  Jamais `migrate reset`.
 - **Données** : Neon garde l'historique (restauration à un instant, offre « Launch ») ; la
   sauvegarde chiffrée de chaque nuit et sa restauration : [ops/backups.md](ops/backups.md).
 

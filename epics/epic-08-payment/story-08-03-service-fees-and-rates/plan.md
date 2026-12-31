@@ -190,7 +190,7 @@ pnpm run test
 ### Round 1 — FAIL (Opus, money and situations)
 
 - [x] P1-1 apps/web/lib/client-messages.ts:41 — `serviceFee` is missing from the `orders` segment: /orders/<ref> shows the fee with no label, the « i » has no name and opens an empty panel — fix: add it; the order page's tests render with the page's own segment; a guard in `client-messages.test.ts`.
-- [ ] P2-1 prisma/rollbacks/20261231120000_order_service_fees.down.sql, docs/deployment.md — the runbook's `psql -f` has no `ON_ERROR_STOP` nor `-1`: « Rollback refused » is printed, then the columns are dropped — fix: the file is safe by itself, and the runbook says `-v ON_ERROR_STOP=1 -1`.
+- [x] P2-1 prisma/rollbacks/20261231120000_order_service_fees.down.sql, docs/deployment.md — the runbook's `psql -f` has no `ON_ERROR_STOP` nor `-1`: « Rollback refused » is printed, then the columns are dropped — fix: the file is safe by itself, and the runbook says `-v ON_ERROR_STOP=1 -1`.
 - [ ] P2-2 « stop the API, migrate, start API and web together » is not how we deploy (the pre-deploy migrates while the old API serves) — fix: write the real order of steps and accept the window, payment not being open.
 - [ ] P3-a service-fees.e2e-spec.ts, « two « Payer » with different keys » stays green without the fee comparison — fix: the stale call goes first, deterministically.
 - [ ] P3-b service-fees.e2e-spec.ts, « two « Payer » of the same key…, the rates moving » — the rates never move — fix: make them move.
