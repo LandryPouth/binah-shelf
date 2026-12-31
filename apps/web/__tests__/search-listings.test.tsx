@@ -80,6 +80,16 @@ describe("a card of a book in several languages (story 15-11)", () => {
   });
 });
 
+describe("a result opened from a search filtered on a language (story 15-13)", () => {
+  it("opens the page on that language; no filter: the book's address alone", () => {
+    const { unmount } = renderGrid(page(1, 1), readSearchAddress({ q: "oyono", language: "fr" }));
+    expect(cards()[0]).toHaveAttribute("href", "/books/livre-1?language=fr");
+    unmount();
+    renderGrid(page(1, 1));
+    expect(cards()[0]).toHaveAttribute("href", "/books/livre-1");
+  });
+});
+
 describe("search results, continued on scroll", () => {
   beforeEach(() => {
     vi.stubGlobal("IntersectionObserver", FakeObserver);
