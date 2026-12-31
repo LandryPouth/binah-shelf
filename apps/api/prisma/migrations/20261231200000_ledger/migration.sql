@@ -137,7 +137,7 @@ ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_refunded" CHECK ("refunded
 CREATE FUNCTION public.binah_ledger_forbid_change()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
   -- No SQLSTATE of its own: a restrict_violation reads « Foreign key constraint violated » in Prisma.
@@ -151,30 +151,43 @@ CREATE TRIGGER "LedgerEntry_append_only" BEFORE UPDATE OR DELETE ON "LedgerEntry
 CREATE TRIGGER "LedgerEntry_no_truncate" BEFORE TRUNCATE ON "LedgerEntry" FOR EACH STATEMENT EXECUTE FUNCTION public.binah_ledger_forbid_change();
 
 -- At commit, for each transaction written to: it has exactly "lineCount" lines and they sum to 0 (so a
--- line, or a balanced pair, added later to an old one is refused), its lines name one shop at most (a
--- release credits the shop it takes from), no order's money held, set aside or to be refunded goes below
--- 0, and no payout's money in flight does (a payout is not both confirmed and returned). These are
--- credit accounts: the signed sum never goes above 0.
+-- line, or a balanced pair, added later to an old one is refused), it names one order at most (one order's
+-- money never becomes another's) and one shop at most (a release credits the shop it takes from). No
+-- order's money held, set aside or to be refunded goes below 0; no payout's money in flight does (a payout
+-- is not both confirmed and returned); and no payout is queued above what its shop has. These are credit
+-- accounts: the signed sum never goes above 0.
+-- The sums are right because each writer queues on a row, then reads what the one before it committed:
+-- READ COMMITTED (or SERIALIZABLE, which refuses the second). "pg_temp" comes last, or a temporary table
+-- of the same name would be read instead of the ledger's.
 CREATE FUNCTION public.binah_ledger_check_transaction()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   transaction_id uuid;
   expected integer;
   counted bigint;
   total numeric;
+  orders bigint;
   shops bigint;
-  payout_id uuid;
+  kind "LedgerOriginKind";
+  origin_id uuid;
 BEGIN
+  -- Its snapshot would be the transaction's first: two of them could both take the same money.
+  IF current_setting('transaction_isolation') = 'repeatable read' THEN
+    RAISE EXCEPTION 'The ledger is not written under REPEATABLE READ' USING ERRCODE = 'check_violation';
+  END IF;
   IF TG_TABLE_NAME = 'LedgerTransaction' THEN
     transaction_id := NEW."id";
   ELSE
     transaction_id := NEW."transactionId";
   END IF;
-  SELECT "lineCount" INTO expected FROM "LedgerTransaction" WHERE "id" = transaction_id;
-  SELECT count(*), COALESCE(sum("amountXaf"), 0), count(DISTINCT "storeId") INTO counted, total, shops FROM "LedgerEntry" WHERE "transactionId" = transaction_id;
+  SELECT "lineCount", "originKind", "originId" INTO expected, kind, origin_id FROM "LedgerTransaction" WHERE "id" = transaction_id;
+  -- A line that names its order and no shop (set aside, to be refunded) is about that order's shop.
+  SELECT count(*), COALESCE(sum(e."amountXaf"), 0), count(DISTINCT e."orderId"), count(DISTINCT COALESCE(e."storeId", o."storeId"))
+    INTO counted, total, orders, shops
+    FROM "LedgerEntry" e LEFT JOIN "Order" o ON o."id" = e."orderId" WHERE e."transactionId" = transaction_id;
   IF counted <> expected THEN
     RAISE EXCEPTION 'Ledger transaction % has % lines, % expected', transaction_id, counted, expected USING ERRCODE = 'check_violation';
   END IF;
@@ -184,28 +197,41 @@ BEGIN
   IF shops > 1 THEN
     RAISE EXCEPTION 'Ledger transaction % names more than one shop', transaction_id USING ERRCODE = 'check_violation';
   END IF;
+  IF orders > 1 THEN
+    RAISE EXCEPTION 'Ledger transaction % names more than one order', transaction_id USING ERRCODE = 'check_violation';
+  END IF;
 
   IF TG_TABLE_NAME = 'LedgerEntry' THEN
     -- Only a debit can take a credit account below 0.
-    IF NEW."amountXaf" > 0 AND NEW."account" IN ('ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING') THEN
-      -- The order's row, so two transactions taking the same money queue: the second one's sum (a new
-      -- statement, READ COMMITTED) then reads what the first committed. The writers of 08 already hold it.
-      PERFORM 1 FROM "Order" WHERE "id" = NEW."orderId" FOR NO KEY UPDATE;
-      SELECT COALESCE(sum("amountXaf"), 0) INTO total FROM "LedgerEntry" WHERE "account" = NEW."account" AND "orderId" = NEW."orderId";
-      IF total > 0 THEN
-        RAISE EXCEPTION 'Ledger account % of order % would go below 0', NEW."account", NEW."orderId" USING ERRCODE = 'check_violation';
-      END IF;
-    END IF;
-    -- A payout's entries (08-06) all carry their disbursement as origin: "queued" puts its money in flight,
-    -- "settled" and "returned" take it out, together no more than what was queued for that shop.
-    IF NEW."amountXaf" > 0 AND NEW."account" = 'PAYOUT_IN_FLIGHT' THEN
-      SELECT "originId" INTO payout_id FROM "LedgerTransaction" WHERE "id" = transaction_id;
-      -- Its "queued" row, so a "settled" and a "returned" committing together queue, as for an order above.
-      PERFORM 1 FROM "LedgerTransaction" WHERE "originKind" = 'PAYOUT_QUEUED' AND "originId" = payout_id FOR NO KEY UPDATE;
-      SELECT COALESCE(sum(e."amountXaf"), 0) INTO total FROM "LedgerEntry" e JOIN "LedgerTransaction" t ON t."id" = e."transactionId"
-        WHERE e."account" = 'PAYOUT_IN_FLIGHT' AND e."storeId" = NEW."storeId" AND t."originId" = payout_id;
-      IF total > 0 THEN
-        RAISE EXCEPTION 'Ledger account PAYOUT_IN_FLIGHT of payout % would go below 0', payout_id USING ERRCODE = 'check_violation';
+    IF NEW."amountXaf" > 0 THEN
+      IF NEW."account" IN ('ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING') THEN
+        -- The order's row, so two transactions taking the same money queue: the second one's sum (a new
+        -- statement) then reads what the first committed. The writers of 08 already hold it.
+        PERFORM 1 FROM "Order" WHERE "id" = NEW."orderId" FOR NO KEY UPDATE;
+        SELECT COALESCE(sum("amountXaf"), 0) INTO total FROM "LedgerEntry" WHERE "account" = NEW."account" AND "orderId" = NEW."orderId";
+        IF total > 0 THEN
+          RAISE EXCEPTION 'Ledger account % of order % would go below 0', NEW."account", NEW."orderId" USING ERRCODE = 'check_violation';
+        END IF;
+      ELSIF NEW."account" = 'PAYOUT_IN_FLIGHT' THEN
+        -- A payout's entries (08-06) all carry their disbursement as origin: "queued" puts its money in flight,
+        -- "settled" and "returned" take it out, together no more than what was queued for that shop. Its
+        -- "queued" row is locked, so a "settled" and a "returned" committing together queue.
+        PERFORM 1 FROM "LedgerTransaction" WHERE "originKind" = 'PAYOUT_QUEUED' AND "originId" = origin_id FOR NO KEY UPDATE;
+        -- The kinds are the first column of the unique index of origins: without them, the whole table is read.
+        SELECT COALESCE(sum(e."amountXaf"), 0) INTO total FROM "LedgerEntry" e JOIN "LedgerTransaction" t ON t."id" = e."transactionId"
+          WHERE e."account" = 'PAYOUT_IN_FLIGHT' AND e."storeId" = NEW."storeId"
+            AND t."originKind" IN ('PAYOUT_QUEUED', 'PAYOUT_SETTLED', 'PAYOUT_RETURNED') AND t."originId" = origin_id;
+        IF total > 0 THEN
+          RAISE EXCEPTION 'Ledger account PAYOUT_IN_FLIGHT of payout % would go below 0', origin_id USING ERRCODE = 'check_violation';
+        END IF;
+      ELSIF NEW."account" = 'SHOP_AVAILABLE' AND kind = 'PAYOUT_QUEUED' THEN
+        -- The shop's row, so two payouts of one shop queue. 08-06 takes this lock first, before its payout's
+        -- rows. A refund is not held to this: it may leave the shop owing.
+        PERFORM 1 FROM "Store" WHERE "id" = NEW."storeId" FOR NO KEY UPDATE;
+        SELECT COALESCE(sum("amountXaf"), 0) INTO total FROM "LedgerEntry" WHERE "account" = 'SHOP_AVAILABLE' AND "storeId" = NEW."storeId";
+        IF total > 0 THEN
+          RAISE EXCEPTION 'Ledger account SHOP_AVAILABLE of shop % would go below 0 with a payout', NEW."storeId" USING ERRCODE = 'check_violation';
+        END IF;
       END IF;
     END IF;
   END IF;

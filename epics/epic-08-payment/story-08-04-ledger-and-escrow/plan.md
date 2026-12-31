@@ -49,8 +49,12 @@ Avoid: a stored balance; a sign written by a caller; an entry in a second transa
 - A debit on one of the three accounts locks the order's row (`FOR NO KEY UPDATE`) before it sums: two transactions taking the same money queue, and the second reads what the first committed (READ COMMITTED, the API's isolation everywhere). Without the lock both would pass. A credit cannot take an account below 0 and locks nothing.
 - `Order_fees_match_rates` (money review of 08-03) and the unique index `Order(id, storeId)`: what this migration puts on an existing table.
 - Composite foreign keys `(orderId, storeId)` → `Order(id, storeId)` on `LedgerEntry` and `OrderEscrow`, beside the simple ones. MATCH SIMPLE skips a line with a null column: the accounts' CHECK already requires the shop on every shop's account, and the order on the accounts about one.
-- The transaction check also refuses lines naming two shops: a release's `SHOP_AVAILABLE` line need not name the order, so the key alone would let it credit another shop.
-- `PAYOUT_IN_FLIGHT` is checked like the order's accounts, keyed by the origin (the disbursement) and the shop. Its debit locks the `PAYOUT_QUEUED` row, so a « settled » and a « returned » committing together queue.
+- The transaction check also refuses lines naming two shops: a release's `SHOP_AVAILABLE` line need not name the order, so the key alone would let it credit another shop. A line naming an order and no shop (`SUSPENSE`, `REFUNDS_PENDING`) counts as that order's shop.
+- It refuses lines naming two orders: no planned entry needs two, and order 1's money could become order 2's refund.
+- A debit of `SHOP_AVAILABLE` in a `PAYOUT_QUEUED` locks the shop's row (`Store`, `FOR NO KEY UPDATE`), then sums: the shop never goes below 0 by a payout, two at once included. No other entry is held to it: a refund leaves a debt.
+- `PAYOUT_IN_FLIGHT` is checked like the order's accounts, keyed by the origin (the disbursement) and the shop, over the three payout origin kinds, so that the unique index of origins serves. Its debit locks the `PAYOUT_QUEUED` row, so a « settled » and a « returned » committing together queue.
+- These sums are right in READ COMMITTED (each reads what the writer it queued behind committed) and in SERIALIZABLE (which refuses the second). The trigger refuses REPEATABLE READ.
+- The functions' `search_path` ends with `pg_temp`: otherwise a temporary table named as a ledger's table is read instead of it.
 - Honest limit: the owner of a table can disable its triggers. They stop code, a script and a hand in `psql`, not someone who means it. A test refuses `DISABLE TRIGGER` and `session_replication_role` in `apps/api/src`.
 - Indexes: `LedgerEntry(transactionId)`, `(account, orderId)`, `(account, storeId)`; `OrderEscrow(orderId)` where `closedAt IS NULL` (the work list).
 - Foreign keys to `Order`, `Store` and `ProviderOperation` are `RESTRICT`, on delete and update. `originId` has none (it names several tables): `expectLedger` checks it.
@@ -65,6 +69,8 @@ Lock order, unchanged by this story, new locks last:
 
 `PaymentIntent` → `ProviderOperation` → `Order` → `Store` (shared) → copies → stock summary → `OrderEscrow` → ledger.
 
+A payout's queue (08-06): `Store` (`FOR NO KEY UPDATE`, first) → its payout and disbursement rows → ledger. No order, no copy. 08-07, which holds the order, takes the shop after it.
+
 | Meets | What it locks | Result |
 |---|---|---|
 | Checkout (`POST /orders`) | cart, copies, its own new order | No common order; copies in id order, as today |
@@ -74,6 +80,10 @@ Lock order, unchanged by this story, new locks last:
 | Handover, dispute | order | The order is not paid yet: refused, or they wait and read `PAID` |
 | Release (08-13) | order, then `OrderEscrow`, then ledger | Same order |
 | Account deletion | account, then the payment's number | No ledger lock |
+| Payout queued (08-06) | shop, its payout rows | The settlement, the sweep and a checkout share the shop's row: the queue waits for them, or they for its commit. It waits for nothing else they hold, so no cycle |
+| Two payouts of one shop | shop | They queue: the second reads the first's |
+| Payout settled or returned | disbursement, then its `PAYOUT_QUEUED` line | No shop lock |
+| Suspension | shop (`FOR UPDATE`) | It waits for a queue, or the queue for it; 08-06 takes the shop before its payout rows, so neither holds what the other wants |
 
 The foreign keys take a key-share lock on `Order` (already held) and, for a held line, on `Store` (already shared by `markPaidIn`). A `SUSPENSE` line names no shop, so it adds no shop lock.
 
@@ -137,6 +147,11 @@ While coding (31/12/2026):
 - `post` needs no runtime test of « am I in a transaction »: outside one, the header commits alone and the database refuses it.
 - The triggers run at the API's isolation level, READ COMMITTED. Under REPEATABLE READ the « below 0 » sum would read an old snapshot: nothing asks for another level.
 
+Review round 2 (31/12/2026), « Assumption (owner absent) »:
+- One order per entry: checked against the specs of 08-06 (a payout names a shop and no order), 08-07 (a `Refund` has one order; a debt is netted by the balance, with no entry of its own), 08-09 (fees and withdrawals name none), 08-13 (one release per order) and 08-15 (no spec: its index line, the debt netted by the next payouts). A later story that needs two changes the trigger in its migration.
+- The payout guard is the database's last word, not the rule: 08-06 locks the shop, reads the balance and queues no more than it.
+- REPEATABLE READ is refused by the trigger rather than by a source test on `isolationLevel`: it holds whoever writes.
+
 Review round 1 (31/12/2026):
 - Guards in the database rather than a note: the line's shop, one shop per entry, a payout never both confirmed and returned. 08-06 must give a payout's three entries its disbursement as origin (written in its spec).
 - No origin added for a correction, a debt paid by the owner or a refund closed unpaid: none has a decided shape, and adding an enum value is one line.
@@ -166,8 +181,8 @@ Unit: lines (sum, helpers, bounds), sources (who writes). e2e: 1 to 5 and 8 to 1
 3. `apps/api/test/ledger.e2e-spec.ts`::AC 3 (a success for an order already paid; paid by something else first).
 4. `apps/api/test/ledger.e2e-spec.ts`::AC 4 (two instances at once; answer lost after the commit; operation followed again).
 5. `apps/api/test/ledger.e2e-spec.ts`::AC 5.
-6. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 6; `apps/api/src/ledger/ledger-writes.spec.ts`::never updates, deletes nor truncates them; nothing switches a trigger off.
-7. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 7 (eight tests: balance and line count, lines added later, never below 0, two sessions at once, missing order or shop or 0 F, another shop than the order's, a payout never both confirmed and returned, confirmed and returned at once).
+6. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 6; `apps/api/src/ledger/ledger-writes.spec.ts`::never updates, deletes nor truncates them; nothing switches a trigger off, nothing drops or alters a guard.
+7. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 7 (eight tests: balance and line count, lines added later, never below 0, two sessions at once, missing order or shop or 0 F, another shop than the order's, a payout never both confirmed and returned, confirmed and returned at once; and, from review round 2: one shop through an order's, one order, a payout queued above what the shop has, two at once, REPEATABLE READ, another origin kind's money in flight, a temporary table). The accepted shapes: five tests there (partial refund in two disbursements, whole refund with a debt, money set aside, payout partly confirmed and returned, queued again).
 8. `apps/api/test/ledger.e2e-spec.ts`::AC 8 (same origin in turn and at once); `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 8 (the unique origin).
 9. `apps/api/test/ledger.e2e-spec.ts`::AC 9; `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 9.
 10. `apps/api/test/ledger.e2e-spec.ts`::AC 10 (nine tests: expiry, sweep, the settlement first for the sweep and for a suspension, cancellation, cancel asked, suspension, new « Payer », account deleted).
@@ -214,3 +229,14 @@ pnpm run test
   - done: SQL read in any case; DROP TRIGGER, DROP FUNCTION, CREATE OR REPLACE of the ledger's guards; every other migration read
 - [x] P3-8 "settlement first, the other waits" has no forced-order test (expiry sweep, suspension)
   - done: two forced-order tests (sweep, suspension): the settlement stopped with its locks, the other seen waiting
+
+### Round 2 — PASS (Opus, full diff at 9ef0586a, 31/12/2026)
+
+- [ ] P2-1 `migration.sql` `binah_ledger_check_transaction` — a line that names its order but not its shop (`SUSPENSE`, `REFUNDS_PENDING`) skips the one-shop rule: shop B can carry shop A's debt — fix: count the shops of the lines and of the orders they name; two SQL tests
+- [ ] P2-2 `story-08-06-daily-payouts/spec.md:40` — "a retry is a new disbursement, queued again" pays twice once the returned money left with the next batch — fix: the database refuses a `PAYOUT_QUEUED` that takes `SHOP_AVAILABLE` below 0, and the note says to lock the shop, read the balance and refuse above it, a retry included
+- [ ] P3-1 the payout check scans the whole ledger — fix: filter on the three payout origin kinds, so the unique index serves
+- [ ] P3-2 one entry can move order 1's held money into order 2's refund — fix: one transaction names at most one order, unless a planned entry needs two
+- [ ] P3-3 `search_path` lets a temporary table hide the ledger — fix: `pg_catalog, public, pg_temp`
+- [ ] P3-4 the "never below 0" guard holds only in READ COMMITTED — fix: source test refusing `isolationLevel` in `payments` and `ledger`, or a check in the trigger
+- [ ] P3-5 `ledger-writes.spec.ts` `GUARDS_OFF` — dropping the constraints, the tables or altering the functions goes unseen
+- [ ] P3-6 notes: 08-06 (`SHOP_PAID_OUT` does not exist, 500 000 F cap means several disbursements, partly paid failure books both parts), 08-07 (the shop on every line, origin of `REFUND_SETTLED`), lock order in plan.md

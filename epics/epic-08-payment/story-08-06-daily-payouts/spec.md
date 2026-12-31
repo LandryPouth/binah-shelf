@@ -9,7 +9,7 @@ Every morning at 10:00, each shop with at least 500 F available receives one Mob
 ## Requirements
 
 - `Payout` outbox (in `payments`): `storeId`, `amountXaf`, `kind` (`SHOP` | `REFUND` for 08-07), `status` `QUEUED → SENDING → SENT → SUCCEEDED | FAILED | HELD`, `operations` (one or more `ProviderOperation` of kind `DISBURSE`, written `SENDING` before each call), `scheduledFor`, `attempts`, `lastError`.
-- Batch job at 10:00 Africa/Douala (cron lock; `PAYOUT_HOUR`, default 10): for each store with an active payout number and `SHOP_AVAILABLE ≥ 500` (`PAYOUT_MIN_XAF`): one `Payout` of the whole available amount; entries `SHOP_AVAILABLE → REFUNDS_PENDING`-style transit account `PAYOUT_IN_FLIGHT` at queueing; `→ SHOP_PAID_OUT` on 400; reversed on failure. Below 500 F, or no number: nothing, the shop reads why (08-10).
+- Batch job at 10:00 Africa/Douala (cron lock; `PAYOUT_HOUR`, default 10): for each store with an active payout number and `SHOP_AVAILABLE ≥ 500` (`PAYOUT_MIN_XAF`): one `Payout` of the whole available amount; entries `SHOP_AVAILABLE → REFUNDS_PENDING`-style transit account `PAYOUT_IN_FLIGHT` at queueing; `→ PROVIDER_CASH` on 400 (`PAYOUT_SETTLED`; what a shop was paid is the sum of those lines); reversed on failure (`PAYOUT_RETURNED`). Below 500 F, or no number: nothing, the shop reads why (08-10).
 - A negative `SHOP_AVAILABLE` (debt, 08-07) is netted by construction (the balance is the sum); no payout while it is ≤ 500.
 - Disbursement results (08-01's `normalise`): `accepted` → poll as 08-01; `modem_liquidity{max}` (311) → split into operations of at most `max`, or re-queue in 30 min, max 6 tries a day, then `HELD` + owner alert; `ceiling` (305) / `balance` (307) → stop the whole batch, `HELD` for all, owner alert « Plafond MMGate atteint » / « Solde MMGate insuffisant »; `bad_number` (310) → `FAILED`, number marked `NEEDS_OWNER`, shop told; `duplicate` (600) → re-queue 10 min, never auto-confirmed; `unknown` → `UNKNOWN`, resolved by 08-09, never resent.
 - Guard: before the batch, `GET /v2/balance` ≥ the batch total, else the batch is held and the owner alerted.
@@ -37,7 +37,12 @@ Every morning at 10:00, each shop with at least 500 F available receives one Mob
   - `PaymentPoller.claim` and `OperationBook.giveUpStaleSending` do not filter on `kind`: a `DISBURSE` would be settled as a collection;
   - `ProviderOperation.intentId` is not nullable: a payout has no `PaymentIntent`;
   - `normalise('disburse')` drops an IDOPER beside an error code and reads 500 / 501 as final (`auth`): follow the first, `UNKNOWN` for the second, as collections do, or a retry pays twice.
-- Left by 08-04, held by the database: the three entries of a payout (`PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED`) carry the same origin, its disbursement; « settled » and « returned » together never take more than « queued » put in flight for that shop, and one entry names one shop. A retry is a new disbursement, queued again.
+- Left by 08-04, held by the database: the three entries of a payout (`PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED`) carry the same origin, its disbursement; « settled » and « returned » together never take more than « queued » put in flight for that shop; a `PAYOUT_QUEUED` never takes `SHOP_AVAILABLE` below 0; one entry names one shop and one order at most; nothing is written under REPEATABLE READ.
+- Left by 08-04, for this story to do:
+  - **each queue, a retry included**, in one READ COMMITTED transaction: lock the shop's row first (`SELECT 1 FROM "Store" WHERE "id" = … FOR NO KEY UPDATE`, before any payout or disbursement row), then read `balanceOf(SHOP_AVAILABLE, { storeId })` and queue no more than it. What a failed payout returned is available again and may already have left with the next batch: queued again without this check, it is paid twice. The database refuses it, as the last guard;
+  - the « one snapshot transaction at batch start » (Edge Cases) only reads: nothing is queued in it;
+  - one disbursement is 500 000 F at most (08-14): a larger balance takes several, each with its own three entries, or the rest stays available;
+  - a payout that fails after a part was paid books both, in one transaction: `PAYOUT_SETTLED` for the paid part, `PAYOUT_RETURNED` for the unpaid one.
 
 ## UX
 

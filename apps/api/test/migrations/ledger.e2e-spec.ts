@@ -121,9 +121,59 @@ describe(`migration ${MIGRATION}`, () => {
   const queuedLines = (amount: number, storeId = OTHER_STORE): Line[] => [{ account: 'SHOP_AVAILABLE', amount, storeId }, inFlight(-amount, storeId)];
   const settledLines = (amount: number, storeId = OTHER_STORE): Line[] => [inFlight(amount, storeId), { account: 'PROVIDER_CASH', amount: -amount }];
   const returnedLines = (amount: number, storeId = OTHER_STORE): Line[] => [inFlight(amount, storeId), { account: 'SHOP_AVAILABLE', amount: -amount, storeId }];
-  const queued = (id: string, amount: number) => book(queuedLines(amount), 2, { kind: 'PAYOUT_QUEUED', id });
+  const queued = (id: string, amount: number, storeId?: string) => book(queuedLines(amount, storeId), 2, { kind: 'PAYOUT_QUEUED', id });
   const settled = (id: string, amount: number, storeId?: string) => book(settledLines(amount, storeId), 2, { kind: 'PAYOUT_SETTLED', id });
-  const returned = (id: string, amount: number) => book(returnedLines(amount), 2, { kind: 'PAYOUT_RETURNED', id });
+  const returned = (id: string, amount: number, storeId?: string) => book(returnedLines(amount, storeId), 2, { kind: 'PAYOUT_RETURNED', id });
+  /** A shop earns `amount`, as a release credits it: what a payout may then queue. */
+  const earned = (storeId: string, amount: number) => book([{ account: 'PROVIDER_CASH', amount }, { account: 'SHOP_AVAILABLE', amount: -amount, storeId }], 2, { kind: 'ESCROW_RELEASE' });
+  /** A shop of one test, so its balances are that test's alone. */
+  async function newStore(): Promise<string> {
+    const id = randomUUID();
+    await db.query(`INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt") VALUES ($1::uuid, 'shop-' || $1::text, 'Shop', 'Bastos', now())`, [id]);
+    return id;
+  }
+  /** An order of 1 000 F of books (10 %), of `storeId`. */
+  let orders = 500;
+  async function newOrder(storeId = STORE): Promise<string> {
+    const id = randomUUID();
+    await insertOrder(id, `BNH-3112-0${++orders}`, 1_000, 0, [1000, 0], [100, 0], storeId);
+    return id;
+  }
+  /** The balance of `account` for one order or shop, as stored (debit +, credit −). */
+  const balance = async (account: string, key: 'orderId' | 'storeId', id: string) =>
+    (await db.query(`SELECT COALESCE(sum("amountXaf"), 0)::int AS s FROM "LedgerEntry" WHERE "account" = $1::"LedgerAccount" AND "${key}" = $2`, [account, id])).rows[0].s as number;
+
+  /**
+   * Two sessions each write one entry, then run the checks of their commit: the first commits while
+   * the second is at its own. Answers how the second ended and whether it was seen waiting.
+   */
+  async function race(entries: [{ kind: string; originId?: string; lines: Line[] }, { kind: string; originId?: string; lines: Line[] }], isolation = 'READ COMMITTED') {
+    const sessions = [await connect(), await connect()] as const;
+    try {
+      for (const [i, client] of sessions.entries()) {
+        const { kind, originId, lines } = entries[i]!;
+        const id = randomUUID();
+        await client.query(`BEGIN ISOLATION LEVEL ${isolation}`);
+        await insertTransaction(lines.length, id, originId ?? randomUUID(), client, kind);
+        for (const line of lines) await insertLine(id, line, client);
+      }
+      const [first, second] = sessions;
+      await first.query('SET CONSTRAINTS ALL IMMEDIATE');
+      let refusal = '';
+      const late = second
+        .query('SET CONSTRAINTS ALL IMMEDIATE')
+        .then(() => second.query('COMMIT'))
+        .catch((error: Error) => {
+          refusal = error.message;
+        });
+      const waited = await waitsForLock(late);
+      await first.query('COMMIT');
+      await late;
+      return { refusal, waited };
+    } finally {
+      for (const client of sessions) await client.end();
+    }
+  }
 
   /** Whether `work`, started while another session holds what it needs, is seen waiting for a lock before it ends. */
   async function waitsForLock(work: Promise<unknown>): Promise<boolean> {
@@ -147,11 +197,11 @@ describe(`migration ${MIGRATION}`, () => {
     escrows: (await db.query(`SELECT * FROM "OrderEscrow" ORDER BY "orderId"`)).rows,
   });
 
-  const insertOrder = (id: string, ref: string, books: number, delivery: number, rates: [number, number], fees: [number, number]) =>
+  const insertOrder = (id: string, ref: string, books: number, delivery: number, rates: [number, number], fees: [number, number], storeId = STORE) =>
     db.query(
       `INSERT INTO "Order" ("id", "ref", "buyerId", "storeId", "mode", "status", "booksXaf", "deliveryFeeXaf", "totalXaf", "holdExpiresAt", "idempotencyKey", "commissionRateBps", "providerFeeBps", "buyerShareBps", "buyerFeeXaf", "shopFeeXaf")
-       VALUES ($1, $2, '${USER}', '${STORE}', 'CUSTOMER_PICKUP', 'PENDING_PAYMENT', $3, $4, $5, now(), gen_random_uuid(), $6, $7, 10000, $8, $9)`,
-      [id, ref, books, delivery, books + delivery + fees[0], rates[0], rates[1], fees[0], fees[1]],
+       VALUES ($1, $2, '${USER}', $10, 'CUSTOMER_PICKUP', 'PENDING_PAYMENT', $3, $4, $5, now(), gen_random_uuid(), $6, $7, 10000, $8, $9)`,
+      [id, ref, books, delivery, books + delivery + fees[0], rates[0], rates[1], fees[0], fees[1], storeId],
     );
 
   const recordApplied = async () => {
@@ -434,6 +484,7 @@ describe(`migration ${MIGRATION}`, () => {
 
   it('what is in flight for a payout never goes below 0: never both confirmed and returned', async () => {
     const [a, b, c, d] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await earned(OTHER_STORE, 18_500);
     await queued(a, 10_000);
     await queued(b, 8_000);
     // All of it confirmed: nothing is left to return, though another payout of the shop is in flight.
@@ -460,6 +511,7 @@ describe(`migration ${MIGRATION}`, () => {
   it('a payout confirmed and returned at the same time: the second waits for the first, and is refused', async () => {
     const id = randomUUID();
     const other = randomUUID();
+    await earned(OTHER_STORE, 1_400);
     await queued(id, 700);
     await queued(other, 700);
     const first = await connect();
@@ -485,6 +537,162 @@ describe(`migration ${MIGRATION}`, () => {
       await first.end();
       await second.end();
     }
+  });
+
+  it('an entry names one shop, a line without a shop counting as its order’s', async () => {
+    const [a, b] = [await newStore(), await newStore()];
+    const late = await newOrder(a);
+    await book([{ account: 'PROVIDER_CASH', amount: 1_100 }, { account: 'SUSPENSE', amount: -1_100, orderId: late }]);
+    const released = await newOrder(a);
+    await book(held(1_100, released, a));
+    await book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: released, storeId: a }, { account: 'SHOP_AVAILABLE', amount: -1_000, storeId: a }, { account: 'PLATFORM_REVENUE', amount: -100 }]);
+    const kept = await contents();
+    // Money set aside for shop A's order, credited to shop B.
+    await expect(book([{ account: 'SUSPENSE', amount: 1_100, orderId: late }, { account: 'SHOP_AVAILABLE', amount: -1_100, storeId: b }])).rejects.toThrow(/more than one shop/);
+    // Shop A's refund after release, made shop B's debt.
+    await expect(
+      book([{ account: 'SHOP_AVAILABLE', amount: 1_000, storeId: b }, { account: 'PLATFORM_REVENUE', amount: 100 }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: released }]),
+    ).rejects.toThrow(/more than one shop/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('an entry names one order: one order’s money never becomes another’s', async () => {
+    const [first, second] = [await newOrder(), await newOrder()];
+    await book(held(1_100, first));
+    const kept = await contents();
+    await expect(book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: first, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: second }])).rejects.toThrow(/more than one order/);
+    await expect(book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: first, storeId: STORE }, { account: 'ESCROW_HELD', amount: -1_100, orderId: second, storeId: STORE }])).rejects.toThrow(/more than one order/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('a payout is never queued above what the shop has; a refund may still leave it owing', async () => {
+    const shop = await newStore();
+    const queue = (amount: number, storeId = shop) => queued(randomUUID(), amount, storeId);
+    await earned(shop, 1_000);
+    const kept = await contents();
+    await expect(queue(1_001)).rejects.toThrow(/SHOP_AVAILABLE of shop .* below 0/);
+    // Another shop's money is not this one's.
+    await expect(queue(1, await newStore())).rejects.toThrow(/below 0/);
+    expect(await contents()).toEqual(kept);
+    await queue(1_000);
+    await expect(queue(1)).rejects.toThrow(/below 0/);
+    // The refund of an order already paid out: a debt.
+    const order = await newOrder(shop);
+    await book([{ account: 'SHOP_AVAILABLE', amount: 1_000, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: 100 }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }], 3, { kind: 'REFUND_OWED' });
+    expect(await balance('SHOP_AVAILABLE', 'storeId', shop)).toBe(1_000);
+    // The next earnings pay the debt first.
+    await earned(shop, 1_500);
+    await expect(queue(501)).rejects.toThrow(/below 0/);
+    await queue(500);
+  });
+
+  it('two payouts of one shop queued at the same time: the second waits on the shop’s row, and is refused', async () => {
+    const shop = await newStore();
+    await earned(shop, 1_000);
+    const entry = { kind: 'PAYOUT_QUEUED', lines: queuedLines(700, shop) };
+    const { refusal, waited } = await race([entry, entry]);
+    expect(refusal).toMatch(/below 0/);
+    expect(waited).toBe(true);
+    expect(await balance('SHOP_AVAILABLE', 'storeId', shop)).toBe(-300);
+  });
+
+  it('nothing is written under REPEATABLE READ, whose old snapshot would let two writers take the same money; SERIALIZABLE holds', async () => {
+    const take = (order: string): { kind: string; lines: Line[] } => ({ kind: 'REFUND_OWED', lines: [{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }] });
+    const repeatable = await newOrder();
+    await book(held(1_100, repeatable));
+    await expect(race([take(repeatable), take(repeatable)], 'REPEATABLE READ')).rejects.toThrow(/REPEATABLE READ/);
+    expect(await balance('ESCROW_HELD', 'orderId', repeatable)).toBe(-1_100);
+    const serializable = await newOrder();
+    await book(held(1_100, serializable));
+    const { refusal } = await race([take(serializable), take(serializable)], 'SERIALIZABLE');
+    expect(refusal).toMatch(/could not serialize|below 0/);
+    expect(await balance('ESCROW_HELD', 'orderId', serializable)).toBe(0);
+  });
+
+  it('the money in flight for a payout is what its own payout entries put there', async () => {
+    const shop = await newStore();
+    const id = randomUUID();
+    await book(queuedLines(500, shop), 2, { kind: 'PROVIDER_FEE', id });
+    await expect(settled(id, 500, shop)).rejects.toThrow(/PAYOUT_IN_FLIGHT .* below 0/);
+  });
+
+  it('a temporary table of the same name never hides the ledger from its checks', async () => {
+    const session = await connect();
+    try {
+      await session.query(`CREATE TEMP TABLE "LedgerEntry" (LIKE public."LedgerEntry")`);
+      const id = randomUUID();
+      await session.query('BEGIN');
+      await insertTransaction(2, id, randomUUID(), session, 'PROVIDER_FEE');
+      const line = (table: string, amount: number) => session.query(`INSERT INTO ${table} ("id", "transactionId", "account", "amountXaf") VALUES (gen_random_uuid(), $1, 'PROVIDER_CASH', $2)`, [id, amount]);
+      // A balanced pair in the shadow table, one unbalanced line in the ledger.
+      await line('pg_temp."LedgerEntry"', 7);
+      await line('pg_temp."LedgerEntry"', -7);
+      await line('public."LedgerEntry"', 99_999);
+      await expect(session.query('COMMIT')).rejects.toThrow(/has 1 lines, 2 expected/);
+    } finally {
+      await session.end();
+    }
+  });
+
+  it('a partial refund while held, sent in two disbursements, then the rest released', async () => {
+    const shop = await newStore();
+    const order = await newOrder(shop);
+    const heldOf = { orderId: order, storeId: shop };
+    const owed = { account: 'REFUNDS_PENDING', orderId: order };
+    await book(held(1_100, order, shop));
+    await book([{ account: 'ESCROW_HELD', amount: 440, ...heldOf }, { ...owed, amount: -440 }], 2, { kind: 'REFUND_OWED' });
+    for (const sent of [200, 240]) await book([{ ...owed, amount: sent }, { account: 'PROVIDER_CASH', amount: -sent }], 2, { kind: 'REFUND_SETTLED' });
+    await book([{ account: 'ESCROW_HELD', amount: 660, ...heldOf }, { account: 'SHOP_AVAILABLE', amount: -600, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: -60 }], 3, { kind: 'ESCROW_RELEASE' });
+    expect([await balance('ESCROW_HELD', 'orderId', order), await balance('REFUNDS_PENDING', 'orderId', order), await balance('SHOP_AVAILABLE', 'storeId', shop)]).toEqual([0, 0, -600]);
+  });
+
+  it('a whole refund after the release was paid out: the shop owes it', async () => {
+    const shop = await newStore();
+    const order = await newOrder(shop);
+    await book(held(1_100, order, shop));
+    await book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: shop }, { account: 'SHOP_AVAILABLE', amount: -1_000, orderId: order, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: -100 }], 3, { kind: 'ESCROW_RELEASE', id: order });
+    const payout = randomUUID();
+    await queued(payout, 1_000, shop);
+    await settled(payout, 1_000, shop);
+    await book([{ account: 'SHOP_AVAILABLE', amount: 1_000, orderId: order, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: 100 }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }], 3, { kind: 'REFUND_OWED' });
+    expect(await balance('SHOP_AVAILABLE', 'storeId', shop)).toBe(1_000);
+    await book([{ account: 'REFUNDS_PENDING', amount: 1_100, orderId: order }, { account: 'PROVIDER_CASH', amount: -1_100 }], 2, { kind: 'REFUND_SETTLED' });
+  });
+
+  it('money set aside is refunded, or goes back to being held for its order', async () => {
+    const setAside = async () => {
+      const order = await newOrder();
+      await book([{ account: 'PROVIDER_CASH', amount: 1_100 }, { account: 'SUSPENSE', amount: -1_100, orderId: order }]);
+      return order;
+    };
+    const refunded = await setAside();
+    await book([{ account: 'SUSPENSE', amount: 1_100, orderId: refunded }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: refunded }], 2, { kind: 'REFUND_OWED' });
+    const kept = await setAside();
+    await book([{ account: 'SUSPENSE', amount: 1_100, orderId: kept }, { account: 'ESCROW_HELD', amount: -1_100, orderId: kept, storeId: STORE }]);
+    expect([await balance('SUSPENSE', 'orderId', refunded), await balance('SUSPENSE', 'orderId', kept), await balance('ESCROW_HELD', 'orderId', kept)]).toEqual([0, 0, -1_100]);
+  });
+
+  it('a payout partly confirmed and partly returned, in one database transaction or two, and what came back queued again', async () => {
+    const shop = await newStore();
+    await earned(shop, 2_000);
+    const [apart, together, again] = [randomUUID(), randomUUID(), randomUUID()];
+    await queued(apart, 1_000, shop);
+    await queued(together, 1_000, shop);
+    await settled(apart, 600, shop);
+    await returned(apart, 400, shop);
+    // Both parts, and the 800 F now available queued again, in one commit.
+    await inTransaction(db, async () => {
+      for (const [kind, originId, lines] of [
+        ['PAYOUT_SETTLED', together, settledLines(600, shop)],
+        ['PAYOUT_RETURNED', together, returnedLines(400, shop)],
+        ['PAYOUT_QUEUED', again, queuedLines(800, shop)],
+      ] as const) {
+        const id = randomUUID();
+        await insertTransaction(2, id, originId, db, kind);
+        for (const line of lines) await insertLine(id, line);
+      }
+    });
+    expect([await balance('SHOP_AVAILABLE', 'storeId', shop), await balance('PAYOUT_IN_FLIGHT', 'storeId', shop)]).toEqual([0, -800]);
   });
 
   it('AC 13: with entries, the rollback refuses however psql is called, and changes nothing', async () => {

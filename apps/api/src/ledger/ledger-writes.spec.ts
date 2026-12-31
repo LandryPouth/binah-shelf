@@ -23,10 +23,22 @@ const WRITES = new RegExp(
 );
 const SQL_CHANGES = new RegExp(sql('UPDATE|DELETE\\s+FROM|TRUNCATE(?:\\s+TABLE)?'), 'i');
 const CHANGES = new RegExp(`\\.ledger(?:Transaction|Entry)\\s*\\.\\s*(?:${CHANGE})\\s*\\(|${SQL_CHANGES.source}|\\bDO\\s+UPDATE\\b`, 'i');
-/** Switching a trigger off, or dropping or replacing the ledger's own triggers and functions. */
+/** The ledger's tables, and the escrow's work list: their constraints carry the guards too. */
+const GUARDED = '(?:LedgerTransaction|LedgerEntry|OrderEscrow)';
+/**
+ * Switching a trigger off; dropping or replacing the ledger's triggers and functions, or altering the
+ * functions; dropping its tables, a constraint or a column of theirs, the two unique indexes it rests
+ * on, or the fees' check on "Order".
+ */
 const GUARDS_OFF = new RegExp(
   [
     'DISABLE\\s+TRIGGER',
+    'ENABLE\\s+REPLICA\\s+TRIGGER',
+    'DROP\\s+CONSTRAINT\\s+(?:IF\\s+EXISTS\\s+)?"?(?:Ledger|OrderEscrow|Order_fees_match_rates)',
+    `ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?${SCHEMA}"?${GUARDED}\\b[^;]*\\bDROP\\b`,
+    `DROP\\s+TABLE\\s[^;]*\\b${GUARDED}\\b`,
+    'DROP\\s+INDEX\\s[^;]*\\b(?:LedgerTransaction_originKind_originId_key|Order_id_storeId_key)\\b',
+    `ALTER\\s+FUNCTION\\s+${SCHEMA}"?binah_ledger`,
     'session_replication_role',
     'DROP\\s+TRIGGER\\s+(?:IF\\s+EXISTS\\s+)?"?Ledger',
     `DROP\\s+FUNCTION\\s+(?:IF\\s+EXISTS\\s+)?${SCHEMA}"?binah_ledger`,
@@ -69,10 +81,32 @@ describe('who writes the ledger (story 08-04)', () => {
       'create or replace function public.binah_ledger_check_transaction()',
       'CREATE OR REPLACE TRIGGER "LedgerEntry_balanced"',
       'CREATE OR REPLACE CONSTRAINT TRIGGER "LedgerTransaction_balanced"',
+      'ALTER TABLE "LedgerEntry" ENABLE REPLICA TRIGGER "LedgerEntry_append_only"',
+      'ALTER TABLE "LedgerEntry" DROP CONSTRAINT "LedgerEntry_amount"',
+      'alter table "OrderEscrow" drop constraint if exists "OrderEscrow_orderId_storeId_fkey"',
+      'ALTER TABLE "Order" DROP CONSTRAINT "Order_fees_match_rates"',
+      'ALTER TABLE public."LedgerEntry" DROP COLUMN "storeId"',
+      'DROP INDEX "LedgerTransaction_originKind_originId_key"',
+      'DROP INDEX CONCURRENTLY IF EXISTS public."Order_id_storeId_key"',
+      'DROP TABLE "LedgerEntry"',
+      'drop table if exists "Cart", public."LedgerTransaction" cascade',
+      'DROP TABLE "OrderEscrow"',
+      'ALTER FUNCTION public.binah_ledger_check_transaction() SET search_path = public',
+      'alter function binah_ledger_forbid_change() rename to other',
     ])
       expect(GUARDS_OFF.test(off), off).toBe(true);
     // Another table's trigger or function is not the ledger's.
-    for (const other of ['DROP TRIGGER "BookEdition_search_text" ON "BookEdition"', 'CREATE OR REPLACE FUNCTION public.binah_normalise(value text)']) expect(GUARDS_OFF.test(other), other).toBe(false);
+    for (const other of [
+      'DROP TRIGGER "BookEdition_search_text" ON "BookEdition"',
+      'CREATE OR REPLACE FUNCTION public.binah_normalise(value text)',
+      'ALTER TABLE "Order" DROP CONSTRAINT "Order_totals"; -- the ledger reads "Order"',
+      'ALTER TABLE "Order" DROP COLUMN "note"; SELECT 1 FROM "LedgerEntry"',
+      'DROP TABLE "Cart"; SELECT 1 FROM "LedgerEntry"',
+      'DROP INDEX "Order_ref_key"',
+      'ALTER FUNCTION public.binah_normalise(value text) IMMUTABLE',
+      'ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_x" CHECK (true)',
+    ])
+      expect(GUARDS_OFF.test(other), other).toBe(false);
   });
 
   it('only ledger writes LedgerTransaction and LedgerEntry', () => {
@@ -88,7 +122,7 @@ describe('who writes the ledger (story 08-04)', () => {
     expect(own.filter(({ text }) => CHANGES.test(text)).map(({ path }) => path)).toEqual([]);
   });
 
-  it('nothing in the API switches a trigger off, nor drops or replaces the ledger’s guards', () => {
+  it('nothing in the API switches a trigger off, nor drops, replaces or alters the ledger’s guards', () => {
     expect(matching(GUARDS_OFF)).toEqual([]);
   });
 

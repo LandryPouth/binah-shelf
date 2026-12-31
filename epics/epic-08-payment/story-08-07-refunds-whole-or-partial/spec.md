@@ -42,7 +42,11 @@ When a reader is owed money, they get it back on the number they paid with, with
   - a refund is a `disburse`: it needs 08-06's corrections to `normalise('disburse')` (an IDOPER beside an error code is followed, 500 / 501 is `UNKNOWN`), or a retry refunds twice.
 
 - Left by 08-02: one order has one open operation at a time, so the intent's number is the one that paid. Whether another SIM can pay an Orange code is unknown (MMGate question 15): answered before any automatic refund to an Orange number, or the money could go to somebody else.
-- Left by 08-04: no ledger origin closes a refund without paying it (`OWNER_DECIDES` closed with a reason); this story decides its entry and adds the value. A line or a refund entry naming an order and a shop must name that order's shop, and one entry names one shop.
+- Left by 08-04: no ledger origin closes a refund without paying it (`OWNER_DECIDES` closed with a reason); this story decides its entry and adds the value. One entry names one order and one shop at most; a line that names an order and no shop counts as that order's shop.
+- Left by 08-04, for this story to do:
+  - name the order and its shop on every `ESCROW_HELD`, `REFUNDS_PENDING` and `SHOP_AVAILABLE` line, those of `REFUND_SETTLED` included, so that balances by shop stay whole; a `SUSPENSE` line names no shop, as 08-04 booked it;
+  - the origin of `REFUND_SETTLED` is the disbursement, not the refund: a refund partly paid then tried again has two;
+  - before choosing between queued and `PENDING_DEBT`, lock the shop's row as 08-06 does (after the order's row, never before), then read its balance: a payout cannot take the money in between.
 
 ## UX
 
