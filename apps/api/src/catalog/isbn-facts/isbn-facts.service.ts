@@ -391,11 +391,14 @@ export class IsbnFactsService implements OnModuleInit, OnModuleDestroy {
         update: { status: 'FOUND', source: 'ADMIN', ...after, checkedAt: now },
       });
       if (before.edition) {
-        // Review P3: a title and author another work already has would make two works of one book. 409, nothing written.
+        // Review P3: a title and author another book of that language already has would make two books of one. 409,
+        // nothing written. In another language it is the same work, printed twice (story 15-13): allowed, unless
+        // either language is unknown.
         const [twin] = await tx.$queryRaw<Array<{ title: string; author: string }>>`
           SELECT "title", "author" FROM "Book"
           WHERE "searchTitle" = public.binah_normalise(${after.title}) AND "searchAuthor" = public.binah_normalise(${after.author})
             AND "id" <> ${before.edition.workId}::uuid
+            AND ("language" IS NULL OR ${after.language}::text IS NULL OR "language" = ${after.language})
           LIMIT 1`;
         if (twin) throw sameAsOtherWork(twin);
         await tx.bookEdition.update({

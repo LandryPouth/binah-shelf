@@ -841,13 +841,64 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     const other = await createWork(prisma, { slug: `${PREFIX}jumeau-${randomUUID().slice(0, 8)}`, title: `${PREFIX}Titre Jumeau`, author: 'Auteur Jumeau' }, { publisher: 'Autre' });
     await report(me, isbn, { fields: ['title'] }).expect(201);
     const admin = await account('jumeau-admin', 'ADMIN');
-    const res = await http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ ...GOGGINS, title: `${PREFIX}TITRE jumeau`, author: 'auteur jumeau', reason: 'Titre lu' }).expect(409);
+    const res = await http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ ...GOGGINS, title: `${PREFIX}TITRE jumeau`, author: 'auteur jumeau', language: 'fr', reason: 'Titre lu' }).expect(409);
     expect(res.body.error.code).toBe('FACTS_SAME_AS_OTHER_BOOK');
     expect((await editionOf(made.id)).book.title).toBe('Titre Jumeau Faux');
     expect(await prisma.isbnFactsReport.count({ where: { isbn, status: 'OPEN' } })).toBe(1);
     expect(other.editionId).toBeTruthy();
     // Review round 3 (P3): the stored facts stay the source's.
     expect(await prisma.isbnFacts.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ source: 'OPEN_LIBRARY', title: 'Titre Jumeau Faux' });
+  });
+
+  it('story 15-13 (criterion 7): a French sheet corrected to the title and author of an English one is 200 and one result; of a French one, or of no known language, 409', async () => {
+    const me = await seller('deux-langues');
+    const admin = await account('deux-langues-admin', 'ADMIN');
+    const word = `Zw${randomUUID().replace(/[^a-f]/g, '').slice(0, 8)}`;
+    /** A French sheet typed with an ISBN, reported; its correction to `title` in French. */
+    async function sheet(label: string) {
+      const isbn = newIsbn();
+      const made = (await create(me, { isbn, title: `${PREFIX}${word} ${label} faux`, author: 'Autrice Deux', language: 'fr' }).expect(201)).body;
+      await report(me, isbn, { fields: ['title'] }).expect(201);
+      const correct = (title: string, language: string | null, status: number) =>
+        http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ title, author: 'Autrice Deux', publisher: null, publishedYear: null, pages: null, language, reason: 'Titre lu' }).expect(status);
+      return { made, correct };
+    }
+    const printing = (title: string, language: string | null) => createWork(prisma, { slug: `${PREFIX}deux-${randomUUID()}`, title, author: 'Autrice Deux', language }, { publisher: 'Autre' });
+
+    const english = await printing(`${PREFIX}${word} un`, 'en');
+    const first = await sheet('un');
+    await first.correct(english.title, 'fr', 204);
+    const corrected = (await editionOf(first.made.id)).book;
+    expect(corrected).toMatchObject({ title: english.title, language: 'fr' });
+    const [a, b] = await Promise.all([corrected.id, english.id].map((id) => prisma.$queryRaw<Array<{ workId: string }>>`SELECT "workId" FROM "Book" WHERE "id" = ${id}::uuid`));
+    expect(a![0]!.workId).toBe(b![0]!.workId);
+
+    for (const [label, twinLanguage, typed] of [
+      ['deux', 'fr', 'fr'],
+      ['trois', null, 'fr'],
+      ['quatre', 'en', null],
+    ] as const) {
+      const twin = await printing(`${PREFIX}${word} ${label}`, twinLanguage);
+      const other = await sheet(label);
+      const res = await other.correct(twin.title, typed, 409);
+      expect(res.body.error.code, label).toBe('FACTS_SAME_AS_OTHER_BOOK');
+      expect((await editionOf(other.made.id)).book.title).toContain('faux');
+    }
+  });
+
+  it('story 15-13: the ISBN taken out of the form and another language typed: the copy leaves the source’s printing, which keeps its own', async () => {
+    const me = await seller('isbn-retire');
+    const isbn = newIsbn();
+    const title = `${PREFIX}retire ${randomUUID().slice(0, 6)}`;
+    sourceHas(isbn, { title, author: 'Autrice Retrait', language: 'en' }, '/books/OL60000019M');
+    await lookup(me, isbn).expect(200);
+    const made = (await create(me, { isbn, title, author: 'Autrice Retrait' }).expect(201)).body;
+    const source = (await editionOf(made.id)).book;
+    await http().patch(`/v1/seller/listings/${made.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Autrice Retrait', language: 'fr' } }).expect(200);
+    const moved = (await editionOf(made.id)).book;
+    expect(moved.id).not.toBe(source.id);
+    expect(moved.language).toBe('fr');
+    expect(await prisma.book.findUniqueOrThrow({ where: { id: source.id } })).toMatchObject({ language: 'en', slug: source.slug });
   });
 
   it('review round 3 (P3): « Corriger » an ISBN the source said NONE of over an edition typed by hand stores the owner\'s facts as FOUND (ADMIN); a title with a phone is 400 TEXT_CONTAINS_PHONE', async () => {
