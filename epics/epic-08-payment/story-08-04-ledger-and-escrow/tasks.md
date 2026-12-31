@@ -60,6 +60,14 @@ Review round 1 fixed (31/12/2026, plan.md « Review findings »), then `develop`
 - The migration was changed in place: a private database that applied its first text (`binah_s0804_test`, `_g2`) keeps it until rolled back with the file of commit `4e09963a` or recreated.
 - Still left open: no full `verify`, no evidence.
 
+Review round 2 fixed (31/12/2026, plan.md « Review findings »; all 8 findings):
+- The database now also refuses: money moved to another shop through a line without a shop, two orders in one entry, a `PAYOUT_QUEUED` above what the shop has (the shop's row locked, two at once included; a refund may still leave a debt), any write under REPEATABLE READ; a temporary table no longer hides the ledger from its checks.
+- Accepted as before, one test each: partial refund sent in two disbursements then the rest released, whole refund with a debt, money set aside refunded or held again, payout partly confirmed and returned (one transaction or two), returned money queued again.
+- On the final tree: e2e, 10 files (ledger and its migration, payments, payments-orange, payments-duplicate, service-fees, checkout, the two handover files, mark-paid): 223 of 223; unit `src/ledger src/payments src/legal-register.spec.ts`: 261 of 261; API `typecheck`, `lint` (`api:check` up to date), `CI=true lint:deps` (1943 modules), launch checklist `--check`; `prisma migrate diff` against a migrated database: only indexes of other stories' tables, nothing of the ledger.
+- Seen red without its rule: the order's shop, one order, the payout guard, its row lock, its limit to `PAYOUT_QUEUED`, the three origin kinds, `pg_temp`, the REPEATABLE READ refusal, and each new pattern of the source test.
+- The migration was changed in place again: `binah_s0804_test`, `binah_s0804c_test`, `binah_s0804r_test` and `binah_s0804r2_test` (with their `_g2`) hold older texts; `binah_s0804d_test` holds this one.
+- Still left open: no full suite, no `verify`, no evidence; the cost of the payout sum was not measured again.
+
 ### Rollback Notes
 
 See plan.md, « Rollback ». The rollback file also drops `Order_fees_match_rates`. The private e2e databases of this story applied the first text of the append-only trigger function (same refusals, another SQLSTATE); the migration test runs the final SQL on a scratch database.

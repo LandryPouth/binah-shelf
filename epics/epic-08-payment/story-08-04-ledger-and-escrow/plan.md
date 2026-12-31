@@ -42,7 +42,7 @@ Avoid: a stored balance; a sign written by a caller; an entry in a second transa
 ### Database
 
 - `amountXaf` is `BIGINT`, though an order's amounts are 32-bit integers. A shop's or our own running amount can be larger, and widening a column of a table nobody may rewrite is costly. Prisma's `bigint` never leaves `ledger`: it answers a `number` and throws above 2^53 − 1. The CHECK has the same bound. Sums are done by Postgres, which widens them to `numeric`.
-- Triggers, with functions written as the stock summary's (`SET search_path = pg_catalog, public`):
+- Triggers, with functions written as the stock summary's (`SET search_path`, here ending with `pg_temp`):
   - `BEFORE UPDATE OR DELETE`, per row, and `BEFORE TRUNCATE`, per statement, on both tables: raise;
   - `AFTER INSERT`, `DEFERRABLE INITIALLY DEFERRED`, on `LedgerTransaction` and on `LedgerEntry`: the transaction's lines are counted and summed; for `ESCROW_HELD`, `SUSPENSE` and `REFUNDS_PENDING`, the order's sum on that account must not be above 0 (credit side).
 - `lineCount` closes the hole a sum leaves: a balanced pair added later to an old transaction.
@@ -145,7 +145,7 @@ While coding (31/12/2026):
 - `REFUND_SETTLED` comes from the disbursement, not the refund (spec.md, index.md).
 - `balanceOf` refuses an `orderId` or `storeId` key given without a value: ignored as a filter, it would answer every shop's money for one (08-06 would pay it out).
 - `post` needs no runtime test of « am I in a transaction »: outside one, the header commits alone and the database refuses it.
-- The triggers run at the API's isolation level, READ COMMITTED. Under REPEATABLE READ the « below 0 » sum would read an old snapshot: nothing asks for another level.
+- The triggers run at the API's isolation level, READ COMMITTED. Under REPEATABLE READ the « below 0 » sum would read an old snapshot: the trigger refuses it (review round 2).
 
 Review round 2 (31/12/2026), « Assumption (owner absent) »:
 - One order per entry: checked against the specs of 08-06 (a payout names a shop and no order), 08-07 (a `Refund` has one order; a debt is netted by the balance, with no entry of its own), 08-09 (fees and withdrawals name none), 08-13 (one release per order) and 08-15 (no spec: its index line, the debt netted by the next payouts). A later story that needs two changes the trigger in its migration.
@@ -232,11 +232,19 @@ pnpm run test
 
 ### Round 2 — PASS (Opus, full diff at 9ef0586a, 31/12/2026)
 
-- [ ] P2-1 `migration.sql` `binah_ledger_check_transaction` — a line that names its order but not its shop (`SUSPENSE`, `REFUNDS_PENDING`) skips the one-shop rule: shop B can carry shop A's debt — fix: count the shops of the lines and of the orders they name; two SQL tests
-- [ ] P2-2 `story-08-06-daily-payouts/spec.md:40` — "a retry is a new disbursement, queued again" pays twice once the returned money left with the next batch — fix: the database refuses a `PAYOUT_QUEUED` that takes `SHOP_AVAILABLE` below 0, and the note says to lock the shop, read the balance and refuse above it, a retry included
-- [ ] P3-1 the payout check scans the whole ledger — fix: filter on the three payout origin kinds, so the unique index serves
-- [ ] P3-2 one entry can move order 1's held money into order 2's refund — fix: one transaction names at most one order, unless a planned entry needs two
-- [ ] P3-3 `search_path` lets a temporary table hide the ledger — fix: `pg_catalog, public, pg_temp`
-- [ ] P3-4 the "never below 0" guard holds only in READ COMMITTED — fix: source test refusing `isolationLevel` in `payments` and `ledger`, or a check in the trigger
-- [ ] P3-5 `ledger-writes.spec.ts` `GUARDS_OFF` — dropping the constraints, the tables or altering the functions goes unseen
-- [ ] P3-6 notes: 08-06 (`SHOP_PAID_OUT` does not exist, 500 000 F cap means several disbursements, partly paid failure books both parts), 08-07 (the shop on every line, origin of `REFUND_SETTLED`), lock order in plan.md
+- [x] P2-1 `migration.sql` `binah_ledger_check_transaction` — a line that names its order but not its shop (`SUSPENSE`, `REFUNDS_PENDING`) skips the one-shop rule: shop B can carry shop A's debt — fix: count the shops of the lines and of the orders they name; two SQL tests
+  - done: the shop of a line's order counts (`COALESCE` with `Order.storeId`); SQL test with money set aside and a refund after release, each to shop B
+- [x] P2-2 `story-08-06-daily-payouts/spec.md:40` — "a retry is a new disbursement, queued again" pays twice once the returned money left with the next batch — fix: the database refuses a `PAYOUT_QUEUED` that takes `SHOP_AVAILABLE` below 0, and the note says to lock the shop, read the balance and refuse above it, a retry included
+  - done: a `PAYOUT_QUEUED` debit of `SHOP_AVAILABLE` locks the shop's row and refuses below 0, two sessions tested, a refund still may; 08-06's note: lock, read, refuse above the balance, a retry included
+- [x] P3-1 the payout check scans the whole ledger — fix: filter on the three payout origin kinds, so the unique index serves
+  - done: filtered on the three payout origin kinds; test: money put in flight under another kind is not counted (the plan of the query was not re-measured here)
+- [x] P3-2 one entry can move order 1's held money into order 2's refund — fix: one transaction names at most one order, unless a planned entry needs two
+  - done: one order per entry; no planned entry needs two (Decisions, review round 2); SQL test
+- [x] P3-3 `search_path` lets a temporary table hide the ledger — fix: `pg_catalog, public, pg_temp`
+  - done: `pg_catalog, public, pg_temp` on both functions; test with a temporary `LedgerEntry`
+- [x] P3-4 the "never below 0" guard holds only in READ COMMITTED — fix: source test refusing `isolationLevel` in `payments` and `ledger`, or a check in the trigger
+  - done: the trigger refuses REPEATABLE READ; SERIALIZABLE tested as holding
+- [x] P3-5 `ledger-writes.spec.ts` `GUARDS_OFF` — dropping the constraints, the tables or altering the functions goes unseen
+  - done: replica triggers, dropped constraints, columns, tables and unique indexes, altered functions; each pattern seen red without its line
+- [x] P3-6 notes: 08-06 (`SHOP_PAID_OUT` does not exist, 500 000 F cap means several disbursements, partly paid failure books both parts), 08-07 (the shop on every line, origin of `REFUND_SETTLED`), lock order in plan.md
+  - done: notes in 08-06 and 08-07's specs, lock order in plan.md; `SHOP_PAID_OUT` replaced in 08-06's requirement
