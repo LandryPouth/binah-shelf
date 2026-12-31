@@ -50,9 +50,10 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   variable obligatoire manque ou est mal formée, et les nomme toutes d'un coup (jamais leur
   valeur). Les modules gardent leurs propres contrôles (colonne « Rôle » : celui qui la lit).
   Il nomme aussi les variables qui dépendent d'une autre : `DEEPL_API_KEY` quand
-  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les dix modèles WhatsApp,
+  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les onze modèles WhatsApp,
   la paire Google, la paire Facebook). Il refuse `PAYMENT_PROVIDER=simulated` : la production
-  paie toujours par MMGate, avec `MMGATE_API_TOKEN` (story 08-01).
+  paie toujours par MMGate, avec `MMGATE_API_TOKEN` (story 08-01), et lit les titulaires avec
+  `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD` (story 08-05).
 - **Préview** (`SENTRY_ENVIRONMENT=preview`, quel que soit `NODE_ENV`) : le même contrôle exige
   `FRONTEND_URL` et `PRODUCTION_DB_HOST`, refuse un `DATABASE_URL` sur l'hôte de production
   (direct ou `-pooler`) et refuse `BINAH_DEV_ROUTES`. Il passe avant les migrations de la préview.
@@ -95,16 +96,17 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `WHATSAPP_ACCESS_TOKEN` | API | oui | oui | vous | codes and messages printed in the API terminal | Permanent token of a Meta system user. |
 | `WHATSAPP_PHONE_NUMBER_ID` | API | oui | — | vous | — | The WhatsApp Business number id. |
 | `WHATSAPP_TEMPLATE_NAME` | API | oui | — | vous | — | Approved authentication template of the phone codes. |
-| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
+| `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all eleven or none. |
 | `WHATSAPP_APP_SECRET` | API | oui | oui | vous | — | Meta app secret: the signature key of the WhatsApp webhook. |
 | `WHATSAPP_VERIFY_TOKEN` | API | oui | oui | vous | — | Verify token of the WhatsApp webhook, the same in the Meta app. |
 | `PHONE_CODE_PEPPER` | API | oui | oui | vous | a fixed development pepper | Pepper of the phone-code hashes, 32+ characters. Rotating it voids the codes in flight. |
@@ -143,12 +145,15 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `FACTS_REPORT_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `DISPUTE_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `PAYMENT_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
+| `PAYOUT_NUMBER_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `PAYMENT_NUMBER_LIMIT` | API | — | — | outil/test | the built-in limit | Payment requests an hour to one paying number, whatever the account. Honoured in development and tests only (the e2e suite raises it). |
 | `OPEN_LIBRARY_CONTACT` | API | oui | — | vous | contact@example.org (apps/api/.env.example) | The contact Open Library asks of identified clients (in the User-Agent); unset, no cover or fact is looked up. |
 | `DEEPL_API_KEY` | API | — | oui | vous | — | DeepL key of the shops' texts translation; unset, texts show as written. |
 | `TRANSLATION_PROVIDER` | API | — | — | vous | none | fake (development and tests only) or deepl. |
 | `PAYMENT_PROVIDER` | API | — | — | vous | simulated (no money moves); mmgate in production | simulated (development and tests only, refused in production) or mmgate. |
 | `MMGATE_API_TOKEN` | API | oui | oui | vous | unused: the simulated provider pays (set PAYMENT_PROVIDER=mmgate to use it) | X-Partner-Token of the « binah-api » MMGate user (v2 API). Read by the payment adapter only, never logged. |
+| `MMGATE_V1_USER` | API | oui | oui | vous | unused: the simulated provider names the holder | v1 user of « binah-api » (never the owner’s login): reads a payout number’s holder name (story 08-05). |
+| `MMGATE_V1_PASSWORD` | API | oui | oui | vous | unused: the simulated provider names the holder | Its v1 password: MMGate wants it inside the URL, so it is never logged, traced nor reported. |
 | `MMGATE_BASE_URL` | API | — | — | vous | https://www.mmgate.org/mmgweb | MMGate's base, if MMGate moves it (an https URL). |
 | `TRANSLATION_DAILY_CHARACTERS` | API | — | — | vous | 200000 | Billed characters a day for the app. |
 | `TRANSLATION_SHOP_DAILY_CHARACTERS` | API | — | — | vous | 20000 | Billed characters a day for one shop. |
@@ -446,7 +451,8 @@ changement des conditions : le web d'abord (voir ci-dessous).
 
 ## Paiement (epic 08)
 
-Dès que l'epic 08 est fusionnée, un démarrage de l'API en production exige `MMGATE_API_TOKEN` et
+Dès que l'epic 08 est fusionnée, un démarrage de l'API en production exige `MMGATE_API_TOKEN`,
+`MMGATE_V1_USER`, `MMGATE_V1_PASSWORD` (story 08-05) et
 refuse `PAYMENT_PROVIDER=simulated`. Aucun interrupteur « paiement fermé » n'existe : lancer sans
 MMGate demande d'abord de le coder. En préview (mode développement), le fournisseur par défaut est
 le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent

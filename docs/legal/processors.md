@@ -19,7 +19,7 @@ demande. La politique de confidentialité (`/fr/legal/privacy`) reprend cette li
 | Meta (WhatsApp Cloud API) | Messages WhatsApp | Numéro et contenu des messages | À compléter | À compléter |
 | Meta (Facebook Login) | Connexion | Demande de connexion, nom et email rendus | À compléter | À compléter |
 | Google (OAuth) | Connexion | Demande de connexion, nom et email rendus | À compléter | À compléter |
-| MMGate | Paiement Mobile Money (epic 08, pas encore ouvert : aucun envoi aujourd'hui) | Numéro qui paie, montant, référence du paiement | À compléter | À compléter |
+| MMGate | Paiement Mobile Money (epic 08, pas encore ouvert : aucun envoi aujourd'hui) | Numéro qui paie, montant, référence du paiement ; numéro de versement d'une boutique, envoyé pour lire le nom de son titulaire (08-05) | À compléter | À compléter |
 | DeepL | Traduction | Textes des boutiques et résumés de livres | À compléter | À compléter |
 | Sentry | Rapports d'erreur | Erreurs techniques expurgées | Union européenne (projet à créer en UE) | À compléter |
 
