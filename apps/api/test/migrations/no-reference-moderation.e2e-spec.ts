@@ -227,6 +227,10 @@ describe(`migration ${MIGRATION}`, () => {
         'Book_pkey',
         'Book_searchText_idx',
         'Book_slug_key',
+        // Story 15-11: the printings of one work.
+        'Book_workId_idx',
+        'Book_workKey_idx',
+        'Book_work_several_idx',
         'BookEdition_bookId_idx',
         'BookEdition_id_bookId_key',
         'BookEdition_isbn_key',
