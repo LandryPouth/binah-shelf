@@ -227,6 +227,7 @@
     "catalogue": "Catalogue",
     "menu": "Guichet, rubriques",
     "translation": "Traduction",
+    "settings": "Réglages",
     "mobile": "Guichet, navigation mobile",
     "ideas": "Idées",
     "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}",
@@ -1552,7 +1553,13 @@
       "eyebrow": "Tarif",
       "title": "Votre prix,",
       "titleEnd": "versé en entier.",
-      "lead": "Publier est gratuit, sans abonnement. Le lecteur paie des frais de service en plus du prix de vos livres, et les voit avant de commander.",
+      "lead": "Publier est gratuit, sans abonnement. S’il y a des frais de service, le lecteur les paie en plus du prix de vos livres, et les voit avant de commander.",
+      "sharedTitle": "Vos frais :",
+      "sharedTitleEnd": "{rate} des livres remis.",
+      "sharedLead": "Publier est gratuit, sans abonnement. Votre part des frais de service est retirée du prix de vos livres, jamais de la livraison.",
+      "unknownTitle": "Publier est gratuit,",
+      "unknownTitleEnd": "sans abonnement.",
+      "unknownLead": "Votre part éventuelle des frais de service est écrite sur chaque commande.",
       "example": "Un exemple de vente",
       "sold": "Vous vendez « {title} »",
       "fee": "Frais à votre charge",
@@ -1863,7 +1870,10 @@
       "photo": "Photo de l'exemplaire",
       "noPrice": "Prix à fixer",
       "receive": "Vous recevrez",
-      "note": "Votre prix en entier, après la remise. Le lecteur paie des frais de service en plus.",
+      "note": "Votre prix en entier, après la remise. S’il y a des frais de service, le lecteur les paie en plus.",
+      "receiveLess": "Votre prix moins {rate}",
+      "sharedNote": "Après la remise. Votre part des frais de service est retirée du prix de vos livres.",
+      "unknownNote": "Votre part éventuelle des frais de service est écrite sur chaque commande.",
       "cover": "Couverture de l'édition"
     },
     "errors": {
@@ -3154,7 +3164,9 @@
     "TERMS_NOT_ACCEPTED": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte ».",
     "TERMS_REQUIRED": "Cochez la case pour accepter les conditions d’utilisation.",
     "TERMS_VERSION_CHANGED": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version.",
-    "SERVICE_FEE_CHANGED": "Les frais de service ont changé : ils sont maintenant de {serviceFeeXaf, number} F. Vérifiez le total avant de payer."
+    "SERVICE_FEE_CHANGED": "Les frais de service ont changé : ils sont maintenant de {serviceFeeXaf, number} F. Vérifiez le total avant de payer.",
+    "PRICING_STALE": "Les taux viennent de changer. Voici ceux de maintenant : vérifiez avant d’enregistrer.",
+    "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3326,6 +3338,57 @@
     "errors": {
       "signedOut": "Votre session a expiré. Reconnectez-vous.",
       "failed": "Le changement n’a pas abouti. Réessayez."
+    }
+  },
+  "adminSettings": {
+    "eyebrow": "Guichet · Réglages",
+    "title": "Frais et taux",
+    "lead": "Ce que paient le lecteur et la boutique sur chaque commande.",
+    "rates": "Taux d’aujourd’hui",
+    "commission": "Commission Binah Shelf",
+    "provider": "Frais du prestataire de paiement",
+    "share": "Part payée par le lecteur",
+    "default": "Par défaut",
+    "changedAt": "Modifié le {date}",
+    "scope": "Appliqué aux commandes passées à partir du changement. Calculé sur le prix des livres, jamais sur la livraison.",
+    "example": {
+      "title": "Pour {amount} de livres",
+      "reader": "Le lecteur paie",
+      "shop": "La boutique reçoit",
+      "commission": "Commission",
+      "provider": "Frais du prestataire prévus"
+    },
+    "edit": "Modifier",
+    "form": {
+      "title": "Modifier les taux",
+      "bounds": "De {min} à {max} %, par pas de {step}",
+      "invalid": "Tapez un nombre de {min} à {max}, par pas de {step}.",
+      "reason": "Pourquoi ? (gardé dans le journal)",
+      "reasonHint": "Entre {min} et {max} caractères.",
+      "reasonInvalid": "Écrivez entre {min} et {max} caractères.",
+      "reasonHidden": "Retirez les caractères invisibles.",
+      "next": "Continuer",
+      "cancel": "Annuler"
+    },
+    "confirm": {
+      "title": "Appliquer ces taux aux prochaines commandes ?",
+      "change": "{name} : {before} → {after}",
+      "save": "Enregistrer",
+      "back": "Retour"
+    },
+    "saved": "Taux enregistrés.",
+    "saveFailed": "Les taux n’ont pas pu être enregistrés. Réessayez.",
+    "history": {
+      "title": "Changements",
+      "empty": "Aucun changement pour l’instant.",
+      "rate": "{name} : {value}",
+      "reason": "Raison : {reason}",
+      "byline": "Par {actor} · {date}",
+      "actors": {
+        "you": "Vous",
+        "system": "Système",
+        "deleted": "Compte supprimé"
+      }
     }
   },
   "titleAlias": {
@@ -3672,7 +3735,7 @@
         },
         "fees": {
           "q": "Que sont les frais de service ?",
-          "a": "Ils couvrent le paiement Mobile Money et le service Binah Shelf. Ils se calculent sur le prix des livres, jamais sur la livraison. Vous les voyez dans votre panier, puis avant de payer."
+          "a": "Ils couvrent le paiement Mobile Money et le service Binah Shelf. Ils se calculent sur le prix des livres, jamais sur la livraison. S’il y en a à votre charge, vous les voyez dans votre panier, puis avant de payer."
         },
         "delivery": {
           "q": "Combien coûte la livraison ?",
@@ -3719,7 +3782,9 @@
       "items": {
         "commission": {
           "q": "Que me coûte une vente ?",
-          "a": "Rien : vous recevez le prix de vos livres et vos frais de livraison en entier. Le lecteur paie des frais de service en plus. Ce partage est fixé au moment de la commande et ne change plus ensuite."
+          "a": "Rien : vous recevez le prix de vos livres et vos frais de livraison en entier. S’il y a des frais de service, le lecteur les paie en plus. Ce partage est fixé au moment de la commande et ne change plus ensuite.",
+          "shared": "{rate} du prix de vos livres, jamais sur la livraison. Ce partage est fixé au moment de la commande et ne change plus ensuite.",
+          "unknown": "Votre part éventuelle des frais de service est écrite sur chaque commande."
         },
         "stock": {
           "q": "Qui gère mon stock ?",
@@ -3963,7 +4028,7 @@
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
       "ISBN_FACTS_REPORT_DISMISSED": "Signalements de fiche ignorés",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
-      "COMMISSION_RATE_CHANGED": "Taux de commission changé",
+      "PRICING_CHANGED": "Frais et taux changés",
       "REFERENCE_APPROVED": "Référence validée",
       "REFERENCE_CORRECTED": "Référence corrigée",
       "REFERENCE_MERGED": "Référence fusionnée",
@@ -4032,7 +4097,10 @@
       "amountXaf": "Montant (F)",
       "operator": "Opérateur",
       "cause": "Cause",
-      "orderOutcome": "Commande"
+      "orderOutcome": "Commande",
+      "commissionRateBps": "Commission Binah Shelf",
+      "providerFeeBps": "Frais du prestataire de paiement",
+      "buyerShareBps": "Part payée par le lecteur"
     },
     "values": {
       "status": {

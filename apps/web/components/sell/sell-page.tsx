@@ -5,6 +5,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
+import { percentText } from "@/lib/admin-pricing";
 import { routes } from "@/lib/navigation";
 import { useFormat } from "@/lib/format";
 
@@ -27,12 +28,15 @@ const openClass = buttonVariants({ className: "h-14 rounded-full px-7 text-base 
 /**
  * `/sell` (story 03-05, boards Vendre and Vendre-mobile): why and how to sell on Binah Shelf,
  * and « Ouvrir ma boutique » → `/sell/onboarding` (signed out, its guard signs in first and
- * comes back). Only what is true (decision of 01/12/2026): the seller is paid the price in full,
- * the reader pays the service fee (story 08-03), « Validation sous 48 h »; no pilot counter, no testimonial.
+ * comes back). Only what is true (decision of 01/12/2026), « Validation sous 48 h »; no pilot counter,
+ * no testimonial. The tariff follows the split the owner sets (story 08-12): « versé en entier » and its
+ * example only while the shop pays nothing, its rate otherwise, and no promise when the rate is unknown.
  */
-export function SellPage() {
+export function SellPage({ shopRateBps }: { shopRateBps: number | null }) {
   const format = useFormat();
   const t = useTranslations("sell");
+  const full = shopRateBps === 0;
+  const rate = shopRateBps === null || full ? null : percentText(shopRateBps, format.locale);
   return (
     <div data-slot="sell-page">
       <section aria-labelledby="sell-title" className="relative -mx-[18px] overflow-hidden bg-ink pt-14 text-paper desktop:mx-0 desktop:rounded-drawer desktop:pt-[90px]">
@@ -75,17 +79,19 @@ export function SellPage() {
       <section id="tarif" aria-labelledby="sell-tariff" className="scroll-mt-24 pt-16 pb-10 desktop:pt-[100px] desktop:pb-[60px]">
         <p className={eyebrowClass}>{t("tariff.eyebrow")}</p>
         <h2 id="sell-tariff" className={cn("mt-3 text-ink", sectionTitleClass)}>
-          {t("tariff.title")}
+          {full ? t("tariff.title") : rate ? t("tariff.sharedTitle") : t("tariff.unknownTitle")}
           {" "}
           <br />
-          {t("tariff.titleEnd")}
+          {full ? t("tariff.titleEnd") : rate ? t("tariff.sharedTitleEnd", { rate }) : t("tariff.unknownTitleEnd")}
         </h2>
-        <p className="mt-[18px] max-w-[640px] text-[16.5px] text-ink-2">{t("tariff.lead")}</p>
-        <dl aria-label={t("tariff.example")} className="mt-10 grid border-t-2 border-ink desktop:grid-cols-3">
-          <Figure label={t("tariff.sold", { title: SELL_EXAMPLE.title })} value={format.price(SELL_EXAMPLE.priceXaf)} />
-          <Figure label={t("tariff.fee")} value={format.price(0)} accent />
-          <Figure label={t("tariff.paid")} value={format.price(SELL_EXAMPLE.priceXaf)} note={t("tariff.paidNote")} />
-        </dl>
+        <p className="mt-[18px] max-w-[640px] text-[16.5px] text-ink-2">{full ? t("tariff.lead") : rate ? t("tariff.sharedLead") : t("tariff.unknownLead")}</p>
+        {full ? (
+          <dl aria-label={t("tariff.example")} className="mt-10 grid border-t-2 border-ink desktop:grid-cols-3">
+            <Figure label={t("tariff.sold", { title: SELL_EXAMPLE.title })} value={format.price(SELL_EXAMPLE.priceXaf)} />
+            <Figure label={t("tariff.fee")} value={format.price(0)} accent />
+            <Figure label={t("tariff.paid")} value={format.price(SELL_EXAMPLE.priceXaf)} note={t("tariff.paidNote")} />
+          </dl>
+        ) : null}
       </section>
 
       <section aria-labelledby="sell-steps" className="pt-10 pb-16 desktop:pb-[100px]">

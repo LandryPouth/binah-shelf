@@ -1,7 +1,7 @@
--- Reverse of migrations/20261231190000_disbursements (story 08-14). Not run by Prisma.
+-- Reverse of migrations/20261231220000_disbursements (story 08-14). Not run by Prisma.
 -- Runbook, when the merge of 08-14 is reverted: first MONEY_OUT=off and no DISBURSE operation left
 -- SENDING, ACCEPTED or PENDING; then, once the reverted code is up,
---   psql "$DATABASE_URL" -f prisma/rollbacks/20261231190000_disbursements.down.sql
+--   psql "$DATABASE_URL" -f prisma/rollbacks/20261231220000_disbursements.down.sql
 -- One DO block, so a refusal changes nothing, even without ON_ERROR_STOP. With one disbursement it
 -- refuses, with no override: it is the record of money sent. Correct forward instead.
 
@@ -30,5 +30,5 @@ BEGIN
   DROP TABLE "MoneyOutGate";
   DROP TYPE "DisbursementStatus";
   DROP TYPE "DisbursementKind";
-  DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231190000_disbursements';
+  DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231220000_disbursements';
 END $$;

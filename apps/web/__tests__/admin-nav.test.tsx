@@ -36,21 +36,23 @@ async function renderDesk(path = "/admin", query = "") {
 
 const LINKS = ["À traiter", "Boutiques", "Idées", "Traduction"];
 
-// The 901 px switch itself is CSS: checked in Chrome at 390 and 1440 px.
+// The 1101 px switch itself is CSS: measured in a browser at 390, 901, 918, 1024, 1101 and 1440 px, in French
+// and in English. Story 08-12, review P3-1: the nine tabs do not fit the bar below that.
 describe("admin desk menu", () => {
   beforeEach(() => pathname.mockReset());
 
-  it("the bar's menu shows from 901 px, as before", async () => {
+  it("the bar's menu shows from 1101 px, one line a tab", async () => {
     await renderDesk();
     const menu = within(screen.getByRole("banner")).getByRole("navigation", { name: "Guichet, rubriques" });
-    expect(menu).toHaveClass("hidden", "wide:flex");
+    expect(menu).toHaveClass("hidden", "min-[1101px]:flex");
+    for (const link of within(menu).getAllByRole("link")) expect(link).toHaveClass("whitespace-nowrap");
     for (const name of LINKS) expect(within(menu).getByRole("link", { name })).toBeInTheDocument();
   });
 
-  it("below 901 px the four links stay reachable, on a strip under the bar", async () => {
+  it("below 1101 px the four links stay reachable, on a strip under the bar", async () => {
     await renderDesk();
     const strip = within(screen.getByRole("banner")).getByRole("navigation", { name: "Guichet, navigation mobile" });
-    expect(strip).toHaveClass("wide:hidden");
+    expect(strip).toHaveClass("min-[1101px]:hidden");
     expect(strip).not.toHaveClass("hidden");
     // No native scrollbar: the project's ScrollArea carries the row.
     expect(strip.querySelector("[data-slot=scroll-area]")).not.toBeNull();

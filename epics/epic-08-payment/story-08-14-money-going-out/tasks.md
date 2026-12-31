@@ -54,7 +54,7 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 
 - A 600 is explained by a request under 15 min old; a 403 naming no operation is unknown for a payout; a payout answer naming another amount or number stops everything (`MISMATCH`); an IDOPER that cannot be read is unknown.
 - Nothing leaves while an operation is `SENDING`; past 24 h a status without any answer is asked 12 more times; `MONEY_OUT_DAILY_MAX_XAF` above 1 000 000 refuses the start.
-- `Disbursement.alertedAt` (migration 20261231190000 amended, not yet merged: a database migrated with its earlier text must be recreated; the rollback drops the whole table).
+- `Disbursement.alertedAt` (migration 20261231220000 amended, not yet merged: a database migrated with its earlier text must be recreated; the rollback drops the whole table).
 - The migration and collection e2e follow 08-03's order columns and reader's fee.
 
 ### Review round 2, fixed (31/12)
@@ -63,7 +63,7 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 - `restart` takes the stop it was shown (`stopId`, new at every cause) and refuses the system; a serious cause replaces a benign one, and every cause is journaled.
 - Twin window 10 min; a number masked is never « already »; `IDOPER: 0` on a payout is unknown; a report is marked told once flushed (2 s at most).
 - A mandatory money stop and comparison with MMGate in the restore procedure.
-- Migration 20261231190000 amended again (columns `mismatch`, `stopId`): a database migrated with an earlier text must be recreated.
+- Migration 20261231220000 amended again (columns `mismatch`, `stopId`): a database migrated with an earlier text must be recreated.
 
 ### Tested
 
@@ -112,7 +112,7 @@ On 31/12, after the round 2 fixes (code of commit 69260221), on a private databa
 
 1. `MONEY_OUT=off`, then wait until no `DISBURSE` operation is `SENDING`, `ACCEPTED` or `PENDING`: the old code does not follow them.
 2. Revert the code. The tables may stay: the old code writes collections on the new schema.
-3. Tables: `apps/api/prisma/rollbacks/20261231190000_disbursements.down.sql`. It refuses while one `Disbursement` row exists; after the first payout, correct forward.
+3. Tables: `apps/api/prisma/rollbacks/20261231220000_disbursements.down.sql`. It refuses while one `Disbursement` row exists; after the first payout, correct forward.
 4. Just before the merge, check the migration's timestamp is later than every merged one.
 
 ## Test Exemption

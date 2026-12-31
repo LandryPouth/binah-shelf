@@ -77,11 +77,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the guichet's « Journal » tab (story 10-02)", () => {
-  it("comes last, after Traduction, and is current on /admin/journal", () => {
+  it("comes last, after Traduction and Réglages (story 08-12), and is current on /admin/journal", () => {
     const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
     renderWithIntl(<AdminNavLinks label="Guichet, rubriques" items={adminNavItems(t, null)} />);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/disputes", "/admin/translation", "/admin/journal"]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/disputes", "/admin/translation", "/admin/settings", "/admin/journal"]);
     expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -198,6 +198,29 @@ describe("/admin/journal (story 10-02)", () => {
     const [decided, handed] = screen.getAllByRole("listitem");
     expect(within(decided!).getByRole("link", { name: "Ouvrir le litige de la commande BNH-1812-0001" })).toHaveAttribute("href", `/admin/disputes/${DISPUTE}`);
     expect(within(handed!).queryByRole("link")).toBeNull();
+  });
+
+  it("a change of the rates reads in percent, never in basis points (story 08-12)", async () => {
+    await show([
+      line("p1", {
+        action: "PRICING_CHANGED",
+        kind: "settings",
+        subject: { type: "setting", id: SHOP, name: null, openable: false },
+        reason: "tarif pilote",
+        changes: [
+          { field: "commissionRateBps", before: "1000", after: "850" },
+          { field: "providerFeeBps", before: "300", after: "300" },
+          { field: "buyerShareBps", before: "10000", after: "5000" },
+        ],
+      }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Frais et taux changés" }));
+    const changes = within(await screen.findByRole("dialog")).getAllByRole("listitem");
+    expect(changes.map((row) => row.textContent!.replace(/\s/g, " "))).toEqual([
+      "Commission Binah Shelf : 10 % → 8,5 %",
+      "Frais du prestataire de paiement : 3 % → 3 %",
+      "Part payée par le lecteur : 100 % → 50 %",
+    ]);
   });
 
   it("a line with no before / after says so", async () => {

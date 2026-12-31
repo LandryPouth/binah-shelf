@@ -1216,6 +1216,7 @@
     "catalogue": "Catalogue",
     "menu": "Desk, sections",
     "translation": "Translation",
+    "settings": "Settings",
     "mobile": "Desk, mobile navigation",
     "ideas": "Ideas",
     "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
@@ -1590,7 +1591,13 @@
       "eyebrow": "Pricing",
       "title": "Your price,",
       "titleEnd": "paid in full.",
-      "lead": "Publishing is free, with no subscription. The reader pays a service fee on top of the price of your books, and sees it before ordering.",
+      "lead": "Publishing is free, with no subscription. If there is a service fee, the reader pays it on top of the price of your books, and sees it before ordering.",
+      "sharedTitle": "Your fees:",
+      "sharedTitleEnd": "{rate} of the books handed over.",
+      "sharedLead": "Publishing is free, with no subscription. Your part of the service fee is taken from the price of your books, never from delivery.",
+      "unknownTitle": "Publishing is free,",
+      "unknownTitleEnd": "with no subscription.",
+      "unknownLead": "Any part of the service fee that you pay is written on each order.",
       "example": "An example sale",
       "sold": "You sell “{title}”",
       "fee": "Fees you pay",
@@ -2078,7 +2085,10 @@
       "photo": "Photo of the copy",
       "noPrice": "Price to set",
       "receive": "You will receive",
-      "note": "Your full price, after the handover. The reader pays a service fee on top.",
+      "note": "Your full price, after the handover. If there is a service fee, the reader pays it on top.",
+      "receiveLess": "Your price less {rate}",
+      "sharedNote": "After the handover. Your part of the service fee is taken from the price of your books.",
+      "unknownNote": "Any part of the service fee that you pay is written on each order.",
       "cover": "Edition cover"
     },
     "errors": {
@@ -3240,7 +3250,9 @@
     "TERMS_NOT_ACCEPTED": "Accept the terms of use to continue: open “My account”.",
     "TERMS_REQUIRED": "Tick the box to accept the terms of use.",
     "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version.",
-    "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying."
+    "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying.",
+    "PRICING_STALE": "The rates have just changed. Here are the current ones: check before saving.",
+    "PRICING_UNCHANGED": "These are already the current rates."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3326,6 +3338,57 @@
     "errors": {
       "signedOut": "Your session has expired. Sign in again.",
       "failed": "The change did not go through. Try again."
+    }
+  },
+  "adminSettings": {
+    "eyebrow": "Desk · Settings",
+    "title": "Fees and rates",
+    "lead": "What the reader and the shop pay on each order.",
+    "rates": "Current rates",
+    "commission": "Binah Shelf commission",
+    "provider": "Payment provider’s fee",
+    "share": "Part paid by the reader",
+    "default": "Default",
+    "changedAt": "Changed on {date}",
+    "scope": "Applies to orders placed from the change on. Worked out on the price of the books, never on delivery.",
+    "example": {
+      "title": "For {amount} of books",
+      "reader": "The reader pays",
+      "shop": "The shop receives",
+      "commission": "Commission",
+      "provider": "Provider’s fee expected"
+    },
+    "edit": "Change",
+    "form": {
+      "title": "Change the rates",
+      "bounds": "From {min} to {max}%, in steps of {step}",
+      "invalid": "Type a number from {min} to {max}, in steps of {step}.",
+      "reason": "Why? (kept in the journal)",
+      "reasonHint": "Between {min} and {max} characters.",
+      "reasonInvalid": "Write between {min} and {max} characters.",
+      "reasonHidden": "Remove the invisible characters.",
+      "next": "Continue",
+      "cancel": "Cancel"
+    },
+    "confirm": {
+      "title": "Apply these rates to the next orders?",
+      "change": "{name}: {before} → {after}",
+      "save": "Save",
+      "back": "Back"
+    },
+    "saved": "Rates saved.",
+    "saveFailed": "The rates could not be saved. Try again.",
+    "history": {
+      "title": "Changes",
+      "empty": "No change yet.",
+      "rate": "{name}: {value}",
+      "reason": "Reason: {reason}",
+      "byline": "By {actor} · {date}",
+      "actors": {
+        "you": "You",
+        "system": "System",
+        "deleted": "Deleted account"
+      }
     }
   },
   "titleAlias": {
@@ -3672,7 +3735,7 @@
         },
         "fees": {
           "q": "What is the service fee?",
-          "a": "It covers the Mobile Money payment and the Binah Shelf service. It is worked out on the price of the books, never on delivery. You see it in your cart, then before you pay."
+          "a": "It covers the Mobile Money payment and the Binah Shelf service. It is worked out on the price of the books, never on delivery. If any of it is yours to pay, you see it in your cart, then before you pay."
         },
         "delivery": {
           "q": "How much does delivery cost?",
@@ -3719,7 +3782,9 @@
       "items": {
         "commission": {
           "q": "What does a sale cost me?",
-          "a": "Nothing: you receive the price of your books and your delivery fee in full. The reader pays a service fee on top. This split is set when the order is placed and never changes afterwards."
+          "a": "Nothing: you receive the price of your books and your delivery fee in full. If there is a service fee, the reader pays it on top. This split is set when the order is placed and never changes afterwards.",
+          "shared": "{rate} of the price of your books, never on delivery. This split is set when the order is placed and never changes afterwards.",
+          "unknown": "Any part of the service fee that you pay is written on each order."
         },
         "stock": {
           "q": "Who manages my stock?",
@@ -3963,7 +4028,7 @@
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
       "ISBN_FACTS_REPORT_DISMISSED": "Book sheet reports dismissed",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
-      "COMMISSION_RATE_CHANGED": "Commission rate changed",
+      "PRICING_CHANGED": "Fees and rates changed",
       "REFERENCE_APPROVED": "Reference approved",
       "REFERENCE_CORRECTED": "Reference corrected",
       "REFERENCE_MERGED": "Reference merged",
@@ -4032,7 +4097,10 @@
       "amountXaf": "Amount (FCFA)",
       "operator": "Operator",
       "cause": "Cause",
-      "orderOutcome": "Order"
+      "orderOutcome": "Order",
+      "commissionRateBps": "Binah Shelf commission",
+      "providerFeeBps": "Payment provider’s fee",
+      "buyerShareBps": "Part paid by the reader"
     },
     "values": {
       "status": {

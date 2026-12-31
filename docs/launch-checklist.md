@@ -80,7 +80,7 @@ main :
 #### 07-06 · Vos colis ([story](../epics/epic-07-cart-and-order/story-07-06-seller-parcels/))
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
-- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value.
+- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value. Once rates are saved in « Guichet · Réglages » (story 08-12), the commission set there applies and `COMMISSION_RATE_BPS` no longer does.
 
 #### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
 
@@ -142,11 +142,12 @@ main :
 #### 08-12 · Régler les taux dans le guichet ([story](../epics/epic-08-payment/story-08-12-adjust-rates/))
 
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
+- [ ] (before: deploy) The legal terms say the commission is « 10 % au lancement »: decide whether they stay true once you change it in « Réglages » (changing the terms asks every account to accept again).
 
 #### 08-14 · L'argent qui sort ([story](../epics/epic-08-payment/story-08-14-money-going-out/))
 
 - [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07 and 08-09 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.
-- [ ] (before: deploy) Create the Sentry rule « L'argent qui sort » of `docs/ops/alerts.md` (each event, not only new issues) and check that its email arrives.
+- [ ] (before: deploy) Create the Sentry rule « L'argent qui sort » of `docs/ops/alerts.md` (each event, not only new issues) and check that its email arrives, and that a second alert of the same payout sends a second one (check the rule's action interval).
 - [ ] (before: deploy) Ask MMGate: is a 301 without an IDOPER always « nothing sent »? Do 302 to 306 speak of us or of the person paid? Can a 500 or 501 to a payout have sent the money? Until it answers, we never send again in these cases.
 - [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less (never above 1 000 000).
 - [ ] (before: deploy) Confirm or change what the build assumed for the money going out: a 302 to 306 holds the payout and stops every send; a payout is held at its 6th refusal in 24 h; more than 10 pieces waits; numbers are masked 30 days after the end.

@@ -13,7 +13,14 @@ import { renderWithIntl } from "./intl";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/seller/studio/d" }));
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => "session-refresh" }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
-vi.mock("@/components/seller/studio/listing-studio", () => ({ ListingStudio: () => "listing-studio" }));
+/** What the page hands the studio. */
+const studio = vi.hoisted(() => vi.fn<(props: { shopRateBps?: number | null }) => void>());
+vi.mock("@/components/seller/studio/listing-studio", () => ({
+  ListingStudio: (props: { shopRateBps?: number | null }) => {
+    studio(props);
+    return "listing-studio";
+  },
+}));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "studio" }),
 }));
@@ -32,6 +39,7 @@ const client = {
     if (path === "/v1/seller/listings/{id}")
       return server.copyStatus === 200 ? { data: copy, response: new Response(null, { status: 200 }) } : { data: undefined, error: undefined, response: new Response(null, { status: server.copyStatus }) };
     if (path === "/v1/seller/store") return { data: { name: "Page 237" }, response: new Response(null, { status: 200 }) };
+    if (path === "/v1/pricing") return { data: { shopRateBps: 650 }, response: new Response(null, { status: 200 }) };
     return { data: { available: true }, response: new Response(null, { status: 200 }) };
   }),
 };
@@ -46,6 +54,7 @@ beforeEach(() => {
   server.listingStatus = "REMOVED";
   server.copyStatus = 200;
   client.GET.mockClear();
+  studio.mockClear();
 });
 
 describe("the studio of a removed copy's change (story 10-04)", () => {
@@ -68,5 +77,11 @@ describe("the studio of a removed copy's change (story 10-04)", () => {
     await page();
     expect(screen.getByText("listing-studio")).toBeInTheDocument();
     expect(client.GET).not.toHaveBeenCalledWith("/v1/seller/listings/{id}", expect.anything());
+  });
+
+  it("the studio gets the shop's share of the service fee for its preview (story 08-12, AC 7)", async () => {
+    server.listingStatus = "PUBLISHED";
+    await page();
+    expect(studio).toHaveBeenCalledWith(expect.objectContaining({ shopRateBps: 650 }));
   });
 });

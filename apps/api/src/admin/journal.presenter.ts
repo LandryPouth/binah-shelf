@@ -45,7 +45,8 @@ export function changesOf(before: Prisma.JsonValue, after: Prisma.JsonValue): Jo
   return names.map((field) => ({ field, before: shown(from[field]), after: shown(to[field]) }));
 }
 
-function actorOf(actorId: string, names: JournalNames): JournalActorDto {
+/** Who wrote a line as the guichet names them: « Vous », the platform, a first name and initial, or a deleted account. */
+export function actorOf(actorId: string, names: Pick<JournalNames, 'viewerId' | 'systemId' | 'accounts'>): JournalActorDto {
   if (actorId === names.viewerId) return { type: 'you', name: null };
   if (actorId === names.systemId) return { type: 'system', name: null };
   const author = names.accounts.get(actorId);
@@ -82,6 +83,7 @@ function subjectOf(line: AuditPageLine, names: JournalNames): JournalSubjectDto 
     }
     case 'TranslationSwitch':
     case 'MoneyOutGate':
+    case 'PricingSetting':
       return { type: 'setting', id, name: null, openable: false };
     default:
       return { type: 'other', id, name: null, openable: false };

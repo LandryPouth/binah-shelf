@@ -53,7 +53,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   ISBN_FACTS_CORRECTED: 'moderation',
   ISBN_FACTS_REPORT_DISMISSED: 'moderation',
   TRANSLATION_SWITCHED: 'settings',
-  COMMISSION_RATE_CHANGED: 'settings',
+  // The rates of « Frais de service » changed in the guichet (story 08-12).
+  PRICING_CHANGED: 'settings',
   // The guichet's second factor (story 10-07).
   SECOND_FACTOR_ENROLLED: 'security',
   SECOND_FACTOR_VERIFIED: 'security',

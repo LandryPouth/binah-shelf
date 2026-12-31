@@ -56,6 +56,8 @@ export const CLIENT_NAMESPACES = {
   admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions"],
   /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
   adminTranslation: ["adminTranslation"],
+  /** /admin/settings (story 08-12): the rates, their example and changes, the form, its confirmation and refusals. */
+  adminSettings: ["adminSettings", "errors.PRICING_STALE", "errors.PRICING_UNCHANGED"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
   /** /admin before the second factor (story 10-07): the code screen, the setup, the recovery codes and their toasts. */

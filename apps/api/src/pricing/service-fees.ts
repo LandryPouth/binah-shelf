@@ -38,6 +38,30 @@ export function shopShareXaf(order: { booksXaf: number; deliveryFeeXaf: number; 
 }
 
 /**
+ * The shop's part of the total rate, in basis points, half up (story 08-12): what `/sell` and the
+ * sellers' pages say. Above 0 whenever the shop bears any part; an order's fees are `serviceFees`'.
+ */
+export function shopRateBps({ commissionRateBps, providerFeeBps, buyerShareBps }: Rates): number {
+  return portion(commissionRateBps + providerFeeBps, BPS - buyerShareBps, BPS);
+}
+
+/** What the rates give on `booksXaf` of books without delivery (the guichet's example, story 08-12). */
+export type PricingExample = { booksXaf: number; readerPaysXaf: number; shopReceivesXaf: number; commissionXaf: number; providerFeeXaf: number };
+
+/** The example, by `serviceFees` alone: the provider's part is what the total holds above the commission. */
+export function exampleOf(booksXaf: number, rates: Rates): PricingExample {
+  const { buyerFeeXaf, shopFeeXaf } = serviceFees({ booksXaf, rates });
+  const commissionXaf = serviceFees({ booksXaf, rates: { ...rates, providerFeeBps: 0, buyerShareBps: BPS } }).buyerFeeXaf;
+  return {
+    booksXaf,
+    readerPaysXaf: booksXaf + buyerFeeXaf,
+    shopReceivesXaf: shopShareXaf({ booksXaf, deliveryFeeXaf: 0, shopFeeXaf }),
+    commissionXaf,
+    providerFeeXaf: buyerFeeXaf + shopFeeXaf - commissionXaf,
+  };
+}
+
+/**
  * The part of each stored fee that goes with `refundedNow` F of books, `refundedBefore` F having been
  * refunded already (stories 08-04, 08-07: nobody else prorates). Counted on the running total, so
  * that once every book is refunded the parts sum to the stored fees, to the franc.
