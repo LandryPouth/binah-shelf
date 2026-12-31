@@ -92,6 +92,8 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
         status: 'PAID',
         itemCount: 2,
         titles: ['Les Impatientes', 'Petit Pays'],
+        // Each title's language as ordered (story 15-15), in the same order.
+        languages: ['fr', 'fr'],
         // The recipient of the fixture's pickup body, first name and initial only.
         buyer: 'Aïcha N.',
         district: null,
@@ -114,6 +116,20 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
     // Nothing more of the buyer than the first name, an initial and a district.
     expect(refs).not.toMatch(/\+237|690123456|Rue de/);
     expect((await http().get('/v1/seller/orders/count').set('Cookie', owner.cookie).expect(200)).body).toEqual({ toAccept: 1, toPrepare: 1, toHandOver: 1, handedOver: 2 });
+  });
+
+  it('each row gives its titles’ languages as ordered, null when none (story 15-15, criteria 6 and 8)', async () => {
+    const { owner, shop } = await sellerShop('language', 'Kiosque');
+    const reader = await world.reader('language');
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    for (const copy of [english, unknown]) await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const ref = (await world.orderPickup(reader.cookie).expect(201)).body.ref as string;
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true } });
+    expect((await payments.markPaid(id)).ok).toBe(true);
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr' } });
+    const [row] = (await list(owner.cookie).expect(200)).body.toAccept;
+    expect(row).toMatchObject({ titles: ['Deep Work', 'Sans langue'], languages: ['en', null] });
   });
 
   it('« À accepter » is sorted by the nearest deadline', async () => {

@@ -145,7 +145,7 @@ export class OrderPayments {
             totalXaf: true,
             paidAt: true,
             acceptBy: true,
-            items: { select: { title: true, quantity: true }, orderBy: { title: 'asc' } },
+            items: { select: { title: true, language: true, quantity: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] },
           },
         });
       } catch {

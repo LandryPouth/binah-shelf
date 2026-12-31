@@ -12,6 +12,8 @@ export class SellerOrderRowDto {
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine »)' }) status: OrderStatus;
   @ApiProperty({ type: 'integer', example: 2, minimum: 1, description: 'Copies in the order (sum of the quantities)' }) itemCount: number;
   @ApiProperty({ type: [String], example: ['Les Impatientes', 'Petit Pays'] }) titles: string[];
+  @ApiProperty({ type: 'array', items: { type: 'string', nullable: true }, example: ['fr', null], description: 'Each title’s language as ordered (story 15-15), in the order of `titles`; null: none was kept' })
+  languages: (string | null)[];
   @ApiProperty({ example: 'Joël T.', description: 'The recipient’s first name and the initial of their last name' }) buyer: string;
   @ApiProperty({ type: String, nullable: true, example: 'Nlongkak', description: 'Delivery: the buyer’s district; null for a pickup' }) district: string | null;
   @ApiProperty({ example: 9000 }) totalXaf: number;

@@ -23,14 +23,21 @@ const PHONE_TYPED_MAX = 32;
 export const BOOKS_XAF_MAX = 100_000_000;
 /** At most this many saved addresses per reader: a sixth replaces the least recently used. */
 export const SAVED_ADDRESSES_MAX = 5;
-/** The cart the page showed (review round 2): its lines as `listingId:quantity`, sorted, comma-separated; empty for an empty cart. */
-export const CART_KEY = /^([0-9a-f-]{36}:\d{1,4}(,[0-9a-f-]{36}:\d{1,4})*)?$/;
-const CART_KEY_MAX = 4000;
+/**
+ * The cart the page showed (review round 2): its lines as `listingId:quantity:language` (story 15-15;
+ * `-`: no language given), sorted, comma-separated; empty for an empty cart. A page opened before
+ * 15-15 names no language (`listingId:quantity`).
+ */
+export const CART_KEY = /^([0-9a-f-]{36}:\d{1,4}(:([a-z]{2}|-))?(,[0-9a-f-]{36}:\d{1,4}(:([a-z]{2}|-))?)*)?$/;
+const CART_KEY_MAX = 4300;
 
-/** `cartKey` of `lines`: what the page and the API compare (`checkout.ts` on the web writes it the same way). */
-export function cartKeyOf(lines: ReadonlyArray<{ listingId: string; quantity: number }>): string {
+/**
+ * `cartKey` of `lines`: what the page and the API compare (`checkout.ts` on the web writes it the
+ * same way). A line given no `language` at all is written in the old form.
+ */
+export function cartKeyOf(lines: ReadonlyArray<{ listingId: string; quantity: number; language?: string | null }>): string {
   return lines
-    .map((line) => `${line.listingId}:${line.quantity}`)
+    .map((line) => `${line.listingId}:${line.quantity}${line.language === undefined ? '' : `:${line.language ?? '-'}`}`)
     .sort()
     .join(',');
 }
@@ -121,8 +128,9 @@ export class PlaceOrderDto {
 
   @ApiProperty({
     maxLength: CART_KEY_MAX,
-    example: '00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2',
-    description: 'The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED',
+    example: '00000000-0000-4000-8000-000000000001:1:fr,00000000-0000-4000-8000-000000000002:2:-',
+    description:
+      'The cart the page showed: its lines as `listingId:quantity:language` (the copy’s `language`, `-` when null), sorted, comma-separated. Another cart now (a line swapped, even at the same total, or a language corrected) is 409 CART_CHANGED. The form without the language (`listingId:quantity`), of a page opened before story 15-15, is still accepted',
   })
   @IsString()
   @MaxLength(CART_KEY_MAX)

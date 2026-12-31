@@ -66,7 +66,7 @@ const PARCEL_SELECT = {
   handoverCodeLocks: true,
   buyer: { select: { name: true } },
   items: {
-    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
+    select: { id: true, listingId: true, title: true, language: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.OrderSelect;
@@ -259,6 +259,7 @@ export class SellerParcelService {
       items: row.items.map((item) => ({
         id: item.id,
         title: item.title,
+        language: item.language,
         author: item.author,
         editionLabel: item.editionLabel,
         condition: item.condition,

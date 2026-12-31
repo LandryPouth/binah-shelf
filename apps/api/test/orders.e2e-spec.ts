@@ -71,6 +71,7 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
         author: 'Djaïli Amadou Amal',
         editionLabel: 'Emmanuelle Collas · broché · 2020',
         isbn: null,
+        language: 'fr',
         condition: 'VERY_GOOD',
         photoUrl: null,
       },
@@ -170,6 +171,33 @@ describe('/v1/orders (story 07-01): an order from the cart, its snapshot and its
   it('an empty cart is 409 CART_EMPTY', async () => {
     const reader = await world.reader('empty');
     expect((await order(reader.cookie).expect(409)).body.error.code).toBe('CART_EMPTY');
+  });
+
+  it("the order's line keeps the copy's language beside its title, ISBN and price; a correction, a new title or the copy's deletion change nothing; a copy with no language keeps none (story 15-15, criteria 5 and 6)", async () => {
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    const reader = await readerWithCart('language', [
+      [english.id, 1],
+      [unknown.id, 1],
+    ]);
+    const made = (await order(reader.cookie).expect(201)).body;
+    const languages = (items: Array<{ title: string; language: string | null }>) => items.map((item) => [item.title, item.language]);
+    expect(languages(made.items)).toEqual([
+      ['Deep Work', 'en'],
+      ['Sans langue', null],
+    ]);
+
+    const read = async () => (await http().get(`/v1/orders/${made.ref}`).set('Cookie', reader.cookie).expect(200)).body;
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr', title: 'Un autre titre' } });
+    await prisma.book.update({ where: { id: unknown.bookId }, data: { language: 'de' } });
+    expect((await read()).items).toEqual(made.items);
+    await prisma.listing.delete({ where: { id: english.id } });
+    expect(languages((await read()).items)).toEqual(languages(made.items));
+    const rows = await prisma.orderItem.findMany({ where: { order: { ref: made.ref } }, orderBy: { title: 'asc' }, select: { title: true, language: true, unitPriceXaf: true } });
+    expect(rows).toEqual([
+      { title: 'Deep Work', language: 'en', unitPriceXaf: 6500 },
+      { title: 'Sans langue', language: null, unitPriceXaf: 3000 },
+    ]);
   });
 
   it("another reader's order is 404, as an unknown ref; no session is 401; a userId or a bad key is refused", async () => {

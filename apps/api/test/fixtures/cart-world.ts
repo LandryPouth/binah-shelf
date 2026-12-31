@@ -72,11 +72,11 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
     };
   }
 
-  /** A published copy of a new work at `storeId`. */
-  async function copy(storeId: string, quantity: number, priceXaf: number, title = 'Les Impatientes') {
+  /** A published copy of a new work at `storeId`, its printing in `language` (`fr`; null: not given). */
+  async function copy(storeId: string, quantity: number, priceXaf: number, title = 'Les Impatientes', language: string | null = 'fr') {
     const book = await createWork(
       prisma(),
-      { slug: `${prefix}${randomUUID().slice(0, 8)}`, title, author: 'Djaïli Amadou Amal' },
+      { slug: `${prefix}${randomUUID().slice(0, 8)}`, title, author: 'Djaïli Amadou Amal', language },
       { publisher: 'Emmanuelle Collas', format: 'BROCHE', publishedYear: 2020 },
     );
     const listing = await prisma().listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId, priceXaf, condition: 'VERY_GOOD', quantity } });
@@ -110,10 +110,10 @@ export function pickupBody(slot: string, idempotencyKey: string = randomUUID(), 
   return { idempotencyKey, mode: 'CUSTOMER_PICKUP', feeXaf: 0, booksXaf, cartKey, acceptTerms: true, pickupSlot: slot, recipient: { name: 'Aïcha N.', phone: '6 90 12 34 56' } };
 }
 
-/** `cartKey` of a cart as `GET /v1/cart` or `GET /v1/checkout` answers it, the way the page writes it. */
-export function cartKeyOfView(cart: { items?: Array<{ copy: { listingId: string }; quantity: number }> } | null | undefined): string {
+/** `cartKey` of a cart as `GET /v1/cart` or `GET /v1/checkout` answers it, the way the page writes it (`-`: no language). */
+export function cartKeyOfView(cart: { items?: Array<{ copy: { listingId: string; language?: string | null }; quantity: number }> } | null | undefined): string {
   return (cart?.items ?? [])
-    .map((item) => `${item.copy.listingId}:${item.quantity}`)
+    .map((item) => `${item.copy.listingId}:${item.quantity}:${item.copy.language ?? '-'}`)
     .sort()
     .join(',');
 }

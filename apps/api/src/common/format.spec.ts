@@ -1,11 +1,29 @@
-import { formatCalendarDay, formatDate, formatDateTime, formatPrice } from './format.js';
+import { copyTitle, formatCalendarDay, formatDate, formatDateTime, formatPrice, languageInSentence, languageName } from './format.js';
 
 type Shared = {
   formatCalendarDay: (locale: string, day: string) => string;
   formatDate: (locale: string, value: string | number | Date) => string;
   formatDateTime: (locale: string, value: string | number | Date) => string;
   formatPrice: (locale: string, xaf: number) => string;
+  languageName: (locale: string, code: string) => string;
+  languageInSentence: (locale: string, code: string) => string;
+  copyTitle: (locale: string, title: string, language: string | null | undefined, quantity?: number) => string;
 };
+
+/** Story 15-15's table: a locale, a language, a quantity, and the short form of « Deep Work ». */
+const COPIES: Array<[string, string | null | undefined, number, string]> = [
+  ['fr', 'en', 1, 'Deep Work (anglais)'],
+  ['fr', 'fr', 1, 'Deep Work'],
+  ['en', 'fr', 1, 'Deep Work (French)'],
+  ['en', 'en', 1, 'Deep Work'],
+  ['fr', 'de', 1, 'Deep Work (allemand)'],
+  ['en', 'de', 1, 'Deep Work (German)'],
+  ['fr', null, 1, 'Deep Work'],
+  ['fr', undefined, 1, 'Deep Work'],
+  ['fr', 'en', 2, 'Deep Work (anglais, ×2)'],
+  ['fr', 'fr', 2, 'Deep Work (×2)'],
+  ['en', null, 3, 'Deep Work (×3)'],
+];
 
 // 23:30 UTC on 11/12/2026: already 00:30 on 12/12 in Douala (criterion 3).
 const LATE = '2026-12-11T23:30:00.000Z';
@@ -22,6 +40,10 @@ describe('the API writes dates and prices as the screens do (story 12-03)', () =
     expect(() => formatPrice('fr', 7.5)).toThrow(RangeError);
   });
 
+  it('a chosen copy’s short form: the language only when it differs, then the quantity (story 15-15)', () => {
+    for (const [locale, language, quantity, expected] of COPIES) expect(copyTitle(locale, 'Deep Work', language, quantity)).toBe(expected);
+  });
+
   it('is the copy of packages/shared/src/format.ts: the same output for every case', async () => {
     // A variable specifier: the API's build never compiles packages/shared.
     const specifier = '@binah/shared';
@@ -35,6 +57,11 @@ describe('the API writes dates and prices as the screens do (story 12-03)', () =
         expect(formatDateTime(locale, at)).toBe(shared.formatDateTime(locale, at));
       }
       for (const day of days) expect(formatCalendarDay(locale, day)).toBe(shared.formatCalendarDay(locale, day));
+      for (const code of ['fr', 'en', 'de', 'es', 'sw', '!!']) {
+        expect(languageName(locale, code)).toBe(shared.languageName(locale, code));
+        expect(languageInSentence(locale, code)).toBe(shared.languageInSentence(locale, code));
+      }
+      for (const [, language, quantity] of COPIES) expect(copyTitle(locale, 'Deep Work', language, quantity)).toBe(shared.copyTitle(locale, 'Deep Work', language, quantity));
       for (const xaf of prices) expect(formatPrice(locale, xaf)).toBe(shared.formatPrice(locale, xaf));
       // An invalid value: the same RangeError, word for word (review 2 P3).
       for (const bad of ['not-a-date', Number.NaN]) {

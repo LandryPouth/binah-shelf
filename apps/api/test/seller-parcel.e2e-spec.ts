@@ -94,6 +94,25 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
     expect((await http().get(`/v1/orders/${order.ref}`).set('Cookie', order.reader.cookie).expect(200)).body.status).toBe('READY_FOR_HANDOVER');
   });
 
+  it('the parcel says each book’s language as ordered: a correction, a new title or the copy’s deletion change nothing; no language stays none (story 15-15, criteria 5 and 6)', async () => {
+    const { owner, shop } = await sellerShop('language', 'Kiosque');
+    const buyer = await world.reader('language-reader');
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    for (const copy of [english, unknown]) await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', buyer.cookie).send({ quantity: 1 }).expect(200);
+    const ref = (await world.orderPickup(buyer.cookie).expect(201)).body.ref as string;
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true } });
+    expect((await payments.markPaid(id)).ok).toBe(true);
+    const books = async () => (await parcel(owner.cookie, ref).expect(200)).body.items.map((item: { title: string; language: string | null }) => [item.title, item.language]);
+    const ordered = [['Deep Work', 'en'], ['Sans langue', null]];
+    expect(await books()).toEqual(ordered);
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr', title: 'Un autre titre' } });
+    await prisma.book.update({ where: { id: unknown.bookId }, data: { language: 'fr' } });
+    expect(await books()).toEqual(ordered);
+    await prisma.listing.delete({ where: { id: english.id } });
+    expect(await books()).toEqual(ordered);
+  });
+
   it('another shop or a reader; not accepted', async () => {
     const a = await sellerShop('mine', 'Page 237 bis');
     const b = await sellerShop('other', 'Terre des Livres');

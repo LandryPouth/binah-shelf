@@ -97,6 +97,27 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
     expect(new URL(message!.link).pathname).toBe(`/fr/seller/orders/${order.ref}`);
   });
 
+  it('two copies of one title in two languages are told apart in the owner’s language (story 15-15, criterion 9)', async () => {
+    for (const [locale, plain, named] of [
+      ['fr', /Deep Work(?! \()/, 'Deep Work (anglais, ×2)'],
+      ['en', /Deep Work(?! \()/, 'Deep Work (French)'],
+    ] as const) {
+      const { shop, email } = await ownedShop(`language-${locale}`, locale);
+      const french = await world.copy(shop.id, 2, 6000, 'Deep Work');
+      const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+      const order = await pendingOrder(`language-${locale}`, [
+        [french.id, 1],
+        [english.id, 2],
+      ]);
+      await payments.markPaid(order.id);
+      await vi.waitFor(() => expect(ownerMails(email)).toHaveLength(1));
+      const [message] = ownerMails(email);
+      expect(message!.text).toContain(named);
+      // The copy in the owner's own language is named by its title alone (a quantity apart).
+      expect(message!.text).toMatch(locale === 'en' ? /Deep Work \(×2\)/ : plain);
+    }
+  });
+
   it('two first payments at once (two webhooks): both ok, exactly one email (review 1)', async () => {
     const { shop, email } = await ownedShop('race');
     const a = await world.copy(shop.id, 2, 5000, 'Trois prétendants, un mari');

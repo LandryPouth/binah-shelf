@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { StockHolds } from '../src/inventory/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartKeyOfView, cartWorld, READER_PASS } from './fixtures/cart-world.js';
@@ -314,7 +315,7 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     const reader = await readerWithCart('swapped', [[a.id, 1]]);
     const view = await checkout(reader.cookie);
     const shown = { booksXaf: view.cart.booksXaf, cartKey: cartKeyOfView(view.cart as never) };
-    expect(shown).toEqual({ booksXaf: 5000, cartKey: `${a.id}:1` });
+    expect(shown).toEqual({ booksXaf: 5000, cartKey: `${a.id}:1:fr` });
     const zone = view.options!.zones[0]!;
     const key = randomUUID();
 
@@ -331,6 +332,88 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     // The page refreshed lists Munyal: the same key with the lines now makes the order.
     const made = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, idempotencyKey: key }).expect(201);
     expect(made.body.items.map((item: { listingId: string }) => item.listingId)).toEqual([c.id]);
+  });
+
+  /** The printing's language written anew, as a seller's or the owner's correction does. */
+  const correct = (bookId: string, language: string | null) => prisma.book.update({ where: { id: bookId }, data: { language } });
+
+  it('a language corrected between the page and « Payer »: 409 CART_CHANGED, no order, no hold, no address; the cart says the new one, which then orders and is frozen (story 15-15, criterion 4)', async () => {
+    const shop = await page237();
+    const a = await world.copy(shop.id, 2, 6000, 'Deep Work');
+    const b = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const reader = await readerWithCart('language', [
+      [a.id, 1],
+      [b.id, 1],
+    ]);
+    const view = await checkout(reader.cookie);
+    const shown = { booksXaf: view.cart.booksXaf, cartKey: cartKeyOfView(view.cart as never) };
+    expect(shown.cartKey).toBe([`${a.id}:1:fr`, `${b.id}:1:en`].sort().join(','));
+    const zone = view.options!.zones[0]!;
+    const key = randomUUID();
+
+    await correct(b.bookId, 'de');
+    const refused = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, idempotencyKey: key, ...shown }).expect(409);
+    expect(refused.body.error).toMatchObject({ code: 'CART_CHANGED', details: { booksXaf: 12_500 } });
+    expect(refused.body.error.message).toContain('Vérifiez vos livres et le total avant de payer.');
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+    for (const id of [a.id, b.id]) expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ quantity: 2, reservedQuantity: 0 });
+    expect(await prisma.deliveryAddress.count({ where: { userId: reader.id } })).toBe(0);
+
+    // The same « Payer » sent again is refused again; the page reloaded sends the language it now shows, with the same key.
+    await deliver(reader.cookie, zone, { address: NEW_ADDRESS, idempotencyKey: key, ...shown }).expect(409);
+    const made = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, idempotencyKey: key }).expect(201);
+    expect(made.body.items.map((item: { language: string | null }) => item.language).sort()).toEqual(['de', 'fr']);
+    // The same key again answers that order, whatever was corrected since.
+    await correct(b.bookId, 'it');
+    const again = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, idempotencyKey: key, ...shown }).expect(200);
+    expect(again.body.ref).toBe(made.body.ref);
+    expect(again.body.items.map((item: { language: string | null }) => item.language).sort()).toEqual(['de', 'fr']);
+  });
+
+  it('a language corrected while « Payer » waits for the copies: refused; corrected to none, or given to an unknown one, too (story 15-15)', async () => {
+    const shop = await page237();
+    const a = await world.copy(shop.id, 2, 6000, 'Munyal', null);
+    const reader = await readerWithCart('language-unknown', [[a.id, 1]]);
+    const view = await checkout(reader.cookie);
+    const zone = view.options!.zones[0]!;
+    const shown = { booksXaf: view.cart.booksXaf, cartKey: cartKeyOfView(view.cart as never) };
+    expect(shown.cartKey).toBe(`${a.id}:1:-`);
+    await correct(a.bookId, 'fr');
+    await deliver(reader.cookie, zone, { address: NEW_ADDRESS, ...shown }).expect(409);
+
+    // Corrected while the order is under way, after the copy's facts were read and before the copy is
+    // locked: the language read under the lock is the one compared, so the order is refused.
+    const current = await cartNow(reader.cookie);
+    expect(current.cartKey).toBe(`${a.id}:1:fr`);
+    const holds = app.get(StockHolds);
+    const reserveIn = holds.reserveIn.bind(holds);
+    const spy = vi.spyOn(holds, 'reserveIn').mockImplementationOnce(async (tx, request, now) => {
+      await correct(a.bookId, null);
+      return reserveIn(tx, request, now);
+    });
+    try {
+      const refused = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, ...current }).expect(409);
+      expect(refused.body.error.code).toBe('CART_CHANGED');
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await prisma.order.count({ where: { buyerId: reader.id } })).toBe(0);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: a.id } })).reservedQuantity).toBe(0);
+  });
+
+  it('a page opened before the deployment sends the old cartKey and orders: the language of the day is kept (story 15-15, criterion 4)', async () => {
+    const shop = await page237();
+    const a = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const reader = await readerWithCart('old-tab', [[a.id, 1]]);
+    const view = await checkout(reader.cookie);
+    const zone = view.options!.zones[0]!;
+    // The old form is still compared as before: another quantity is refused.
+    await deliver(reader.cookie, zone, { address: NEW_ADDRESS, booksXaf: 6500, cartKey: `${a.id}:2` }).expect(409);
+    // Half a form of each is neither.
+    await deliver(reader.cookie, zone, { address: NEW_ADDRESS, booksXaf: 6500, cartKey: `${a.id}:1:EN` }).expect(400);
+    const made = await deliver(reader.cookie, zone, { address: NEW_ADDRESS, booksXaf: 6500, cartKey: `${a.id}:1` }).expect(201);
+    expect(made.body.items).toMatchObject([{ language: 'en', title: 'Deep Work' }]);
   });
 
   it('a district no zone covers with no « reste de la ville »: 409; a bad phone, missing terms or a field of the other mode: 400', async () => {
