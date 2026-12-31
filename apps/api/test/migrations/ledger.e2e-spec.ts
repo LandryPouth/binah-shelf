@@ -1,0 +1,373 @@
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { testDatabaseUrl } from '../test-database-url.js';
+
+/**
+ * Migration 20261231200000_ledger (story 08-04): the ledger's two tables and the escrow's work list.
+ * The database refuses to change or delete a line, or to keep an entry that does not balance, whoever
+ * writes (here: plain SQL, as the API's own role); it also ties an order's two fees to its rates. It
+ * books nothing for payments received before it. The rollback refuses once money is recorded. On a
+ * scratch database of its own (`<test db>_ledger_migration_test`), built by replaying every migration
+ * before it, with orders written before 08-03 filled its columns.
+ */
+const MIGRATION = '20261231200000_ledger';
+const FEES_MIGRATION = '20261231120000_order_service_fees';
+const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
+const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
+const rollbackSql = (name: string) => readFileSync(`${PRISMA_DIR}rollbacks/${name}.down.sql`, 'utf8');
+const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name < MIGRATION)
+  .map((entry) => entry.name)
+  .sort();
+
+const PRISMA_MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
+  "id" VARCHAR(36) PRIMARY KEY, "checksum" VARCHAR(64) NOT NULL, "finished_at" TIMESTAMPTZ,
+  "migration_name" VARCHAR(255) NOT NULL, "logs" TEXT, "rolled_back_at" TIMESTAMPTZ,
+  "started_at" TIMESTAMPTZ NOT NULL DEFAULT now(), "applied_steps_count" INTEGER NOT NULL DEFAULT 0)`;
+
+function scratchUrl(): { url: string; admin: string; name: string } {
+  const url = new URL(testDatabaseUrl());
+  const name = `${url.pathname.slice(1).replace(/_test$/, '')}_ledger_migration_test`;
+  url.pathname = `/${name}`;
+  const admin = new URL(url);
+  admin.pathname = '/postgres';
+  return { url: url.toString(), admin: admin.toString(), name };
+}
+
+const USER = '00000000-0000-4000-8000-000000000841';
+const STORE = '00000000-0000-4000-8000-000000000842';
+const ORDER = '00000000-0000-4000-8000-000000000843';
+/** An order paid before this migration, its collection succeeded: the migration books nothing for it. */
+const PAID_ORDER = '00000000-0000-4000-8000-000000000844';
+const PAID_OPERATION = '00000000-0000-4000-8000-000000000845';
+
+/** Orders of before 08-03 (books, delivery, copied rate), as its backfill meets them: half francs and an int overflow included. */
+const OLD_ORDERS = [
+  [11_800, 2_000, 1000],
+  [4_995, 0, null],
+  [4_994, 500, null],
+  [13_005, 0, 800],
+  [3_000_000, 0, null],
+] as const;
+
+type Line = { account: string; amount: number | string; orderId?: string | null; storeId?: string | null };
+
+/** Cash in, held for the order and its shop: the lines of a paid collection. */
+const held = (amount: number, orderId = ORDER, storeId = STORE): Line[] => [
+  { account: 'PROVIDER_CASH', amount },
+  { account: 'ESCROW_HELD', amount: -amount, orderId, storeId },
+];
+
+describe(`migration ${MIGRATION}`, () => {
+  const scratch = scratchUrl();
+  let db: pg.Client;
+
+  async function asAdmin(sql: string): Promise<void> {
+    const admin = new pg.Client({ connectionString: scratch.admin });
+    await admin.connect();
+    try {
+      await admin.query(sql);
+    } finally {
+      await admin.end();
+    }
+  }
+
+  async function connect(): Promise<pg.Client> {
+    const client = new pg.Client({ connectionString: scratch.url });
+    await client.connect();
+    return client;
+  }
+
+  async function inTransaction(client: pg.Client, work: () => Promise<unknown>): Promise<void> {
+    await client.query('BEGIN');
+    try {
+      await work();
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  }
+
+  const insertLine = (transactionId: string, line: Line, client: pg.Client = db) =>
+    client.query(`INSERT INTO "LedgerEntry" ("id", "transactionId", "account", "amountXaf", "orderId", "storeId") VALUES (gen_random_uuid(), $1, $2::"LedgerAccount", $3, $4, $5)`, [
+      transactionId,
+      line.account,
+      line.amount,
+      line.orderId ?? null,
+      line.storeId ?? null,
+    ]);
+
+  const insertTransaction = (lineCount: number, id: string = randomUUID(), originId: string = randomUUID(), client: pg.Client = db) =>
+    client.query(`INSERT INTO "LedgerTransaction" ("id", "originKind", "originId", "lineCount") VALUES ($1, 'COLLECTION', $2, $3)`, [id, originId, lineCount]);
+
+  /** A whole entry written by hand, without `post`, committed; `lineCount` as declared unless the lines say it. */
+  async function book(lines: Line[], lineCount = lines.length): Promise<string> {
+    const id = randomUUID();
+    await inTransaction(db, async () => {
+      await insertTransaction(lineCount, id);
+      for (const line of lines) await insertLine(id, line);
+    });
+    return id;
+  }
+
+  /** Every row of the three tables: what a refused write must leave as it found it. */
+  const contents = async () => ({
+    transactions: (await db.query(`SELECT "id", "originId", "lineCount" FROM "LedgerTransaction" ORDER BY "id"`)).rows,
+    entries: (await db.query(`SELECT "id", "transactionId", "account"::text AS "account", "amountXaf"::text AS "amountXaf", "orderId", "storeId" FROM "LedgerEntry" ORDER BY "id"`)).rows,
+    escrows: (await db.query(`SELECT * FROM "OrderEscrow" ORDER BY "orderId"`)).rows,
+  });
+
+  const insertOrder = (id: string, ref: string, books: number, delivery: number, rates: [number, number], fees: [number, number]) =>
+    db.query(
+      `INSERT INTO "Order" ("id", "ref", "buyerId", "storeId", "mode", "status", "booksXaf", "deliveryFeeXaf", "totalXaf", "holdExpiresAt", "idempotencyKey", "commissionRateBps", "providerFeeBps", "buyerShareBps", "buyerFeeXaf", "shopFeeXaf")
+       VALUES ($1, $2, '${USER}', '${STORE}', 'CUSTOMER_PICKUP', 'PENDING_PAYMENT', $3, $4, $5, now(), gen_random_uuid(), $6, $7, 10000, $8, $9)`,
+      [id, ref, books, delivery, books + delivery + fees[0], rates[0], rates[1], fees[0], fees[1]],
+    );
+
+  const recordApplied = async () => {
+    await db.query(PRISMA_MIGRATIONS_TABLE);
+    await db.query(`DELETE FROM "_prisma_migrations"`);
+    await db.query(`INSERT INTO "_prisma_migrations" ("id", "checksum", "finished_at", "migration_name", "applied_steps_count") VALUES (gen_random_uuid()::text, 'stub', now(), $1, 1)`, [MIGRATION]);
+  };
+
+  /** What the migration adds, as the catalogue of the database names it. */
+  const objects = async () => ({
+    tables: (await db.query(`SELECT "table_name" AS n FROM information_schema.tables WHERE "table_name" IN ('LedgerTransaction', 'LedgerEntry', 'OrderEscrow') ORDER BY 1`)).rows.map((r) => r.n),
+    functions: (await db.query(`SELECT "proname" AS n FROM pg_proc WHERE "proname" LIKE 'binah\\_ledger%' ORDER BY 1`)).rows.map((r) => r.n),
+    types: (await db.query(`SELECT "typname" AS n FROM pg_type WHERE "typname" IN ('LedgerAccount', 'LedgerOriginKind', 'EscrowClosing') ORDER BY 1`)).rows.map((r) => r.n),
+    feeCheck: (await db.query(`SELECT count(*)::int AS n FROM pg_constraint WHERE "conname" = 'Order_fees_match_rates'`)).rows[0].n,
+  });
+  const PRESENT = {
+    tables: ['LedgerEntry', 'LedgerTransaction', 'OrderEscrow'],
+    functions: ['binah_ledger_check_transaction', 'binah_ledger_forbid_change'],
+    types: ['EscrowClosing', 'LedgerAccount', 'LedgerOriginKind'],
+    feeCheck: 1,
+  };
+  const ABSENT = { tables: [], functions: [], types: [], feeCheck: 0 };
+
+  /** The rollback file through `psql`, as an operator runs it: what it said and how it ended. */
+  const psql = (flags: string[]) => {
+    const url = new URL(scratch.url);
+    // The connection by the environment: no password on a command line, none in a failure's message.
+    const env = { ...process.env, PGHOST: url.hostname, PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username), PGPASSWORD: decodeURIComponent(url.password), PGDATABASE: scratch.name };
+    const run = spawnSync('psql', ['-X', ...flags, '-f', `${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`], { env, encoding: 'utf8' });
+    if (run.error) throw run.error;
+    return { status: run.status, output: `${run.stdout}${run.stderr}` };
+  };
+
+  beforeAll(async () => {
+    await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
+    await asAdmin(`CREATE DATABASE "${scratch.name}"`);
+    db = await connect();
+    for (const name of before.filter((n) => n < FEES_MIGRATION)) await db.query(migrationSql(name));
+    await db.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ('${USER}', 'Aïcha', 'aicha@example.test', now())`);
+    await db.query(`INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt") VALUES ('${STORE}', 'page-237', 'Page 237', 'Bastos', now())`);
+    for (const [i, [books, delivery, rate]] of OLD_ORDERS.entries()) {
+      await db.query(
+        `INSERT INTO "Order" ("id", "ref", "buyerId", "storeId", "mode", "status", "booksXaf", "deliveryFeeXaf", "totalXaf", "holdExpiresAt", "idempotencyKey", "commissionRateBps")
+         VALUES ($1, $2, '${USER}', '${STORE}', 'CUSTOMER_PICKUP', 'PAID', ${books}, ${delivery}, ${books + delivery}, now(), gen_random_uuid(), $3)`,
+        [i === 0 ? PAID_ORDER : randomUUID(), `BNH-3112-000${i + 1}`, rate],
+      );
+    }
+    await db.query(`INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "status", "updatedAt") VALUES ($1, '${PAID_ORDER}', 'COLLECTION', 13800, 'MTN', '671731430', 'SUCCEEDED', now())`, [PAID_OPERATION]);
+    await db.query(`INSERT INTO "ProviderOperation" ("id", "intentId", "kind", "state", "idoper", "settledAt", "orderOutcome") VALUES ('${PAID_OPERATION}', $1, 'COLLECT', 'SUCCEEDED', 'OP-BEFORE', now(), 'PAID')`, [PAID_OPERATION]);
+    for (const name of before.filter((n) => n >= FEES_MIGRATION)) await db.query(migrationSql(name));
+    await db.query(migrationSql(MIGRATION));
+  }, 120_000);
+
+  afterAll(async () => {
+    await db?.end();
+    await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
+  });
+
+  it('applies over the orders 08-03 filled, and books nothing for a payment received before it', async () => {
+    expect((await db.query(`SELECT count(*)::int AS n FROM "Order"`)).rows[0].n).toBe(OLD_ORDERS.length);
+    expect(await contents()).toEqual({ transactions: [], entries: [], escrows: [] });
+    expect(await objects()).toEqual(PRESENT);
+  });
+
+  it('AC 13: on empty tables a plain « psql -f » removes everything, and the migration applies again', async () => {
+    await recordApplied();
+    const run = psql([]);
+    expect(run.output).not.toMatch(/ERROR/);
+    expect(await objects()).toEqual(ABSENT);
+    expect((await db.query(`SELECT count(*)::int AS n FROM "_prisma_migrations"`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM "Order"`)).rows[0].n).toBe(OLD_ORDERS.length);
+    await db.query(migrationSql(MIGRATION));
+    expect(await objects()).toEqual(PRESENT);
+  });
+
+  it('an order’s two fees are its rates on its books, half up: any other pair is refused', async () => {
+    // N1, N2 of 08-03: 13 000 F at 10 % + 3 % = 1 690 F, whoever bears it.
+    await insertOrder(ORDER, 'BNH-3112-0100', 13_000, 1_000, [1000, 300], [1_690, 0]);
+    await insertOrder(randomUUID(), 'BNH-3112-0101', 13_000, 1_000, [1000, 300], [845, 845]);
+    // 13 005 F: 1 690,65 → 1 691 F.
+    await insertOrder(randomUUID(), 'BNH-3112-0102', 13_005, 0, [1000, 300], [846, 845]);
+    // The provider's rate at 0, and an int that would overflow before the division.
+    await insertOrder(randomUUID(), 'BNH-3112-0103', 3_000_000, 0, [1000, 0], [0, 300_000]);
+    for (const fees of [[1_689, 0], [1_691, 0], [845, 844], [0, 0]] as [number, number][]) {
+      await expect(insertOrder(randomUUID(), 'BNH-3112-0104', 13_000, 1_000, [1000, 300], fees)).rejects.toThrow(/Order_fees_match_rates/);
+    }
+    await expect(db.query(`UPDATE "Order" SET "providerFeeBps" = 200 WHERE "id" = '${ORDER}'`)).rejects.toThrow(/Order_fees_match_rates/);
+  });
+
+  it('AC 13: once the escrow has a row, the rollback refuses and changes nothing', async () => {
+    const intentId = randomUUID();
+    const operationId = randomUUID();
+    await db.query(`INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "updatedAt") VALUES ($1, '${ORDER}', 'COLLECTION', 15690, 'MTN', '671731430', now())`, [intentId]);
+    await db.query(`INSERT INTO "ProviderOperation" ("id", "intentId", "kind", "state", "idoper", "settledAt", "orderOutcome") VALUES ($1, $2, 'COLLECT', 'SUCCEEDED', 'OP-1', now(), 'PAID')`, [operationId, intentId]);
+    await db.query(`INSERT INTO "OrderEscrow" ("orderId", "storeId", "operationId", "heldAt") VALUES ('${ORDER}', '${STORE}', $1, now())`, [operationId]);
+    await recordApplied();
+    const kept = await contents();
+    expect(psql([]).output).toMatch(/Rollback refused/);
+    expect(await objects()).toEqual(PRESENT);
+    expect(await contents()).toEqual(kept);
+    expect((await db.query(`SELECT count(*)::int AS n FROM "_prisma_migrations"`)).rows[0].n).toBe(1);
+  });
+
+  it('the escrow’s own checks: a closing has its date and its kind; no refunded books before a refund is booked', async () => {
+    const set = (assignment: string) => db.query(`UPDATE "OrderEscrow" SET ${assignment} WHERE "orderId" = '${ORDER}'`);
+    await expect(set(`"closedAt" = now()`)).rejects.toThrow(/OrderEscrow_closed/);
+    await expect(set(`"closedAs" = 'RELEASED'`)).rejects.toThrow(/OrderEscrow_closed/);
+    await expect(set(`"refundedBooksXaf" = 4000`)).rejects.toThrow(/OrderEscrow_refunded/);
+    await expect(set(`"refundedBooksXaf" = -1, "refundBookedAt" = now()`)).rejects.toThrow(/OrderEscrow_refunded/);
+    await expect(db.query(`DELETE FROM "Order" WHERE "id" = '${ORDER}'`)).rejects.toThrow(/_fkey/);
+  });
+
+  it('AC 6: no UPDATE, no DELETE, no TRUNCATE on either table, nor through TRUNCATE "Order" CASCADE', async () => {
+    await book(held(15_690));
+    const kept = await contents();
+    await expect(db.query(`UPDATE "LedgerEntry" SET "amountXaf" = 1`)).rejects.toThrow(/append-only: UPDATE on LedgerEntry/);
+    await expect(db.query(`DELETE FROM "LedgerEntry"`)).rejects.toThrow(/append-only: DELETE on LedgerEntry/);
+    await expect(db.query(`UPDATE "LedgerTransaction" SET "lineCount" = 3`)).rejects.toThrow(/append-only: UPDATE on LedgerTransaction/);
+    await expect(db.query(`DELETE FROM "LedgerTransaction"`)).rejects.toThrow(/append-only: DELETE on LedgerTransaction/);
+    await expect(db.query(`TRUNCATE "LedgerEntry"`)).rejects.toThrow(/append-only: TRUNCATE on LedgerEntry/);
+    await expect(db.query(`TRUNCATE "LedgerTransaction" CASCADE`)).rejects.toThrow(/append-only: TRUNCATE on LedgerTransaction/);
+    await expect(db.query(`TRUNCATE "Order" CASCADE`)).rejects.toThrow(/append-only: TRUNCATE on LedgerEntry/);
+    await expect(db.query(`TRUNCATE "Store" CASCADE`)).rejects.toThrow(/append-only: TRUNCATE on LedgerEntry/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('AC 7: an entry that does not balance, or has not its lines, is never kept', async () => {
+    const kept = await contents();
+    // Two lines that do not sum to 0.
+    await expect(book([{ account: 'PROVIDER_CASH', amount: 1000 }, { account: 'PLATFORM_REVENUE', amount: -999 }])).rejects.toThrow(/does not sum to 0/);
+    // One line alone, declared as two, or as one.
+    await expect(book([{ account: 'PROVIDER_CASH', amount: 1000 }], 2)).rejects.toThrow(/has 1 lines, 2 expected/);
+    await expect(book([{ account: 'PROVIDER_CASH', amount: 1000 }], 1)).rejects.toThrow(/LedgerTransaction_two_lines/);
+    // A transaction with no line.
+    await expect(book([], 2)).rejects.toThrow(/has 0 lines, 2 expected/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('AC 7: a line, or a balanced pair, added later to an old transaction is refused', async () => {
+    const old = await book(held(1000));
+    const kept = await contents();
+    await expect(inTransaction(db, () => insertLine(old, { account: 'PLATFORM_REVENUE', amount: -5 }))).rejects.toThrow(/has 3 lines, 2 expected/);
+    await expect(
+      inTransaction(db, async () => {
+        await insertLine(old, { account: 'PROVIDER_CASH', amount: 5 });
+        await insertLine(old, { account: 'PLATFORM_REVENUE', amount: -5 });
+      }),
+    ).rejects.toThrow(/has 4 lines, 2 expected/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('AC 7: an order’s money held, set aside or to be refunded never goes below 0', async () => {
+    const id = randomUUID();
+    await insertOrder(id, 'BNH-3112-0110', 1_000, 0, [1000, 0], [100, 0]);
+    const kept = await contents();
+    for (const account of ['ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING']) {
+      // A debit takes from a credit account: more than is there.
+      await expect(book([{ account, amount: 1, orderId: id, storeId: STORE }, { account: 'PROVIDER_CASH', amount: -1 }])).rejects.toThrow(/below 0/);
+    }
+    expect(await contents()).toEqual(kept);
+    await book(held(1_100, id));
+    await expect(book([{ account: 'ESCROW_HELD', amount: 1_101, orderId: id, storeId: STORE }, { account: 'PROVIDER_CASH', amount: -1_101 }])).rejects.toThrow(/below 0/);
+    // All of it, exactly, may go.
+    await book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: id, storeId: STORE }, { account: 'PROVIDER_CASH', amount: -1_100 }]);
+  });
+
+  it('AC 7: two sessions taking the same held money at the same time: the second waits for the first, and is refused', async () => {
+    const id = randomUUID();
+    await insertOrder(id, 'BNH-3112-0111', 1_000, 0, [1000, 0], [100, 0]);
+    await book(held(1_100, id));
+    const first = await connect();
+    const second = await connect();
+    try {
+      const take = async (client: pg.Client) => {
+        const transactionId = randomUUID();
+        await client.query('BEGIN');
+        await insertTransaction(2, transactionId, randomUUID(), client);
+        await insertLine(transactionId, { account: 'ESCROW_HELD', amount: 1_100, orderId: id, storeId: STORE }, client);
+        await insertLine(transactionId, { account: 'PROVIDER_CASH', amount: -1_100 }, client);
+      };
+      await take(first);
+      await take(second);
+      // The checks of the commit, run now: each has seen only its own lines and what is committed.
+      await first.query('SET CONSTRAINTS ALL IMMEDIATE');
+      const late = second.query('SET CONSTRAINTS ALL IMMEDIATE').then(() => second.query('COMMIT'));
+      const refused = expect(late).rejects.toThrow(/below 0/);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await first.query('COMMIT');
+      await refused;
+    } finally {
+      await first.end();
+      await second.end();
+    }
+    const sum = await db.query(`SELECT sum("amountXaf")::int AS s FROM "LedgerEntry" WHERE "account" = 'ESCROW_HELD' AND "orderId" = $1`, [id]);
+    expect(sum.rows[0].s).toBe(0);
+  });
+
+  it('AC 7: a line without the order or the shop its account needs, or of 0 F, is refused', async () => {
+    const kept = await contents();
+    const pair = (line: Line) => book([line, { account: 'PROVIDER_CASH', amount: -Number(line.amount) }]);
+    for (const line of [
+      { account: 'ESCROW_HELD', amount: -5, storeId: STORE },
+      { account: 'ESCROW_HELD', amount: -5, orderId: ORDER },
+      { account: 'SUSPENSE', amount: -5 },
+      { account: 'REFUNDS_PENDING', amount: -5 },
+      { account: 'SHOP_AVAILABLE', amount: -5 },
+      { account: 'PAYOUT_IN_FLIGHT', amount: -5 },
+    ]) {
+      await expect(pair(line), line.account).rejects.toThrow(/LedgerEntry_account_needs/);
+    }
+    await expect(book([{ account: 'PROVIDER_CASH', amount: 0 }, { account: 'PLATFORM_REVENUE', amount: 0 }])).rejects.toThrow(/LedgerEntry_amount/);
+    // Above what a JavaScript number holds exactly.
+    await expect(book([{ account: 'PROVIDER_CASH', amount: '9007199254740992' }, { account: 'PLATFORM_REVENUE', amount: '-9007199254740992' }])).rejects.toThrow(/LedgerEntry_amount/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('AC 9: 3 000 000 000 F, past 32 bits, is written and read back exactly', async () => {
+    const id = await book([{ account: 'PROVIDER_CASH', amount: 3_000_000_000 }, { account: 'PLATFORM_REVENUE', amount: -3_000_000_000 }]);
+    const lines = await db.query(`SELECT "amountXaf"::text AS a FROM "LedgerEntry" WHERE "transactionId" = $1 ORDER BY "amountXaf"`, [id]);
+    expect(lines.rows.map((r) => r.a)).toEqual(['-3000000000', '3000000000']);
+  });
+
+  it('AC 13: with entries, the rollback refuses however psql is called, and changes nothing', async () => {
+    await db.query(`DELETE FROM "OrderEscrow"`);
+    await recordApplied();
+    const kept = await contents();
+    expect(kept.entries.length).toBeGreaterThan(0);
+    expect(psql([]).output).toMatch(/Rollback refused/);
+    const runbook = psql(['-v', 'ON_ERROR_STOP=1', '-1']);
+    expect(runbook.output).toMatch(/Rollback refused/);
+    expect(runbook.status).not.toBe(0);
+    expect(await objects()).toEqual(PRESENT);
+    expect(await contents()).toEqual(kept);
+    expect((await db.query(`SELECT count(*)::int AS n FROM "_prisma_migrations"`)).rows[0].n).toBe(1);
+  });
+
+  it('the file is run as it is by Prisma: it sets its lock timeout first and resets it last', async () => {
+    const sql = migrationSql(MIGRATION)
+      .split('\n')
+      .filter((line) => line.trim() && !line.startsWith('--'));
+    expect(sql[0]).toBe(`SET lock_timeout = '5s';`);
+    expect(sql.at(-1)).toBe('RESET lock_timeout;');
+    expect(rollbackSql(MIGRATION)).toContain(`DELETE FROM "_prisma_migrations" WHERE "migration_name" = '${MIGRATION}'`);
+  });
+});

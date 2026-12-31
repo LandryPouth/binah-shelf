@@ -1,0 +1,186 @@
+-- Story 08-04: the ledger (rule A5) and the escrow's work list. Every payment received is booked in
+-- a balanced, unchangeable entry, held for its order or set aside; the database enforces it, whoever
+-- writes. A debit is positive, a credit negative, and every transaction sums to 0.
+--
+-- New tables only, plus one CHECK on "Order" that reads its rows and changes none. Nothing is booked
+-- for payments received before: such an order has no line and no "OrderEscrow" row, « not followed ».
+-- The foreign keys and the CHECK stop writes on "Order", "Store" and "ProviderOperation" for a moment:
+-- behind a long transaction the file fails and leaves nothing (docs/deployment.md, « Si une migration
+-- échoue ») rather than queue every order.
+--
+-- Rollback: prisma/rollbacks/20261231200000_ledger.down.sql (refused once money is recorded).
+SET lock_timeout = '5s';
+
+-- An order's two fees are its rates on its books, half up (pricing/service-fees.ts). The release and
+-- the refunds pay the shop from these columns: a row where they disagree would pay a wrong amount.
+ALTER TABLE "Order" ADD CONSTRAINT "Order_fees_match_rates" CHECK (
+  "buyerFeeXaf"::bigint + "shopFeeXaf" = ("booksXaf"::bigint * ("commissionRateBps" + "providerFeeBps") + 5000) / 10000
+);
+
+-- CreateEnum
+CREATE TYPE "LedgerAccount" AS ENUM ('PROVIDER_CASH', 'ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', 'REFUNDS_PENDING', 'PLATFORM_REVENUE', 'PROVIDER_FEES', 'OWNER_WITHDRAWN');
+
+-- CreateEnum
+CREATE TYPE "LedgerOriginKind" AS ENUM ('COLLECTION', 'ESCROW_RELEASE', 'PAYOUT_QUEUED', 'PAYOUT_SETTLED', 'PAYOUT_RETURNED', 'REFUND_OWED', 'REFUND_SETTLED', 'PROVIDER_FEE', 'OWNER_WITHDRAWAL');
+
+-- CreateEnum
+CREATE TYPE "EscrowClosing" AS ENUM ('RELEASED', 'REFUNDED');
+
+-- CreateTable
+CREATE TABLE "LedgerTransaction" (
+    "id" UUID NOT NULL,
+    "originKind" "LedgerOriginKind" NOT NULL,
+    "originId" UUID NOT NULL,
+    "lineCount" INTEGER NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "LedgerTransaction_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "LedgerEntry" (
+    "id" UUID NOT NULL,
+    "transactionId" UUID NOT NULL,
+    "account" "LedgerAccount" NOT NULL,
+    "amountXaf" BIGINT NOT NULL,
+    "orderId" UUID,
+    "storeId" UUID,
+
+    CONSTRAINT "LedgerEntry_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OrderEscrow" (
+    "orderId" UUID NOT NULL,
+    "storeId" UUID NOT NULL,
+    "operationId" UUID NOT NULL,
+    "heldAt" TIMESTAMP(3) NOT NULL,
+    "refundedBooksXaf" INTEGER NOT NULL DEFAULT 0,
+    "refundBookedAt" TIMESTAMP(3),
+    "closedAt" TIMESTAMP(3),
+    "closedAs" "EscrowClosing",
+    "lateAlertAt" TIMESTAMP(3),
+
+    CONSTRAINT "OrderEscrow_pkey" PRIMARY KEY ("orderId")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "LedgerTransaction_originKind_originId_key" ON "LedgerTransaction"("originKind", "originId");
+
+-- CreateIndex
+CREATE INDEX "LedgerEntry_transactionId_idx" ON "LedgerEntry"("transactionId");
+
+-- CreateIndex
+CREATE INDEX "LedgerEntry_account_orderId_idx" ON "LedgerEntry"("account", "orderId");
+
+-- CreateIndex
+CREATE INDEX "LedgerEntry_account_storeId_idx" ON "LedgerEntry"("account", "storeId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OrderEscrow_operationId_key" ON "OrderEscrow"("operationId");
+
+-- CreateIndex
+CREATE INDEX "OrderEscrow_open_idx" ON "OrderEscrow"("orderId") WHERE ("closedAt" IS NULL);
+
+-- AddForeignKey
+ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_transactionId_fkey" FOREIGN KEY ("transactionId") REFERENCES "LedgerTransaction"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_operationId_fkey" FOREIGN KEY ("operationId") REFERENCES "ProviderOperation"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+
+-- Checks the schema cannot say.
+ALTER TABLE "LedgerTransaction" ADD CONSTRAINT "LedgerTransaction_two_lines" CHECK ("lineCount" >= 2);
+-- Never 0, and never above what a JavaScript number holds exactly (2^53 - 1).
+ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_amount" CHECK ("amountXaf" <> 0 AND "amountXaf" BETWEEN -9007199254740991 AND 9007199254740991);
+-- Whose money a line is about.
+ALTER TABLE "LedgerEntry" ADD CONSTRAINT "LedgerEntry_account_needs" CHECK (
+  CASE "account"
+    WHEN 'ESCROW_HELD' THEN "orderId" IS NOT NULL AND "storeId" IS NOT NULL
+    WHEN 'SUSPENSE' THEN "orderId" IS NOT NULL
+    WHEN 'REFUNDS_PENDING' THEN "orderId" IS NOT NULL
+    WHEN 'SHOP_AVAILABLE' THEN "storeId" IS NOT NULL
+    WHEN 'PAYOUT_IN_FLIGHT' THEN "storeId" IS NOT NULL
+    ELSE true
+  END
+);
+ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_closed" CHECK (("closedAt" IS NULL) = ("closedAs" IS NULL));
+ALTER TABLE "OrderEscrow" ADD CONSTRAINT "OrderEscrow_refunded" CHECK ("refundedBooksXaf" >= 0 AND ("refundBookedAt" IS NOT NULL OR "refundedBooksXaf" = 0));
+
+-- Append-only. The owner of a table can disable its triggers: they stop code, a script and a hand in
+-- psql, not someone who means it (ledger-writes.spec.ts refuses it in the API's source).
+CREATE FUNCTION public.binah_ledger_forbid_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RAISE EXCEPTION 'The ledger is append-only: % on % is forbidden', TG_OP, TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+END
+$$;
+
+CREATE TRIGGER "LedgerTransaction_append_only" BEFORE UPDATE OR DELETE ON "LedgerTransaction" FOR EACH ROW EXECUTE FUNCTION public.binah_ledger_forbid_change();
+CREATE TRIGGER "LedgerTransaction_no_truncate" BEFORE TRUNCATE ON "LedgerTransaction" FOR EACH STATEMENT EXECUTE FUNCTION public.binah_ledger_forbid_change();
+CREATE TRIGGER "LedgerEntry_append_only" BEFORE UPDATE OR DELETE ON "LedgerEntry" FOR EACH ROW EXECUTE FUNCTION public.binah_ledger_forbid_change();
+CREATE TRIGGER "LedgerEntry_no_truncate" BEFORE TRUNCATE ON "LedgerEntry" FOR EACH STATEMENT EXECUTE FUNCTION public.binah_ledger_forbid_change();
+
+-- At commit, for each transaction written to: it has exactly "lineCount" lines and they sum to 0 (so a
+-- line, or a balanced pair, added later to an old one is refused), and no order's money held, set aside
+-- or to be refunded goes below 0. These are credit accounts: the signed sum never goes above 0.
+CREATE FUNCTION public.binah_ledger_check_transaction()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  transaction_id uuid;
+  expected integer;
+  counted bigint;
+  total numeric;
+BEGIN
+  IF TG_TABLE_NAME = 'LedgerTransaction' THEN
+    transaction_id := NEW."id";
+  ELSE
+    transaction_id := NEW."transactionId";
+  END IF;
+  SELECT "lineCount" INTO expected FROM "LedgerTransaction" WHERE "id" = transaction_id;
+  SELECT count(*), COALESCE(sum("amountXaf"), 0) INTO counted, total FROM "LedgerEntry" WHERE "transactionId" = transaction_id;
+  IF counted <> expected THEN
+    RAISE EXCEPTION 'Ledger transaction % has % lines, % expected', transaction_id, counted, expected USING ERRCODE = 'check_violation';
+  END IF;
+  IF total <> 0 THEN
+    RAISE EXCEPTION 'Ledger transaction % does not sum to 0', transaction_id USING ERRCODE = 'check_violation';
+  END IF;
+
+  IF TG_TABLE_NAME = 'LedgerEntry' THEN
+    -- Only a debit can take a credit account below 0.
+    IF NEW."amountXaf" > 0 AND NEW."account" IN ('ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING') THEN
+      -- The order's row, so two transactions taking the same money queue: the second one's sum (a new
+      -- statement, READ COMMITTED) then reads what the first committed. The writers of 08 already hold it.
+      PERFORM 1 FROM "Order" WHERE "id" = NEW."orderId" FOR NO KEY UPDATE;
+      SELECT COALESCE(sum("amountXaf"), 0) INTO total FROM "LedgerEntry" WHERE "account" = NEW."account" AND "orderId" = NEW."orderId";
+      IF total > 0 THEN
+        RAISE EXCEPTION 'Ledger account % of order % would go below 0', NEW."account", NEW."orderId" USING ERRCODE = 'check_violation';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+CREATE CONSTRAINT TRIGGER "LedgerTransaction_balanced" AFTER INSERT ON "LedgerTransaction" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.binah_ledger_check_transaction();
+CREATE CONSTRAINT TRIGGER "LedgerEntry_balanced" AFTER INSERT ON "LedgerEntry" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.binah_ledger_check_transaction();
+
+RESET lock_timeout;
