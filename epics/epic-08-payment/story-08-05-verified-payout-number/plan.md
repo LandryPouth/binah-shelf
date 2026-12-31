@@ -152,3 +152,23 @@ Revert the merge, then, right before the reverted code starts, run in this order
 `prisma/rollbacks/20261231140000_payout_number.down.sql` (each one `DO` block). Lossy: every payout
 number goes; export `"PayoutNumber"` first once money was paid to one. Nothing else reads the table
 until 08-06.
+
+## Review findings
+
+### Round 1 — FAIL (Opus, theft and money)
+
+- [ ] P1-1 `payout-numbers.service.ts:118-121`, `:63-75`, `identity/account.service.ts:76-80` — a stolen seller session renames the account to its own SIM holder's name, then its number is payable at once (first number); or it submits again a number waiting for the admin, whose row is cancelled and never decided — fix: (a) a number with any earlier row of this shop carrying a `reviewReason` or a refusal goes to the admin, whatever the name now; (b) the holder is compared with the owner's name frozen at the shop's approval, never with a name the session can edit; no frozen name, or a name changed since: `NEEDS_OWNER`; (c) submitting a number asks for the password through `proveIdentity`; (d) e2e for both scenarios, seen failing first.
+- [ ] P2-1 `payout-numbers.service.ts:45` — a suspended shop may cancel a change but cannot see it — fix: `read` uses `ownShop`; the tab shows, with « Annuler » only.
+- [ ] P2-2 `payout-number.ts` — deadlock with a caller that locks `Store` first — fix: write the order (advisory lock, then `Store`), align account deletion, a test with two transactions held open.
+- [ ] P2-3 `payout-number-notices.ts:52` — the only warning of a first number can be lost by a restart or a mail outage — fix: a durable sending (the existing outbox if it fits, else a notice « numéro enregistré le … » on the seller's home and « Versements » for 7 days). Same for a change.
+- [ ] P2-4 `provider/holder-names.ts:47` — with no MMGate contract, the page promises a retry that never succeeds, and the API boots green — fix: an honest sentence, a warning at startup and in Sentry in production.
+- [ ] P2-5 `soon.payouts.lead` fr/en — « Rien à faire pour l'instant » is false — fix: point to « Réglages › Versements » after approval.
+- [ ] P3-1 plain SQL can change the number or the dates of an `ACTIVE` row — fix: a trigger freezing `msisdn`, `operator`, `storeId`, `confirmedAt`, `activeFrom` once set; masking at account deletion stays allowed.
+- [ ] P3-2 `payoutNumberReady` under `REPEATABLE READ` answers an outdated number — fix: refuse it, or write « READ COMMITTED only ».
+- [ ] P3-3 no test proves the seller-side lock — fix: one for `cancel`.
+- [ ] P3-4 the job may last 10 min against a 6 min lock — fix: a smaller batch or a time limit for a run.
+- [ ] P3-5 the check may take 60 s while the web proxy cuts at 45 s — fix: leave it to the job after 10 s.
+- [ ] P3-6 « STOP » on the old number silences its warning while the texts promise it — fix: say it in the admin's view and make the text true.
+- [ ] P3-7 two first names match any holder who has them — with (b) this is a known limit: write it.
+- [ ] P3-8 « Répondez à cet email » needs a mailbox someone reads — fix: a Human to-do line.
+- [ ] P3-9 an old instance ignores `context` during a rolling deploy — write it in Rollback.
