@@ -53,6 +53,15 @@ Read in the code on 31/12/2026. **Full** and **short** are the spec's two forms.
 - **One helper for each side**: `copyTitle(locale, title, language, quantity?)` for the short form, on `languageName`. The API has its own `common/format.ts` and does not import `@binah/shared`; the web's goes there. The same table of cases tests both.
 - Lists gain `languages: (string | null)[]`, one per title in the same order, beside `titles`, which does not change: an older page keeps working.
 
+Made while building (31/12/2026):
+
+- **08-02 (Orange Money) landed after this spec; the code wins, and nothing in it moves.** The payment page, « Payer » of an existing order and the payment view name no book. The payments module reads neither `cartKey` nor the order lines' titles or languages. The checkout request keeps its duplicate check: the same `idempotencyKey` answers the order already made before the cart is compared; a `CART_CHANGED` writes nothing, so the same key sends the corrected cart (both in `checkout.e2e-spec.ts`).
+- The comparison takes either form: the lines with the languages read under the copies' locks (the ones about to be frozen), or the lines without a language.
+- One case is refused once: a checkout page of the new web whose « Payer » reaches an API instance of before this story (a rolling deploy, or an API rolled back) sends a key that API cannot read (400). Reloading the page fixes it: that API names no language, so the page sends the old form.
+- The new-order email and « Vos colis » list an order's lines by title, then by line id, so `titles` and `languages` always match.
+- The parcel's line is written condition · language · shelf in the component: `sellerParcel.gather.shelf` is removed (a message value cannot be the element that carries the hidden label).
+- The reader's dispute page lists books only in its form (several books and a reason that asks which): the language is on each listed book. Once the dispute is open, it names books only in the thread's refunded titles, in the short form. No list was added.
+
 ### Assumptions
 
 - Assumption (unconfirmed): the language is always said on the rows where one copy is checked or picked, and only when it differs from the site's in lists, button names and messages.
@@ -60,6 +69,7 @@ Read in the code on 31/12/2026. **Full** and **short** are the spec's two forms.
 - Assumption (unconfirmed): past orders are not filled in.
 - Assumption (unconfirmed): a language corrected between the checkout page and « Payer » refuses the order once, like a price.
 - Assumption (unconfirmed): the kept books and their messages belong here: they name one copy the reader chose.
+- Assumption (unconfirmed): the phone's line says « Langue : non précisée » when no book of the cart gives a language.
 
 ## Targets
 
@@ -107,6 +117,14 @@ ALTER TABLE "OrderItem" ADD COLUMN "language" TEXT
 - `test/fixtures/cart-world.ts`, `cartKeyOfView`: the new form. One case keeps the old one.
 - Any other test that changes is a bug in the code.
 
+Moved while building, each because the spec changes what is answered or said:
+
+- `cartKey` expected as shown: `checkout.e2e-spec.ts` (`:1:fr`), web `checkout.test.tsx` (`SHOWN_KEY`, the `cartKeyOf` case).
+- One more field expected: `orders.e2e-spec.ts` (the new order's line), `reader-orders.e2e-spec.ts` (`unavailable`), `seller-orders.e2e-spec.ts` (the row), `shelf.e2e-spec.ts` (three items), `disputes-admin.e2e-spec.ts` (new assertion).
+- `shelf-alerts.e2e-spec.ts`, « price drop once a week »: the English message about a French copy now says « Americanah (French) » (criterion 9).
+- `client-messages.test.ts`: `/shelf` also receives the `copyLanguage` group.
+- Web fixtures gain `language` / `languages` / `dropLanguage`, required by the generated types; `null` where the file renders `/en` or matches the parcel's line exactly, so their assertions stay as they were.
+
 ## Test Plan
 
 ```bash
@@ -119,20 +137,20 @@ binah-heavy ai-flow verify --story    # once, at the end
 
 ## Acceptance Traceability
 
-| # | Criterion | Proof (to write) |
+| # | Criterion | Proof (`file::test`) |
 |---|---|---|
-| 1 | the cart's rows, « Aussi chez » | `apps/api/test/cart.e2e-spec.ts`, `apps/web/__tests__/cart.test.tsx` |
-| 2 | names and toast | `apps/web/__tests__/cart.test.tsx` |
-| 3 | the checkout, both widths | `apps/web/__tests__/checkout.test.tsx` |
-| 4 | a language corrected before paying | `apps/api/test/checkout.e2e-spec.ts`, `cart.e2e-spec.ts`, `apps/web/__tests__/checkout.test.tsx` |
-| 5 | the order keeps it | `apps/api/test/orders.e2e-spec.ts`, `seller-parcel.e2e-spec.ts`, `disputes.e2e-spec.ts` |
-| 6 | no language | `apps/api/test/orders.e2e-spec.ts`, `apps/web/__tests__/orders.test.tsx`, `seller-parcel.test.tsx`, `disputes.test.tsx` |
-| 7 | the parcel, the disputes | `apps/web/__tests__/seller-parcel.test.tsx`, `disputes.test.tsx`, `admin-disputes.test.tsx` |
-| 8 | the lists | `apps/api/test/reader-orders.e2e-spec.ts`, `seller-orders.e2e-spec.ts`, `apps/web/__tests__/orders.test.tsx`, `seller-parcels.test.tsx`, `connected-home.test.tsx` |
-| 9 | email, shelf messages and card | `apps/api/src/orders/new-order-mail.spec.ts`, `apps/api/test/shelf-alerts.e2e-spec.ts`, `apps/web/__tests__/shelf.test.tsx` |
-| 10 | another shop's cart | `apps/web/__tests__/cart-one-shop.test.tsx` |
-| 11 | the migration | `apps/api/test/migrations/order-item-language.e2e-spec.ts` |
-| 12 | browser check | `tasks.md`, `## Result` |
+| 1 | the cart's rows, « Aussi chez » | `apps/api/test/cart.e2e-spec.ts::each line and each « Aussi chez » copy says its printing's language…`; `apps/web/__tests__/cart-one-shop.test.tsx::each row says its copy's language…`, `::in English: “French”…`, `::an API of before…`, `::« Aussi chez » says each book's language…` |
+| 2 | names and toast | `apps/web/__tests__/cart-one-shop.test.tsx::two copies of one title are told apart by ear…`, `::on /en, the French copy is the one named…` |
+| 3 | the checkout, both widths | `apps/web/__tests__/checkout.test.tsx::each summary line says its language…`, `::one language is said in the singular…`, `::one of them unknown…`, `::in English: “Languages: French, not given”` |
+| 4 | a language corrected before paying | `apps/api/test/checkout.e2e-spec.ts::a language corrected between the page and « Payer »…`, `::a language corrected while « Payer » waits for the copies…`, `::a page opened before the deployment…`; `apps/api/test/cart.e2e-spec.ts` (read again); `apps/web/__tests__/checkout.test.tsx::« Payer » sends the languages the page showed…`, `::an API of before…` |
+| 5 | the order keeps it | `apps/api/test/orders.e2e-spec.ts::the order's line keeps the copy's language…`; `apps/api/test/seller-parcel.e2e-spec.ts::the parcel says each book's language as ordered…`; `apps/api/test/disputes.e2e-spec.ts::story 15-15: the dispute names each book’s language…`; `apps/web/__tests__/orders.test.tsx::the order page says each line's language from the order…` |
+| 6 | no language | `apps/api/test/orders.e2e-spec.ts`, `seller-parcel.e2e-spec.ts`, `reader-orders.e2e-spec.ts`, `seller-orders.e2e-spec.ts` (the null cases of the tests above); `apps/web/__tests__/orders.test.tsx::no language kept…`; `apps/web/__tests__/seller-parcel.test.tsx::no language kept…`; `apps/web/__tests__/disputes.test.tsx::no language kept…`; `apps/web/__tests__/admin-disputes.test.tsx::the dispute's books say their language…` |
+| 7 | the parcel, the disputes | `apps/web/__tests__/seller-parcel.test.tsx::each book says its language beside its condition…`; `apps/web/__tests__/disputes.test.tsx::the reader's form and the shop's page…`; `apps/web/__tests__/admin-disputes.test.tsx::the dispute's books say their language…` |
+| 8 | the lists | `apps/api/test/reader-orders.e2e-spec.ts::« Mes commandes » and « Remettre au panier »…`; `apps/api/test/seller-orders.e2e-spec.ts::each row gives its titles’ languages…`; `apps/api/test/connected-home.e2e-spec.ts::« En route » names the language ordered…`; `apps/web/__tests__/orders.test.tsx::« Mes commandes » names…`, `::in English, the French copy…`, `::« Remettre dans le panier » names…`; `apps/web/__tests__/seller-parcels.test.tsx::each title names its language…`; `apps/web/__tests__/connected-home.test.tsx::« En route » and « baisse à »…`; `apps/web/__tests__/disputes.test.tsx::the refunded titles…` |
+| 9 | email, shelf messages and card | `apps/api/src/orders/new-order-mail.spec.ts::names each copy’s language…`; `apps/api/src/common/format.spec.ts`, `packages/shared/src/format.test.ts` (the same cases); `apps/api/test/new-order-email.e2e-spec.ts::two copies of one title…`; `apps/api/test/shelf-alerts.e2e-spec.ts::both shelf messages…`; `apps/web/__tests__/shelf.test.tsx::an English copy says nothing on the English page…`, `apps/web/__tests__/shelf.test.tsx::a card says its language only when it differs…` |
+| 10 | another shop's cart | `apps/web/__tests__/cart-one-shop.test.tsx::another shop's cart: the window names the English copy` |
+| 11 | the migration | `apps/api/test/migrations/order-item-language.e2e-spec.ts::orders unchanged with no language; old code still writes and reads…` |
+| 12 | browser check | not done yet: see `tasks.md`, `## Result` |
 
 ## Situations for the review
 
