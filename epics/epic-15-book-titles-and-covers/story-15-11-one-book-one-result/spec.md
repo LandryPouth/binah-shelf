@@ -123,6 +123,7 @@ Nothing changes for them here (15-13). A write that crosses another one is run a
 
 - **Until 15-13**: a French copy already put on the English printing is said to be in English on its row. The page's tag says so today; the seller cannot correct it when another shop shares the sheet.
 - **Until 15-12**: the home, « Du même rayon » and « Pour vous » keep one card per printing. A home card can say « 1 boutique dès 6 000 » and open a page saying « 2 boutiques dès 3 000 »; the rail can show another work twice. The sitemap lists every printing's address.
+- **Until 15-13**: « Corriger » giving a printing the exact title and author of another printing of its book answers 409 `FACTS_SAME_AS_OTHER_BOOK` (as for any two books), nothing written.
 - Under the filter « Anglais » on `/fr`, the card takes the English printing's title and the page the French one's. Here they differ by case at most.
 
 ## UX

@@ -142,13 +142,15 @@ Requests are here, not with the sellers: the live search now offers one printing
 - Assumption (owner absent): order 15-11, 15-13, 15-12, then 15-04 last.
 - Assumption (owner absent), while coding: in the live search the languages have their own line under the author, since the author line is cut at 390 px.
 - Assumption (owner absent), while coding: « Retirer ce titre » removes that title, in that language, from every printing; one journal line, the other printings' rows listed in `otherPrintingsRemoved`. The same title in another language stays.
-- Assumption (owner absent), while coding: for a « Collectif » book the studio compares title and author exactly, as before. A same-titled « Collectif » printing in another language therefore shows no warning, and its copy still does not answer the request.
+- Assumption (owner absent), while coding: for a « Collectif » book the studio compares title and author exactly, as before. Since the final review it also warns when the publish would put the copy on another book (`bookJoined`: the ISBN's edition, the suggestion left unchanged, else the oldest exact title and author), so a same-titled « Collectif » printing in another language is warned about.
 
 ## Targets
 
 ### Migration `20261230120000_one_book_one_result`
 
 (Later than 08-02's and 13-03's `20261230000000_*`. Rename if a later one lands first.) One transaction (`BEGIN; … COMMIT;`).
+
+Its first statements lock `Listing` (EXCLUSIVE), `Store` (SHARE ROW EXCLUSIVE) and `Book` (ACCESS EXCLUSIVE), so no write runs across it (final review). The rollback does the same, `Store` ACCESS EXCLUSIVE. Deploy note: `tasks.md`, « Human to-do ».
 
 1. `binah_work_author(author)` and `binah_work_key(title, author)`: SQL, `IMMUTABLE PARALLEL SAFE`, `SET search_path = pg_catalog, public`, qualified names.
    - author: `regexp_split_to_table(public.binah_normalise(author), '[[:space:].,;/&-]+')`, empty words and `et`, `and` dropped, joined in `COLLATE "C"` order; null when empty or in the list. The list is compared in the **sorted** form: `authors various`, `auteur inconnu`, `collectif ouvrage`, `auteurs divers`, `auteurs plusieurs`, `author unknown`, `a n` (for « n/a »), `na`; but `collectif d'auteurs` (« d'auteurs » is one word).
@@ -286,14 +288,24 @@ Checkpoint B:
 
 ### Final review, 31/12 — PASS (Opus: concurrency, migration, tests)
 
-- [ ] P2 migrations/20261230120000_one_book_one_result/migration.sql:29 — no lock after `BEGIN`: a stock write under way during the migration leaves wrong `Work*` summaries (reproduced) — fix: `LOCK TABLE "Book", "Store", "Listing" IN SHARE ROW EXCLUSIVE MODE;` right after `BEGIN`; same in the rollback script; a test of the race.
-- [ ] P2 my-listings.service.ts:340, book-resolution.ts:369, isbn-facts.service.ts:387 — removing `lockWorks` keeps the tests green — fix: one deterministic test per path: a second session holds the work's key, the write starts, it waits on class 506 and holds no `Book` row lock (`FOR UPDATE NOWAIT` succeeds).
-- [ ] P2 books/[slug]/page.tsx:275, 287, 295 — same button names for two languages of one shop at one price — fix: when `mixed`, the language in the three labels, fr and en, with a test.
-- [ ] P3 seller-requests.service.ts:296, works.ts `isWork` — « Collectif »: no warning and no answer when the copy joins another printing — fix: warn when the copy would not join the requested printing.
-- [ ] P3 title-aliases.ts `tombstoned` — cross-printing removal untested — fix: title on the French printing only, removed, typed again on the English one.
-- [ ] P3 title-aliases.ts:415 — the studio suggests a title removed on a sibling printing — fix: use the work's printings.
-- [ ] P3 search.service.ts:1026 — « Paru en… » over several printings untested — fix: a case where one printing only matches by its own text.
-- [ ] P3 isbn-facts.service.ts:400 — correcting to another printing's exact title and author answers 409 — fix: known limit, deferred to 15-13.
-- [ ] P3 the migration blocks reads of `Book` (about 12 s for 20 000 printings) — fix: note it for the deploy.
-- [ ] P3 stock-holds.e2e-spec.ts:254 counts overdue holds of the whole database — fix: only the test's own copy.
+- [x] P2 migrations/20261230120000_one_book_one_result/migration.sql:29 — no lock after `BEGIN`: a stock write under way during the migration leaves wrong `Work*` summaries (reproduced) — fix: `LOCK TABLE "Book", "Store", "Listing" IN SHARE ROW EXCLUSIVE MODE;` right after `BEGIN`; same in the rollback script; a test of the race.
+  - Done: table locks after `BEGIN`, in the migration and the rollback. `Listing` first and in EXCLUSIVE mode rather than SHARE ROW EXCLUSIVE (a hold that had locked its copy deadlocked otherwise), `Book` ACCESS EXCLUSIVE, `Store` ACCESS EXCLUSIVE in the rollback. One transaction: a deadlock cancels it whole. Three tests in `test/migrations/one-book-one-result.e2e-spec.ts`.
+- [x] P2 my-listings.service.ts:340, book-resolution.ts:369, isbn-facts.service.ts:387 — removing `lockWorks` keeps the tests green — fix: one deterministic test per path: a second session holds the work's key, the write starts, it waits on class 506 and holds no `Book` row lock (`FOR UPDATE NOWAIT` succeeds).
+  - Done: one test per path (`my-books`, `works`, `isbn-facts` e2e), waiting on `pg_locks`; each failed with its `lockWorks` removed.
+- [x] P2 books/[slug]/page.tsx:275, 287, 295 — same button names for two languages of one shop at one price — fix: when `mixed`, the language in the three labels, fr and en, with a test.
+  - Done: the language follows the condition in every button name that names the copy (also the photo's and « L'exemplaire »), only when the offers' languages differ.
+- [x] P3 seller-requests.service.ts:296, works.ts `isWork` — « Collectif »: no warning and no answer when the copy joins another printing — fix: warn when the copy would not join the requested printing.
+  - Done: the studio also asks which book the publish would join (`bookJoined`, `book-resolution.ts`: ISBN, suggestion, oldest title and author) and warns when it is another work. No product decision.
+- [x] P3 title-aliases.ts `tombstoned` — cross-printing removal untested — fix: title on the French printing only, removed, typed again on the English one.
+  - Done: test in `title-aliases.e2e-spec.ts`, by an open source and by a seller.
+- [x] P3 title-aliases.ts:415 — the studio suggests a title removed on a sibling printing — fix: use the work's printings.
+  - Done: the suggestions read the removed titles of every printing.
+- [x] P3 search.service.ts:1026 — « Paru en… » over several printings untested — fix: a case where one printing only matches by its own text.
+  - Done: a publisher match on the printing not shown, in `search.e2e-spec.ts`.
+- [x] P3 isbn-facts.service.ts:400 — correcting to another printing's exact title and author answers 409 — fix: known limit, deferred to 15-13.
+  - Done: known limit in `spec.md`, deferred to 15-13, no code.
+- [x] P3 the migration blocks reads of `Book` (about 12 s for 20 000 printings) — fix: note it for the deploy.
+  - Done: deploy note in `tasks.md`, « Human to-do ».
+- [x] P3 stock-holds.e2e-spec.ts:254 counts overdue holds of the whole database — fix: only the test's own copy.
+  - Done: asserts on the test's own copy (its stock and no release line).
 

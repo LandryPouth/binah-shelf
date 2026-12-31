@@ -57,7 +57,9 @@ Do them in order. In each, write the tests first and see them fail. After each, 
 
 ## Human to-do
 
-- None. The migration is applied by the usual `prisma migrate deploy`.
+- No action before the deploy: the migration is applied by the usual `prisma migrate deploy`. Deploy note:
+  - While it runs, every write of a copy, a shop or a book waits, and so does every read of `Book` (search, book pages): about 12 s for 20 000 printings (measured by the final review). Deploy at a quiet hour.
+  - It is one transaction. If a write still crosses it (a publish that had written its book before its copy), Postgres may cancel the migration: nothing is applied. Then `prisma migrate resolve --rolled-back 20261230120000_one_book_one_result`, and deploy again.
 
 ## Acceptance Traceability
 
