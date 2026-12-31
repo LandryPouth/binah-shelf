@@ -23,7 +23,10 @@ export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
 export { type IsbnSuggestion, IsbnSuggestionsService } from '../isbn-suggestions.service.js';
 export { IsbnSuggestionDto, IsbnSuggestionsDto } from '../isbn-suggestions.dto.js';
 export { readSearchQuery } from '../search-query.js';
-export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
+export { bookJoined, type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
+// Story 15-11: the printings of one work. A write of a "Book" locks its works first; a request is
+// answered by any printing, and the studio compares as the publish groups.
+export { isWork, lockWorks, sameWork } from '../works.js';
 export { BookFieldsDto } from '../book-fields.dto.js';
 export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../price-range.js';
 export { COPY_PICTURE_URL, hasStock } from '../in-stock-copies.js';

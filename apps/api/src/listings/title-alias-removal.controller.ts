@@ -27,7 +27,7 @@ export class TitleAliasesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'Removed, with the linked book\'s reverse title; one `TITLE_ALIAS_REMOVED` journal line' })
+  @ApiNoContentResponse({ description: 'Removed from every printing of the book, with the linked books\' reverse titles; one `TITLE_ALIAS_REMOVED` journal line' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'ALIAS_NOT_FOUND: unknown, or already removed' })
   async remove(@Param('id', aliasIdPipe) id: string, @CurrentUser() admin: SessionUser): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
@@ -39,7 +39,12 @@ export class TitleAliasesController {
         subjectType: 'BookTitleAlias',
         subjectId: id,
         before: { ...removed.before, removedAt: null },
-        after: { removedAt: removed.removedAt.toISOString(), removedBy: admin.id, reverseAliasRemoved: removed.reverseId },
+        after: {
+          removedAt: removed.removedAt.toISOString(),
+          removedBy: admin.id,
+          reverseAliasRemoved: removed.reverseId,
+          ...(removed.others.length > 0 && { otherPrintingsRemoved: removed.others }),
+        },
       });
     });
   }

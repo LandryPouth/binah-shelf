@@ -179,3 +179,20 @@ export function languageName(locale: string, code: string): string {
   }
   return name.charAt(0).toLocaleUpperCase(tagOf(locale)) + name.slice(1);
 }
+
+/** The name as a sentence writes it: French in lower case (« en anglais »), English keeps its capital. */
+export function languageInSentence(locale: string, code: string): string {
+  const name = languageName(locale, code);
+  return appLocale(locale) === 'en' ? name : name.toLocaleLowerCase('fr-FR');
+}
+
+/**
+ * The short form of a chosen copy (story 15-15): its title, then its language only when it differs
+ * from the language of the sentence, and its quantity above one: « Deep Work (anglais, ×2) ». An
+ * unknown or absent language says nothing. The title is never translated.
+ */
+export function copyTitle(locale: string, title: string, language: string | null | undefined, quantity = 1): string {
+  const own = appLocale(locale);
+  const said = [language && language !== own ? languageInSentence(own, language) : null, quantity > 1 ? `×${quantity}` : null].filter(Boolean);
+  return said.length ? `${title} (${said.join(', ')})` : title;
+}

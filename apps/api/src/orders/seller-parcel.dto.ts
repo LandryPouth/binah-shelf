@@ -7,6 +7,7 @@ import { OrderPickupWindowDto, OrderTimelineDto } from './orders.dto.js';
 export class SellerParcelItemDto {
   @ApiProperty({ format: 'uuid', description: 'The order line, the id `PUT …/items/{itemId}/picked` takes' }) id: string;
   @ApiProperty({ example: 'Les Impatientes' }) title: string;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept" }) language: string | null;
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
   @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas, 2020' }) editionLabel: string | null;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;

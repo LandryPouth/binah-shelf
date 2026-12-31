@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T07:12:07.531Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-11-one-book-one-result",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "skipped",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 1
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T07:12:04.916Z",
+    "git": {
+      "commit": "2a12a0a4863c1c7ba9e4c9c255a738d97d9776b6",
+      "shortCommit": "2a12a0a",
+      "branch": "story-15-11-one-book-one-result",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "528aab5717cf6360f4699acbee121c6b9482099f"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

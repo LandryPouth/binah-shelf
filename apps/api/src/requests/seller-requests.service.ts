@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
-import { inStockOffersOf } from '../catalog/public/index.js';
+import { bookJoined, inStockOffersOf, isWork, sameWork } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -197,7 +197,8 @@ export class SellerRequestsService {
    * found meanwhile gets the answer only (the shop joins the reader's row; nobody is told twice).
    * A request the shop may no longer answer (another city, closed, past its 60 days, hidden, its
    * reader's account going) answers nothing: the copy is published alone. So is a copy the request
-   * does not ask for (review 11-09): another book than the one it names, or a condition its reader
+   * does not ask for (review 11-09): another book than the one it names (any printing of it is that
+   * book, story 15-11), or a condition its reader
    * does not accept. The studio says so before « Publier » (`describeForDraft`).
    */
   async answerWithCopy(
@@ -230,7 +231,8 @@ export class SellerRequestsService {
           OR (r."status" = 'FOUND' AND r."foundAt" > (${foundShownSince(now).toISOString()}::timestamptz AT TIME ZONE 'UTC')))
       FOR NO KEY UPDATE`);
     if (!request) return [];
-    if (request.bookId !== null && request.bookId !== copy.bookId) return [];
+    // Any printing of the book asked for answers it (story 15-11): the reader names a book, not a language.
+    if (request.bookId !== null && request.bookId !== copy.bookId && !(await sameWork(tx, request.bookId, copy.bookId))) return [];
     // A request typed without a catalogue pick (review 11-09 round 2): the copy answers it only when
     // its book has the title asked for, folded as the catalogue folds it. Else a changed title would
     // name the wrong book for good and send its link to every waiting reader.
@@ -275,9 +277,10 @@ export class SellerRequestsService {
   /**
    * The request a studio draft answers, as its shop sees it (story 11-09 review): « Pour la demande
    * « … » », its accepted condition, and whether the draft as it is would be published alone (the
-   * same rules as `answerWithCopy`: the title folded as the catalogue folds it, `binah_normalise`,
-   * against the book the request names; the condition against what its reader accepts). Null once
-   * the shop may no longer answer it (`visibleTo`).
+   * same rules as `answerWithCopy`: the title and author compared as the catalogue groups printings,
+   * `isWork`, and the book the publish would join, `bookJoined`, against the book the request names;
+   * the condition against what its reader accepts). Null
+   * once the shop may no longer answer it (`visibleTo`).
    */
   async describeForDraft(tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest, now = new Date()): Promise<RequestForDraft | null> {
     const shop = await tx.store.findUnique({ where: { id: storeId }, select: { city: true } });
@@ -289,13 +292,18 @@ export class SellerRequestsService {
     if (!request) return null;
     let mismatch: RequestForDraft['mismatch'] = null;
     if (request.bookId && draft.title) {
-      // The fold the catalogue matches works with (`workOf`: `Book.searchTitle` and `searchAuthor`), so
-      // « l'aventure ambigue » is the book, and « Beti » for « Mongo Beti » is another one (review 11-09 round 2).
-      const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
-        SELECT public.binah_normalise(${draft.title}) = b."searchTitle"
-          AND public.binah_normalise(${draft.author}::text) IS NOT DISTINCT FROM b."searchAuthor" AS "same"
-        FROM "Book" b WHERE b."id" = ${request.bookId}::uuid`);
-      if (!same?.same) mismatch = 'BOOK';
+      // As the publish groups printings (story 15-11): « Newport, Cal » is « Cal Newport », and « Beti »
+      // for « Mongo Beti » stays another book (review 11-09 round 2).
+      // Then the book the publish would join, as `answerWithCopy` will read it: a book grouped with no
+      // other (« Collectif ») shares its title and author with books the copy may join instead, or with
+      // a new one the publish would make in another language (story 15-13).
+      const { title, author, fromEditionId, isbn, publisher, publishedYear, pages, language } = draft;
+      const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages, language }, fromEditionId) : null;
+      if (
+        !(await isWork(tx, request.bookId, title, author)) ||
+        (joined && (joined.bookId === null ? !joined.grouped : joined.bookId !== request.bookId && !(await sameWork(tx, request.bookId, joined.bookId))))
+      )
+        mismatch = 'BOOK';
     } else if (!request.bookId && draft.title) {
       // A typed request (review 11-09 round 2): the title asked for, folded, as `answerWithCopy` checks it.
       const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`

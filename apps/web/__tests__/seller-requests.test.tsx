@@ -258,7 +258,7 @@ describe("seller requests (story 11-05)", () => {
       photoIsCover: false,
       priceXaf: 4500,
       inStock: true,
-      withdrawn: false,
+      withdrawn: false, language: "fr",
       ...over,
     });
     const request: MyRequest = {

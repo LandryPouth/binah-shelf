@@ -221,7 +221,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
       >
         {items.map((item) => (
           <li key={item.slug} data-slot="search-book">
-            <BookCard book={item} />
+            <BookCard book={item} language={address.language} />
           </li>
         ))}
       </ul>

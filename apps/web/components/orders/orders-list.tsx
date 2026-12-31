@@ -196,7 +196,7 @@ function OrderRow({ order, day }: { order: OrderSummary; day: string }) {
         ))}
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-serif text-[20px] leading-[1.1] desktop:text-[23px]">{order.titles.join(", ")}</span>
+        <span className="block truncate font-serif text-[20px] leading-[1.1] desktop:text-[23px]">{order.titles.map((title, index) => format.copyTitle(title, order.languages?.[index])).join(", ")}</span>
         <span className="mt-1 block text-[13px] text-muted">
           {order.store.name} · <span className="font-mono">{order.ref}</span>
         </span>

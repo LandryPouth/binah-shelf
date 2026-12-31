@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition, BookFormat, City, Rayon } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { editionOfThePage, offerSummary } from './book-page.js';
+import { editionOfThePage, languageOfThePage, offerSummary } from './book-page.js';
 import { type BookPageDto, SAME_RAYON_MAX } from './book-page.dto.js';
 import type { EditionLabelDto } from './edition-label.dto.js';
 import { type BookCardRow, bookCards } from './book-cards.js';
@@ -12,6 +12,7 @@ import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
 import { BOOK_SUMMARY, ContentTranslation, LISTING_DESCRIPTION, NO_AUTHOR, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
 import { bookTitles } from './title-aliases/title-aliases.js';
+import { type Printing, printingsOfSlug } from './works.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
 const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null };
@@ -78,31 +79,30 @@ export class BooksService {
    * The book page of `slug` (story 04-09, rule P5 rewritten), or null when the book is unknown
    * (every book is public at once, story 04-08): the work, and every offer in stock of the book read through the
    * catalog's seam (`bookOffers`: public copies of approved shops, cheapest first), each with its
-   * photos. The book is the work (story 04-01): its offers are of every edition. The details are
-   * the edition of every offer (with none, the work's only edition); offers of several editions
-   * leave them empty and carry their own label (`editionOfThePage`).
+   * photos. The book is the work (story 15-11): whichever printing the address names, its offers are
+   * of every printing and every edition, and its title, author and summary are those of the printing
+   * in the page's language, else the oldest. The details are the edition of every offer (with none,
+   * the work's only edition); offers of several editions leave them empty and carry their own label
+   * (`editionOfThePage`).
    */
   async findBookPage(slug: string, locale: ReaderLocale = 'fr'): Promise<BookPageDto | null> {
-    const book = await this.prisma.book.findUnique({
-      where: { slug },
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        author: true,
-        rayon: true,
-        language: true,
-        summary: true,
-        summaryLang: true,
-        editions: {
-          select: { id: true, isbn: true, publisher: true, publishedYear: true, format: true, pages: true },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        },
-      },
-    });
-    if (!book) return null;
-    const { id: bookId, editions, summaryLang, ...work } = book;
-    const [offers, sameRayon] = await Promise.all([this.offers(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
+    const printings = await this.prisma.$queryRaw<Printing[]>(printingsOfSlug(slug));
+    const oldest = printings[0];
+    if (!oldest) return null;
+    const inLanguage = (language: string) => printings.find((p) => p.language === language) ?? oldest;
+    const head = inLanguage(locale);
+    // Its summary, else another printing's (the oldest that has one).
+    const { summary: text, summaryLang } = head.summary ? head : (printings.find((p) => p.summary) ?? head);
+    const bookId = head.id;
+    const [editions, offers, sameRayon] = await Promise.all([
+      this.prisma.bookEdition.findMany({
+        where: { bookId: { in: printings.map((p) => p.id) } },
+        select: { id: true, isbn: true, publisher: true, publishedYear: true, format: true, pages: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      this.offers(bookId),
+      head.rayon ? this.sameRayon(printings.map((p) => p.slug), head.rayon) : [],
+    ]);
     // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
     // Each description in the reader's language (story 12-04): never throws, the original on any failure.
     // The book's summary too (story 12-06): one text shared by every shop selling it, one memory entry per language.
@@ -110,8 +110,8 @@ export class BooksService {
       this.photos(offers),
       offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date()),
       this.descriptions(offers, locale),
-      work.summary ? this.translation.localize([{ field: BOOK_SUMMARY, text: work.summary, sourceLang: summaryLang, author: NO_AUTHOR }], locale).then(([field]) => field ?? null) : null,
-      // Its titles in other languages (story 15-03).
+      text ? this.translation.localize([{ field: BOOK_SUMMARY, text, sourceLang: summaryLang, author: NO_AUTHOR }], locale).then(([field]) => field ?? null) : null,
+      // Its titles in other languages (story 15-03), of every printing.
       bookTitles(this.prisma, bookId),
     ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
@@ -119,7 +119,12 @@ export class BooksService {
     const among = new Set(offers.map((o) => o.editionId));
     const label = labelled ? labeller(editions.filter((e) => among.has(e.id))) : () => ({});
     return {
-      ...work,
+      slug: head.slug,
+      title: head.title,
+      author: head.author,
+      rayon: head.rayon,
+      language: languageOfThePage(offers, head.language),
+      addresses: { fr: inLanguage('fr').slug, en: inLanguage('en').slug },
       summary,
       ...reference(editions.find((e) => e.id === shown)),
       ...header,
@@ -132,6 +137,7 @@ export class BooksService {
         photos: photos.get(o.listingId)?.photos ?? [],
         tableOfContentsUrl: photos.get(o.listingId)?.tableOfContentsUrl ?? null,
         coverIncluded: o.keptCoverUrl !== null && allowedPhotoUrl(o.keptCoverUrl) !== null,
+        language: o.language,
         description: descriptions.get(o.listingId) ?? null,
         handover: handovers.get(o.storeId) ?? NO_HANDOVER,
         ...label(o.editionId),
@@ -205,13 +211,13 @@ export class BooksService {
   }
 
   /**
-   * « Du même rayon » for the book `slug`: the rayon's rail without this book, at most 8. The
+   * « Du même rayon » for the book whose printings are at `slugs`: the rayon's rail without any of them (story 15-11), at most 8. The
    * rail is the same for every book of the rayon, so it is read once per 60 s per rayon (a burst
    * of book pages costs the database one read), under the home's time limit. The rail is extra:
    * a read that fails or stops at that limit leaves it out (logged), the page itself still
    * answers, and the rayon is not asked again for 10 s.
    */
-  private async sameRayon(slug: string, rayon: Rayon): Promise<BookCardDto[]> {
+  private async sameRayon(slugs: string[], rayon: Rayon): Promise<BookCardDto[]> {
     const now = Date.now();
     let memo = this.rails.get(rayon);
     if (!memo || now >= memo.until) {
@@ -224,13 +230,13 @@ export class BooksService {
       memo = fresh;
       this.rails.set(rayon, fresh);
     }
-    return (await memo.value).filter((item) => item.slug !== slug).slice(0, SAME_RAYON_MAX);
+    return (await memo.value).filter((item) => !slugs.includes(item.slug)).slice(0, SAME_RAYON_MAX);
   }
 
   /**
    * Books of `rayon` in stock as cards (story 04-10, A4: the same card as the search), each
-   * counted over all its copies in stock; the newest copy first. One more than the rail shows, so leaving
-   * out the page's own book still fills it.
+   * counted over all its copies in stock; the newest copy first. A few more than the rail shows, so
+   * leaving out the page's own printings still fills it.
    */
   private async readRail(rayon: Rayon): Promise<BookCardDto[]> {
     // The limit and the read in one transaction (`SET LOCAL` lasts until its end), sent as a batch.
@@ -242,6 +248,6 @@ export class BooksService {
   }
 
   private railQuery(rayon: Rayon) {
-    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`b."rayon" = ${rayon}::"Rayon"`, SAME_RAYON_MAX + 1));
+    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`b."rayon" = ${rayon}::"Rayon"`, SAME_RAYON_MAX + 3));
   }
 }

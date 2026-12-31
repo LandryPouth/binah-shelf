@@ -9,6 +9,16 @@
 export type PageOffer = { storeId: string; priceXaf: number; editionId: string };
 
 /**
+ * The page's language (story 15-11): that of every offer, null when they differ or one has none;
+ * with no offer, that of the printing shown.
+ */
+export function languageOfThePage(offers: Array<{ language: string | null }>, shown: string | null): string | null {
+  const [first] = offers;
+  if (!first) return shown;
+  return offers.every((o) => o.language === first.language) ? first.language : null;
+}
+
+/**
  * « 3 boutiques · 2 500 – 7 500 F » (story 16-01): how many shops have the book in stock, and its
  * lowest and highest offer prices (both null with none). A shop with two copies counts once; the
  * range spans both copies.

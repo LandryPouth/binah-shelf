@@ -122,6 +122,7 @@ export class DisputeEntryDto {
 export class DisputeItemDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty() title: string;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept" }) language: string | null;
   @ApiProperty() author: string;
   @ApiProperty() quantity: number;
   @ApiProperty() unitPriceXaf: number;

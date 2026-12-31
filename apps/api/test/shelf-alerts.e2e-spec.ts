@@ -98,7 +98,8 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await alerts.sweep(new Date(t0.getTime() + 7 * DAY_MS));
     await settled(aicha.id, 'SHELF_PRICE_DROP', 2);
     expect(await alerts.priceDropMessage(aicha.id, 'fr')).toEqual(['Americanah', fr('6 500'), '1']);
-    expect(await alerts.priceDropMessage(aicha.id, 'en')).toEqual(['Americanah', expect.stringMatching(/^6,500\sFCFA$/u), '1']);
+    // The copy is French: an English message says so (story 15-15).
+    expect(await alerts.priceDropMessage(aicha.id, 'en')).toEqual(['Americanah (French)', expect.stringMatching(/^6,500\sFCFA$/u), '1']);
     // The struck price is the highest she has not seen: 9 000 F, not the 7 500 F told in between.
     expect(await item(aicha.id, americanah.id)).toMatchObject({ seenPriceXaf: 6500, droppedFromXaf: 9000 });
     // A drop on a copy since sold out is not what the message names.
@@ -298,6 +299,21 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     // Nothing moved: the baselines wait for the copy to be public again.
     expect(await item(aicha.id, withdrawn.id)).toMatchObject({ seenPriceXaf: 9000, seenInStock: true });
     expect(await item(aicha.id, suspended.id)).toMatchObject({ seenInStock: false });
+  });
+
+  it('both shelf messages name the copy’s language only when it is not the message’s (story 15-15, criterion 9)', async () => {
+    const aicha = await world.reader('language');
+    await world.consentedNumber(aicha.id, '+237677110615');
+    const { shop } = await world.sellerShop('language', 'Page 237', 'YAOUNDE');
+    const listing = await copy(shop.id, 'Deep Work', 9000);
+    await prisma.book.update({ where: { id: (await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).bookId }, data: { language: 'en' } });
+    await keep(aicha.cookie, listing.id);
+    expect(await alerts.backInStockMessage(listing.id, 'fr', aicha.id)).toEqual(['Deep Work (anglais)', 'Page 237', fr('9 000')]);
+    expect((await alerts.backInStockMessage(listing.id, 'en', aicha.id))![0]).toBe('Deep Work');
+    await prisma.listing.update({ where: { id: listing.id }, data: { priceXaf: 7500 } });
+    await alerts.sweep(new Date(Date.now() + 8 * DAY_MS));
+    expect(await alerts.priceDropMessage(aicha.id, 'fr')).toEqual(['Deep Work (anglais)', fr('7 500'), '1']);
+    expect((await alerts.priceDropMessage(aicha.id, 'en'))![0]).toBe('Deep Work');
   });
 
   it('the shelf shows a drop until the reader has seen it; the baseline stays', async () => {

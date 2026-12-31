@@ -14,6 +14,7 @@ import { type CartFailure, removeCartItem } from "@/lib/cart";
 import { useLineQuantity } from "@/lib/cart-sync";
 import { listingHref } from "@/lib/search";
 import { useFormat } from "@/lib/format";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 
 /** At most this many copies of one line (the API's `CART_LINE_MAX`): the stepper's + stops there too. */
 const LINE_MAX = 99;
@@ -54,6 +55,8 @@ export function CartLine({
   const tBook = useTranslations("book");
   const { copy } = item;
   const title = copy.book.title;
+  // In button names and the toast, the language too when not the page's: two copies of one title told apart by ear (story 15-15).
+  const named = format.copyTitle(title, copy.language);
   const href = listingHref(copy.book.slug, copy.listingId);
   const [quantity, setQuantity, sending] = useLineQuantity(copy.listingId, item.quantity, {
     started: onStarted,
@@ -70,7 +73,7 @@ export function CartLine({
     const outcome = await removeCartItem(copy.listingId);
     setRemoving(false);
     if (outcome.ok) {
-      toast.success(t("removed", { title }));
+      toast.success(t("removed", { title: named }));
       onCart(outcome.cart);
     } else onFailure(outcome);
     onSettled();
@@ -98,6 +101,7 @@ export function CartLine({
             {title}
           </Link>
           <span className="block text-[13px] text-muted">{copy.book.author}</span>
+          <CopyLanguage language={copy.language} beforePaying className="block text-[13px] text-muted" />
         </div>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
           <span className={cn("rounded-full bg-mist px-2.5 py-0.5 text-ink-2", gone && "opacity-50")}>{tBook(`conditions.${copy.condition}`)}</span>
@@ -109,7 +113,7 @@ export function CartLine({
               <Button
                 type="button"
                 variant="ghost"
-                aria-label={t("less", { title })}
+                aria-label={t("less", { title: named })}
                 disabled={removing || quantity <= 1}
                 onClick={() => setQuantity(Math.min(quantity - 1, item.available))}
                 className={stepButton}
@@ -120,12 +124,12 @@ export function CartLine({
                 {quantity}
               </span>
               <span className="sr-only" aria-live="polite">
-                {t("quantityOf", { count: quantity, title })}
+                {t("quantityOf", { count: quantity, title: named })}
               </span>
               <Button
                 type="button"
                 variant="ghost"
-                aria-label={t("more", { title })}
+                aria-label={t("more", { title: named })}
                 disabled={removing || quantity >= Math.min(item.available, LINE_MAX)}
                 onClick={() => setQuantity(quantity + 1)}
                 className={stepButton}
@@ -137,7 +141,7 @@ export function CartLine({
           <Button
             type="button"
             variant="bare"
-            aria-label={t("removeNamed", { title })}
+            aria-label={t("removeNamed", { title: named })}
             disabled={removing || sending}
             onClick={remove}
             className="h-11 rounded-full px-1 text-[13px] text-muted underline-offset-4 hover:text-ink hover:underline"

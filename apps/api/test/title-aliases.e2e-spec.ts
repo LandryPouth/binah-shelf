@@ -299,6 +299,69 @@ describe('a book found by its title in another language (story 15-03)', () => {
     expect(page.body.otherTitles).toEqual([]);
   });
 
+  it('story 15-11 (criterion 15): one other title of two printings shows once; removed, it is gone for every printing', async () => {
+    const author = AUTHOR;
+    const title = `Deux Tirages ${TOKEN}`;
+    const fr = await onSale('tirage-fr', title, 'fr', author);
+    const en = await onSale('tirage-en', title, 'en', author);
+    const other = `Zweiauflagen ${TOKEN}`;
+    for (const bookId of [fr.id, en.id]) await prisma.bookTitleAlias.create({ data: { bookId, title: other, language: 'de', source: 'OPEN_LIBRARY', sourceRef: 'OL15W' } });
+    // A link naming a printing of this very book is no other title of it.
+    await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: `Lien Interne ${TOKEN}`, language: 'de', source: 'CATALOGUE_MATCH', linkedBookId: en.id } });
+
+    for (const slug of [fr.slug, en.slug]) {
+      const page = (await http().get(`/v1/books/${slug}`).expect(200)).body as { otherTitles: Array<{ id: string; title: string }> };
+      expect(page.otherTitles.map((t) => t.title)).toEqual([other]);
+    }
+    expect((await search(`zweiauflagen ${TOKEN}`)).total).toBe(1);
+
+    const [shown] = ((await http().get(`/v1/books/${en.slug}`).expect(200)).body as { otherTitles: Array<{ id: string }> }).otherTitles;
+    const admin = await account('tirage-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${shown!.id}`).set('Cookie', admin.cookie).expect(204);
+    for (const slug of [fr.slug, en.slug]) expect(((await http().get(`/v1/books/${slug}`).expect(200)).body as { otherTitles: unknown[] }).otherTitles).toEqual([]);
+    expect((await search(`zweiauflagen ${TOKEN}`)).total).toBe(0);
+    expect(await prisma.auditEntry.count({ where: { actorId: admin.id } })).toBe(1);
+
+    // Typed again by a seller on either printing (each in its other language: a tombstone holds for every one), never written back.
+    for (const [book, language] of [[fr, 'en'], [en, 'fr']] as const) {
+      const res = await prisma.$transaction((tx) => createAlias(tx, book.id, { title: other, language, source: 'SELLER' }));
+      expect(res).toEqual({ aliasId: null, outcome: 'tombstoned' });
+    }
+    expect((await search(`zweiauflagen ${TOKEN}`)).total).toBe(0);
+  });
+
+  it('story 15-11: a title removed from one printing is never written on another, by a source or a seller', async () => {
+    const title = `Un Seul Tirage ${TOKEN}`;
+    const fr = await onSale('seul-fr', title, 'fr');
+    const en = await onSale('seul-en', title, 'en');
+    const other = `Einmalig ${TOKEN}`;
+    // Only the French printing ever carried it.
+    const alias = await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: other, language: 'de', source: 'OPEN_LIBRARY', sourceRef: 'OL16W' } });
+    const admin = await account('seul-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    for (const source of ['OPEN_LIBRARY', 'SELLER'] as const) {
+      const res = await prisma.$transaction((tx) => createAlias(tx, en.id, { title: other, language: 'de', source, ...(source === 'OPEN_LIBRARY' && { sourceRef: 'OL16W' }) }));
+      expect(res, source).toEqual({ aliasId: null, outcome: 'tombstoned' });
+    }
+    expect(await aliasesOf(en.id)).toEqual([]);
+  });
+
+  it('story 15-11: the form never suggests a title removed from another printing of the book', async () => {
+    const me = await seller('retire');
+    const author = `Auteur Retrait ${TOKEN}`;
+    const fr = await onSale('retire-fr', `Retrait ${TOKEN}`, 'fr', author);
+    const es = await onSale('retire-es', `Retrait ${TOKEN}`, 'es', author);
+    await onSale('retire-cat', `Verboten ${TOKEN}`, 'en', author);
+    await onSale('retire-ok', `Erlaubt ${TOKEN}`, 'en', author);
+    const alias = await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: `Verboten ${TOKEN}`, language: 'en', source: 'OPEN_LIBRARY', sourceRef: 'OL17W' } });
+    const admin = await account('retire-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    for (const book of [fr, es]) {
+      const res = await http().get(`/v1/seller/editions/${book.editionId}/title-suggestions`).query({ language: 'en' }).set('Cookie', me.cookie).expect(200);
+      expect((res.body.items as Array<{ title: string }>).map((i) => i.title), book.slug).toEqual([`Erlaubt ${TOKEN}`]);
+    }
+  });
+
   it('8. the live search shows the title it matched', async () => {
     const me = await seller('live');
     const book = await onSale('live', `Le Petit Prince live ${TOKEN}`, 'fr');

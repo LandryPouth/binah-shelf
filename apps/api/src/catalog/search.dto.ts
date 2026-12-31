@@ -156,6 +156,13 @@ export class BookCardDto {
     description: "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
   })
   matchedAlias: MatchedAliasDto | null;
+  @ApiProperty({
+    type: [String],
+    description:
+      "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+    example: ['fr', 'en'],
+  })
+  languages: string[];
 }
 
 /** One value of a facet and the books it would leave, the other filters applied. */

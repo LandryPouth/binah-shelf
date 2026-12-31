@@ -165,6 +165,7 @@ describe('GET /v1/books/:slug', () => {
         quantity: 1,
         photos: [],
         coverIncluded: false,
+        language: 'fr',
         // Story 11-05: no table-of-contents photo.
         tableOfContentsUrl: null,
         // A French page shows the shop's own words (story 12-04: the description is a localised field).
@@ -372,6 +373,125 @@ describe('GET /v1/books/:slug', () => {
         expect(res.body.offers[0].listingId).toBe(f.listings.x);
       } finally {
         broken.mockRestore();
+      }
+    });
+  });
+
+  describe('one page per book, every printing (story 15-11)', () => {
+    const made = { bookIds: [] as string[], storeIds: [] as string[] };
+
+    afterEach(async () => {
+      app.get(BooksService).railMaxAgeMs = HOME_MAX_AGE_S * 1000;
+      const prisma = app.get(PrismaService);
+      await prisma.listing.deleteMany({ where: { bookId: { in: made.bookIds } } });
+      await prisma.book.deleteMany({ where: { id: { in: made.bookIds } } });
+      await prisma.store.deleteMany({ where: { id: { in: made.storeIds } } });
+      made.bookIds = [];
+      made.storeIds = [];
+    });
+
+    async function shop(slug: string) {
+      const store = await app.get(PrismaService).store.create({ data: { slug, name: `Boutique ${slug}`, district: 'Bastos', city: 'DOUALA', status: 'APPROVED' } });
+      made.storeIds.push(store.id);
+      return store;
+    }
+
+    /** A printing of « Profondeur <tag> » by the same author: the printings of one `tag` are one work. */
+    async function printing(tag: string, key: string, language: string | null, extra: Record<string, unknown> = {}, edition: Parameters<typeof createWork>[2] = {}) {
+      const book = await createWork(
+        app.get(PrismaService),
+        { slug: `e2e-oeuvre-${tag}-${key}`, title: `Profondeur ${tag}`, author: 'Cal Témoin', language, rayon: 'RELIGION', ...extra },
+        edition,
+      );
+      made.bookIds.push(book.id);
+      return book;
+    }
+
+    const copy = (book: { id: string; editionId: string }, storeId: string, priceXaf: number, quantity = 1) =>
+      app.get(PrismaService).listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId, priceXaf, condition: 'GOOD', quantity } });
+
+    const page = async (slug: string, locale: 'fr' | 'en' = 'fr', query = '') =>
+      (await request(app.getHttpServer()).get(`/v1/books/${slug}${query}`).set('Accept-Language', locale).expect(200)).body;
+
+    it('criterion 3, 4 and 9: either address shows every copy of the work, each with its language; a shop once; one canonical per language', async () => {
+      const en = await printing('trois', 'en', 'en');
+      const fr = await printing('trois', 'fr', 'fr', { author: 'Témoin, Cal' });
+      const both = await shop('e2e-oeuvre-trois-a');
+      const other = await shop('e2e-oeuvre-trois-b');
+      const cheap = await copy(en, both.id, 3000);
+      const middle = await copy(fr, both.id, 6000);
+      const dear = await copy(fr, other.id, 8500);
+      const addresses = { fr: fr.slug, en: en.slug };
+      for (const slug of [en.slug, fr.slug])
+        for (const locale of ['fr', 'en'] as const) {
+          const body = await page(slug, locale, `?listing=${middle.id}`);
+          expect(body.offers.map((o: { listingId: string; language: string }) => [o.listingId, o.language])).toEqual([
+            [cheap.id, 'en'],
+            [middle.id, 'fr'],
+            [dear.id, 'fr'],
+          ]);
+          expect(body).toMatchObject({ shopsCount: 2, minPriceXaf: 3000, maxPriceXaf: 8500, language: null, addresses });
+          // The title, author and address of the page's language, whatever the address asked.
+          expect(body).toMatchObject(locale === 'fr' ? { slug: fr.slug, author: 'Témoin, Cal' } : { slug: en.slug, author: 'Cal Témoin' });
+        }
+    });
+
+    it('a book in one language: that language on the page and on every offer; no offer: the printing’s', async () => {
+      const fr = await printing('seul', 'fr', 'fr');
+      const res = await page(fr.slug, 'en');
+      expect(res).toMatchObject({ slug: fr.slug, language: 'fr', addresses: { fr: fr.slug, en: fr.slug }, offers: [] });
+      const listed = await copy(fr, (await shop('e2e-oeuvre-seul-a')).id, 2000);
+      const stocked = await page(fr.slug);
+      expect(stocked).toMatchObject({ language: 'fr', offers: [{ listingId: listed.id, language: 'fr' }] });
+    });
+
+    it('a copy of no known language beside a French one: the page names no language', async () => {
+      const fr = await printing('inconnue', 'fr', 'fr');
+      const none = await printing('inconnue', 'xx', null);
+      const store = await shop('e2e-oeuvre-inconnue-a');
+      await copy(fr, store.id, 2000);
+      await copy(none, store.id, 3000);
+      const res = await page(none.slug);
+      expect(res).toMatchObject({ slug: fr.slug, language: null });
+      expect(res.offers.map((o: { language: string | null }) => o.language)).toEqual(['fr', null]);
+    });
+
+    it('criterion 9: the canonical address does not move with the stock; deleted, it moves to the oldest', async () => {
+      const prisma = app.get(PrismaService);
+      const en = await printing('adresse', 'en', 'en');
+      const fr = await printing('adresse', 'fr', 'fr');
+      await copy(en, (await shop('e2e-oeuvre-adresse-a')).id, 2000);
+      expect((await page(en.slug)).addresses).toEqual({ fr: fr.slug, en: en.slug });
+      await prisma.book.delete({ where: { id: fr.id } });
+      expect((await page(en.slug)).addresses).toEqual({ fr: en.slug, en: en.slug });
+      expect((await request(app.getHttpServer()).get(`/v1/books/${fr.slug}`)).status).toBe(404);
+    });
+
+    it('the summary of the page’s printing, else of another; the details of two editions alike carry their ISBN', async () => {
+      const edition = { publisher: 'Alisio', format: 'BROCHE' as const, publishedYear: 2017 };
+      const en = await printing('resume', 'en', 'en', { summary: 'Un résumé écrit sur la fiche anglaise.', summaryLang: 'fr' }, { ...edition, isbn: '9782379350351' });
+      const fr = await printing('resume', 'fr', 'fr', {}, { ...edition, isbn: '9782379350368' });
+      const store = await shop('e2e-oeuvre-resume-a');
+      await copy(en, store.id, 2000);
+      await copy(fr, store.id, 3000);
+      const res = await page(fr.slug);
+      expect(res.summary).toMatchObject({ original: 'Un résumé écrit sur la fiche anglaise.' });
+      expect(res.offers.map((o: { edition?: { isbn?: string } }) => o.edition?.isbn)).toEqual(['9782379350351', '9782379350368']);
+    });
+
+    it('« Du même rayon » never shows another printing of the book', async () => {
+      const books = app.get(BooksService);
+      books.railMaxAgeMs = 0;
+      (books as unknown as { rails: Map<unknown, unknown> }).rails.clear();
+      const en = await printing('rayon', 'en', 'en');
+      const fr = await printing('rayon', 'fr', 'fr');
+      const store = await shop('e2e-oeuvre-rayon-a');
+      await copy(en, store.id, 2000);
+      await copy(fr, store.id, 3000);
+      for (const slug of [en.slug, fr.slug]) {
+        const rail = (await page(slug)).sameRayon.map((b: { slug: string }) => b.slug);
+        expect(rail).not.toContain(en.slug);
+        expect(rail).not.toContain(fr.slug);
       }
     });
   });

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HeartButton } from "@/components/catalog/keep-heart";
 import { ListingCard } from "@/components/catalog/listing-card";
+import { useFormat } from "@/lib/format";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
@@ -36,6 +37,7 @@ const SPINES_MAX = 40;
  * baisse » (story 11-06) for this visit: the page tells the API they were seen once shown.
  */
 export function ShelfView({ userId, firstName, items: initial }: { userId: string; firstName: string; items: ShelfCopy[] }) {
+  const format = useFormat();
   const t = useTranslations("shelf");
   const router = useRouter();
   const { openModal } = useOverlays();
@@ -99,7 +101,7 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
     const at = items.findIndex((item) => item.listingId === copy.listingId);
     const neighbour = items[at + 1] ?? items[at - 1];
     focusNext.current = neighbour?.listingId ?? "";
-    setAnnouncement(t("removed", { title: copy.book.title }));
+    setAnnouncement(t("removed", { title: format.copyTitle(copy.book.title, copy.language) }));
     want(userId, copy.listingId, false, true, {
       refused: (error) => (onRefused.current ?? ((e: ShelfError) => toast.error(t(`errors.${e}`))))(error),
       changed: () => router.refresh(),
@@ -136,14 +138,14 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
           >
             {items.map((item) => (
               <li key={item.listingId} className="relative">
-                <ListingCard item={item} soldOut={!item.inStock} withdrawn={item.withdrawn} droppedFromXaf={item.priceDropFromXaf} actionSpace />
+                <ListingCard item={item} language={item.language} soldOut={!item.inStock} withdrawn={item.withdrawn} droppedFromXaf={item.priceDropFromXaf} actionSpace />
                 <HeartButton
                   ref={(button) => {
                     if (button) hearts.current.set(item.listingId, button);
                     else hearts.current.delete(item.listingId);
                   }}
                   filled
-                  label={t("removeNamed", { title: item.book.title })}
+                  label={t("removeNamed", { title: format.copyTitle(item.book.title, item.language) })}
                   onClick={() => remove(item)}
                   className="absolute top-1/2 right-0 -translate-y-1/2 desktop:top-2.5 desktop:right-2.5 desktop:translate-y-0"
                 />
