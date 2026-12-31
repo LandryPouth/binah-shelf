@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { claimedTitles, IsbnFactsService, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
+import { BookFieldsDto, claimedTitles, IsbnFactsService, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { listingRemoved } from '../../common/errors/listing-removed.js';
 import { invalidFields } from '../../common/errors/validation.js';
@@ -524,10 +524,9 @@ export class DraftsService {
   /** The request a new copy's draft answers, as the studio shows it (story 11-09 review); null once its shop may no longer answer it. */
   private async requestOf(tx: Tx, row: DraftRow, content: DraftContent): Promise<DraftDto['request']> {
     if (!row.requestId || row.listingId !== null) return null;
-    const title = typeof content.book.title === 'string' && content.book.title.trim() ? content.book.title : null;
-    const author = typeof content.book.author === 'string' && content.book.author.trim() ? content.book.author : null;
+    // Tidied as the publish tidies what is typed (`BookFieldsDto`): blank is none.
+    const { title = null, author = null, isbn = null, publisher = null, publishedYear = null, pages = null } = plainToInstance(BookFieldsDto, content.book);
     const condition = (content.copy.condition as DraftForRequest['condition'] | undefined) ?? null;
-    const { isbn = null, publisher = null, publishedYear = null, pages = null } = content.book;
     const request = await this.published.describe(tx, row.requestId, row.storeId, {
       title,
       author,

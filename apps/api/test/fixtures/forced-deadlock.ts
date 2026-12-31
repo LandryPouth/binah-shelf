@@ -58,9 +58,9 @@ export async function whileWorkKeyHeld<T>(bookId: string, write: () => Promise<T
   }
 }
 
-/** Waits until a transaction waits for one of the works' keys (advisory class 506) `session` holds (5 s at most). */
+/** Waits until a transaction waits for one of the works' keys (advisory class 506) `session` holds (10 s at most). */
 async function waiter(session: pg.Client): Promise<void> {
-  for (let attempt = 0; attempt < 250; attempt++) {
+  for (let attempt = 0; attempt < 500; attempt++) {
     const { rows } = await session.query<{ waiting: number }>(
       `SELECT count(*)::int AS "waiting" FROM pg_locks
        WHERE "locktype" = 'advisory' AND "classid" = 506 AND NOT "granted" AND pg_backend_pid() = ANY (pg_blocking_pids("pid"))`,

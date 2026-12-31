@@ -309,3 +309,18 @@ Checkpoint B:
 - [x] P3 stock-holds.e2e-spec.ts:254 counts overdue holds of the whole database — fix: only the test's own copy.
   - Done: asserts on the test's own copy (its stock and no release line).
 
+
+### Fix review — PASS (Opus)
+
+Read `898c1b0c..cc44a673`: five P3, no P1 or P2. The four fixes below and the merges of 08-02 and `develop` were not reviewed again.
+
+- [x] P3 drafts.service.ts `requestOf` — the draft was compared as typed, the publish tidies it: a publisher with a trailing space gave a false « un autre livre ».
+  - Done: title, author and publisher are tidied the same way (blank is none); one test in `seller-requests.e2e-spec.ts`, seen failing first.
+- [x] P3 test/migrations/one-book-one-result.e2e-spec.ts — no test protected the lock order `Listing` before `Book`.
+  - Done: a writer that only locks its copy first (the cart hold's order); seen failing with « deadlock detected » when `Book` is locked first.
+- [x] P3 migration.sql, rollback header, `tasks.md` — other transactions can cancel the migration: one that only read `Book` and then locks its copy, a shop suspension under way; the rollback more easily (shop `FOR SHARE`, then the copy).
+  - Done: comments only, no SQL change: the cancellation was clean and a second run succeeded each time (the reviewer's runs), so « run it again ».
+- [x] P3 test/fixtures/forced-deadlock.ts `waiter` — 5 s, less than the migration tests.
+  - Done: 10 s; it only waits for the lock to be reached.
+- [x] P3 `oldestWork` scans `Book` (about 3 ms for 20 000 books, the reviewer's measure) on a draft that answers a catalogue request.
+  - Accepted, not fixed: an index later if the catalogue grows.
