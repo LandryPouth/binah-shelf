@@ -113,6 +113,7 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
     await prisma.auditEntry.deleteMany({ where: { actorId: { in: userIds } } });
+    await prisma.bookRequest.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.isbnFactsReport.deleteMany({ where: { isbn: { in: usedIsbns } } });
     await prisma.book.deleteMany({ where: { OR: [{ id: { in: bookIds } }, { slug: { startsWith: PREFIX } }] } });
     await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
@@ -952,6 +953,84 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
       await catalogued(`${title} faux`, 'fr', typed);
       await correct(isbn, { title: `${title} faux`, author: typed, language: 'fr', pages: 99 }, 204);
     }
+  });
+
+  it('story 15-13 (review P2-1): a source’s edition on a printing only shops typed writes the source’s title and author on it; the same facts again are no 409', async () => {
+    const [first, second] = [await seller('source-un'), await seller('source-deux')];
+    const title = titled('source');
+    const typed = (await create(first, { title, author: 'Newport, Cal', language: 'fr' }).expect(201)).body;
+    const before = (await editionOf(typed.id)).book;
+    const group = await groupOf(before.id);
+
+    const isbn = newIsbn();
+    sourceHas(isbn, { title: title.toUpperCase(), author: 'Cal Newport', language: 'fr' }, '/books/OL60000020M');
+    for (let copy = 0; copy < 2; copy++) {
+      const made = (await create(second, { isbn, title, author: 'Cal Newport' }).expect(201)).body;
+      expect((await editionOf(made.id)).book).toMatchObject({ id: before.id, slug: before.slug, title: title.toUpperCase(), author: 'Cal Newport' });
+    }
+    // The same compared title and author: nothing regroups.
+    expect(await groupOf(before.id)).toEqual(group);
+  });
+
+  it('story 15-13 (review P2-1): the lone holder adding the ISBN to their typed copy takes the source’s title and author', async () => {
+    const me = await seller('source-seul');
+    const title = titled('seul');
+    const typed = (await create(me, { title, author: 'Newport, Cal', language: 'fr' }).expect(201)).body;
+    const before = await editionOf(typed.id);
+    const isbn = newIsbn();
+    // No publisher, year or pages: the copy's own typed edition takes the ISBN and the source's provenance.
+    sourceHas(isbn, { title, author: 'Cal Newport', publisher: null, publishedYear: null, pages: null, language: 'fr' }, '/books/OL60000021M');
+    await http()
+      .patch(`/v1/seller/listings/${typed.id}`)
+      .set('Cookie', me.cookie)
+      .send({ book: { isbn, title, author: 'Cal Newport', language: 'fr' } })
+      .expect(200);
+    expect(await editionOf(typed.id)).toMatchObject({ id: before.id, factsSource: 'OPEN_LIBRARY', book: { id: before.bookId, author: 'Cal Newport' } });
+    const again = (await create(me, { isbn, title, author: 'Cal Newport' }).expect(201)).body;
+    expect((await editionOf(again.id)).id).toBe(before.id);
+  });
+
+  it('story 15-13 (review P2-1): a source’s or the owner’s text on the printing is kept; the facts of another ISBN, spelt otherwise, join it, again and in the studio’s warning', async () => {
+    for (const source of ['OPEN_LIBRARY', 'ADMIN'] as const) {
+      const [first, second] = [await seller(`garde-${source.toLowerCase()}-un`), await seller(`garde-${source.toLowerCase()}-deux`)];
+      const title = titled('garde');
+      const [one, two] = [newIsbn(), newIsbn()];
+      sourceHas(one, { title, author: 'Newport, Cal', language: 'fr' }, '/books/OL60000022M');
+      const held = (await create(first, { isbn: one, title, author: 'Newport, Cal' }).expect(201)).body;
+      const printing = (await editionOf(held.id)).book;
+      if (source === 'ADMIN') await prisma.bookEdition.updateMany({ where: { isbn: one }, data: { factsSource: 'ADMIN' } });
+
+      sourceHas(two, { title, author: 'Cal Newport', publisher: 'Autre éditeur', language: 'fr' }, '/books/OL60000023M');
+      for (let copy = 0; copy < 2; copy++) {
+        const made = (await create(second, { isbn: two, title, author: 'Cal Newport' }).expect(201)).body;
+        expect((await editionOf(made.id)).book).toMatchObject({ id: printing.id, author: 'Newport, Cal' });
+      }
+      // Another book's title with that ISBN stays refused.
+      const refused = await create(second, { isbn: two, title: `${title} autre`, author: 'Cal Newport' }).expect(409);
+      expect(refused.body.error.code).toBe('ISBN_OTHER_BOOK');
+
+      const reader = await account(`garde-${source.toLowerCase()}-lecteur`);
+      const asked = await http().post('/v1/requests').set('Cookie', reader.cookie).send({ city: second.store.city, title, bookSlug: printing.slug }).expect(201);
+      const draft = (await http().post('/v1/seller/drafts').set('Cookie', second.cookie).expect(201)).body;
+      await http()
+        .patch(`/v1/seller/drafts/${draft.id}`)
+        .set('Cookie', second.cookie)
+        .send({ revision: draft.revision, requestId: asked.body.id, book: { isbn: two, title, author: 'Cal Newport', language: 'fr' }, copy: { condition: 'GOOD', priceXaf: 2500 } })
+        .expect(200);
+      const seen = (await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', second.cookie).expect(200)).body;
+      expect(seen.request).toMatchObject({ id: asked.body.id, mismatch: null });
+    }
+  });
+
+  it('story 15-13 (review P3-2): the lone holder of a source’s printing, the ISBN taken out of the form, never respells the source’s author', async () => {
+    const me = await seller('auteur-source');
+    const isbn = newIsbn();
+    const title = titled('auteur');
+    sourceHas(isbn, { title, author: 'Cal Newport', publisher: null, publishedYear: null, pages: null, language: 'fr' }, '/books/OL60000024M');
+    const made = (await create(me, { isbn, title, author: 'Cal Newport' }).expect(201)).body;
+    const before = (await editionOf(made.id)).book;
+    await http().patch(`/v1/seller/listings/${made.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Newport, Cal', language: 'fr' } }).expect(200);
+    expect((await editionOf(made.id)).book).toMatchObject({ id: before.id, author: 'Cal Newport' });
   });
 
   it('story 15-13: the ISBN taken out of the form and another language typed: the copy leaves the source’s printing, which keeps its own', async () => {
