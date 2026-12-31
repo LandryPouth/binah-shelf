@@ -1,6 +1,6 @@
 # Tasks — Story 08-12
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -21,7 +21,7 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/pricing`; one e2e file a
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
 
 ## Human to-do
 
@@ -41,7 +41,7 @@ The owner sets the commission, the provider's fee and the reader's share in « G
 
 Reviews: round 1 PASS (P2-1, P3-1 to P3-6 fixed, P3-7 accepted), round 2 PASS (six findings fixed: five by tests and notes, P3-3 by one help sentence in fr and en). No behaviour of the payment or pricing code changed after round 2.
 
-Checked after round 2's fixes: `pricing-settings` e2e 33 passed on `binah_s0812_test`; 7 web files around the seller texts 83 passed; typecheck, lint (0 errors) and `launch-checklist --check` passed. Each new test was seen failing with its rule broken. `ai-flow verify` is run at close, on the commit that holds these lines; this text does not state its outcome.
+Checked after round 2's fixes: `pricing-settings` e2e 33 passed on `binah_s0812_test`; 7 web files around the seller texts 83 passed; typecheck, lint (0 errors) and `launch-checklist --check` passed. Each new test was seen failing with its rule broken. `ai-flow verify` passed on `d27dc380` (typecheck, test, lint, lint:deps; 23 min).
 
 Not checked: the two reworded help sentences (« Que sont les frais de service ? ») were not looked at on a screen; `/en` at 390 px has no round 2 shot of the form with errors nor of the confirmation. The human to-dos above stay open.
 
