@@ -83,6 +83,12 @@ describe("messages sent to the browser", () => {
     expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).orders).toEqual({ slot: messages.orders.slot, weekdays: messages.orders.weekdays, delays: messages.orders.delays });
   });
 
+  it("the reader's dispute and « Préparer un colis » get « Langue : » of a copy (story 15-15)", () => {
+    for (const segment of [CLIENT_NAMESPACES.orderDispute, CLIENT_NAMESPACES.sellerParcel]) {
+      expect(pickMessages(messages, segment).copyLanguage).toEqual(messages.copyLanguage);
+    }
+  });
+
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);
