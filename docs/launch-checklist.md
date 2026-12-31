@@ -80,7 +80,7 @@ main :
 #### 07-06 · Vos colis ([story](../epics/epic-07-cart-and-order/story-07-06-seller-parcels/))
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
-- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value.
+- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value. Once rates are saved in « Guichet · Réglages » (story 08-12), the commission set there applies and `COMMISSION_RATE_BPS` no longer does.
 
 #### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
 
