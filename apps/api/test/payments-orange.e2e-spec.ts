@@ -8,6 +8,7 @@ import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { MmgateProvider, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
+import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'orange-e2e-';
@@ -45,6 +46,8 @@ describe('a reader pays with Orange Money (story 08-02), through the simulated p
   afterAll(async () => {
     const mine = { order: { store: { slug: { startsWith: PREFIX } } } };
     const orders = await prisma.order.findMany({ where: mine.order, select: { id: true } });
+    // The ledger refuses a DELETE: its rows go first, with its triggers off (story 08-04).
+    await forgetLedger(prisma, orders.map((o) => o.id));
     await prisma.providerOperation.deleteMany({ where: { intent: mine } });
     await prisma.paymentIntent.deleteMany({ where: mine });
     await prisma.auditEntry.deleteMany({ where: { subjectType: 'Order', subjectId: { in: orders.map((o) => o.id) } } });
@@ -305,5 +308,11 @@ describe('a reader pays with Orange Money (story 08-02), through the simulated p
     const journal = await prisma.auditEntry.findMany({ where: { subjectId: order.id } });
     expect(journal.length).toBeGreaterThan(0);
     expect(inspect([lines, captured.mock.calls, journal], { depth: 10 })).not.toContain(DIGITS);
+  });
+
+  // Story 08-04: kept last, so it reads what every test above left.
+  it('the ledger is what the orders and payments of this file say (story 08-04)', async () => {
+    const orders = await prisma.order.findMany({ where: { store: { slug: { startsWith: PREFIX } } }, select: { id: true } });
+    expect((await expectLedger(prisma, orders.map((o) => o.id))).successes).toBeGreaterThan(0);
   });
 });

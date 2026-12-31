@@ -10,6 +10,7 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../src/payments/public/i
 import { Pricing, type Rates } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartKeyOfView, cartWorld } from './fixtures/cart-world.js';
+import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
@@ -63,6 +64,8 @@ describe('service fees on the order (story 08-03)', () => {
   afterAll(async () => {
     const mine = { order: { store: { slug: { startsWith: PREFIX } } } };
     const orders = await prisma.order.findMany({ where: mine.order, select: { id: true } });
+    // The ledger refuses a DELETE: its rows go first, with its triggers off (story 08-04).
+    await forgetLedger(prisma, orders.map((o) => o.id));
     await prisma.providerOperation.deleteMany({ where: { intent: mine } });
     await prisma.paymentIntent.deleteMany({ where: mine });
     await prisma.auditEntry.deleteMany({ where: { subjectType: 'Order', subjectId: { in: orders.map((o) => o.id) } } });
@@ -317,5 +320,11 @@ describe('service fees on the order (story 08-03)', () => {
     expect((await payments.markPaid(id)).ok).toBe(true);
     expect(await rowOf(order.ref)).toMatchObject({ commissionRateBps: 1000, buyerFeeXaf: 0, shopFeeXaf: 1300, totalXaf: 14_000, status: 'PAID' });
     expect((await parcel(owner.cookie, order.ref)).money).toEqual({ booksXaf: 13_000, deliveryFeeXaf: 1000, shopFeeXaf: 1300, payoutXaf: 12_700 });
+  });
+
+  // Story 08-04: kept last, so it reads what every test above left.
+  it('no money came through the job here: nothing is booked for these orders (story 08-04)', async () => {
+    const orders = await prisma.order.findMany({ where: { store: { slug: { startsWith: PREFIX } } }, select: { id: true } });
+    await expectLedger(prisma, orders.map((o) => o.id));
   });
 });

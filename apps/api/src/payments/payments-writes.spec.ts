@@ -15,6 +15,8 @@ const WRITES = new RegExp(`\\.(?:paymentIntent|providerOperation)\\s*\\.\\s*(?:$
 /** A field access or a quoted key: `body.ETAT`, `['ETATO']`, `'ETATO' in body`. Comments and log words do not match. */
 const RAW_CODE = /\.ETATO?\b|['"`]ETATO?['"`]/;
 const MARK_PAID = /\.markPaid(?:In)?\s*\(/;
+/** The escrow's work list (story 08-04): through the client, a relation of another model, or SQL. */
+const ESCROW_WRITES = new RegExp(`\\.orderEscrow\\s*\\.\\s*(?:${WRITE})\\s*\\(|\\bescrows?\\s*:\\s*\\{\\s*(?:${WRITE}|connect|connectOrCreate|set|disconnect)\\b|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"OrderEscrow"`);
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -40,6 +42,15 @@ describe('who touches a payment (epic 08 boundaries)', () => {
 
   it('only payments writes PaymentIntent and ProviderOperation', () => {
     const writers = matching(WRITES);
+    expect(writers.length).toBeGreaterThan(0);
+    expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
+  });
+
+  it('only payments writes OrderEscrow', () => {
+    expect(ESCROW_WRITES.test('tx.orderEscrow.create({')).toBe(true);
+    expect(ESCROW_WRITES.test('escrow: { create: {} }')).toBe(true);
+    expect(ESCROW_WRITES.test('tx.orderEscrow.findUnique({')).toBe(false);
+    const writers = matching(ESCROW_WRITES);
     expect(writers.length).toBeGreaterThan(0);
     expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
