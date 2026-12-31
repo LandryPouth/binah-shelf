@@ -1,4 +1,4 @@
-import { Button } from "@binah/ui/components/button";
+import { buttonVariants } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { LanguageChoice } from "@/lib/books";
@@ -42,11 +42,18 @@ export function LanguageChoices({
       {entries.map((entry) => {
         const current = entry.key === chosen;
         return (
-          <Button key={entry.key ?? ""} asChild variant={current ? "ink" : "outline"} className="h-11 rounded-full px-4 text-[14px]">
-            <Link href={href(entry.key)} replace scroll={false} aria-current={current ? "true" : undefined} aria-label={entry.name} className="no-underline">
-              {entry.text}
-            </Link>
-          </Button>
+          <Link
+            key={entry.key ?? ""}
+            href={href(entry.key)}
+            replace
+            scroll={false}
+            aria-current={current ? "true" : undefined}
+            aria-label={entry.name}
+            // The shadcn button's look on a link, as `EmptyState` draws its actions.
+            className={buttonVariants({ variant: current ? "ink" : "outline", className: "h-11 rounded-full px-4 text-[14px] no-underline" })}
+          >
+            {entry.text}
+          </Link>
         );
       })}
     </nav>
