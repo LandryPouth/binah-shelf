@@ -30,12 +30,13 @@ After 15-11; beside 15-13 and 15-12. In order; tests first, seen failing; then t
 ## Validation
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
-- [ ] Browser check with cdt, through `binah-heavy binah-serve`, 390 and 1440 px, `/fr` and `/en` (criterion 12); servers stopped after
+- [x] Browser check with cdt, through `binah-heavy binah-serve`, 390 and 1440 px, `/fr` and `/en` (criterion 12); servers stopped after
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
 
 - [ ] (before: deploy) Apply `20261231090000_order_item_language` (`prisma migrate deploy`) before the new API and web go out. Rolling back: the old code first, then `apps/api/prisma/rollbacks/20261231090000_order_item_language.down.sql` (the languages kept since are lost).
+- [ ] (later) Drop the browser-check database `binah_s1515_browser` (copy of dev `binah`, this branch's migrations, scratch data) and `binah_s1515_test`.
 - [ ] (before: later) Once the web and the API are both deployed with story 15-15, drop the old `cartKey` form (`listingId:quantity`, no language) in `orders.service.ts` and `checkout.dto.ts`: it has no end date.
 
 ## Result
@@ -43,7 +44,7 @@ After 15-11; beside 15-13 and 15-12. In order; tests first, seen failing; then t
 Built on `e27734ae` (31/12/2026). Three commits: the column, the API, the screens.
 
 - Migration `20261231090000_order_item_language`: `OrderItem.language`, nullable, CHECK on two lower-case letters, with its rollback. No backfill.
-- Criteria 1 to 11: proven by the tests named in `plan.md`, « Acceptance Traceability ». Criterion 12 (browser check) is not done.
+- Criteria 1 to 11: proven by the tests named in `plan.md`, « Acceptance Traceability ». Criterion 12 (browser check) is under « Browser check » below.
 
 Runs (targeted, private database `binah_s1515_test`):
 
@@ -52,4 +53,13 @@ Runs (targeted, private database `binah_s1515_test`):
 - Web: the tests related to the story's files (74 of 133 files) through the pre-commit hook, passed. One test added to `shelf.test.tsx` after that commit: the file passes, 33 of 33.
 - Typecheck and lint: the pre-commit hook (touched packages and their dependents) passed on each commit; the root lint scripts and `lint:deps` passed. Lint warnings remain in touched files, on lines this story did not write.
 
-Not run: the full verify, a build, the browser check.
+Review round 1: the five findings fixed (`plan.md`, « Review findings »).
+
+Browser check (31/12/2026, `cdt`, 390 and 1440 px, `binah-heavy binah-serve`, API on `binah_s1515_browser`, simulated payment; demo accounts, terms accepted and states set by SQL in the copy only):
+
+- `/fr` and `/en`: the book page; the other-shop window (« Deep Work (anglais) », “Deep Work (French)”); the cart with « Deep Work » in French and in English, its button names, « Aussi chez » with a copy of no language; the checkout (full lines at 1440, « Langues : … » at 390); the order page, a new one and an old one without language; « Mes commandes »; « Mes livres » gardés (cards and heart names); home « baisse à » and « En route »; the seller's list and parcel, a new one and an old one; the dispute of the reader (form of a one-book order with and without language, open dispute), of the shop and of the owner.
+- `/fr`: a language changed after the checkout was loaded (German shown, English in the database): « Payer » refused once, the page then said « Anglais », the typed name and phone stayed, the second « Payer » placed the order; the toast of « + » did not show in the check, its button names did.
+- Nothing scrolled sideways, no language text was cut, no console error beside the expected 409s and one 403 before the terms were accepted. A row of « Mes commandes » cuts « Deep Work (anglais), Deep… » at 390 px (known limit).
+- Not seen in a browser: the refunded titles of a dispute, the missing titles of « Remettre au panier », the new-order email in English, the two shelf messages, « Langue : anglais » in the singular, the reload after a `refused` answer (all held by tests).
+
+Not run: the full verify, a build.

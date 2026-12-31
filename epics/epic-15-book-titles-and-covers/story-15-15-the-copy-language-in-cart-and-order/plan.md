@@ -150,7 +150,7 @@ binah-heavy ai-flow verify --story    # once, at the end
 | 9 | email, shelf messages and card | `apps/api/src/orders/new-order-mail.spec.ts::names each copy’s language…`; `apps/api/src/common/format.spec.ts`, `packages/shared/src/format.test.ts` (the same cases); `apps/api/test/new-order-email.e2e-spec.ts::two copies of one title…`; `apps/api/test/shelf-alerts.e2e-spec.ts::both shelf messages…`; `apps/web/__tests__/shelf.test.tsx::an English copy says nothing on the English page…`, `apps/web/__tests__/shelf.test.tsx::a card says its language only when it differs…` |
 | 10 | another shop's cart | `apps/web/__tests__/cart-one-shop.test.tsx::another shop's cart: the window names the English copy` |
 | 11 | the migration | `apps/api/test/migrations/order-item-language.e2e-spec.ts::orders unchanged with no language; old code still writes and reads…` |
-| 12 | browser check | not done yet: see `tasks.md`, `## Result` |
+| 12 | browser check | done (31/12/2026): see `tasks.md`, `## Result` |
 
 ## Situations for the review
 

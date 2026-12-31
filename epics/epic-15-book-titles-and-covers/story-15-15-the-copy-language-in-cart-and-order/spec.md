@@ -65,7 +65,7 @@ Prices, stock, holds, amounts, payment, statuses, titles, the book page, the sea
 - [ ] 9. Given an order of both copies, then the new-order email says « Deep Work, Deep Work (anglais) » to a French-speaking owner and “Deep Work (French), Deep Work” to an English-speaking one; with two copies, « Deep Work (anglais, ×2) ». Given the English copy kept, then the two shelf messages and its card name the language in French, and not in English.
 - [ ] 10. Given a cart of another shop, when the reader adds the English copy from the page, then the window says « Deep Work (anglais) ».
 - [ ] 11. Given a database with orders, when the migration runs, then every order is unchanged with no language; the code before it still places and reads orders; up, down and up again works.
-- [ ] 12. Browser check at 390 px and 1440 px, on `/fr` and `/en`: the two copies from the page to the cart, the checkout, the order, then the seller's parcel; nothing scrolls sideways.
+- [x] 12. Browser check at 390 px and 1440 px, on `/fr` and `/en`: the two copies from the page to the cart, the checkout, the order, then the seller's parcel; nothing scrolls sideways.
 
 ## Edge Cases
 
