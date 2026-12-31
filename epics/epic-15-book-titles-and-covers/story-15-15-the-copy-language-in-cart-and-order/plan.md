@@ -161,3 +161,11 @@ binah-heavy ai-flow verify --story    # once, at the end
 5. The two « Deep Work » in one cart, by ear only.
 
 ## Review findings
+
+### Round 1 — PASS
+
+- [x] 1. P2 `components/disputes/reader-dispute.tsx`: a one-book order shows neither title nor language on the reader's dispute page (criteria 5, 7). Fixed: a line per disputed book, in the form (one-book order) and once the dispute is open.
+- [x] 2. P2 `books/[slug]/page.tsx`: no test holds the language given to « Ajouter au panier », in `Offers` and in `OffersBar`. Fixed: two cases in `book-page.test.tsx`, each seen failing without its prop.
+- [x] 3. P3 `lib/client-messages.ts`: no assertion on the `copyLanguage` group of `orderDispute` and `sellerParcel`.
+- [x] 4. P3 `components/checkout/checkout-view.tsx`: on `refused`, only a toast: a page newer than the API that answers keeps failing until a reload. Fixed: `router.refresh()`; the form's state is kept.
+- [x] 5. P3 `orders.service.ts`: the old `cartKey` form has no end date: a Human to-do line.

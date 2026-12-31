@@ -36,6 +36,7 @@ After 15-11; beside 15-13 and 15-12. In order; tests first, seen failing; then t
 ## Human to-do
 
 - [ ] (before: deploy) Apply `20261231090000_order_item_language` (`prisma migrate deploy`) before the new API and web go out. Rolling back: the old code first, then `apps/api/prisma/rollbacks/20261231090000_order_item_language.down.sql` (the languages kept since are lost).
+- [ ] (before: later) Once the web and the API are both deployed with story 15-15, drop the old `cartKey` form (`listingId:quantity`, no language) in `orders.service.ts` and `checkout.dto.ts`: it has no end date.
 
 ## Result
 
