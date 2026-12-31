@@ -16,12 +16,14 @@ const offer = (n: number, priceXaf: number, photos: string[] = []): Offer => ({
   photos,
   coverIncluded: false,
   tableOfContentsUrl: null,
+  language: "fr",
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
 
 const book = (over: Partial<BookPage> = {}): BookPage => ({
   slug: "ville-cruelle",
+  addresses: { fr: "ville-cruelle", en: "ville-cruelle" },
   title: "Ville cruelle",
   author: "Eza Boto",
   isbn: "9782708701231",

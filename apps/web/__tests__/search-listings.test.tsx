@@ -44,6 +44,7 @@ const item = (n: number): BookCard => ({
   shopsCount: 1,
   minPriceXaf: 1000 + n,
   matchedAlias: null,
+  languages: ["fr"],
 });
 const page = (number: number, total: number, size = 24): SearchResults => ({
   query: "oyono",
@@ -65,6 +66,19 @@ function renderGrid(initial: SearchResults, search = address) {
 }
 const cards = () => within(screen.getByRole("list", { name: "Livres trouvés" })).getAllByRole("link");
 const footerHeld = () => document.querySelector("[data-footer-held]") !== null;
+
+describe("a card of a book in several languages (story 15-11)", () => {
+  const two = { ...page(1, 2), items: [{ ...item(1), shopsCount: 2, languages: ["fr", "en"] }, item(2)] };
+
+  it("names them on its own line, after « Langues : » for a screen reader; one language: no line", () => {
+    renderGrid(two);
+    const [first, second] = cards();
+    const line = first!.querySelector("[data-slot=book-languages]")!;
+    expect(line).toHaveTextContent("Langues : Français, anglais");
+    expect(line.querySelector(".sr-only")).toHaveTextContent("Langues :");
+    expect(second!.querySelector("[data-slot=book-languages]")).toBeNull();
+  });
+});
 
 describe("search results, continued on scroll", () => {
   beforeEach(() => {

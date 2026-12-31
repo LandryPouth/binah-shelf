@@ -6,6 +6,8 @@ export type DisputeOrderItem = {
   id: string;
   listingId: string | null;
   title: string;
+  /** The copy's language as ordered (story 15-15); null: none was kept. */
+  language: string | null;
   author: string;
   quantity: number;
   unitPriceXaf: number;
@@ -50,7 +52,7 @@ const SELECT = {
   store: { select: { ownerId: true, name: true, status: true } },
   items: {
     orderBy: { id: 'asc' },
-    select: { id: true, listingId: true, title: true, author: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
+    select: { id: true, listingId: true, title: true, language: true, author: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
   },
 } as const satisfies Prisma.OrderSelect;
 

@@ -8,6 +8,7 @@ import { HomeService } from '../src/catalog/home.service.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import type { BookCondition, Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { forcedDeadlock, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { createWork } from './fixtures/works.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
 import { TERMS_VERSION } from '../src/identity/public/index.js';
@@ -393,6 +394,32 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
       await Promise.all([1, 2].map(() => http().post(`/v1/seller/listings/${twice}/withdraw`).set('Cookie', me.cookie)))
     ).map((res) => res.status);
     expect(statuses.sort((a, b) => a - b)).toEqual([200, 409]);
+  });
+
+  it('story 15-11 (criterion 13): « Supprimer » blocked by a write holding its work\'s key is run again and succeeds', async () => {
+    const me = await seller('crossed-delete');
+    // A book the shop made, with no other copy: the deletion takes it away too (`removeIfOrphan`).
+    const book = await work('crossed-delete', { proposedByStoreId: me.store.id });
+    const draft = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: me.store.id, condition: 'GOOD', priceXaf: 2500, quantity: 1, status: 'DRAFT', publishedAt: null } });
+    const { answer, victimWasTheWrite } = await forcedDeadlock(book.id, { sql: 'SELECT 1 FROM "Listing" WHERE "id" = $1 FOR UPDATE', params: [draft.id] }, () =>
+      http().delete(`/v1/seller/listings/${draft.id}`).set('Cookie', me.cookie).then((res) => res),
+    );
+    expect(victimWasTheWrite, 'the deletion was the one cancelled').toBe(true);
+    expect(answer.status).toBe(204);
+    expect(await prisma.listing.findUnique({ where: { id: draft.id } })).toBeNull();
+  });
+
+  it('story 15-11: « Supprimer » takes its work\'s key before it locks the book', async () => {
+    const me = await seller('ordered-delete');
+    // A draft of a book the shop made: nothing but `remove` itself takes the key before the book goes.
+    const book = await work('ordered-delete', { proposedByStoreId: me.store.id });
+    const draft = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: me.store.id, condition: 'GOOD', priceXaf: 2500, quantity: 1, status: 'DRAFT', publishedAt: null } });
+    const { answer, bookRowFree } = await whileWorkKeyHeld(book.id, () =>
+      http().delete(`/v1/seller/listings/${draft.id}`).set('Cookie', me.cookie).then((res) => res),
+    );
+    expect(bookRowFree, 'the book was not locked while the deletion waited for its key').toBe(true);
+    expect(answer.status).toBe(204);
+    expect(await prisma.book.findUnique({ where: { id: book.id } })).toBeNull();
   });
 
   it('price range needs three other shops', async () => {

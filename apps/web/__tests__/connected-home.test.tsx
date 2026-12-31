@@ -37,6 +37,7 @@ const book = (n: number, over: Partial<BookCard> = {}): BookCard => ({
   minPriceXaf: 5000 + n * 100,
   shopsCount: 1,
   matchedAlias: null,
+  languages: ["fr"],
   ...over,
 } as BookCard);
 
@@ -61,7 +62,7 @@ function aicha(over: Partial<Home> = {}): Home {
         pickupSlot: null,
       },
       foundRequest: { title: "Le Monde s’effondre", shops: 2, priceXaf: 5500, bookSlug: null },
-      shelf: { count: 12, drops: 1, dropTitle: "Americanah", dropPriceXaf: 7500 },
+      shelf: { count: 12, drops: 1, dropTitle: "Americanah", dropLanguage: null, dropPriceXaf: 7500 },
       city: { city: "YAOUNDE", shops: 3, openShopName: "Page 237", openShopSlug: "page-237" },
     },
     similar: { because: { slug: "les-impatientes", title: "Les Impatientes" }, books: [5, 6, 7, 8, 9].map((n) => book(n)) },
@@ -139,7 +140,7 @@ describe("the connected home (story 11-07)", () => {
   });
 
   it("two tiles present: two actions complete the four places", () => {
-    renderHome(aicha({ tiles: { ...EMPTY_TILES, shelf: { count: 3, drops: 0, dropTitle: null, dropPriceXaf: null }, city: aicha().tiles.city } }));
+    renderHome(aicha({ tiles: { ...EMPTY_TILES, shelf: { count: 3, drops: 0, dropTitle: null, dropLanguage: null, dropPriceXaf: null }, city: aicha().tiles.city } }));
     expect(tileLabels()).toEqual(["Mon étagère", "Dans votre ville", "On cherche pour vous", "Catalogue"]);
     expect(screen.getByText("3 livres vous attendent")).toBeInTheDocument();
     expect(screen.getByText("3 envies")).toBeInTheDocument();
@@ -317,5 +318,25 @@ describe("book views (criterion 5)", () => {
   it("saveTastes reads a 401 as signed out", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
     expect(await saveTastes(["ROMANS"])).toEqual({ ok: false, error: "signedOut" });
+  });
+});
+
+describe("the connected home: the copy's language (story 15-15)", () => {
+  const home = (language: string | null) => {
+    const tiles = aicha().tiles;
+    return aicha({ tiles: { ...tiles, onItsWay: { ...tiles.onItsWay!, title: "Deep Work", language }, shelf: { ...tiles.shelf!, dropTitle: "Americanah", dropLanguage: language } } });
+  };
+
+  it("« En route » and « baisse à » name a language that is not the page's (criteria 8, 9)", () => {
+    renderHome(home("en"));
+    expect(document.body.textContent).toContain("Deep Work (anglais)");
+    expect(document.body.textContent).toContain("Americanah (anglais) baisse à");
+  });
+
+  it("the page's own language, or none, says nothing (criteria 6, 8)", () => {
+    renderHome(home("fr"));
+    expect(document.body.textContent).toContain("Deep Work");
+    expect(document.body.textContent).not.toContain("(français)");
+    expect(document.body.textContent).toContain("Americanah baisse à");
   });
 });

@@ -6,6 +6,7 @@ import type { LiveSearchAnswer, LiveSearchSource } from "@binah/ui/components/li
 import { Link, useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createElement, useMemo } from "react";
+import { LanguagesLine } from "@/components/catalog/languages-line";
 import { MatchedShort } from "@/components/catalog/title-alias";
 import { initialsOf } from "@/lib/initials";
 import { addRecentSearch } from "@/lib/recent-searches";
@@ -52,6 +53,8 @@ export function useLiveSearchSource(): LiveSearchSource {
         byline: t("byline", { author: item.author, shops: item.shopsCount }),
         // Found by another title (story 15-03): « *Houseboy* (anglais) » under the book's own.
         matched: item.matchedAlias ? createElement(MatchedShort, { alias: item.matchedAlias }) : undefined,
+        // Story 15-11: the languages of a book in several.
+        languages: (item.languages?.length ?? 0) > 1 ? createElement(LanguagesLine, { languages: item.languages }) : undefined,
         price: t("price", { price: format.priceDigits(item.minPriceXaf) }),
         from: item.shopsCount > 1 ? t("from") : undefined,
         photo: item.photoUrl,

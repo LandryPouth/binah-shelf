@@ -55,6 +55,8 @@ export type LiveSearchBook = {
   byline: string;
   /** The other title the words matched (story 15-03), « *Houseboy* (anglais) », under the book's own. */
   matched?: ReactNode;
+  /** The book's languages when it is in several (story 15-11), « Français, anglais », under the byline. */
+  languages?: ReactNode;
   /** « 2 000 F », the book's lowest price. */
   price: string;
   /** « dès », before the price when several shops have the book (story 04-10). */
@@ -481,6 +483,7 @@ function Results({
               <b className="block truncate font-serif text-[17px] leading-tight font-normal">{book.title}</b>
               {book.matched ? <span className="block truncate text-[13px] text-ink-2">{book.matched}</span> : null}
               <span className="block truncate text-[13px] text-muted">{book.byline}</span>
+              {book.languages ? <span className="block truncate text-[13px] text-muted">{book.languages}</span> : null}
             </span>
             <span className="shrink-0 text-right text-[13px] whitespace-nowrap text-ink-2">
               {book.from ? (

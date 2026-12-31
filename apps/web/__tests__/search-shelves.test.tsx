@@ -42,6 +42,7 @@ const card = (slug: string, over: Partial<BookCard> = {}): BookCard => ({
   shopsCount: 1,
   minPriceXaf: 3000,
   matchedAlias: null,
+  languages: ["fr"],
   ...over,
 });
 const results = (query: string, count: number): SearchResults => ({

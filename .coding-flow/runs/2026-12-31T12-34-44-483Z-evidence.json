@@ -1,0 +1,93 @@
+{
+  "generatedAt": "2026-12-31T12:34:42.660Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-15-the-copy-language-in-cart-and-order",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-31T12:34:42.661Z",
+    "git": {
+      "commit": "3b35d423027f7ca4d58dbb57cd65edb8dae5ff03",
+      "shortCommit": "3b35d42",
+      "branch": "story-15-15-the-copy-language-in-cart-and-order",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "28524371aea943e4feb8826525b51c2ab1cf6249"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-15-the-copy-language-in-cart-and-order",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "985af1b516a364e17cd5bf59ce25201b84b45eb9",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261231090000_order_item_language/migration.sql",
+      "apps/api/prisma/rollbacks/20261231090000_order_item_language.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/orders/checkout.dto.ts",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/migrations/order-item-language.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/lib/checkout.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261231090000_order_item_language/migration.sql, apps/api/prisma/rollbacks/20261231090000_order_item_language.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
