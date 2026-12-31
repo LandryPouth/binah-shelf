@@ -289,7 +289,8 @@ const COPY_KEYS: SortKeys = { price: 'priceXaf', newest: 'createdAt', id: 'listi
  *   with `withFacets`, its `rayon`, whether a copy passes every filter but the rayon's (`forRayon`),
  *   and the price range of every filter but the price's; and per condition and per city a bit set
  *   when a copy of that value passes the other families' filters (`conditionBits`, `cityBits`, a
- *   value's bit is its place in the list);
+ *   value's bit is its place in the list). MATERIALIZED: the total and the page both read it, and
+ *   the live search would group the copies twice;
  * - with `withFacets`, `book_store`: per (work, shop), `forStore`, and `kept` (a copy passes
  *   every filter), from which the shops of the whole search are counted (`by_store`); and
  *   `book_language`: per (work, language), `forLanguage` (a copy of that language passes every
@@ -306,16 +307,20 @@ function bookCtes(conditions: Array<[Family, Prisma.Sql]>, withFacets: boolean, 
   const priced = allBut(conditions, 'price');
   // Per condition and per city, one bit per value (its place in the list): a copy of that value
   // passes the other families' filters. One integer aggregate, not one per value (the p95).
-  const perValue = (column: string, values: readonly string[], family: Family, name: string) =>
-    Prisma.sql`, bit_or(CASE WHEN ${allBut(conditions, family)} THEN 1 << (array_position(${[...values]}::text[], ${Prisma.raw(`"${column}"`)}::text) - 1) ELSE 0 END) AS ${Prisma.raw(`"${name}"`)}`;
+  // On the enum itself (`type`), not its text: a comparison per row instead of a cast.
+  const perValue = (column: string, values: readonly string[], family: Family, name: string, type: Prisma.Sql) =>
+    Prisma.sql`, bit_or(CASE WHEN ${allBut(conditions, family)} THEN CASE ${Prisma.raw(`"${column}"`)} ${Prisma.join(
+      values.map((value, i) => Prisma.sql`WHEN ${value}::${type} THEN ${1 << i}::int`),
+      ' ',
+    )} END ELSE 0 END) AS ${Prisma.raw(`"${name}"`)}`;
   const bookFacets = withFacets
     ? Prisma.sql`, "rayon"::text AS "rayon",
                  bool_or(${allBut(conditions, 'rayon')}) AS "forRayon",
                  min("priceXaf") FILTER (WHERE ${priced}) AS "priceMin", max("priceXaf") FILTER (WHERE ${priced}) AS "priceMax"
-                 ${perValue('condition', CONDITIONS, 'condition', 'conditionBits')}${perValue('city', CITIES, 'city', 'cityBits')}`
+                 ${perValue('condition', CONDITIONS, 'condition', 'conditionBits', Prisma.sql`"BookCondition"`)}${perValue('city', CITIES, 'city', 'cityBits', Prisma.sql`text`)}`
     : Prisma.empty;
   const storeFacets = withFacets ? Prisma.sql`, bool_or(${allBut(conditions, 'store')}) AS "forStore", bool_or(${all}) AS "kept"` : Prisma.empty;
-  return Prisma.sql`book_rows AS (
+  return Prisma.sql`book_rows AS MATERIALIZED (
           SELECT "workId", "rank", "score", bool_or(${all}) AS "kept",
                  min("priceXaf") FILTER (WHERE ${all}) AS "minPriceXaf", ${newestAt} AS "newestAt"${bookFacets}
           FROM copies GROUP BY "workId", "rank", "score", "rayon"
@@ -1053,34 +1058,38 @@ export class SearchService {
             -- by its own text, and its language is not that printing's.
             CASE WHEN s."aliasTier" < s."workTier" AND s."aliasLanguage" IS DISTINCT FROM s."language" THEN s."aliasTitle" END AS "matchedTitle",
             CASE WHEN s."aliasTier" < s."workTier" AND s."aliasLanguage" IS DISTINCT FROM s."language" THEN s."aliasLanguage" END AS "matchedLanguage"`;
-      const chosen = authorMatch ? Prisma.sql`, s."authorMatch"` : Prisma.empty;
       const printings =
         query === null
           ? Prisma.sql`printings AS (SELECT r."id", r."workId", 0 AS "rank", 0::float8 AS "score", r."rayon", r."language" FROM ranked r)`
           : Prisma.sql`several AS (SELECT DISTINCT "workId" FROM "Book" WHERE "workId" <> "id"),
         scored AS (
-          SELECT r.*, ${words ? compositeRank(lang) : Prisma.sql`r."ownTier"`} AS "rank", ${score(query, normalised)} AS "score",
+          SELECT r."id", r."workId", r."rayon", r."language", r."ownTier", r."aliasTier", r."aliasTitle", r."aliasLanguage"${authorMatch ? Prisma.sql`, r."authorMatch"` : Prisma.empty},
+            ${words ? compositeRank(lang) : Prisma.sql`r."ownTier"`} AS "rank", ${score(query, normalised)} AS "score",
             w."workId" IS NOT NULL AS "several"
           FROM ranked r LEFT JOIN several w ON w."workId" = r."workId"
         ),
-        found AS (
-          -- A work of one printing: that printing is the work (its id), nothing to choose.
-          SELECT s."workId", s."rank", s."score", s."rayon", s."language", FALSE AS "several"${chosen}, ${matched}
-          FROM (SELECT scored.*, "ownTier" AS "workTier" FROM scored WHERE NOT "several") s
-          UNION ALL
-          (SELECT DISTINCT ON (s."workId") s."workId", s."rank", s."score", s."rayon", s."language", TRUE AS "several"${chosen}, ${matched}
+        -- A work of several printings: its best one. A work of one is that printing, nothing to choose:
+        -- it is read from "scored" below, never copied through one more list (story 15-11, « Speed »).
+        best AS (
+          SELECT DISTINCT ON (s."workId") s."workId", s."rank", s."score", s."rayon", ${matched}
           FROM (
             -- "workTier": the best match any printing of the work has by its own text.
             SELECT scored.*, min("ownTier") OVER (PARTITION BY "workId") AS "workTier" FROM scored WHERE "several"
           ) s
-          ORDER BY s."workId", s."rank", s."score" DESC, COALESCE(s."aliasTier" < s."ownTier", FALSE), s."id")
+          ORDER BY s."workId", s."rank", s."score" DESC, COALESCE(s."aliasTier" < s."ownTier", FALSE), s."id"
+        ),
+        -- What the page's cards read of the works found: read once, for the page only.
+        found AS NOT MATERIALIZED (
+          SELECT s."workId", ${matched} FROM (SELECT scored.*, "ownTier" AS "workTier" FROM scored WHERE NOT "several") s
+          UNION ALL SELECT f."workId", f."matchedTitle", f."matchedLanguage" FROM best f
         ),
         printings AS (
-          SELECT f."workId" AS "id", f."workId", f."rank", f."score", f."rayon", f."language"${authorMatch ? Prisma.sql`, f."authorMatch"` : Prisma.empty}
-          FROM found f WHERE NOT f."several"
+          SELECT s."id", s."workId", s."rank", s."score", s."rayon", s."language"${authorMatch ? Prisma.sql`, s."authorMatch"` : Prisma.empty}
+          FROM scored s WHERE NOT s."several"
           UNION ALL
+          -- OFFSET 0: one index probe per work, never a hash of every "Book" (these few works are over-estimated).
           SELECT b."id", f."workId", f."rank", f."score", f."rayon", b."language"${author}
-          FROM found f JOIN "Book" b ON b."workId" = f."workId" WHERE f."several"
+          FROM best f CROSS JOIN LATERAL (SELECT p."id", p."language", p."searchAuthor" FROM "Book" p WHERE p."workId" = f."workId" OFFSET 0) b
         )`;
       const found = Prisma.sql`
         WITH ${ranked}, ${printings},
@@ -1091,9 +1100,12 @@ export class SearchService {
       // a batch: an interactive transaction doubled the p95 under load (measured, Decisions).
       // No JIT (story 15-03, review round 2): the titles' vouching subqueries lift the estimate over
       // `jit_above_cost`, and compiling took 96 ms of a 150 ms search (measured on 20 000 books).
+      // An index page costs what a table page does (story 15-11): the searched tables are in memory, and
+      // at the default 4 a search of 90 copies reads and hashes the whole of "Listing" and "Book".
+      // Only with a query: the searches without one read the stock summary, and keep their plans.
       const [, rows] = await this.prisma.$transaction([
         this.prisma
-          .$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('work_mem', '32MB', true), set_config('jit', 'off', true)`,
+          .$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('work_mem', '32MB', true), set_config('jit', 'off', true), set_config('random_page_cost', CASE WHEN ${query !== null} THEN '1.1' ELSE current_setting('random_page_cost') END, true)`,
         statement(found, normalised),
       ]);
       return rows[0]!;

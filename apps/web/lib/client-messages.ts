@@ -29,19 +29,19 @@ export const CLIENT_NAMESPACES = {
   /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
   help: ["ideas"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
-  shelf: ["shelf", "search", "book"],
+  shelf: ["shelf", "search", "book", "copyLanguage"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
   keepHeart: ["shelf"],
   /** « Ajouter au panier » on a copy's page (story 07-01): its label, toasts and errors only; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   addToCart: ["cart", "shelf", "states.rateLimited", "errors"],
-  /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
-  cart: ["cart", "book", "orders", "states.rateLimited", "errors"],
-  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
-  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited"],
+  /** /cart (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
+  cart: ["cart", "book", "orders", "serviceFee", "states.rateLimited", "errors", "copyLanguage"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08); the order page's « Frais de service » and its explanation (story 08-03). */
+  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited", "serviceFee", "copyLanguage"],
   /** /orders/<ref>/dispute (story 09-04): the form, the thread, its actions and toasts; a refusal's sentence from `errors`. */
-  orderDispute: ["disputes", "errors"],
+  orderDispute: ["disputes", "errors", "copyLanguage"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
-  checkout: ["checkout", "book", "states.rateLimited", "errors", "validation"],
+  checkout: ["checkout", "book", "states.rateLimited", "serviceFee", "errors", "validation", "copyLanguage"],
   /**
    * /sell/onboarding: the steps of « Ouvrir ma boutique » (story 03-03), its WhatsApp code step
    * (03-02), the shops' public words its live preview borrows (place, specialities), and the
@@ -65,7 +65,7 @@ export const CLIENT_NAMESPACES = {
   /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */
   adminOrders: ["adminOrders", "orders.statuses", "orders.modes"],
   /** /admin/disputes (story 09-05): the rows, the dispute's steps, books, thread and counts, the decision form, its overlay and toasts. */
-  adminDisputes: ["adminDisputes", "adminDesk.wait", "disputes.reasons", "disputes.disagreeReasons", "disputes.thread"],
+  adminDisputes: ["adminDisputes", "adminDesk.wait", "disputes.reasons", "disputes.disagreeReasons", "disputes.thread", "copyLanguage"],
   /** /admin/catalogue (story 10-04): the search, the chips, the rows, the reason overlay and its toasts; the conditions' names. */
   adminCatalogue: ["adminCatalogue", "book.conditions"],
   /**
@@ -100,7 +100,7 @@ export const CLIENT_NAMESPACES = {
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
    * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
-  sellerParcel: ["sellerParcel", "sellerParcels", "disputes", "errors", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "disputes", "errors", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline", "copyLanguage"],
   /** / signed in (story 11-07): « Vos goûts », its chips, « Plus tard », « Mettre à jour » and its errors. */
   connectedHome: ["connectedHome.tastes"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */

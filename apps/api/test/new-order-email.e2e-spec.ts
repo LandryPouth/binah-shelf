@@ -86,15 +86,38 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
     expect(ownerMails(email)).toHaveLength(1);
 
     const [message] = ownerMails(email);
-    expect(message!.subject).toBe(`Nouvelle commande ${order.ref} · 2 livres · 14 000 F`);
+    expect(message!.subject).toBe(`Nouvelle commande ${order.ref} · 2 livres · 14 000 F pour vous`);
     expect(message!.text).toContain(order.ref);
     expect(message!.text).toContain('Les Impatientes');
     expect(message!.text).toContain('Petit Pays');
     expect(message!.text).toContain('Retrait à la boutique');
-    expect(message!.text).toContain('14 000 F');
+    expect(message!.text).toContain('Pour vous : 14 000 F');
+    // Story 08-03: never what the reader paid (14 000 F of books + 1 820 F of service fee).
+    expect(`${message!.subject}\n${message!.text}`).not.toContain('15 820');
     expect(message!.text).toContain('à accepter avant 12 h');
     expect(message!.text).toContain('Voir le colis');
     expect(new URL(message!.link).pathname).toBe(`/fr/seller/orders/${order.ref}`);
+  });
+
+  it('two copies of one title in two languages are told apart in the owner’s language (story 15-15, criterion 9)', async () => {
+    for (const [locale, plain, named] of [
+      ['fr', /Deep Work(?! \()/, 'Deep Work (anglais, ×2)'],
+      ['en', /Deep Work(?! \()/, 'Deep Work (French)'],
+    ] as const) {
+      const { shop, email } = await ownedShop(`language-${locale}`, locale);
+      const french = await world.copy(shop.id, 2, 6000, 'Deep Work');
+      const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+      const order = await pendingOrder(`language-${locale}`, [
+        [french.id, 1],
+        [english.id, 2],
+      ]);
+      await payments.markPaid(order.id);
+      await vi.waitFor(() => expect(ownerMails(email)).toHaveLength(1));
+      const [message] = ownerMails(email);
+      expect(message!.text).toContain(named);
+      // The copy in the owner's own language is named by its title alone (a quantity apart).
+      expect(message!.text).toMatch(locale === 'en' ? /Deep Work \(×2\)/ : plain);
+    }
   });
 
   it('two first payments at once (two webhooks): both ok, exactly one email (review 1)', async () => {
@@ -163,7 +186,9 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
     await vi.waitFor(() => expect(ownerMails(email)).toHaveLength(1));
 
     const [message] = ownerMails(email);
-    expect(message!.subject).toBe(`New order ${order.ref} · 2 books · 14,000 F`);
+    expect(message!.subject).toBe(`New order ${order.ref} · 2 books · 14,000 F for you`);
+    expect(message!.text).toContain('For you: 14,000 F');
+    expect(message!.text).not.toContain('15,820');
     expect(message!.text).toContain('Pickup at the shop');
     expect(message!.text).toContain('to accept by 16:30');
     expect(message!.text).toContain('See the parcel');

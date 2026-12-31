@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { ORDER_EXPIRY_SWEEP_JOB, OrderExpiry } from '../src/orders/public/index.js';
+import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 
@@ -12,6 +13,9 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'reader-orders-e2e-';
 const MINUTE = 60_000;
 const TEN_YEARS = 10 * 365 * 24 * 60;
+
+/** The rates of an order written straight in the table: the suite's (10 % + 3 %, on the reader). */
+const RATES = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
 
 describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry, cancel and back to the cart', () => {
   let app: INestApplication;
@@ -71,7 +75,9 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
         mode: 'CUSTOMER_PICKUP',
         booksXaf: 4300,
         deliveryFeeXaf: 0,
-        totalXaf: 4300,
+        ...RATES,
+        ...serviceFees({ booksXaf: 4300, rates: RATES }),
+        totalXaf: 4859,
         holdExpiresAt: new Date(createdAt.getTime() + 15 * MINUTE),
         idempotencyKey: randomUUID(),
         createdAt,
@@ -100,7 +106,7 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
       titles: ['Le Pauvre Christ de Bomba'],
       covers: [{ title: 'Le Pauvre Christ de Bomba', author: 'Mongo Beti', photoUrl: null }],
       count: 1,
-      totalXaf: 4300,
+      totalXaf: 4859,
     });
     expect(res.body.nextCursor).toBeNull();
     expect(res.body.counts).toEqual({ all: 3, active: 2, received: 0 });
@@ -243,7 +249,7 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
     expect(notYet.body.error.code).toBe('ORDER_NOT_RESTORABLE');
 
     const res = await http().post(`/v1/orders/${ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200);
-    expect(res.body).toEqual({ added: [{ listingId: kept.id, quantity: 1 }], unavailable: [{ listingId: sold.id, title: 'Petit Pays' }] });
+    expect(res.body).toEqual({ added: [{ listingId: kept.id, quantity: 1 }], unavailable: [{ listingId: sold.id, title: 'Petit Pays', language: 'fr' }] });
     const cart = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body;
     expect(cart.items.map((line: { copy: { listingId: string }; quantity: number }) => [line.copy.listingId, line.quantity])).toEqual([[kept.id, 1]]);
     // Twice: the line is already there, nothing doubles.
@@ -265,12 +271,34 @@ describe('« Mes commandes » (story 07-05): the reader’s orders, their expiry
     await prisma.listing.delete({ where: { id: gone.id } });
 
     const res = await http().post(`/v1/orders/${ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200);
-    expect(res.body).toEqual({ added: [{ listingId: kept.id, quantity: 1 }], unavailable: [{ listingId: null, title: 'Le Vieux Nègre et la Médaille' }] });
+    expect(res.body).toEqual({ added: [{ listingId: kept.id, quantity: 1 }], unavailable: [{ listingId: null, title: 'Le Vieux Nègre et la Médaille', language: 'fr' }] });
 
     // An order whose every copy is gone: nothing added, and still each title named.
     const stale = await stored(reader.id, 'CANCELLED', new Date(Date.now() - 60 * MINUTE), 'Les Bouts de bois de Dieu');
     const none = await http().post(`/v1/orders/${stale.ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200);
-    expect(none.body).toEqual({ added: [], unavailable: [{ listingId: null, title: 'Les Bouts de bois de Dieu' }] });
+    expect(none.body).toEqual({ added: [], unavailable: [{ listingId: null, title: 'Les Bouts de bois de Dieu', language: null }] });
+  });
+
+  it('« Mes commandes » and « Remettre au panier » give each title’s language as ordered, in the titles’ order; an order from before has none (story 15-15, criteria 6 and 8)', async () => {
+    const english = await world.copy(shop.id, 1, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 1, 3000, 'Sans langue', null);
+    const reader = await world.reader('language');
+    const { ref } = await placed(reader.cookie, [
+      [english.id, 1],
+      [unknown.id, 1],
+    ]);
+    const old = await stored(reader.id, 'PAID', new Date(Date.now() - 60 * MINUTE), 'Ville cruelle');
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr' } });
+    const rows = (await http().get('/v1/orders').set('Cookie', reader.cookie).expect(200)).body.items;
+    expect(rows.map((row: { ref: string; titles: string[]; languages: (string | null)[] }) => [row.ref, row.titles, row.languages])).toEqual([
+      [ref, ['Deep Work', 'Sans langue'], ['en', null]],
+      [old.ref, ['Ville cruelle'], [null]],
+    ]);
+    await overdue(ref);
+    await http().get(`/v1/orders/${ref}`).set('Cookie', reader.cookie).expect(200);
+    await prisma.listing.update({ where: { id: english.id }, data: { quantity: 0 } });
+    const back = (await http().post(`/v1/orders/${ref}/back-to-cart`).set('Cookie', reader.cookie).expect(200)).body;
+    expect(back.unavailable).toEqual([{ listingId: english.id, title: 'Deep Work', language: 'en' }]);
   });
 
   it('back to cart over another shop’s cart is 409 CART_OTHER_SHOP, the cart untouched', async () => {

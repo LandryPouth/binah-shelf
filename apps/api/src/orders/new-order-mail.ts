@@ -1,6 +1,7 @@
 import type { HandoverMode, Locale } from '../generated/prisma/enums.js';
 import type { MailContent } from '../common/mail/templates.js';
 import { webLink } from '../common/mail/templates.js';
+import { copyTitle } from '../common/format.js';
 
 /**
  * What the shop owner's new-order email may say (story 14-05). The buyer's name, phone and
@@ -12,12 +13,14 @@ export interface NewOrderFacts {
   mode: HandoverMode;
   /** The delivery's district (snapshot); null for a pickup. */
   district: string | null;
-  totalXaf: number;
+  /** What the shop receives (story 08-03), never the reader's total. */
+  payoutXaf: number;
   /** The seller's answer deadline (07-06's `acceptBy`). */
   acceptBy: Date;
   /** When the order was paid: the deadline reads « demain » when it falls on the next day. */
   paidAt: Date;
-  items: Array<{ title: string; quantity: number }>;
+  /** `language`: the copy's as ordered (story 15-15); null: none was kept. */
+  items: Array<{ title: string; language: string | null; quantity: number }>;
 }
 
 /** Shop hours are Douala's (UTC+1, no daylight saving). */
@@ -76,9 +79,9 @@ function handover(mode: HandoverMode, district: string | null, locale: Locale): 
   return district ? `Livraison à ${district}` : 'Livraison';
 }
 
-/** « Petit Pays, Les Impatientes (×2), Ville cruelle et 2 autres ». */
+/** « Petit Pays, Les Impatientes (×2), Deep Work (anglais) et 2 autres ». */
 function titles(items: NewOrderFacts['items'], locale: Locale): string {
-  const shown = items.slice(0, SHOWN_TITLES).map((item) => (item.quantity > 1 ? `${item.title} (×${item.quantity})` : item.title));
+  const shown = items.slice(0, SHOWN_TITLES).map((item) => copyTitle(locale, item.title, item.language, item.quantity));
   const rest = items.length - shown.length;
   if (rest <= 0) return shown.join(', ');
   return `${shown.join(', ')} ${locale === 'en' ? `and ${rest} more` : `et ${rest} ${rest === 1 ? 'autre' : 'autres'}`}`;
@@ -86,24 +89,24 @@ function titles(items: NewOrderFacts['items'], locale: Locale): string {
 
 /**
  * The email that tells a shop owner an order was paid (story 14-05), in the owner's language
- * (French when unset): the ref, the books, the handover, the total, the deadline to accept, and one
+ * (French when unset): the ref, the books, the handover, what the shop receives, the deadline to accept, and one
  * button to the parcel's page `/<locale>/seller/orders/<ref>` (story 07-07).
  */
 export function newOrderMail(order: NewOrderFacts, locale: Locale, env?: NodeJS.ProcessEnv): MailContent {
   const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const link = webLink(`/seller/orders/${encodeURIComponent(order.ref)}`, locale, { env });
-  const total = francs(order.totalXaf, locale);
+  const payout = francs(order.payoutXaf, locale);
   if (locale === 'en') {
     return {
-      subject: `New order ${order.ref} · ${count} ${count === 1 ? 'book' : 'books'} · ${total}`,
-      line: `New paid order ${order.ref}: ${titles(order.items, locale)}. ${handover(order.mode, order.district, locale)}. Total ${total}, ${deadline(order.acceptBy, order.paidAt, locale)}.`,
+      subject: `New order ${order.ref} · ${count} ${count === 1 ? 'book' : 'books'} · ${payout} for you`,
+      line: `New paid order ${order.ref}: ${titles(order.items, locale)}. ${handover(order.mode, order.district, locale)}. For you: ${payout}, ${deadline(order.acceptBy, order.paidAt, locale)}.`,
       button: 'See the parcel',
       link,
     };
   }
   return {
-    subject: `Nouvelle commande ${order.ref} · ${count} ${count === 1 ? 'livre' : 'livres'} · ${total}`,
-    line: `Nouvelle commande payée ${order.ref} : ${titles(order.items, locale)}. ${handover(order.mode, order.district, locale)}. Total ${total}, ${deadline(order.acceptBy, order.paidAt, locale)}.`,
+    subject: `Nouvelle commande ${order.ref} · ${count} ${count === 1 ? 'livre' : 'livres'} · ${payout} pour vous`,
+    line: `Nouvelle commande payée ${order.ref} : ${titles(order.items, locale)}. ${handover(order.mode, order.district, locale)}. Pour vous : ${payout}, ${deadline(order.acceptBy, order.paidAt, locale)}.`,
     button: 'Voir le colis',
     link,
   };

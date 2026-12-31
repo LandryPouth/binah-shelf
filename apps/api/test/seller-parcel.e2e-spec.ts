@@ -94,6 +94,25 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
     expect((await http().get(`/v1/orders/${order.ref}`).set('Cookie', order.reader.cookie).expect(200)).body.status).toBe('READY_FOR_HANDOVER');
   });
 
+  it('the parcel says each book’s language as ordered: a correction, a new title or the copy’s deletion change nothing; no language stays none (story 15-15, criteria 5 and 6)', async () => {
+    const { owner, shop } = await sellerShop('language', 'Kiosque');
+    const buyer = await world.reader('language-reader');
+    const english = await world.copy(shop.id, 2, 6500, 'Deep Work', 'en');
+    const unknown = await world.copy(shop.id, 2, 3000, 'Sans langue', null);
+    for (const copy of [english, unknown]) await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', buyer.cookie).send({ quantity: 1 }).expect(200);
+    const ref = (await world.orderPickup(buyer.cookie).expect(201)).body.ref as string;
+    const { id } = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true } });
+    expect((await payments.markPaid(id)).ok).toBe(true);
+    const books = async () => (await parcel(owner.cookie, ref).expect(200)).body.items.map((item: { title: string; language: string | null }) => [item.title, item.language]);
+    const ordered = [['Deep Work', 'en'], ['Sans langue', null]];
+    expect(await books()).toEqual(ordered);
+    await prisma.book.update({ where: { id: english.bookId }, data: { language: 'fr', title: 'Un autre titre' } });
+    await prisma.book.update({ where: { id: unknown.bookId }, data: { language: 'fr' } });
+    expect(await books()).toEqual(ordered);
+    await prisma.listing.delete({ where: { id: english.id } });
+    expect(await books()).toEqual(ordered);
+  });
+
   it('another shop or a reader; not accepted', async () => {
     const a = await sellerShop('mine', 'Page 237 bis');
     const b = await sellerShop('other', 'Terre des Livres');
@@ -154,7 +173,7 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
     await prisma.listing.update({ where: { id: order.copies[0]!.id }, data: { sellerRef: 'rayon Jeunesse, étagère 2' } });
     await prisma.orderItem.updateMany({ where: { orderId: order.id, listingId: order.copies[1]!.id }, data: { listingId: null } });
     // A delivery fee of 2 000 F on this order (CHECK Order_amounts: the total follows).
-    await prisma.order.update({ where: { id: order.id }, data: { deliveryFeeXaf: 2000, totalXaf: 9000 + 2000 } });
+    await prisma.order.update({ where: { id: order.id }, data: { deliveryFeeXaf: 2000, totalXaf: 9000 + 2000 + 1170 } });
 
     const paid = (await parcel(owner.cookie, order.ref).expect(200)).body;
     expect(paid.buyer).toMatchObject({ name: 'Aïcha N.', nthOrder: 4, phone: null });
@@ -175,7 +194,7 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
       delay: null,
       pickupWindow: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), weekday: expect.any(Number), from: expect.any(Number), to: expect.any(Number) },
       buyer: { name: 'Aïcha N.', nthOrder: 4, phone: '+237690123456', district: null, addressLine: null, landmark: null },
-      money: { booksXaf: 9000, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 900, payoutXaf: 10100 },
+      money: { booksXaf: 9000, deliveryFeeXaf: 2000, shopFeeXaf: 0, payoutXaf: 11_000 },
     });
     const byTitle = Object.fromEntries(res.items.map((item: { title: string }) => [item.title, item]));
     expect(byTitle['Les Impatientes']).toMatchObject({ shelfRef: 'rayon Jeunesse, étagère 2', unitPriceXaf: 4500, quantity: 1, condition: 'VERY_GOOD', pickedAt: null });
@@ -204,7 +223,7 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
         pickupFrom: null,
         pickupTo: null,
         deliveryFeeXaf: 1500,
-        totalXaf: 4500 + 1500,
+        totalXaf: 4500 + 1500 + 585,
       },
     });
     // Story 11-08: before « Accepter » the shop reads the name and the district only.
@@ -221,7 +240,7 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
       pickupWindow: null,
       pickupAddress: null,
       buyer: { district: 'Etoa-Meki', addressLine: 'Rue 1.234, porte bleue', landmark: 'Face à la pharmacie', phone: '+237690123456' },
-      money: { booksXaf: 4500, deliveryFeeXaf: 1500, commissionRateBps: 1000, commissionXaf: 450, payoutXaf: 5550 },
+      money: { booksXaf: 4500, deliveryFeeXaf: 1500, shopFeeXaf: 0, payoutXaf: 6000 },
     });
   });
 

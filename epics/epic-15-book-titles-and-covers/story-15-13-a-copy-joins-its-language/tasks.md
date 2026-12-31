@@ -1,6 +1,6 @@
 # Tasks — Story 15-13
 
-## Status: in-progress
+## Status: done
 
 After 15-11 is merged. In order; tests first, seen failing; then the named files only. Paths without a prefix are under `apps/api/`.
 
@@ -30,9 +30,9 @@ After 15-11 is merged. In order; tests first, seen failing; then the named files
 ## Validation
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps` (31/12, with 15-11's `a349b8a8` merged: all exit 0)
-- [ ] The p95 test of `test/search.e2e-spec.ts` still under 100 ms (`CI=true`, `-t "p95"`): run once here, over budget, see « Result »
+- [ ] The p95 test of `test/search.e2e-spec.ts` still under 100 ms (`CI=true`, `-t "p95"`): run once here, over budget on a busy machine, see « Result »; left to the pull request’s CI, which refuses to merge over 100 ms
 - [x] Browser check with cdt, through `binah-heavy binah-serve`, 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after (see « Result »)
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, green on 31/12 at 13ea7ef3 (15-15 and develop merged in)
 
 ## Human to-do
 

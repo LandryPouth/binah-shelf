@@ -9,9 +9,9 @@ Likely files:
 - `.dependency-cruiser.cjs` (`ledger-only-from-payments`), `cron-lock-coverage.spec.ts`, `AUDIT_KINDS`;
 - `apps/api/test/escrow.e2e-spec.ts`; web order/parcel money line, fr/en.
 
-Search anchors: `markPaid`, `handedOverAt`, `SOLD_STATUSES`, `CronLock`, `sellerPayoutXaf`, `disputes/public`.
+Search anchors: `markPaid`, `handedOverAt`, `SOLD_STATUSES`, `CronLock`, `shopShareXaf`, `disputes/public`.
 
-Execution mode: `STRICT`. Scout pre-step: yes (every reader of `commissionRateBps`, `sellerPayoutXaf`, `handedOverAt`).
+Execution mode: `STRICT`. Scout pre-step: yes (every reader of `buyerFeeXaf`, `shopFeeXaf`, `handedOverAt`).
 
 Avoid: editing any balance; reading `disputes` internals; payouts.
 

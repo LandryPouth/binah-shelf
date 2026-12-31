@@ -20,6 +20,7 @@ export class OrderItemDto {
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
   @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas · broché · 2020' }) editionLabel: string | null;
   @ApiProperty({ type: String, nullable: true }) isbn: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept" }) language: string | null;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
   @ApiProperty({ type: String, nullable: true, description: 'Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover' }) photoUrl: string | null;
 }
@@ -104,7 +105,8 @@ export class OrderDto {
   @ApiProperty({ type: [OrderItemDto] }) items: OrderItemDto[];
   @ApiProperty({ example: 13000 }) booksXaf: number;
   @ApiProperty({ example: 0 }) deliveryFeeXaf: number;
-  @ApiProperty({ example: 13000 }) totalXaf: number;
+  @ApiProperty({ example: 1690, description: '« Frais de service » this reader pays (story 08-03), as computed when the order was placed; 0 on an order of before' }) serviceFeeXaf: number;
+  @ApiProperty({ example: 14690, description: '`booksXaf + deliveryFeeXaf + serviceFeeXaf`: what the reader pays' }) totalXaf: number;
   @ApiProperty({ description: 'The copies are held until then, unless paid (15 minutes after the order)' }) holdExpiresAt: Date;
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: OrderHandoverDto, nullable: true, description: 'Null for an order of story 07-01 (collected at the shop, no snapshot)' }) handover: OrderHandoverDto | null;
@@ -160,6 +162,8 @@ export class OrderSummaryDto {
   @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
   @ApiProperty({ type: OrderShopDto }) store: OrderShopDto;
   @ApiProperty({ type: [String], example: ['Les Impatientes', 'Petit Pays'], description: 'Its books’ titles, as bought' }) titles: string[];
+  @ApiProperty({ type: 'array', items: { type: 'string', nullable: true }, example: ['fr', null], description: 'Each title’s language as ordered (story 15-15), in the order of `titles`; null: none was kept' })
+  languages: (string | null)[];
   @ApiProperty({ type: [OrderCoverDto], description: 'Up to 3 covers' }) covers: OrderCoverDto[];
   @ApiProperty({ example: 3, description: 'How many copies' }) count: number;
   @ApiProperty({ example: 14000 }) totalXaf: number;
@@ -193,6 +197,7 @@ export class UnavailableLineDto {
   /** Null when the copy was deleted since the order: the line is still named by its title. */
   @ApiProperty({ format: 'uuid', type: String, nullable: true }) listingId: string | null;
   @ApiProperty({ example: 'Petit Pays' }) title: string;
+  @ApiProperty({ type: String, nullable: true, example: 'en', description: "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept" }) language: string | null;
 }
 
 /** What « Remettre dans le panier » did (story 07-05). */

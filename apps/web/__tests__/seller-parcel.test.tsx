@@ -42,12 +42,12 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     handedOverByAdmin: false,
     handoverBlocked: false,
     items: [
-      { id: ITEM_IDS[0]!, title: "Contes et légendes", author: "Birago Diop", editionLabel: null, condition: "VERY_GOOD", quantity: 1, unitPriceXaf: 4800, photoUrl: null, shelfRef: "rayon Jeunesse, étagère 2", pickedAt: picked[0] ? PICKED_AT : null },
-      { id: ITEM_IDS[1]!, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[1] ? PICKED_AT : null },
-      { id: ITEM_IDS[2]!, title: "Mon cahier CE1", author: "Collectif", editionLabel: null, condition: "NEW", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[2] ? PICKED_AT : null },
+      { id: ITEM_IDS[0]!, title: "Contes et légendes", author: "Birago Diop", editionLabel: null, language: null, condition: "VERY_GOOD", quantity: 1, unitPriceXaf: 4800, photoUrl: null, shelfRef: "rayon Jeunesse, étagère 2", pickedAt: picked[0] ? PICKED_AT : null },
+      { id: ITEM_IDS[1]!, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, language: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[1] ? PICKED_AT : null },
+      { id: ITEM_IDS[2]!, title: "Mon cahier CE1", author: "Collectif", editionLabel: null, language: null, condition: "NEW", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[2] ? PICKED_AT : null },
     ],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: "immeuble jaune après la boulangerie", phone: "+237690123434", nthOrder: 4 },
-    money: { booksXaf: 11800, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 1180, payoutXaf: 12620 },
+    money: { booksXaf: 11800, deliveryFeeXaf: 2000, shopFeeXaf: 0, payoutXaf: 13800 },
     ...over,
   };
   return { timeline: timelineOf(merged), ...merged };
@@ -108,13 +108,20 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     expect(moved).toHaveBeenCalledTimes(1);
   });
 
-  it("money block: books, delivery, commission at the copied rate, « Pour vous »", () => {
+  it("money block: books, delivery, « Pour vous », no fee line at zero, never the reader's fee (story 08-03)", () => {
     renderWithIntl(<ParcelView parcel={parcel()} />);
     const money = screen.getByRole("region", { name: "L’argent" });
     const values = within(money).getAllByRole("definition").map((dd) => text(dd));
-    expect(values).toEqual(["11 800 F", "2 000 F", "− 1 180 F", "12 620 F"]);
-    expect(text(money)).toContain("Commission · 10 % des livres");
+    expect(values).toEqual(["11 800 F", "2 000 F", "13 800 F"]);
+    expect(text(money)).not.toMatch(/frais|commission/i);
     expect(text(money)).toContain("Pour vous, après la remise");
+  });
+
+  it("money block: the shop's part of the fee when the order kept one (story 08-03)", () => {
+    renderWithIntl(<ParcelView parcel={parcel({ money: { booksXaf: 11800, deliveryFeeXaf: 2000, shopFeeXaf: 767, payoutXaf: 13033 } })} />);
+    const money = screen.getByRole("region", { name: "L’argent" });
+    expect(within(money).getAllByRole("definition").map((dd) => text(dd))).toEqual(["11 800 F", "2 000 F", "− 767 F", "13 033 F"]);
+    expect(text(money)).toContain("Frais de service à votre charge");
   });
 
   it("masked phone, full tel: link and WhatsApp; no phone before acceptance", () => {
@@ -157,7 +164,7 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     expect(page).not.toMatch(/Lundi|déc\.| h /);
     expect(screen.getByText(/^Pickup: Monday/).textContent).toBe("Pickup: Monday 14 Dec · 09:00 – 12:00");
     const money = screen.getByRole("region", { name: /money/i });
-    expect(within(money).getAllByRole("definition").map((dd) => text(dd))).toEqual(["11,800 FCFA", "2,000 FCFA", "− 1,180 FCFA", "12,620 FCFA"]);
+    expect(within(money).getAllByRole("definition").map((dd) => text(dd))).toEqual(["11,800 FCFA", "2,000 FCFA", "13,800 FCFA"]);
   });
 
   it("a delivery shows its delay in the page's language: « Livraison le lendemain », « Delivery within 48 hours » (review 16-04)", () => {
@@ -408,5 +415,28 @@ describe("« Le client doit demander un nouveau code » (story 09-03): the shop'
     const last = [...timeline.querySelectorAll("li")].at(-1) as HTMLElement;
     expect(text(last)).toContain("Remise confirmée par Binah Shelf");
     expect(last.getAttribute("data-state")).toBe("done");
+  });
+});
+
+describe("« Préparer un colis »: the copy's language (story 15-15)", () => {
+  function deepWork(...languages: (string | null)[]): SellerParcel {
+    const base = parcel();
+    return { ...base, itemCount: languages.length, items: languages.map((language, i) => ({ ...base.items[i]!, title: "Deep Work", language })) };
+  }
+
+  it("each book says its language beside its condition, and the tick names it when not the page's (criterion 7)", () => {
+    renderWithIntl(<ParcelView parcel={deepWork("en", "fr")} />);
+    const said = Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent);
+    expect(said).toEqual(["Langue : Anglais", "Langue : Français"]);
+    expect(document.querySelector("[data-slot=copy-language]")!.parentElement).toHaveTextContent("Très bon état · Langue : Anglais · rayon Jeunesse, étagère 2");
+    expect(screen.getByRole("checkbox", { name: "Deep Work (anglais), en main" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Deep Work, en main" })).toBeInTheDocument();
+  });
+
+  it("no language kept: the condition and the shelf alone, no empty label (criterion 6)", () => {
+    renderWithIntl(<ParcelView parcel={deepWork(null)} />);
+    expect(document.querySelector("[data-slot=copy-language]")).toBeNull();
+    expect(screen.getByText("Très bon état · rayon Jeunesse, étagère 2", { normalizer: (value) => value.replace(/\s+/g, " ").trim() })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Deep Work, en main" })).toBeInTheDocument();
   });
 });

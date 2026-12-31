@@ -1135,6 +1135,18 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: "PUT", body: JSON.stringify({ quantity: 1 }) });
     });
 
+    it.each([
+      ["an offer's row", book, () => rows()[0]!],
+      ["the phone's bar", { ...book, offers: [FEUILLETS], shopsCount: 1, maxPriceXaf: 3800 }, () => document.querySelector<HTMLElement>("[data-slot=glass-bar]")!],
+    ])("story 15-15: another shop's cart, from %s: the window names the copy's language", async (_name, page, place) => {
+      getSessionUser.mockResolvedValue(READER);
+      const offers = page.offers.map((one) => ({ ...one, language: "en" }));
+      await renderPage({ ...page, offers });
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "CART_OTHER_SHOP", message: "x", details: { store: { slug: "page-237", name: "Page 237" } }, requestId: "r" } }), { status: 409, headers: { "content-type": "application/json" } }));
+      fireEvent.click(within(place()).getByRole("button", { name: /^Ajouter au panier/ }));
+      expect(await screen.findByRole("dialog")).toHaveTextContent("Les Impatientes (anglais)");
+    });
+
     it("one heart per offer", async () => {
       await renderPage(book);
       expect(hearts()).toHaveLength(3);

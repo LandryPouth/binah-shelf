@@ -248,7 +248,7 @@ export class ConnectedHomeService {
         const summary = await this.shelf.summary(userId, tx);
         if (summary.count === 0) return null;
         const [latest] = summary.drops;
-        return { count: summary.count, drops: summary.drops.length, dropTitle: latest?.title ?? null, dropPriceXaf: latest?.priceXaf ?? null };
+        return { count: summary.count, drops: summary.drops.length, dropTitle: latest?.title ?? null, dropLanguage: latest?.language ?? null, dropPriceXaf: latest?.priceXaf ?? null };
       },
       null,
     );

@@ -70,9 +70,12 @@ export type AliasVouching = { shops: Prisma.Sql; linked: Prisma.Sql; otherLangua
  * part is for good: a shop that ever vouched for either side of the link (`BookTitleAliasVoucher`,
  * kept when its claim goes: a dropped claim, a withdrawal or a republish change nothing), or that
  * proposed an edition of either book (its own sheet). One shop alone can never make a link hold.
+ *
+ * `OFFSET 0` changes no answer: it keeps one index probe per link. Without it Postgres hashes every
+ * edition of the catalogue, twice, for each search that meets a link (story 15-11, « Speed »).
  */
 function standsApart(col: Prisma.Sql, t: Prisma.Sql): Prisma.Sql {
-  return Prisma.sql`(EXISTS (SELECT 1 FROM "BookEdition" se WHERE se."bookId" = ${col} AND se."proposedByStoreId" IS NULL)
+  return Prisma.sql`(EXISTS (SELECT 1 FROM "BookEdition" se WHERE se."bookId" = ${col} AND se."proposedByStoreId" IS NULL OFFSET 0)
     OR EXISTS (SELECT 1 FROM "Listing" sl JOIN "Store" ss ON ss."id" = sl."storeId" AND ss."status" = 'APPROVED'
       WHERE sl."bookId" = ${col} AND sl."status" = 'PUBLISHED'
         AND NOT EXISTS (SELECT 1 FROM "BookTitleAliasVoucher" sv JOIN "BookTitleAlias" sr ON sr."id" = sv."aliasId"

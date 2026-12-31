@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T14:22:29.771Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "quick",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T14:22:27.891Z",
+    "git": {
+      "commit": "13ea7ef36849e7d7476942169afb569ba78ac789",
+      "shortCommit": "13ea7ef",
+      "branch": "story-15-13-a-copy-joins-its-language",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a6930276342f20f9d0e1f08ba331315bf1f03c89"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

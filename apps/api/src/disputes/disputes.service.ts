@@ -91,6 +91,8 @@ export type DisputeEntryView = {
 export type DisputeItemView = {
   id: string;
   title: string;
+  /** The copy's language as ordered (story 15-15); null: none was kept. */
+  language: string | null;
   author: string;
   quantity: number;
   unitPriceXaf: number;
@@ -459,6 +461,7 @@ export class DisputesService {
       items: order.items.map((item) => ({
         id: item.id,
         title: item.title,
+        language: item.language,
         author: item.author,
         quantity: item.quantity,
         unitPriceXaf: item.unitPriceXaf,

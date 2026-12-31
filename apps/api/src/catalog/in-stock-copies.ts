@@ -79,7 +79,7 @@ export function cte(name: string): CteName {
 
 /**
  * The copies in stock (rule P3: available stock above zero) of the books in the CTE `books`, which
- * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `editionId` (story 04-01), `storeId`, `condition`,
+ * has an `id` column. Columns: `listingId`, `priceXaf`, `bookId`, `storeId`, `condition`,
  * `createdAt` (its publication: read as whole milliseconds only for the page, never for every
  * copy, which cost the broadest searches their p95; review 06-02, P2-3), plus the
  * columns of `books` the caller lists in `bookColumns`, read from it as `f`. Each copy names
@@ -87,7 +87,7 @@ export function cte(name: string): CteName {
  */
 export function inStockCopies(books: CteName, bookColumns: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."editionId", l."storeId", l."condition",
+    SELECT l."id" AS "listingId", l."priceXaf", l."bookId", l."storeId", l."condition",
            l."createdAt", ${bookColumns}
     FROM ${books} f
     JOIN "Listing" l ON l."bookId" = f."id" AND ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
@@ -445,6 +445,8 @@ export type CopyFacts = {
   photoIsCover: boolean;
   title: string;
   author: string;
+  /** The language of the copy's printing (story 15-15); null: not given. */
+  language: string | null;
   publisher: string | null;
   format: string | null;
   publishedYear: number | null;
@@ -466,7 +468,7 @@ export function copyFacts(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."storeId", l."priceXaf", GREATEST(${AVAILABLE}, 0)::int AS "available",
            (${PUBLISHED} AND ${approvedShop()}) AS "public",
-           l."condition"::text AS "condition", ${COPY_PICTURE}, b."title", b."author",
+           l."condition"::text AS "condition", ${COPY_PICTURE}, b."title", b."author", b."language",
            e."publisher", e."format"::text AS "format", e."publishedYear", e."isbn",
            s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict",
            s."city"::text AS "storeCity"

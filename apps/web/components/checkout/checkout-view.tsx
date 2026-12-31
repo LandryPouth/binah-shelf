@@ -41,6 +41,8 @@ import {
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
 import { useFormat } from "@/lib/format";
+import { ServiceFeeLine } from "@/components/orders/service-fee-line";
+import { CopyLanguage, CopyLanguagesLine } from "@/components/catalog/copy-language";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
@@ -141,7 +143,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const saved = savedId === "new" ? undefined : served.find((a) => a.id === savedId && a.price);
   const price = mode?.kind === "delivery" ? (saved ? saved.price : pickPrice(options, pick, draft.district)) : null;
   const fee = mode?.kind === "pickup" ? 0 : (price?.feeXaf ?? null);
-  const total = cart.booksXaf + (fee ?? 0);
+  const total = cart.totalBeforeDeliveryXaf + (fee ?? 0);
   const lowest = lowestFee(options);
 
   function chooseMode(next: ModeChoice) {
@@ -194,7 +196,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (window.matchMedia?.("(max-width: 700px)").matches) setSheet(mode?.kind === "pickup" ? "slot" : "address");
       return;
     }
-    const body = orderBody(input, idempotencyKey, { booksXaf: cart.booksXaf, cartKey: cartKeyOf(cart) });
+    const body = orderBody(input, idempotencyKey, { booksXaf: cart.booksXaf, serviceFeeXaf: cart.serviceFeeXaf, cartKey: cartKeyOf(cart) });
     setBusy(true);
     const outcome = await trackLoading(placeOrder(body));
     if (outcome.ok) {
@@ -213,8 +215,8 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (!still) setMode(firstMode(outcome.options));
       if (mode?.kind === "pickup" && !outcome.options.pickup.slots.some((s) => s.key === slot)) setSlot(outcome.options.pickup.slots[0]?.key ?? "");
       router.refresh();
-    } else if (outcome.error === "cartChanged") {
-      // A line or a price changed since the page: it reloads the cart and its total, the reader
+    } else if (outcome.error === "cartChanged" || outcome.error === "feeChanged") {
+      // A line, a price or the service fee (story 08-03) changed since the page: it reloads the cart and its total, the reader
       // checks « Payer » again. The key stays: the 409 wrote nothing under it.
       toast.error(errorText(tAll, outcome.failure));
       router.refresh();
@@ -230,7 +232,12 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       // A refused phone is said under its field, by its rule (story 12-02, R2); anything else in a toast.
       const phone = refusedFields(outcome.failure).find((f) => f.field.endsWith(".phone"));
       if (phone) setErrors({ phone: validationText(tAll, phone) });
-      else toast.error(errorText(tAll, outcome.failure));
+      else {
+        toast.error(errorText(tAll, outcome.failure));
+        // A body this API cannot read (a page newer than it, mid-deploy): the page reloads from it,
+        // and what the reader typed stays (story 15-15).
+        router.refresh();
+      }
       // Too many attempts (story 14-03): nothing was written, the key stays for the next « Payer ».
     } else if (outcome.error === "rateLimited") toast.error(tStates("rateLimited"));
     else toast.error(t("errors.failed"));
@@ -281,6 +288,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
         <p className={eyebrowClass}>{t("eyebrow")}</p>
         <h1 className="mt-2 font-serif text-[34px] leading-[1.02] text-ink">{t("mobileTitle")}</h1>
         <p className="mt-1 text-[14px] text-muted">{t("mobileSubtitle", { shop, count })}</p>
+        <CopyLanguagesLine languages={cart.items.map((item) => item.copy.language)} className="text-[14px] text-muted" />
         <ul aria-hidden="true" className="mt-4 flex gap-2.5 overflow-hidden">
           {cart.items.map((item) => (
             <li key={item.copy.listingId} className="flex aspect-[2/3] w-14 flex-none items-center justify-center overflow-hidden rounded-tile bg-mist">
@@ -357,7 +365,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           </h2>
           <ul aria-label={t("lines")} className="mt-2 hidden divide-y divide-line desktop:block">
             {cart.items.map((item) => (
-              <SummaryLine key={item.copy.listingId} title={item.copy.book.title} condition={item.copy.condition} quantity={item.quantity} amount={item.copy.priceXaf * item.quantity} />
+              <SummaryLine key={item.copy.listingId} title={item.copy.book.title} language={item.copy.language} condition={item.copy.condition} quantity={item.quantity} amount={item.copy.priceXaf * item.quantity} />
             ))}
           </ul>
           <dl className="mt-2 text-[14.5px]">
@@ -373,6 +381,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
                 </dd>
               </div>
             ) : null}
+            <ServiceFeeLine fee={cart.serviceFeeXaf} />
             <div className="flex items-baseline justify-between gap-4 py-3">
               <dt className="font-semibold text-ink">{t("total")}</dt>
               <dd data-slot="checkout-total" className="font-mono text-[22px] text-ink">
@@ -410,6 +419,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <span className="flex-1">
             <span className="block text-xs text-muted">{t("totalShort")}</span>
             <b className="font-serif text-2xl font-normal">{format.price(total)}</b>
+            {cart.serviceFeeXaf > 0 ? <span className="block text-xs text-muted">{tAll("serviceFee.included", { fee: format.price(cart.serviceFeeXaf) })}</span> : null}
           </span>
           <Button type="button" onClick={pay} disabled={busy} aria-busy={busy || undefined} className="h-11.5 px-5.5">
             {payLabel}
@@ -439,7 +449,7 @@ function DoneButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function SummaryLine({ title, condition, quantity, amount }: { title: string; condition: string; quantity: number; amount: number }) {
+function SummaryLine({ title, language, condition, quantity, amount }: { title: string; language: string | null; condition: string; quantity: number; amount: number }) {
   const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
@@ -447,6 +457,7 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
     <li className="flex items-baseline justify-between gap-4 py-2.5">
       <span className="min-w-0">
         <span className="block truncate text-ink">{title}</span>
+        <CopyLanguage language={language} beforePaying className="block text-[12.5px] text-muted" />
         <span className="block text-[12.5px] text-muted">{t("line", { condition: tBook(`conditions.${condition}`), count: quantity })}</span>
       </span>
       <span className="font-mono text-ink">{format.price(amount)}</span>

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
@@ -51,7 +52,7 @@ const copy = (n: number, inStock = true): ShelfCopy => ({
   photoIsCover: false,
   priceXaf: 1000 * n,
   inStock,
-  withdrawn: false,
+  withdrawn: false, language: "fr",
   priceDropFromXaf: null,
 });
 
@@ -587,5 +588,34 @@ describe("/shelf page", () => {
     const page = (await ShelfPage()) as ReactElement<{ segment: string; children: ReactElement<{ firstName: string; items: ShelfCopy[] }> }>;
     expect(page.props.segment).toBe("shelf");
     expect(page.props.children.props).toEqual({ firstName: "Aïcha", items: [copy(1)] });
+  });
+});
+
+describe("/shelf: a kept copy's language (story 15-15)", () => {
+  const kept = (n: number, language: string | null): ShelfCopy => ({ ...copy(n), book: { ...copy(n).book, title: "Deep Work" }, language });
+  const said = () => Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent);
+
+  it("a card says its language only when it differs from the page's, and its heart names it (criterion 9)", () => {
+    const { onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[kept(1, "en"), kept(2, "fr"), kept(3, null)]} />);
+    expect(said()).toEqual(["Langue : Anglais"]);
+    expect(screen.getByRole("button", { name: "Retirer « Deep Work (anglais) » de mon étagère" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Retirer « Deep Work » de mon étagère" })).toHaveLength(2);
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe("/en/shelf: a kept copy's language (story 15-15)", () => {
+  it("an English copy says nothing on the English page; a French one says “French” (criterion 9)", () => {
+    const kept = (n: number, language: string): ShelfCopy => ({ ...copy(n), book: { ...copy(n).book, title: "Deep Work" }, language });
+    const onError = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={pickMessages(english, CLIENT_NAMESPACES.shelf)} onError={onError}>
+        <ShelfView userId={READER_A} firstName="Aïcha" items={[kept(1, "en"), kept(2, "fr")]} />
+      </NextIntlClientProvider>,
+    );
+    expect(Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent)).toEqual(["Language: French"]);
+    expect(screen.getByRole("button", { name: "Remove “Deep Work” from my shelf" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove “Deep Work (French)” from my shelf" })).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
   });
 });

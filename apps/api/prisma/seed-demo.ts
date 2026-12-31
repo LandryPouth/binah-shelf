@@ -29,6 +29,7 @@ import {
 import { base32Encode } from '../src/identity/second-factor/totp.js';
 import { OpenLibraryCovers } from '../src/listings/covers/open-library-covers.js';
 import { slotLabel, zoneLabel } from '../src/orders/handover-choice.js';
+import { BUYER_SHARE_BPS_DEFAULT, commissionRateBps, providerFeeBps, serviceFees } from '../src/pricing/public/index.js';
 import { orderRef } from '../src/orders/order-ref.js';
 import { seedRefusal } from './seed.js';
 
@@ -1010,6 +1011,13 @@ async function seedOrders(
       'HANDED_OVER',
     ].includes(order.status);
     const booksXaf = lines.reduce((sum, c) => sum + c.priceXaf, 0);
+    // The rates and fees an order placed now would keep (story 08-03).
+    const rates = {
+      commissionRateBps: commissionRateBps(),
+      providerFeeBps: providerFeeBps(),
+      buyerShareBps: BUYER_SHARE_BPS_DEFAULT,
+    };
+    const fees = serviceFees({ booksXaf, rates });
     const address = ADDRESSES[order.buyer]!;
     const zone =
       (shop.zones ?? []).find((z) => z.districts.includes(address.district)) ??
@@ -1070,7 +1078,9 @@ async function seedOrders(
           mode: delivery ? 'SELLER_DELIVERY' : 'CUSTOMER_PICKUP',
           booksXaf,
           deliveryFeeXaf,
-          totalXaf: booksXaf + deliveryFeeXaf,
+          ...rates,
+          ...fees,
+          totalXaf: booksXaf + deliveryFeeXaf + fees.buyerFeeXaf,
           holdExpiresAt: at(15),
           idempotencyKey,
           createdAt,
@@ -1101,7 +1111,6 @@ async function seedOrders(
               }),
           paidAt: sold ? stepAt.PAID : null,
           acceptBy: sold ? new Date(stepAt.PAID!.getTime() + 2 * HOUR) : null,
-          commissionRateBps: sold ? 1000 : null,
           acceptedAt: steps.includes('ACCEPTED') ? stepAt.ACCEPTED : null,
           readyAt: steps.includes('READY_FOR_HANDOVER')
             ? stepAt.READY_FOR_HANDOVER

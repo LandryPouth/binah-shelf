@@ -5,13 +5,14 @@ import { layoutMail } from '../common/mail/templates.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { StockHolds } from '../inventory/public/index.js';
+import { shopShareXaf } from '../pricing/public/index.js';
 import { shopContacts } from '../shops/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newOrderMail } from './new-order-mail.js';
 import { transition } from './order-transitions.js';
 import { SOLD_STATUSES } from './sold-statuses.js';
 import { shopCanTakeOrder } from './payment-facts.js';
-import { commissionRateBps, orderAcceptHours } from './payment.config.js';
+import { orderAcceptHours } from './payment.config.js';
 
 /**
  * What `markPaid` answers:
@@ -23,7 +24,7 @@ import { commissionRateBps, orderAcceptHours } from './payment.config.js';
  */
 export type MarkPaidResult =
   // The facts are null only for an order set paid by hand, never through `markPaid`.
-  | { ok: true; orderId: string; ref: string; status: OrderStatus; paidAt: Date | null; acceptBy: Date | null; commissionRateBps: number | null }
+  | { ok: true; orderId: string; ref: string; status: OrderStatus; paidAt: Date | null; acceptBy: Date | null }
   | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'RELEASED' | 'PAYMENT_EXPIRED' | 'CANCELLED' | 'SHOP_SUSPENDED' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,9 +42,8 @@ class HoldNotSold extends Error {
  */
 @Injectable()
 export class OrderPayments {
-  /** Read once: a bad `ORDER_ACCEPT_HOURS` or `COMMISSION_RATE_BPS` stops the API at start. */
+  /** Read once: a bad `ORDER_ACCEPT_HOURS` stops the API at start. */
   readonly acceptHours = orderAcceptHours();
-  readonly rateBps = commissionRateBps();
   private readonly logger = new Logger(OrderPayments.name);
   /** The new-order emails still being prepared (their order read), for `settled`. */
   private readonly telling = new Set<Promise<void>>();
@@ -58,7 +58,8 @@ export class OrderPayments {
    * Marks the order `orderId` paid at `now`, all or nothing, in one transaction: the order row is
    * locked first (`FOR UPDATE`, as the reader's cancel and the expiry do), then all its holds
    * become sales (`StockHolds.convertHolderToSaleIn`: every copy, then the stock summary, locked up front), then the payment's facts are written (`paidAt`,
-   * `acceptBy` = `now` + `ORDER_ACCEPT_HOURS`, the commission rate, rule A2) and the order moves
+   * `acceptBy` = `now` + `ORDER_ACCEPT_HOURS`; the rates and fees were kept at its creation, story
+   * 08-03, and never move) and the order moves
    * `PENDING_PAYMENT → PAID` with a history row (no actor: the system). Idempotent: an order already
    * paid answers its payment, nothing new. A hold that can no longer be sold answers its reason and
    * nothing changes, the stock included.
@@ -119,7 +120,7 @@ export class OrderPayments {
     if (!sales.ok) throw new HoldNotSold(sales.reason);
     await tx.order.update({
       where: { id: order.id },
-      data: { paidAt: now, acceptBy: new Date(now.getTime() + this.acceptHours * 3_600_000), commissionRateBps: this.rateBps },
+      data: { paidAt: now, acceptBy: new Date(now.getTime() + this.acceptHours * 3_600_000) },
     });
     // The row is locked: no one else moved it.
     if (!(await transition(tx, order, 'PAID', null, now))) throw new Error(`Order ${order.ref} moved under its lock`);
@@ -142,10 +143,12 @@ export class OrderPayments {
             storeId: true,
             mode: true,
             district: true,
-            totalXaf: true,
+            booksXaf: true,
+            deliveryFeeXaf: true,
+            shopFeeXaf: true,
             paidAt: true,
             acceptBy: true,
-            items: { select: { title: true, quantity: true }, orderBy: { title: 'asc' } },
+            items: { select: { title: true, language: true, quantity: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] },
           },
         });
       } catch {
@@ -166,7 +169,7 @@ export class OrderPayments {
           ref: order.ref,
           mode: order.mode,
           district: order.mode === 'CUSTOMER_PICKUP' ? null : order.district,
-          totalXaf: order.totalXaf,
+          payoutXaf: shopShareXaf(order),
           paidAt,
           acceptBy,
           items: order.items,
@@ -193,8 +196,8 @@ export class OrderPayments {
   private async paid(tx: Prisma.TransactionClient, orderId: string): Promise<MarkPaidResult> {
     const row = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { id: true, ref: true, status: true, paidAt: true, acceptBy: true, commissionRateBps: true },
+      select: { id: true, ref: true, status: true, paidAt: true, acceptBy: true },
     });
-    return { ok: true, orderId: row.id, ref: row.ref, status: row.status, paidAt: row.paidAt, acceptBy: row.acceptBy, commissionRateBps: row.commissionRateBps };
+    return { ok: true, orderId: row.id, ref: row.ref, status: row.status, paidAt: row.paidAt, acceptBy: row.acceptBy };
   }
 }

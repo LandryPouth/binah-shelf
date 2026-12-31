@@ -349,7 +349,7 @@ function Offers({ book, mixed, marked, hearts, choice }: { book: BookPageData; m
                       userId={hearts.userId}
                       kept={hearts.kept.has(offer.listingId)}
                       inCart={hearts.inCart.has(offer.listingId)}
-                      copy={{ title: offer.title ?? book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
+                      copy={{ title: offer.title ?? book.title, language: offer.language, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
                       label={t("offers.addToCart", named(offer))}
                     />
                   </ClientMessages>
@@ -435,7 +435,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
             userId={hearts.userId}
             kept={hearts.kept.has(only.listingId)}
             inCart={hearts.inCart.has(only.listingId)}
-            copy={{ title: only.title ?? book.title, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
+            copy={{ title: only.title ?? book.title, language: only.language, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
             label={tBook("offers.addToCart", {
               shop: only.store.name,
               condition: only.title

@@ -71,22 +71,27 @@ export type OrderInput =
   | { mode: { kind: "delivery" }; price: DistrictPrice; address: AddressDraft };
 
 /**
- * The cart's lines as the API compares them (`cartKey`): `listingId:quantity`, sorted,
- * comma-separated (`cartKeyOf` in the API's `checkout.dto.ts` writes them the same way).
+ * The cart's lines as the API compares them (`cartKey`): `listingId:quantity:language` (`-`: none
+ * given), sorted, comma-separated (`cartKeyOf` in the API's `checkout.dto.ts` writes them the same
+ * way). An API from before story 15-15 answers no `language`: the old form it reads.
  */
 export function cartKeyOf(cart: Pick<Checkout["cart"], "items">): string {
   return cart.items
-    .map((item) => `${item.copy.listingId}:${item.quantity}`)
+    .map((item) => {
+      const language: string | null | undefined = item.copy.language;
+      return `${item.copy.listingId}:${item.quantity}${language === undefined ? "" : `:${language ?? "-"}`}`;
+    })
     .sort()
     .join(",");
 }
 
 /**
- * The body of `POST /v1/orders` for `input`, with the fee, the books total and the lines the page
- * showed (the API refuses another: HANDOVER_CHANGED, CART_CHANGED).
+ * The body of `POST /v1/orders` for `input`, with the delivery fee, the books total, the service
+ * fee and the lines the page showed (the API refuses another: HANDOVER_CHANGED, CART_CHANGED,
+ * SERVICE_FEE_CHANGED).
  */
-export function orderBody(input: OrderInput, idempotencyKey: string, shown: { booksXaf: number; cartKey: string }): PlaceOrder {
-  const base = { idempotencyKey, booksXaf: shown.booksXaf, cartKey: shown.cartKey, acceptTerms: true as const };
+export function orderBody(input: OrderInput, idempotencyKey: string, shown: { booksXaf: number; serviceFeeXaf: number; cartKey: string }): PlaceOrder {
+  const base = { idempotencyKey, booksXaf: shown.booksXaf, serviceFeeXaf: shown.serviceFeeXaf, cartKey: shown.cartKey, acceptTerms: true as const };
   if (input.mode.kind === "pickup" && "slot" in input) return { ...base, feeXaf: 0, mode: "CUSTOMER_PICKUP", pickupSlot: input.slot, recipient: input.recipient };
   if (!("price" in input)) throw new Error("A delivery names its price");
   const { zoneId, feeXaf } = input.price;
@@ -98,7 +103,8 @@ export function orderBody(input: OrderInput, idempotencyKey: string, shown: { bo
 /**
  * Why « Payer » did not make the order: `signedOut`; `changed` (409 HANDOVER_CHANGED: the shop's
  * options now, the page shows them); `cartChanged` (409 CART_CHANGED: a line or a price changed
- * since the page, which reloads its total); `paused` (409 SHOP_PAUSED: the shop paused while the
+ * since the page, which reloads its total); `feeChanged` (409 SERVICE_FEE_CHANGED, story 08-03: the
+ * service fee moved since the page, which reloads it); `paused` (409 SHOP_PAUSED: the shop paused while the
  * page was open, which reloads to say so); `unavailable` (a line sold meanwhile: back to `/cart`);
  * `refused` (another 409, or a 400: the fields it names); `rateLimited` (429: too many attempts from
  * this account or address, story 14-03: nothing was written, the page words it in its language);
@@ -109,6 +115,7 @@ export type OrderFailure =
   | { ok: false; error: "signedOut" }
   | { ok: false; error: "changed"; failure: ApiFailure; options: CheckoutOptions }
   | { ok: false; error: "cartChanged"; failure: ApiFailure }
+  | { ok: false; error: "feeChanged"; failure: ApiFailure }
   | { ok: false; error: "paused"; failure: ApiFailure }
   | { ok: false; error: "unavailable"; failure: ApiFailure }
   | { ok: false; error: "refused"; code: string; failure: ApiFailure; fields: string[] }
@@ -125,6 +132,7 @@ async function failureOf(res: Response): Promise<OrderFailure> {
   if (code === "HANDOVER_CHANGED" && details && typeof details === "object" && "options" in details)
     return { ok: false, error: "changed", failure, options: (details as { options: CheckoutOptions }).options };
   if (code === "CART_CHANGED") return { ok: false, error: "cartChanged", failure };
+  if (code === "SERVICE_FEE_CHANGED") return { ok: false, error: "feeChanged", failure };
   if (code === "SHOP_PAUSED") return { ok: false, error: "paused", failure };
   if (code === "COPIES_UNAVAILABLE" || code === "CART_EMPTY") return { ok: false, error: "unavailable", failure };
   const fields = Array.isArray(details) ? details.flatMap((d) => (d && typeof d === "object" && typeof (d as { field?: unknown }).field === "string" ? [(d as { field: string }).field] : [])) : [];

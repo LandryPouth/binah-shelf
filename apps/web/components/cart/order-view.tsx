@@ -3,6 +3,7 @@ import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
@@ -13,6 +14,7 @@ import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
 import { PayOrder } from "@/components/payments/pay-order";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
+import { ServiceFeeLine } from "@/components/orders/service-fee-line";
 import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
@@ -110,6 +112,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
                   <span className="min-w-0">
                     <span className="block font-serif text-[20px] leading-[1.1] text-ink">{item.title}</span>
                     <span className="block text-[13px] text-muted">{item.author}</span>
+                    <CopyLanguage language={item.language} className="block text-[13px] text-muted" />
                     <span className="mt-1.5 block text-[12.5px] text-ink-2">
                       {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
                     </span>
@@ -128,6 +131,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
           <dl className="mt-3 text-[14.5px]">
             <Line label={t("booksTotal")} value={format.price(order.booksXaf)} />
             <Line label={t(`modes.${order.mode}`)} value={order.deliveryFeeXaf === 0 ? t("free") : format.price(order.deliveryFeeXaf)} />
+            <ServiceFeeLine fee={order.serviceFeeXaf} />
             <Line label={t("total")} value={format.price(order.totalXaf)} strong />
           </dl>
           <Handover order={order} />

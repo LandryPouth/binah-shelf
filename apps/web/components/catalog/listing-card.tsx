@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { listingHref } from "@/lib/search";
 import { useFormat } from "@/lib/format";
+import { CopyLanguage } from "./copy-language";
 
 /** `ok` is reserved to the positive status « Neuf » (tokens.md); other conditions stay neutral. */
 export const conditionTone = (condition: BookCondition) => (condition === "NEW" ? "bg-ok-soft text-ok" : "bg-mist text-ink-2");
@@ -56,6 +57,7 @@ type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null 
  * beside the new one, and « Prix en baisse » (over the picture on a tile, as on board Favoris,
  * « Prix en baisse · −1 000 F »; a badge in place of the condition on a phone's row). Ignored
  * on a copy sold out or withdrawn, or when the price is no longer below it.
+ * `language` (a kept copy, story 15-15): said under the author, only when it is not the page's.
  */
 export function ListingCard({
   item,
@@ -64,6 +66,7 @@ export function ListingCard({
   withdrawn = false,
   actionSpace = false,
   droppedFromXaf = null,
+  language,
 }: {
   item: CardItem;
   layout?: keyof typeof LAYOUT;
@@ -71,6 +74,7 @@ export function ListingCard({
   withdrawn?: boolean;
   actionSpace?: boolean;
   droppedFromXaf?: number | null;
+  language?: string | null;
 }) {
   const format = useFormat();
   const soldOut = outOfStock || withdrawn;
@@ -128,6 +132,7 @@ export function ListingCard({
       <div className="min-w-0">
         <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{item.book.title}</p>
         <p className="mt-0.5 truncate text-sm text-muted">{item.book.author}</p>
+        {language && language !== format.locale ? <CopyLanguage language={language} className="mt-0.5 block truncate text-[13px] text-ink-2" /> : null}
         {/* The place: one line on a tile, wrapping on a phone's row rather than cut. */}
         {item.store ? (
           <p data-slot="listing-place" className={`mt-0.5 text-[13px] text-ink-2 ${layout === "tile" ? "truncate" : "desktop:truncate"}`}>

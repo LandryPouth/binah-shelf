@@ -34,7 +34,7 @@ const copy: ShelfCopy = {
   photoIsCover: false,
   priceXaf: 1000,
   inStock: true,
-  withdrawn: false,
+  withdrawn: false, language: "fr",
   priceDropFromXaf: null,
 };
 

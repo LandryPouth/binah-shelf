@@ -9,7 +9,8 @@ Binah Shelf is a multi-vendor marketplace for physical books, new and used, star
 in Cameroon (launch cities: Douala, Yaoundé, Kribi, Limbe, Buea, Bafang, Bafoussam). Bookshops list their own copies with real photos, manage
 stock, and sell; readers search, order from one shop at a time, pay online (Mobile
 Money), and confirm receipt with a 4-digit code. The platform holds no stock and
-takes a 10 % commission on books. Source: `docs/product/dossier-technique.md`.
+takes a 10 % commission on books; with the payment provider's fees it forms one
+service fee, paid by the reader at launch (owner, 14/12/2026). Source: `docs/product/dossier-technique.md`.
 
 ## Current State
 

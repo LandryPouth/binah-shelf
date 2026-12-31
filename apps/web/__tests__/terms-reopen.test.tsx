@@ -61,7 +61,7 @@ beforeEach(() => {
   setViewport(1440);
 });
 
-const cart = { store: null, items: [], booksXaf: 7500, count: 1, suggestions: [] };
+const cart = { store: null, items: [], booksXaf: 7500, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 7500, count: 1, suggestions: [] };
 const addButton = <AddToCart listingId="copy-1" userId="u1" label="Ajouter Les Impatientes au panier" copy={{ title: "Les Impatientes", seller: { name: "Page 237", city: "Yaoundé" } }} />;
 
 async function readOnThenAdd() {
@@ -249,14 +249,14 @@ const copyLine = {
     photoIsCover: false,
     priceXaf: 7500,
     inStock: true,
-    withdrawn: false,
+    withdrawn: false, language: "fr",
   },
   quantity: 1,
   available: 1,
   state: "OK" as const,
 };
 const checkout: Checkout = {
-  cart: { store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" }, items: [copyLine], booksXaf: 7500, count: 1, suggestions: [] },
+  cart: { store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" }, items: [copyLine], booksXaf: 7500, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 7500, count: 1, suggestions: [] },
   options: {
     zones: [{ id: BASTOS, label: "Bastos", districts: ["Bastos"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 }],
     grid: { districts: [{ district: "Bastos", city: "YAOUNDE", zoneId: BASTOS, delay: "NEXT_DAY", feeXaf: 1000 }], rests: [] },
@@ -313,7 +313,7 @@ describe("a page read before the version rose (needsTerms false)", () => {
       handoverBlocked: false,
       items: [],
       buyer: { name: "Aïcha Ndongo", district: null, addressLine: null, landmark: null, phone: "+237690123434", nthOrder: 1 },
-      money: { booksXaf: 7500, deliveryFeeXaf: 0, commissionRateBps: 1000, commissionXaf: 750, payoutXaf: 6750 },
+      money: { booksXaf: 7500, deliveryFeeXaf: 0, shopFeeXaf: 0, payoutXaf: 7500 },
     };
     const parcel: SellerParcel = { ...base, timeline: timelineOf(base) };
     render(page(false, <ParcelView parcel={parcel} />));

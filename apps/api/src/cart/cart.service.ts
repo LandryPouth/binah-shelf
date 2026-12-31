@@ -3,6 +3,7 @@ import { CatalogCopiesService, type CopyFact, type ListingCopyDto } from '../cat
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
+import { Pricing, serviceFees } from '../pricing/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockCart } from './cart-lock.js';
 import { CART_SUGGESTIONS_MAX, type CartDto, CartLineState } from './cart.dto.js';
@@ -54,11 +55,12 @@ export class CartService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogCopiesService,
+    private readonly pricing: Pricing,
   ) {}
 
   /**
    * The reader's cart: its shop with its city, its lines oldest first with their copy, available
-   * stock and state, the books' total, the copies' count, and « Aussi chez » (story 07-02).
+   * stock and state, the books' total and its service fee now (story 08-03), the copies' count, and « Aussi chez » (story 07-02).
    */
   async read(userId: string): Promise<CartDto> {
     const cart = await this.prisma.cart.findUnique({
@@ -66,7 +68,7 @@ export class CartService {
       select: { storeId: true, items: { select: { listingId: true, quantity: true }, orderBy: [{ addedAt: 'asc' }, { listingId: 'asc' }] } },
     });
     const lines = cart?.items ?? [];
-    if (!cart || lines.length === 0) return { store: null, items: [], booksXaf: 0, count: 0, suggestions: [] };
+    if (!cart || lines.length === 0) return { store: null, items: [], booksXaf: 0, serviceFeeXaf: 0, totalBeforeDeliveryXaf: 0, count: 0, suggestions: [] };
     const ids = lines.map((line) => line.listingId);
     const [copies, facts, suggestions] = await Promise.all([
       this.catalog.copies(ids),
@@ -86,12 +88,16 @@ export class CartService {
     // The shop as a list names it: null when it is no longer approved (story 03-01, never named then).
     const named = items.find((item) => item.copy.store !== null);
     const city = named ? (factById.get(named.copy.listingId)!.storeCity as City) : null;
+    // Only what can still be ordered: a line no longer available (sold out, withdrawn, shop no
+    // longer approved) stays listed, marked, but adds nothing to the total.
+    const booksXaf = items.reduce((sum, item) => (item.available > 0 ? sum + item.copy.priceXaf * item.quantity : sum), 0);
+    const { buyerFeeXaf } = serviceFees({ booksXaf, rates: await this.pricing.current(this.prisma) });
     return {
       store: named?.copy.store ? { ...named.copy.store, city: city! } : null,
       items,
-      // Only what can still be ordered: a line no longer available (sold out, withdrawn, shop no
-      // longer approved) stays listed, marked, but adds nothing to the total.
-      booksXaf: items.reduce((sum, item) => (item.available > 0 ? sum + item.copy.priceXaf * item.quantity : sum), 0),
+      booksXaf,
+      serviceFeeXaf: buyerFeeXaf,
+      totalBeforeDeliveryXaf: booksXaf + buyerFeeXaf,
       count: items.reduce((sum, item) => sum + item.quantity, 0),
       suggestions: named ? suggestions : [],
     };

@@ -27,9 +27,10 @@ const row = (over: Partial<SellerOrderRow>): SellerOrderRow => ({
   status: "PAID",
   itemCount: 1,
   titles: ["Cœur du Sahel"],
+  languages: ["fr"],
   buyer: "Joël T.",
   district: "Nlongkak",
-  totalXaf: 9000,
+  payoutXaf: 9000,
   mode: "SELLER_DELIVERY",
   handoverLabel: "Demain",
   delay: null,
@@ -44,8 +45,8 @@ const row = (over: Partial<SellerOrderRow>): SellerOrderRow => ({
 const ORDERS: SellerOrders = {
   toAccept: [row({})],
   toPrepare: [
-    row({ ref: "BNH-2611-0477", status: "ACCEPTED", titles: ["Une vie de boy"], buyer: "Carine E.", district: null, totalXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", acceptedAt: later(-30) }),
-    row({ ref: "BNH-2611-0469", status: "ACCEPTED", itemCount: 3, titles: ["Contes et légendes", "Kirikou", "Mon cahier CE1"], buyer: "Mireille T.", district: "Etoa-Meki", totalXaf: 12800, mode: "SELLER_DELIVERY", handoverLabel: "Sous 48 h", acceptedAt: later(-20) }),
+    row({ ref: "BNH-2611-0477", status: "ACCEPTED", titles: ["Une vie de boy"], buyer: "Carine E.", district: null, payoutXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", acceptedAt: later(-30) }),
+    row({ ref: "BNH-2611-0469", status: "ACCEPTED", itemCount: 3, titles: ["Contes et légendes", "Kirikou", "Mon cahier CE1"], buyer: "Mireille T.", district: "Etoa-Meki", payoutXaf: 12800, mode: "SELLER_DELIVERY", handoverLabel: "Sous 48 h", acceptedAt: later(-20) }),
   ],
   toHandOver: [],
   handedOver: [],
@@ -71,7 +72,7 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     const toAccept = screen.getByRole("list", { name: "À accepter" });
     const first = within(toAccept).getByRole("listitem");
     expect(first).toHaveTextContent("Cœur du Sahel");
-    expect(first).toHaveTextContent("Joël T., Nlongkak · BNH-2711-0501 · 9 000 F");
+    expect(first).toHaveTextContent("Joël T., Nlongkak · BNH-2711-0501 · 9 000 F pour vous");
     expect(first).toHaveTextContent("Livraison · demain");
     // « Il reste 1 h 40 », in the accent under 2 h.
     const due = within(first).getAllByText("Il reste 1 h 40");
@@ -81,7 +82,7 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     expect(screen.getByRole("heading", { level: 2, name: /À préparer/ })).toHaveTextContent("À préparer 2");
     const toPrepare = within(screen.getByRole("list", { name: "À préparer" })).getAllByRole("listitem");
     expect(toPrepare.map((item) => item.getAttribute("data-ref"))).toEqual(["BNH-2611-0477", "BNH-2611-0469"]);
-    expect(toPrepare[0]).toHaveTextContent("Carine E. · BNH-2611-0477 · 3 500 F");
+    expect(toPrepare[0]).toHaveTextContent("Carine E. · BNH-2611-0477 · 3 500 F pour vous");
     expect(toPrepare[0]).toHaveTextContent("Retrait à la boutique · samedi 28 nov. · 9 h – 12 h");
     expect(toPrepare[1]).toHaveTextContent("Contes et légendes, Kirikou, Mon cahier CE1");
     expect(within(toPrepare[1]!).getByRole("link", { name: "Préparer" })).toHaveAttribute("href", "/seller/orders/BNH-2611-0469");
@@ -167,7 +168,7 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     const orders: SellerOrders = {
       ...ORDERS,
       toAccept: [row({ delay: "NEXT_DAY" })],
-      toPrepare: [row({ ref: "BNH-2611-0477", status: "ACCEPTED", district: null, totalXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", pickupWindow: { day: "2026-11-28", weekday: 6, from: 540, to: 720 }, acceptedAt: later(-30) })],
+      toPrepare: [row({ ref: "BNH-2611-0477", status: "ACCEPTED", district: null, payoutXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", pickupWindow: { day: "2026-11-28", weekday: 6, from: 540, to: 720 }, acceptedAt: later(-30) })],
     };
     const { unmount } = render(
       <NextIntlClientProvider locale="en" messages={en}>
@@ -203,5 +204,13 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     );
     expect(screen.getByRole("link", { name: /Colis.*3 commandes à traiter/ })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Colis.*3/ })).toHaveLength(2);
+  });
+});
+
+describe("« Vos colis »: the copy's language (story 15-15)", () => {
+  it("each title names its language when it is not the page's, none when unknown (criteria 6, 8)", () => {
+    const orders: SellerOrders = { ...ORDERS, toAccept: [row({ itemCount: 3, titles: ["Deep Work", "Deep Work", "Kirikou"], languages: ["en", "fr", null] })], toPrepare: [] };
+    renderWithIntl(<Parcels orders={orders} today="" now={NOW} />);
+    expect(document.body.textContent).toContain("Deep Work (anglais), Deep Work, Kirikou");
   });
 });

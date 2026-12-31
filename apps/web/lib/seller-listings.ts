@@ -1,6 +1,6 @@
 import type { BookCondition, SellerEdition } from "@binah/openapi-client";
 import { type FieldRefusal, refusedFields } from "./api-errors";
-import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
+import { LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
 import { type BookErrors, refusedBookFields } from "./book-fields";
 import type { ContactReason } from "./plain-text-guard";
 import type { OtherTitleError } from "./other-title";
@@ -78,11 +78,9 @@ export function readPrice(typed: string): number | null {
   return Number(digits);
 }
 
-/** « Ce que verront les lecteurs »: what the seller receives at the shared rate (rule A1), null without a price. */
-export function payout(priceXaf: number | null): { priceXaf: number; commissionXaf: number; receivedXaf: number; ratePercent: number } | null {
-  if (priceXaf === null) return null;
-  const commission = commissionXaf(priceXaf);
-  return { priceXaf, commissionXaf: commission, receivedXaf: priceXaf - commission, ratePercent: COMMISSION_RATE_PERCENT };
+/** « Ce que verront les lecteurs »: the seller receives the price in full, the service fee is the reader's (story 08-03); null without a price. */
+export function payout(priceXaf: number | null): { priceXaf: number; receivedXaf: number } | null {
+  return priceXaf === null ? null : { priceXaf, receivedXaf: priceXaf };
 }
 
 /** The quantity kept within 1–999 (the − / + buttons). */
