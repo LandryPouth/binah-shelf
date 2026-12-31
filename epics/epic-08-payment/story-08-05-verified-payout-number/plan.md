@@ -184,7 +184,7 @@ Paths from the repo's root.
 4. No URL, user or password in logs or Sentry: `apps/api/src/payments/provider/holder-names.sentry.spec.ts::records an ordinary call, and nothing of the identity one` ; `apps/api/src/payments/provider/holder-names.spec.ts::does not follow the redirect` and `::masks the password itself`
 5. Production with mmgate and no v1 account refuses to start: `apps/api/src/payments/payments.boot.spec.ts::production with mmgate and no v1 account refuses to build`
 6. Another shop or a reader 403/404: `apps/api/test/payout-number.e2e-spec.ts::AC6: anonymous 401`
-7. « Versements » 390/1440 fr/en, shadcn only: `apps/web/__tests__/payout-settings.test.tsx` (behaviour, fr) and `scripts/check-native-elements.mjs` ; the look at both widths and in `/en` is the browser check, not done yet
+7. « Versements » 390/1440 fr/en, shadcn only: `apps/web/__tests__/payout-settings.test.tsx` (behaviour, fr) and `scripts/check-native-elements.mjs` ; looked at in a browser on 31/12 (review 2): « Versements » at 390 px in `/fr` and `/en`, the admin row and dialog at 390 and 1440 px; « Versements » at 1440 px not looked at
 8. Review round 2: `apps/api/test/payout-number.e2e-spec.ts::R2 P2-1` (block, access, lock, shop not approved), `::R2 P2-2`, `::R2 P3-1`, `::R2 P3-2` (five), `::R2 P3-3`, `::R2 P3-5` ; `apps/api/test/shop-review.e2e-spec.ts::the approval records only the name the admin saw` ; web `admin-shops.test.tsx::« Bloquer ce numéro »`, `payout-settings.test.tsx::a blocked number`, `admin-desk.test.tsx::the applicant renamed`
 
 ## Commands

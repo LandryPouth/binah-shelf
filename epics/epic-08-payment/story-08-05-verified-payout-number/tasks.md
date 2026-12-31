@@ -65,15 +65,27 @@ deletion, journal, phone verification); API unit 1176/1176 (`src/payments`, `sho
 lint, lint:deps, api:check, message, token and native-element checks. The migration e2e ran from a
 temporary copy without its `DROP DATABASE` lines. No full suite, no verify.
 
+Review round 2 (31/12), then `origin/develop` (15-11, 15-13, 15-15) merged in: the 12 findings are
+fixed, one line each under « Review findings » in plan.md. Added: « Bloquer le numéro » under a
+shop's row in « Toutes les boutiques » (`PAYOUT_NUMBER_BLOCKED`), the cancel's own limit, a 7-day
+expiry of the holder's question, `ownerName` sent with a shop's approval. Seen failing first: the
+API e2e on the old code (9 red); the five lock and status rules by removing each. After the merge:
+15 e2e files 220/220 (both payout files among them, the migration one run as written), API unit
+1243/1243 (`payments`, `common`, `admin`, `shops`, `identity`, `phone-verification`,
+`notifications`), web 195/195 on 10 touched or neighbouring files, typecheck, lint, lint:deps,
+launch checklist. No full suite, no verify. In a browser (dev servers, own database, simulated
+provider): the admin's row, dialog and block at 390 and 1440 px, `/fr` and `/en`, and the seller's
+« Versements » at 390 px in both, in four states (a change waiting, the change blocked, the old
+number blocked, both blocked); no sideways scroll, no console error. « Versements » at 1440 px was
+not looked at.
+
 Left open:
 
 - The real holder check sends nothing: MMGate v1's contract is not in this repo (see Human to-do).
-- Browser check at 390 and 1440 px, `/fr` and `/en`, and the one `ai-flow verify` at close.
-- `payoutNumberReady` says nothing of the shop's status (suspended, unapproved): 08-06 reads it in
-  its own payout transaction and decides.
+- The one `ai-flow verify` at close.
 - A deleted owner's numbers are masked and cancelled: money still owed to that shop is for 08-06 /
   08-09.
-- A first number is still active at once: whether it should wait 72 h is the owner's question.
+- A first number is still active at once: whether it should wait 72 h is in Human to-do.
 - The recorded name never changes: an owner who is renamed for good goes to the admin at each new
   number.
 - The onboarding's delivery step still says « À venir » (not this story).
