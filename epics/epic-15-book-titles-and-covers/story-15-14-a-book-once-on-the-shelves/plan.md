@@ -112,11 +112,11 @@ The measure is written first and run on the starting commit, so both sides are m
 
 - From 15-12's plan, not decided again: the summary and `workHead`; newest copy for arrivals, first copy for the idle shelves; distinct buyers; books left out by work; held ids kept; the example keeps its title; canonical addresses only; the cover's rule, the search included.
 - Assumption (unconfirmed): only the other language in stock: the title of the site's language, with the picture of the copy on sale and its language written.
-- Assumption (unconfirmed): an English cover comes before the photo of a French copy on `/fr` (owner's decision 4: cover first).
+- Decision (owner, 2026-12-31): an English cover comes before the photo of a French copy on `/fr` (owner's decision 4: cover first).
 - Assumption (unconfirmed): the picture at the top of the book's page follows the same rule as the card; otherwise a tap changes the cover.
 - Assumption (unconfirmed): a shop's page stays one card per copy.
 - Assumption (unconfirmed): « En anglais » is met by an English copy in stock; the card keeps the title of the site's language.
-- Assumption (unconfirmed): the shared pages may be two minutes late after a join or a separation.
+- Decision (owner, 2026-12-31): the shared pages may be two minutes late after a join or a separation.
 - Assumption (unconfirmed): a book may be in two lists of one page (« Les plus demandés » and its rayon), as today.
 - Assumption (unconfirmed): 5 ms as the limit on each new line.
 
