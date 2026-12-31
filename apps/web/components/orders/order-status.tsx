@@ -17,8 +17,11 @@ const TONES: Record<Order["status"], string> = {
   CANCELLED: "bg-mist text-ink-2",
 };
 
-/** « En préparation », « Prête · à retirer »… (story 07-05): the pill of a row and of an order's page. */
-export function OrderStatus({ order, className }: { order: Pick<Order, "status" | "mode">; className?: string }) {
+/**
+ * « En préparation », « Prête · à retirer »… (story 07-05): the pill of a row and of an order's page.
+ * `label`: said instead, when the status alone would mislead (story 08-01: money received, not « awaiting »).
+ */
+export function OrderStatus({ order, label, className }: { order: Pick<Order, "status" | "mode">; label?: string; className?: string }) {
   const t = useTranslations("orders");
   return (
     <span
@@ -32,7 +35,7 @@ export function OrderStatus({ order, className }: { order: Pick<Order, "status" 
         className,
       )}
     >
-      <span className="min-w-0 text-pretty">{t(`statuses.${statusKey(order)}`)}</span>
+      <span className="min-w-0 text-pretty">{label ?? t(`statuses.${statusKey(order)}`)}</span>
     </span>
   );
 }

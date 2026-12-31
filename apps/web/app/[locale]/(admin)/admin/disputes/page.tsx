@@ -1,15 +1,18 @@
 import { getTranslations } from "next-intl/server";
 import { DisputeQueue } from "@/components/admin/disputes/dispute-queue";
 import { eyebrowClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { getOwnerDisputes } from "@/lib/admin-disputes";
 import { visitorApi } from "@/lib/api";
+import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * « Litiges » of the guichet (story 09-05): the disputes reader and shop did not settle, oldest
  * escalation first, from `@Roles('ADMIN')` with the visitor's cookies (the layout's gate is UX only, RULES.md).
  */
 export default async function AdminDisputesPage() {
+  if (await awaitsTerms("admin")) return <TermsPending />;
   const read = await getOwnerDisputes(await visitorApi());
   // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
   if (read.kind === "refused") return null;

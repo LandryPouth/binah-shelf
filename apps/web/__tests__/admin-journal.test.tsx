@@ -28,6 +28,8 @@ vi.mock("sonner", () => ({ toast }));
 const answer: { status: number; data?: unknown } = { status: 200 };
 const client = { GET: vi.fn(async (_path: string, _init: unknown) => ({ data: answer.data, response: new Response(null, { status: answer.status }) })) };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: JournalPage } = await import("@/app/[locale]/(admin)/admin/journal/page");
 const { JournalList } = await import("@/components/admin/journal/journal-list");
@@ -121,7 +123,7 @@ describe("/admin/journal (story 10-02)", () => {
   it("chips: Tout is on; « Boutiques » asks for ?kind=shops, and the API is asked for that kind", async () => {
     await show();
     const chips = within(screen.getByRole("radiogroup", { name: "Filtrer le journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Réglages", "Sécurité"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Paiements", "Réglages", "Sécurité"]);
     expect(chips[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.click(chips[1]!);
     expect(replace).toHaveBeenCalledWith("/admin/journal?kind=shops", { scroll: false });
@@ -268,7 +270,7 @@ describe("/en/admin/journal (story 10-02)", () => {
       </NextIntlClientProvider>,
     );
     const chips = within(screen.getByRole("radiogroup", { name: "Filter the journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Settings", "Security"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Payments", "Settings", "Security"]);
     const rows = within(screen.getByRole("list", { name: "Journal lines" })).getAllByRole("listitem");
     expect(rows[2]).toHaveTextContent("Shop approved · Librairie Le Baobab");
     expect(rows[2]).toHaveTextContent("By You");

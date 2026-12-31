@@ -35,6 +35,8 @@ vi.mock("@/lib/seller-orders-server", () => ({ readParcelCount: () => readParcel
 // The « Idées » count the admin layout reads on the server (story 10-01).
 const readUnreadIdeaCount = vi.fn(async (): Promise<number | null> => 2);
 vi.mock("@/lib/ideas-server", () => ({ readUnreadIdeaCount: () => readUnreadIdeaCount() }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { RoleSection } = await import("@/components/auth/role-section");
 const { SellerShell } = await import("@/components/shell/seller-shell");

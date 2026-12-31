@@ -18,6 +18,9 @@ const DAY = 24 * HOUR;
 const TEXT = 'La couverture est déchirée et il manque des pages.';
 const REASON = 'Les photos de la lectrice montrent les pages manquantes.';
 
+/** A test that waits for a job's lock: held up to 30 s by another run, tried again for 40 s (the default limit is 20 s). */
+const LOCK_WAIT_MS = 60_000;
+
 /**
  * Story 09-05, « Litiges » on the guichet: the owner sees only the disputes escalated by a party or by
  * the system (09-04's sweep), reads one with its thread, its books and each party's counts, and records
@@ -147,7 +150,7 @@ describe('disputes for the owner (story 09-05)', () => {
     expect((await owner(admin.cookie).count().expect(200)).body).toEqual({ total: list.total });
     expect(await journal(stale.id, 'DISPUTE_ESCALATED')).toHaveLength(1);
     expect((await journal(stale.id, 'DISPUTE_ESCALATED'))[0]!.after).toMatchObject({ escalatedBy: 'SYSTEM' });
-  });
+  }, LOCK_WAIT_MS);
 
   it('AC2: « Rembourser ces livres » on 1 book of 3: DECIDED, REFUND_ITEMS, decidedAgainst SHOP, one DISPUTE_DECIDED line with before/after and the reason, both parties see it and are told, no money moves', async () => {
     const { owner: shopOwner, shop } = await sellerShop('ac2');
@@ -215,7 +218,7 @@ describe('disputes for the owner (story 09-05)', () => {
     expect(await journal(o.id, 'DISPUTE_ESCALATED')).toHaveLength(1);
     const ids = (await owner(admin.cookie).list().expect(200)).body.items.map((row: { id: string }) => row.id);
     expect(ids).toContain(dispute.id);
-  });
+  }, LOCK_WAIT_MS);
 
   it('AC4: a decided dispute decided again: 409 DISPUTE_ALREADY_DECIDED, nothing written; and the other refusals of a decision', async () => {
     const { owner: shopOwner, shop } = await sellerShop('ac4');
@@ -397,7 +400,7 @@ describe('disputes for the owner (story 09-05)', () => {
     expect(await disputeOf(silent.id)).toMatchObject({ status: 'ESCALATED', escalatedBy: 'SYSTEM' });
     expect(await journal(silent.id, 'DISPUTE_ESCALATED')).toHaveLength(1);
     expect(await prisma.disputeMessage.count({ where: { dispute: { orderId: silent.id }, kind: 'ESCALATED' } })).toBe(1);
-  });
+  }, LOCK_WAIT_MS);
 
   it('the counts over 12 months: the reader’s disputes opened, refunded, decided against them; the shop’s received, refunded, decided against it', async () => {
     const { owner: shopOwner, shop } = await sellerShop('history');

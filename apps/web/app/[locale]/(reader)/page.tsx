@@ -15,10 +15,12 @@ export function generateMetadata(): Promise<Metadata> {
 
 /**
  * The signed-in reader's home (story 11-07), or null: signed out (no call to `/v1/me/home`), or
- * the API failed (logged), and the public home stands in rather than an error page.
+ * the API failed (logged), and the public home stands in rather than an error page. An account with
+ * the terms still to accept (story 13-03) reads the public home behind the acceptance step.
  */
 async function connectedHomeOrNull(): Promise<ConnectedHomeData | null> {
-  if (!(await getSessionUser())) return null;
+  const user = await getSessionUser();
+  if (!user || user.termsAccepted === false) return null;
   try {
     const read = await readConnectedHome(await visitorApi());
     return read.signedOut ? null : read.home;

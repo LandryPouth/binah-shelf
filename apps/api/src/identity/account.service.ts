@@ -11,6 +11,7 @@ import type { AccountDto, DeviceSessionDto } from './me.dto.js';
 import { AccountDeletionHooks } from './public/account-deletion-hooks.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
+import { TERMS_VERSION } from './terms.js';
 
 /** What a deleted account keeps for its name: orders of later epics keep their own snapshot. */
 export const DELETED_NAME = 'Compte supprimé';
@@ -79,6 +80,21 @@ export class AccountService {
     });
     if (count !== 1) throw signedOut();
     return this.profile(userId);
+  }
+
+  /**
+   * Records the current terms as accepted (story 13-03). Asked twice, the first date of this
+   * version stays: it is the proof. An acceptance of a newer version is never overwritten.
+   */
+  async acceptTerms(userId: string): Promise<void> {
+    // Raw: versions are text compared as numbers. The columns hold UTC without a zone.
+    const now = new Date().toISOString();
+    await this.prisma.$executeRaw`
+      UPDATE "User"
+      SET "termsAcceptedAt" = (${now}::timestamptz AT TIME ZONE 'UTC'), "termsVersion" = ${TERMS_VERSION},
+          "updatedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
+      WHERE "id" = ${userId}::uuid AND "deletedAt" IS NULL
+        AND ("termsVersion" IS NULL OR "termsVersion"::int < ${Number(TERMS_VERSION)})`;
   }
 
   /**
@@ -262,6 +278,9 @@ export class AccountService {
           email: deletedEmail(user.id),
           passwordHash: null,
           emailVerifiedAt: null,
+          // The acceptance goes with the account (story 13-03).
+          termsAcceptedAt: null,
+          termsVersion: null,
           deletedAt: now,
           credentialsChangedAt: credentialsChangeTime(now),
         },

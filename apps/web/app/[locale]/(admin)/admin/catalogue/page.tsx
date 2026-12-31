@@ -3,10 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { Catalogue } from "@/components/admin/catalogue/catalogue";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { getCatalogue } from "@/lib/admin-listings";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("adminCatalogue");
@@ -19,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * cookies: the layout's gate is UX only (RULES.md).
  */
 export default async function AdminCataloguePage() {
+  if (await awaitsTerms("admin")) return <TermsPending />;
   const read = await getCatalogue(await visitorApi());
   if (read.kind === "signedOut") return <SessionRefresh next={routes.adminCatalogue} />;
   // Not an admin: the layout shows « réservé » in place of this page.

@@ -45,9 +45,11 @@ export type CartFailure =
 async function refusal(res: Response): Promise<CartFailure> {
   if (res.status === 401) return { ok: false, error: "signedOut" };
   if (res.status === 429) return { ok: false, error: "rateLimited" };
-  if (res.status === 404 || res.status === 409) {
+  // 403: only the terms refusal has a sentence of its own (the reader declined the step, story 13-03).
+  if (res.status === 403 || res.status === 404 || res.status === 409) {
     const failure = readApiFailure(await res.json().catch(() => null), res.status);
-    if (failure.code) return { ok: false, error: "refused", ...failure, code: failure.code };
+    if (failure.code && (res.status !== 403 || failure.code === "TERMS_NOT_ACCEPTED"))
+      return { ok: false, error: "refused", ...failure, code: failure.code };
   }
   return { ok: false, error: "failed" };
 }

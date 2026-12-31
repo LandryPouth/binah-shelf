@@ -211,6 +211,13 @@ describe("the guichet (requireAdmin, story 10-07)", () => {
     }
   });
 
+  it("a confirmed admin who has not accepted the terms is hidden: the second factor would answer 403 (story 13-03)", async () => {
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce({ data: { ...user("ADMIN"), termsAccepted: false }, response: new Response(null, { status: 200 }) });
+    expect(await requireAdmin("/admin")).toEqual({ kind: "hidden" });
+    expect(GET).toHaveBeenCalledTimes(1);
+  });
+
   it("a confirmed admin without the second factor gets the code screen, set up or not yet", async () => {
     jar.set("access_token", "x");
     GET.mockResolvedValueOnce(me("ADMIN")).mockResolvedValueOnce(factor(true, null));

@@ -5,6 +5,7 @@ import { SkipLink } from "@binah/ui/components/skip-link";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import type { Metadata } from "next";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { NOINDEX_METADATA } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -19,6 +20,7 @@ import { adminNavItems } from "@/lib/admin-nav";
 import { readUnreadIdeaCount } from "@/lib/ideas-server";
 import { routes } from "@/lib/navigation";
 import { requireAdmin } from "@/lib/session";
+import { awaitsTerms } from "@/lib/terms-page";
 
 // The desk is never indexed.
 export const metadata: Metadata = NOINDEX_METADATA;
@@ -34,8 +36,13 @@ export const metadata: Metadata = NOINDEX_METADATA;
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const access = await requireAdmin(routes.admin);
-  // Signed out, session hint or not: the 404 with its status, whose page renews an admin once (review 1).
-  if (access.kind === "hidden") notFound();
+  if (access.kind === "hidden") {
+    // A confirmed admin who has not accepted the terms (story 13-03): after a soft navigation, only
+    // this asks for the acceptance step. Anyone else never passes here.
+    if (await awaitsTerms("admin")) return <TermsPending />;
+    // Signed out, session hint or not: the 404 with its status, whose page renews an admin once (review 1).
+    notFound();
+  }
   const { user } = access;
   if (access.kind === "secondFactor")
     return (

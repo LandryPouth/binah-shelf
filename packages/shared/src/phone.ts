@@ -29,6 +29,19 @@ export function normalizeCameroonPhone(typed: string): string | null {
   return NATIONAL.test(digits) ? `+237${digits}` : null;
 }
 
+/**
+ * First digits of the mobile numbers known to be MTN's and Orange's (Google's libphonenumber, carrier
+ * data for 237, read on 30/12/2026). The others (62 Camtel; 66, 684 and 685 Nexttel) are in neither.
+ */
+const MTN = /^6(?:7\d|5[0-4]|8[0-3])\d{6}$/;
+const ORANGE = /^6(?:9\d|5[5-9]|8[6-9]|4\d)\d{6}$/;
+
+/** The same rule as the API's (`cameroon-phone.spec.ts` compares them). Whose number a paying number is (9 digits, no prefix), or null: not known, which refuses nothing. */
+export function operatorOf(msisdn: string): 'MTN' | 'ORANGE' | null {
+  if (ORANGE.test(msisdn)) return 'ORANGE';
+  return MTN.test(msisdn) ? 'MTN' : null;
+}
+
 /** `+237699124021` → `+237 6 99 12 40 21`, as the boards write a full number. */
 export function formatCameroonPhone(phoneE164: string): string {
   const match = /^\+237([0-9])([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})$/.exec(phoneE164);

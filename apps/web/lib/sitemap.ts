@@ -24,10 +24,11 @@ export const MAX_STORES = 2_000;
  */
 export const sitemapDeadline = { ms: 8000 };
 
-/** The public pages with no data of their own: the home and the search. */
+/** The public pages with no data of their own: the home, the search and the legal pages (story 13-03). */
 const STATIC_PAGES: { path: string; changeFrequency: "daily" | "hourly"; priority: number }[] = [
   { path: "/", changeFrequency: "daily", priority: 1 },
   { path: routes.search, changeFrequency: "hourly", priority: 0.9 },
+  ...[routes.legalTerms, routes.legalPrivacy, routes.legalNotice, routes.legalCookies].map((path) => ({ path, changeFrequency: "daily" as const, priority: 0.2 })),
 ];
 
 type Entry = MetadataRoute.Sitemap[number];

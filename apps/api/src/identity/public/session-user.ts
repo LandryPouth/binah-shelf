@@ -11,6 +11,8 @@ export interface SessionUser {
   emailVerified: boolean;
   /** The account's language (story 12-01); null until chosen or first signed in. */
   locale: 'fr' | 'en' | null;
+  /** Whether the current terms were accepted (story 13-03); false only on the routes open before. */
+  termsAccepted: boolean;
 }
 
 declare module '@nestjs/authentication' {
