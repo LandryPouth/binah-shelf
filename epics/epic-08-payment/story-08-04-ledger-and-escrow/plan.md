@@ -47,7 +47,10 @@ Avoid: a stored balance; a sign written by a caller; an entry in a second transa
   - `AFTER INSERT`, `DEFERRABLE INITIALLY DEFERRED`, on `LedgerTransaction` and on `LedgerEntry`: the transaction's lines are counted and summed; for `ESCROW_HELD`, `SUSPENSE` and `REFUNDS_PENDING`, the order's sum on that account must not be above 0 (credit side).
 - `lineCount` closes the hole a sum leaves: a balanced pair added later to an old transaction.
 - A debit on one of the three accounts locks the order's row (`FOR NO KEY UPDATE`) before it sums: two transactions taking the same money queue, and the second reads what the first committed (READ COMMITTED, the API's isolation everywhere). Without the lock both would pass. A credit cannot take an account below 0 and locks nothing.
-- `Order_fees_match_rates` (money review of 08-03): the one rule of this migration about an existing table.
+- `Order_fees_match_rates` (money review of 08-03) and the unique index `Order(id, storeId)`: what this migration puts on an existing table.
+- Composite foreign keys `(orderId, storeId)` → `Order(id, storeId)` on `LedgerEntry` and `OrderEscrow`, beside the simple ones. MATCH SIMPLE skips a line with a null column: the accounts' CHECK already requires the shop on every shop's account, and the order on the accounts about one.
+- The transaction check also refuses lines naming two shops: a release's `SHOP_AVAILABLE` line need not name the order, so the key alone would let it credit another shop.
+- `PAYOUT_IN_FLIGHT` is checked like the order's accounts, keyed by the origin (the disbursement) and the shop. Its debit locks the `PAYOUT_QUEUED` row, so a « settled » and a « returned » committing together queue.
 - Honest limit: the owner of a table can disable its triggers. They stop code, a script and a hand in `psql`, not someone who means it. A test refuses `DISABLE TRIGGER` and `session_replication_role` in `apps/api/src`.
 - Indexes: `LedgerEntry(transactionId)`, `(account, orderId)`, `(account, storeId)`; `OrderEscrow(orderId)` where `closedAt IS NULL` (the work list).
 - Foreign keys to `Order`, `Store` and `ProviderOperation` are `RESTRICT`, on delete and update. `originId` has none (it names several tables): `expectLedger` checks it.
@@ -121,7 +124,7 @@ The clean-up of those files deletes orders: the same fixture gets `forgetLedger(
 
 - **Split in two.** 08-04 writes the money that comes in, 08-13 moves it. The first touches payment confirmation, the database's guards and no screen; the second a job, disputes, an alert and two pages. Each is safe alone: without 08-13, money is recorded and stays held.
 - **Debit +, credit −**, helpers instead of signs: the zero sum is then plain, and a wrong sign cannot be typed.
-- **All accounts and origins now**, though seven stories use them: otherwise four stories running together would each change the same enums. Nothing writes the unused ones.
+- **All accounts now, and the origins of the movements already described**, though seven stories use them: otherwise four stories running together would each change the same enums. Nothing writes the unused ones. Three movements of undecided shape have no origin (spec.md).
 - **All `OrderEscrow` columns now**, for the same reason: 08-13 then has no migration, and 08-07 never edits the release (parallel.md).
 - `OrderEscrow` replaces the index's `EscrowRelease`: the job, the alert and the pages need the orders *still held*; a table of releases does not give them without reading the whole ledger.
 - A transaction row apart from its lines: the origin is unique once, not per line.
@@ -133,6 +136,11 @@ While coding (31/12/2026):
 - `balanceOf` refuses an `orderId` or `storeId` key given without a value: ignored as a filter, it would answer every shop's money for one (08-06 would pay it out).
 - `post` needs no runtime test of « am I in a transaction »: outside one, the header commits alone and the database refuses it.
 - The triggers run at the API's isolation level, READ COMMITTED. Under REPEATABLE READ the « below 0 » sum would read an old snapshot: nothing asks for another level.
+
+Review round 1 (31/12/2026):
+- Guards in the database rather than a note: the line's shop, one shop per entry, a payout never both confirmed and returned. 08-06 must give a payout's three entries its disbursement as origin (written in its spec).
+- No origin added for a correction, a debt paid by the owner or a refund closed unpaid: none has a decided shape, and adding an enum value is one line.
+- The migration is changed in place: it was applied to private test databases only.
 
 ## Lines to change in `index.md` (when this plan is accepted)
 
@@ -153,16 +161,16 @@ Unit: lines (sum, helpers, bounds), sources (who writes). e2e: 1 to 5 and 8 to 1
 
 ## Acceptance Traceability
 
-1. `apps/api/test/ledger.e2e-spec.ts`::AC 1 (N1 and N2); `expectLedger` after every test.
+1. `apps/api/test/ledger.e2e-spec.ts`::AC 1 (N1 and N2; the amount asked when the order's total moved since); `expectLedger` after every test.
 2. `apps/api/test/ledger.e2e-spec.ts`::AC 2 (expired hold, released hold, swept order, cancelled, shop suspended).
 3. `apps/api/test/ledger.e2e-spec.ts`::AC 3 (a success for an order already paid; paid by something else first).
 4. `apps/api/test/ledger.e2e-spec.ts`::AC 4 (two instances at once; answer lost after the commit; operation followed again).
 5. `apps/api/test/ledger.e2e-spec.ts`::AC 5.
 6. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 6; `apps/api/src/ledger/ledger-writes.spec.ts`::never updates, deletes nor truncates them; nothing switches a trigger off.
-7. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 7 (five tests: balance and line count, lines added later, never below 0, two sessions at once, missing order or shop or 0 F).
+7. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 7 (eight tests: balance and line count, lines added later, never below 0, two sessions at once, missing order or shop or 0 F, another shop than the order's, a payout never both confirmed and returned, confirmed and returned at once).
 8. `apps/api/test/ledger.e2e-spec.ts`::AC 8 (same origin in turn and at once); `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 8 (the unique origin).
 9. `apps/api/test/ledger.e2e-spec.ts`::AC 9; `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 9.
-10. `apps/api/test/ledger.e2e-spec.ts`::AC 10 (seven tests: expiry, sweep, cancellation, cancel asked, suspension, new « Payer », account deleted).
+10. `apps/api/test/ledger.e2e-spec.ts`::AC 10 (nine tests: expiry, sweep, the settlement first for the sweep and for a suspension, cancellation, cancel asked, suspension, new « Payer », account deleted).
 11. `apps/api/test/ledger.e2e-spec.ts`::AC 11; `apps/api/test/migrations/ledger.e2e-spec.ts`::applies over the orders 08-03 filled, and books nothing.
 12. `apps/api/test/fixtures/ledger-world.ts`::expectLedger, run after every test of `apps/api/test/ledger.e2e-spec.ts` and at the end of `payments`, `payments-orange`, `payments-duplicate`, `service-fees`; `apps/api/test/ledger.e2e-spec.ts`::AC 12 sees a payment with no entry.
 13. `apps/api/test/migrations/ledger.e2e-spec.ts`::AC 13 (empty tables; escrow row; entries).
@@ -178,21 +186,31 @@ pnpm run test
 
 ## Rollback
 
-- **Migration's lock:** new tables, and one CHECK on `Order` that reads its rows (none is rewritten) and stops reads and writes of `Order` for that scan: a small table while payment has never been open. The foreign keys take a short lock that stops writes on `Order`, `Store` and `ProviderOperation`. The file sets `lock_timeout` to 5 s first and resets it last: behind a long transaction it fails and leaves nothing, rather than queue every order. Then `docs/deployment.md`, « Si une migration échoue ».
+- **Migration's lock:** new tables, and one CHECK and one unique index on `Order` that read its rows (none is rewritten) and stop writes of `Order` (reads too for the CHECK) meanwhile: a small table while payment has never been open. The foreign keys take a short lock that stops writes on `Order`, `Store` and `ProviderOperation`. The file sets `lock_timeout` to 5 s first and resets it last: behind a long transaction it fails and leaves nothing, rather than queue every order. Then `docs/deployment.md`, « Si une migration échoue ».
 - **Code only:** close payment first, then revert. The tables stay readable. The old code books nothing: never leave payment open on it.
-- **Tables:** API stopped, then the rollback file. One `DO` block: it locks the three tables, refuses if one has a row, else drops tables, functions, types and `Order_fees_match_rates` and removes its `_prisma_migrations` row. One block, so a refusal changes nothing under a plain `psql -f`. After the first payment there is no way back: correct forward.
+- **Tables:** API stopped, then the rollback file. One `DO` block: it locks the three tables, refuses if one has a row, else drops tables, functions, types, `Order_fees_match_rates` and `Order_id_storeId_key` and removes its `_prisma_migrations` row. One block, so a refusal changes nothing under a plain `psql -f`. After the first payment there is no way back: correct forward.
 
 ## Review findings
 
 ### Round 1 — PASS (Opus, full diff: money, locks, database rules; HEAD 4e09963a)
 
-- [ ] P2-1 `migration.sql` `binah_ledger_check_transaction` — held money of shop A's order can be released to shop B: nothing ties a line's or an escrow's `storeId` to the order's shop — fix: composite foreign key `(orderId, storeId)` to `Order(id, storeId)` on `LedgerEntry` and `OrderEscrow`, with an SQL test
-- [ ] P2-2 `tasks.md`, launch checklist — the two deploy gates are missing, and the to-do names only one of the two queries — fix: name both, run `node scripts/launch-checklist.mjs`
-- [ ] P3-1 "the amount booked is the one we asked for" has no test — fix: move delivery and total by 500 F between "Payer" and the success
-- [ ] P3-2 origins are not complete as the spec says: correcting a wrong entry, the owner paying a shop's debt, closing a refund without paying it — fix: add them, or correct the sentence
-- [ ] P3-3 `PAYOUT_IN_FLIGHT` may go below 0: settled and returned both pass for one payout — fix: guard, or written for 08-06
-- [ ] P3-4 `docs/deployment.md` — old code still serving confirms payments without an entry — fix: a query to run after the deploy, and what to do if a count is not 0
-- [ ] P3-5 the second pre-check query fails when 08-03 is not applied yet — fix: say when to run it
-- [ ] P3-6 a replayed paid operation never goes to review — fix: note for 08-09 (accepted here, only a hand edit causes it)
-- [ ] P3-7 `ledger-writes.spec.ts` — case-sensitive patterns, no DROP TRIGGER / DROP FUNCTION / CREATE OR REPLACE, later migrations not read
-- [ ] P3-8 "settlement first, the other waits" has no forced-order test (expiry sweep, suspension)
+- [x] P2-1 `migration.sql` `binah_ledger_check_transaction` — held money of shop A's order can be released to shop B: nothing ties a line's or an escrow's `storeId` to the order's shop — fix: composite foreign key `(orderId, storeId)` to `Order(id, storeId)` on `LedgerEntry` and `OrderEscrow`, with an SQL test
+  - done: composite keys on `LedgerEntry` and `OrderEscrow`; one shop per transaction (a release's shop line need not name the order); SQL test on every account
+- [x] P2-2 `tasks.md`, launch checklist — the two deploy gates are missing, and the to-do names only one of the two queries — fix: name both, run `node scripts/launch-checklist.mjs`
+  - done: tasks.md names both deploy queries and the one after the deploy; launch checklist regenerated
+- [x] P3-1 "the amount booked is the one we asked for" has no test — fix: move delivery and total by 500 F between "Payer" and the success
+  - done: test moves the delivery and the total by 500 F before the success: 15 690 F booked
+- [x] P3-2 origins are not complete as the spec says: correcting a wrong entry, the owner paying a shop's debt, closing a refund without paying it — fix: add them, or correct the sentence
+  - done: sentence corrected, with what 08-07, 08-09 and 08-15 add; no origin added (no decided shape)
+- [x] P3-3 `PAYOUT_IN_FLIGHT` may go below 0: settled and returned both pass for one payout — fix: guard, or written for 08-06
+  - done: database guard per disbursement and shop, two sessions queued; written in 08-06's spec
+- [x] P3-4 `docs/deployment.md` — old code still serving confirms payments without an entry — fix: a query to run after the deploy, and what to do if a count is not 0
+  - done: query after the deploy and what to do with each row, in docs/deployment.md
+- [x] P3-5 the second pre-check query fails when 08-03 is not applied yet — fix: say when to run it
+  - done: run only when 08-03 is already applied, with a query that says so
+- [x] P3-6 a replayed paid operation never goes to review — fix: note for 08-09 (accepted here, only a hand edit causes it)
+  - done: noted in 08-09's spec
+- [x] P3-7 `ledger-writes.spec.ts` — case-sensitive patterns, no DROP TRIGGER / DROP FUNCTION / CREATE OR REPLACE, later migrations not read
+  - done: SQL read in any case; DROP TRIGGER, DROP FUNCTION, CREATE OR REPLACE of the ledger's guards; every other migration read
+- [x] P3-8 "settlement first, the other waits" has no forced-order test (expiry sweep, suspension)
+  - done: two forced-order tests (sweep, suspension): the settlement stopped with its locks, the other seen waiting

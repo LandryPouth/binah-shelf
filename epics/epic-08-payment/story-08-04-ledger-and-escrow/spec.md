@@ -21,6 +21,8 @@ The release after 24 h, the freeze by a dispute, the 7-day alert and the line on
   - at commit, each transaction has exactly `lineCount` lines (2 or more) and they sum to 0 (deferred constraint triggers): a line added later to an old transaction is refused too;
   - at commit, the money held, set aside or to be refunded for one order is never below 0;
   - each line has the order or the shop its account needs, and an amount other than 0 (CHECKs);
+  - a line, or an `OrderEscrow` row, naming an order and a shop names that order's shop (composite foreign keys to `Order`), and the lines of one transaction name one shop at most;
+  - at commit, the money in flight for one payout (`PAYOUT_IN_FLIGHT` under one origin, its disbursement) is never below 0: what was confirmed cannot be returned too;
   - an order's two fees are its two rates on its books, half up: `buyerFeeXaf + shopFeeXaf = (booksXaf × (commissionRateBps + providerFeeBps) + 5 000) / 10 000`, in integers (CHECK `Order_fees_match_rates`, added by the money review of 08-03: the release and the refunds pay from these columns).
 - `OrderEscrow` (in `payments`), one row per order whose payment is held: `orderId` (key), `storeId`, `operationId` (unique), `heldAt`, `refundedBooksXaf` (0), `refundBookedAt?`, `closedAt?`, `closedAs?` (`RELEASED`, `REFUNDED`), `lateAlertAt?`. It is a work list, never a balance: no amount held is stored. This story writes the first four columns; 08-13 and 08-07 write the others.
 - Booking, in the transaction where `PaymentSettlement` writes `SUCCEEDED`, after `markPaidIn`:
@@ -43,7 +45,7 @@ The release after 24 h, the freeze by a dispute, the 7-day alert and the line on
 | `PROVIDER_FEES` | debit | — | 08-09 |
 | `OWNER_WITHDRAWN` | debit | — | 08-09 |
 
-Origins, also complete from the start: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry).
+Origins, one for each movement the planned stories describe: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry). Three movements have none, their shape not being decided; the story that needs one adds its value (`ALTER TYPE … ADD VALUE`): 08-09, the correction of a wrong entry (a line is never changed, only answered by another); 08-15, a shop's debt paid by the owner rather than by the shop's next payouts; 08-07, a refund closed without being paid.
 
 ## Numbers
 
@@ -80,7 +82,7 @@ Whole francs, debit +, credit −. Every row sums to 0. N1 and N2 are 08-03's or
 - [ ] 4. Given the same answer read twice, two instances settling the same operation, or an answer lost after the commit, When both end, Then one transaction exists.
 - [ ] 5. Given a booking that fails (a refused line), When the job settles, Then nothing is kept: the operation is still followed, the order is not paid, no copy is sold, no email leaves; the next read books it all.
 - [ ] 6. Given an UPDATE, a DELETE or a TRUNCATE (also `TRUNCATE "Order" CASCADE`) in plain SQL as the API's own role, Then the database refuses each, on both tables.
-- [ ] 7. Given rows written in plain SQL, without `post`: two lines that do not sum to 0, one line alone, a transaction with no line, a line added to an old transaction, a pair added to an old transaction, an escrow taken below 0, a held line without its order, an amount of 0, Then the commit (or the statement) fails and nothing is kept.
+- [ ] 7. Given rows written in plain SQL, without `post`: two lines that do not sum to 0, one line alone, a transaction with no line, a line added to an old transaction, a pair added to an old transaction, an escrow taken below 0, a held line without its order, an amount of 0, a line or an escrow naming another shop than its order's, two shops in one transaction, a payout returned after being confirmed, Then the commit (or the statement) fails and nothing is kept.
 - [ ] 8. Given `post` called again with the same origin, Then the same lines answer `already` and write nothing, one after the other and at the same time; other lines throw.
 - [ ] 9. Given a line of 3 000 000 000 F and its opposite, Then they are written and read back exactly.
 - [ ] 10. Given a cancellation, an expiry, a suspension of the shop, a new « Payer » or the deletion of the reader's account at the same time as the settlement, When both end, Then there is no deadlock, and the ledger matches the order's final state (held if paid, suspense if not).

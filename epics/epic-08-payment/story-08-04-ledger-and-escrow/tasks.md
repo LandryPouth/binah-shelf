@@ -29,7 +29,8 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/ledger src/payments src/
 
 ## Human to-do
 
-- [ ] (before: deploy) Before this migration: payment closed, and no collection already succeeded (query in `docs/deployment.md`).
+- [ ] (before: deploy) Before this migration: payment closed, no collection already succeeded, and, when the migration of 08-03 is already applied, no order whose fees are not its rates (two queries in `docs/deployment.md`, « Paiement (epic 08) »).
+- [ ] (before: deploy) After this deploy, once the old API is stopped: run the query of the successful collections with no ledger entry; it returns nothing (`docs/deployment.md`, « Paiement (epic 08) »).
 - [ ] (before: deploy) The privacy page says we keep the record of money received, held and paid, without a name or a number: one change with 08-01's to-do on the legal texts.
 
 ## Result

@@ -37,6 +37,7 @@ Every morning at 10:00, each shop with at least 500 F available receives one Mob
   - `PaymentPoller.claim` and `OperationBook.giveUpStaleSending` do not filter on `kind`: a `DISBURSE` would be settled as a collection;
   - `ProviderOperation.intentId` is not nullable: a payout has no `PaymentIntent`;
   - `normalise('disburse')` drops an IDOPER beside an error code and reads 500 / 501 as final (`auth`): follow the first, `UNKNOWN` for the second, as collections do, or a retry pays twice.
+- Left by 08-04, held by the database: the three entries of a payout (`PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED`) carry the same origin, its disbursement; « settled » and « returned » together never take more than « queued » put in flight for that shop, and one entry names one shop. A retry is a new disbursement, queued again.
 
 ## UX
 

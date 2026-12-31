@@ -42,6 +42,7 @@ When a reader is owed money, they get it back on the number they paid with, with
   - a refund is a `disburse`: it needs 08-06's corrections to `normalise('disburse')` (an IDOPER beside an error code is followed, 500 / 501 is `UNKNOWN`), or a retry refunds twice.
 
 - Left by 08-02: one order has one open operation at a time, so the intent's number is the one that paid. Whether another SIM can pay an Orange code is unknown (MMGate question 15): answered before any automatic refund to an Orange number, or the money could go to somebody else.
+- Left by 08-04: no ledger origin closes a refund without paying it (`OWNER_DECIDES` closed with a reason); this story decides its entry and adds the value. A line or a refund entry naming an order and a shop must name that order's shop, and one entry names one shop.
 
 ## UX
 
