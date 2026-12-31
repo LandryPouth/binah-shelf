@@ -1048,6 +1048,62 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     expect(await prisma.book.findUniqueOrThrow({ where: { id: source.id } })).toMatchObject({ language: 'en', slug: source.slug });
   });
 
+  it('story 15-13 (review 2, P2-A): a source never rewrites a catalogue printing’s title or author; the same facts again are no 409', async () => {
+    const me = await seller('catalogue-texte');
+    const tag = randomUUID().slice(0, 6);
+    const catalogue = await createWork(prisma, { slug: `${PREFIX}catalogue-${randomUUID()}`, title: `Élan ${tag}`, author: 'Cal Newport', language: 'fr' });
+    const isbn = newIsbn();
+    const typed = { isbn, title: `ELAN ${tag}`, author: 'newport cal' };
+    sourceHas(isbn, { title: typed.title, author: typed.author, language: 'fr' }, '/books/OL60000030M');
+    for (let copy = 0; copy < 2; copy++) {
+      const made = (await create(me, typed).expect(201)).body;
+      expect((await editionOf(made.id)).book).toMatchObject({ id: catalogue.id, title: `Élan ${tag}`, author: 'Cal Newport' });
+    }
+  });
+
+  it('story 15-13 (review 2, P2-B): a source respells a shared printing; a shop’s unchanged edit with its own ISBN is no 409', async () => {
+    const [a, b, c] = [await seller('garde-isbn-a'), await seller('garde-isbn-b'), await seller('garde-isbn-c')];
+    const title = titled('respelt');
+    const [x, y] = [newIsbn(), newIsbn()];
+    const typed = { isbn: x, title, author: 'Newport, Cal', language: 'fr' };
+    const mine = (await create(a, typed).expect(201)).body;
+    await create(c, typed).expect(201);
+    const before = await editionOf(mine.id);
+
+    sourceHas(y, { title, author: 'Cal Newport', publisher: 'Autre éditeur', language: 'fr' }, '/books/OL60000031M');
+    const other = (await create(b, { isbn: y, title, author: 'Cal Newport' }).expect(201)).body;
+    expect((await editionOf(other.id)).book).toMatchObject({ id: before.bookId, author: 'Cal Newport' });
+
+    await http().patch(`/v1/seller/listings/${mine.id}`).set('Cookie', a.cookie).send({ book: typed }).expect(200);
+    expect(await editionOf(mine.id)).toMatchObject({ id: before.id, isbn: x, book: { id: before.bookId, author: 'Cal Newport' } });
+  });
+
+  it('story 15-13 (review 2, P3-B): the studio’s warning reads the language the source gives for an ISBN no edition holds yet', async () => {
+    const me = await seller('langue-source');
+    const title = titled('langue');
+    // « Collectif » groups with no other book: only the printing the publish would join answers.
+    const fr = await createWork(prisma, { slug: `${PREFIX}langue-${randomUUID()}`, title, author: 'Collectif', language: 'fr' });
+    const reader = await account('langue-source-lecteur');
+    const asked = await http().post('/v1/requests').set('Cookie', reader.cookie).send({ city: me.store.city, title, bookSlug: fr.slug }).expect(201);
+    const isbn = newIsbn();
+    sourceHas(isbn, { title, author: 'Collectif', language: 'en' }, '/books/OL60000032M');
+    await lookup(me, isbn).expect(200);
+    const draft = (await http().post('/v1/seller/drafts').set('Cookie', me.cookie).expect(201)).body;
+    await http()
+      .patch(`/v1/seller/drafts/${draft.id}`)
+      .set('Cookie', me.cookie)
+      .send({ revision: draft.revision, requestId: asked.body.id, book: { isbn, title, author: 'Collectif', language: 'fr' }, copy: { condition: 'GOOD', priceXaf: 2500 } })
+      .expect(200);
+    const seen = (await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', me.cookie).expect(200)).body;
+    expect(seen.request).toMatchObject({ id: asked.body.id, mismatch: 'BOOK' });
+    // As the warning said: the publish makes the English book, which answers nothing.
+    const photo = await upload(me.store.id);
+    await http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', me.cookie).send({ revision: seen.revision, photoUploadIds: [photo.id] }).expect(200);
+    await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', me.cookie).expect(200);
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: asked.body.id } })).status).toBe('OPEN');
+    expect(await prisma.book.findMany({ where: { title }, orderBy: { createdAt: 'asc' }, select: { language: true } })).toEqual([{ language: 'fr' }, { language: 'en' }]);
+  });
+
   it('review round 3 (P3): « Corriger » an ISBN the source said NONE of over an edition typed by hand stores the owner\'s facts as FOUND (ADMIN); a title with a phone is 400 TEXT_CONTAINS_PHONE', async () => {
     const me = await seller('aucune-fiche');
     const isbn = newIsbn();

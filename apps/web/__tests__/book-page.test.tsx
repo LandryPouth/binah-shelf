@@ -519,6 +519,14 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const header = () => document.querySelector("[data-slot=offers-count]")!.textContent;
     const range = (from: string, to: string) => `${from.replace(" ", RANGE_SPACE)}${RANGE_SPACE}–${RANGE_SPACE}${to.replace(" ", RANGE_SPACE)}${RANGE_SPACE}F`;
 
+    it("a language not chosen is an outlined chip: the outline's border wins over the button's transparent one", async () => {
+      await renderPage(two);
+      for (const link of choices().slice(1)) {
+        expect(link).toHaveClass("border-border");
+        expect(link).not.toHaveClass("border-transparent");
+      }
+    });
+
     it("above the list: « Toutes les langues », then each language with its copies, the page's first; links that replace the address", async () => {
       await renderPage(two);
       expect(choices().map((a) => [a.textContent, a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([

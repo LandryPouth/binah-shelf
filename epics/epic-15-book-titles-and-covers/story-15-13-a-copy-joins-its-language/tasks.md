@@ -25,12 +25,13 @@ After 15-11 is merged. In order; tests first, seen failing; then the named files
   - Cases: `?language=` unknown, repeated, or empty here; `unknown`; with `?listing=` of the other language; « 1 exemplaire »; the phone's bar with one copy left after the choice; the canonical address without `?language=`
 - [x] **7. Contract**: `pnpm run generate:api` gives no diff
 - [x] **8. Review round 1** (`plan.md` « Review findings »), after merging 15-11's final code with develop: each test seen failing first (the two guard tests, P3-2 and the 15-12 one, under a mutation of the code they protect)
+- [x] **9. Review round 2** (PASS, on the fixes): P2-A, P2-B and P3-B in `src/catalog/book-resolution.ts`, P3-A a known limit; tests first, seen failing
 
 ## Validation
 
-- [ ] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps` (done per package: api and web typecheck and oxlint, `lint:deps`, the tokens, messages and native-elements checks; the whole `pnpm run lint` waits for the merged base)
+- [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps` (31/12, with 15-11's `a349b8a8` merged: all exit 0)
 - [ ] The p95 test of `test/search.e2e-spec.ts` still under 100 ms (`CI=true`, `-t "p95"`): run once here, over budget, see « Result »
-- [ ] Browser check with cdt, through `binah-heavy binah-serve`, 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
+- [x] Browser check with cdt, through `binah-heavy binah-serve`, 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after (see « Result »)
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
@@ -50,7 +51,7 @@ Paths without a prefix are under `apps/api/test/`.
 6. → works.e2e-spec.ts::story 15-13 (criterion 6): two shops listing the first French copy at the same instant, twenty rounds: one French printing; ::story 15-13 (criterion 6): a copy’s language corrected while another shop’s copy joins the printing it leaves; ::story 15-13: a suggestion whose printing changes language while the publish waits for its key is not joined
 7. → isbn-facts.e2e-spec.ts::story 15-13 (criterion 7): a French sheet corrected to the title and author of an English one is 200 and one result; of a French one, or of no known language, 409 (the route answers 204)
 8. → apps/web/__tests__/book-page.test.tsx::the choice of language (story 15-13, criterion 8); apps/web/__tests__/books-client.test.ts::the choice of language (story 15-13); apps/web/__tests__/search-listings.test.tsx::opens the page on that language; no filter: the book's address alone
-9. → browser check: not done, it comes on the merged base
+9. → browser check of 31/12/2026, « Result »; the chips’ border: apps/web/__tests__/book-page.test.tsx::a language not chosen is an outlined chip
 
 Review round 1:
 
@@ -61,6 +62,10 @@ Review round 1:
 - P3-2 → isbn-facts.e2e-spec.ts::story 15-13 (review P3-2)
 - P3-5 → apps/web/__tests__/book-page.test.tsx::the choice is said politely to a screen reader
 - For 15-12 → seller-listings.e2e-spec.ts::the candidates are the printings of the typed title, never of the whole work
+
+Review round 2:
+
+- P2-A, P2-B, P3-B → isbn-facts.e2e-spec.ts::story 15-13 (review 2, P2-A), (review 2, P2-B), (review 2, P3-B)
 
 ## Test Exemption
 
@@ -99,3 +104,17 @@ Review round 1 fixes (31/12, Sonnet), on 15-11's final code merged (`dec4c7d4`, 
 - API unit (`catalog`, `listings`, `requests`, `legal-register.spec.ts`): 30 files, 200 passed. Web: book page, books client, search listings, JSON-LD: 123 passed; messages and ICU: 37 passed.
 - API and web typecheck and lint: exit 0 (warnings only). `lint:deps` and the project-name, tokens, messages and native-elements checks: clean.
 - Not run: the full verify, a build, the browser check (the announcement has not been heard with a screen reader).
+
+Closing pass (31/12, Sonnet), with 15-11's closing commits merged (`a349b8a8`), the launch checklist regenerated:
+
+- Review round 2 (PASS) fixes `d7d9b0e3` (the SHA 15-12 takes): `works`, `my-books`, `seller-requests`, `seller-listings`, `drafts` and `isbn-facts` on `binah_s1513_test`, one worker, 164 tests. The full run had one failure (the P3-B test, whose author was not « Collectif »: red for the wrong reason); corrected, seen failing without the fix, then `isbn-facts` 44 passed.
+- Guards: `legal-register.spec.ts` 3 passed, `no-reference-moderation.e2e-spec.ts` 6 passed, launch checklist `--check`, typecheck, lint, `lint:deps`: exit 0.
+- Browser check (private database `binah_s1513_browser`, demo accounts, dummy Cloudinary so no photo shows):
+  - book page with French, English and unknown copies, `/fr` and `/en`, 390 and 1440 px; `?language=` `fr`, `en`, `unknown`, `de`, empty; the phone's bar with one copy left (« Ajouter au panier »);
+  - a result under the language filter opens on that language (clicked on `/en` 1440; the address checked on `/fr` 390);
+  - a shared copy corrected from French to English in the studio moves, the other shop's stays (`/fr` 390);
+  - an English copy of a French book added from the studio (`/fr` 390; its photo inserted in the database): one result in two languages;
+  - « Ce livre n’est pas celui de la demande » on a « Collectif » request typed in English (step 4, `/fr` 390, `/en` 1440), gone once French is chosen;
+  - no page overflow, no console error. One defect, fixed: the languages not chosen had no border and read as plain text (`language-choice.tsx`).
+- Not run: the full verify, the closure (the final merge of 15-11 comes first). Not checked: a screen reader, a real phone, a real photo upload.
+

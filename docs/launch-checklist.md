@@ -330,6 +330,10 @@ main :
 - [ ] (before: deploy) 15-11: deploy at a quiet hour. Its migration is applied by the usual `prisma migrate deploy`; while it runs, every write of a copy, a shop or a book waits, and so does every read of `Book` (search, book pages): about 12 s for 20 000 printings (measured by the final review).
   It is one transaction. If a transaction still crosses it (a publish that had written its book before its copy, one that had only read a book and then locks its copy, or a shop suspension under way), Postgres may cancel the migration: nothing is applied, run it again, that is `prisma migrate resolve --rolled-back 20261230120000_one_book_one_result`, then deploy. The rollback script is cancelled more easily (a write that holds its shop and then locks its copy): nothing is applied, run it again.
 
+#### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
+
+- [ ] (before: deploy) Nothing of its own: no migration, no environment variable. 15-11's deploy note still applies.
+
 ### Autres échéances
 
 #### 02-01 · Créer un compte et se connecter par email ([story](../epics/epic-02-accounts/story-02-01-sign-up-and-sign-in-with-email/))
@@ -486,6 +490,10 @@ main :
 #### 15-10 · Scanner le code-barres ([story](../epics/epic-15-book-titles-and-covers/story-15-10-scan-the-barcode/))
 
 - [ ] (later) Try « Scanner » once on a real Android phone (Chrome) on a book's back, before telling the shops about it: the check above used a mocked detector and camera.
+
+#### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
+
+- [ ] (before: later) Try « Je l’ai » on a book sold in two languages without choosing a language: the copy is listed as « Langue non précisée » (the table, « never a guess »). Say if the studio should ask for the language there.
 
 #### 16-03 · « Livres » jamais vide : des rayons et des badges ([story](../epics/epic-16-feels-fast-and-full/story-16-03-books-page-never-blank/))
 

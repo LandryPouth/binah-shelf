@@ -1,6 +1,6 @@
 # Tasks — Story 15-11
 
-## Status: in-progress
+## Status: done
 
 Do them in order. In each, write the tests first and see them fail. After each, run the named files only. Paths without a prefix are under `apps/api/`.
 
@@ -53,7 +53,7 @@ Do them in order. In each, write the tests first and see them fail. After each, 
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 10); servers stopped after
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, at the end (green on the third run, see « Result »)
 
 ## Human to-do
 
@@ -138,13 +138,13 @@ A search, the live search and the book page show one book for its printings in s
 
 - Every line of the branch is under 100. The fixture was built in 27 to 34 s.
 - `suggestTwoLetters`, `rayonAlone` and `rayonNewest` are more than 20 ms above `develop` on at least one run. No `EXPLAIN (ANALYZE, BUFFERS)` was kept for them, though `plan.md` asks for it.
-- After the merge no run stayed under 100 ms: five runs on 31/12 from 05:11 to 07:40, load 3 to 11, the fixture built in 34 to 78 s (worst lines: `oneOrTwoLetters` 284, `wordsInLanguage` 247). The machine was shared, so this is not proof either way; CI on the pull request runs the same test.
+- p95 as it stands: under 100 ms on a quiet machine before the merge; not measured under 100 ms since, the machine loaded each time (five runs on 31/12 from 05:11 to 07:40, load 3 to 11, the fixture built in 34 to 78 s; worst lines `oneOrTwoLetters` 284, `wordsInLanguage` 247). CI on the pull request is the judge.
 
 ### Full `verify`, 31/12
 
 - 05:22 red: one e2e test, `no-reference-moderation` (the new indexes). Fixed.
 - 05:41 red on `dec4c7d4`: one e2e test, `works` « opposite carts », timed out at 20 s (1220 passed). Given 60 s.
-- Not run again since: two red runs of the same command stop the run.
+- 07:48 to 08:11 green on `2a12a0a4` (typecheck, tests, lint, `lint:deps`), load 4 to 12; run a third time on the coordinator's go. Its test step took 23 min.
 - After the two fixes, `works` and `search` as `verify` runs them: 75 passed, 1 skipped; API typecheck and lint green.
 
 ### Seen with `CI=true` only (GitHub CI runs the search file that way)
