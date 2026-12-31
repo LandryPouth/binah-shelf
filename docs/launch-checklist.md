@@ -96,11 +96,30 @@ main :
 - [ ] (before: deploy) Ask MMGate to raise the user ceiling (0 today: every payout would answer 305) and top up the balance for the test plan.
 - [ ] (before: deploy) Create the MMGate user « binah-api » (server only, ceiling = daily payouts), put its token in the API host's env as `MMGATE_API_TOKEN` and its v1 login and password as `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD` (08-05); never in the repo.
 - [ ] (before: deploy) Run the real-money test plan with the owner's MTN and Orange numbers, about 1 000 F in total (study §8); read the real fees in the dashboard and set the provider fee rate in « Réglages » (08-03).
-- [ ] (before: deploy) Send MMGate the questions of study §7 (fees, ceilings, webhook, v2 identity, duplicates).
+- [ ] (before: deploy) Send MMGate the questions of study §7 (fees, ceilings, webhook, v2 identity, duplicates, Orange's code: 14 to 18).
+- [ ] (before: deploy) A real Orange payment on an iPhone and on an Android before opening Orange (08-02's tasks.md).
 
 #### 08-01 · Payer avec MTN ([story](../epics/epic-08-payment/story-08-01-pay-with-mtn/))
 
+- [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-09) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
+- [ ] (before: deploy) Send MMGate the questions of `docs/plans/payment-mmgate.md` §7, this story's 11 to 13 included (`ETAT 201`, `500` / `501`, an IDOPER beside an error code): 08-01 takes the careful reading until they answer.
 - [ ] (before: deploy) `MMGATE_API_TOKEN` of the « binah-api » user and `PAYMENT_PROVIDER=mmgate` on the API host; `MMGATE_BASE_URL` if MMGate changes it.
+- [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).
+- [ ] (before: deploy) Before opening, one real payment with real money through MMGate (small amount, MTN, the user ceiling raised first, study §8): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
+- [ ] (before: deploy) Confirm the assumptions of plan.md « Decisions », among them: Orange numbers refused until 08-02, 5 requests an hour to one number (3 from one account), no payment with less than 2 minutes of hold, no cancel while a payment is open.
+- [ ] (before: deploy) Before payment opens: update the published terms and privacy policy, fr and en (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider), have a lawyer read them, and raise `TERMS_VERSION`, which asks every account to accept again.
+
+#### 08-02 · Payer avec Orange Money ([story](../epics/epic-08-payment/story-08-02-orange-and-duplicates/))
+
+- [ ] (before: deploy) Open the payment screens once on a production build with the policy enforced (`CSP_ENFORCE=true`): `next dev` sends none and `test:e2e:csp` visits no payment page.
+- [ ] (before: deploy) A real Orange payment, about 100 F, on an iPhone and on an Android, before opening Orange to readers. On each: the code shown is the one to dial; « Composer » fills the keypad on Android; whether the iPhone would have dialed a link; « C'est payé » and after how long.
+- [ ] (before: deploy) In the same session: leave one code undialed (does MMGate ever answer 403, and when?), dial one after 3 minutes, dial one from another SIM. Write the raw answer's fields, without the number, in the study, and note:
+  - the code's prefix (if it is always `#150*`, narrow the rule of `dial-code.ts`: today `*21*…#` would still pass);
+  - what `MODE_ORANGE` says, and whether it comes on MTN answers (we count it without a code only when it is `CLIENT_INITIE`);
+  - the shape of `CLIENT_VALIDATION_SEC` (unreadable = no code shown).
+- [ ] (before: deploy) In the same session, pay once with too little balance and once with a wrong PIN: does MMGate answer 403, and what does the page then say? Expected: on 403 « Le paiement n’est pas passé. … Rien n’a été débité. » with « Réessayer »; with no 403, the code until 0:00, then « Le temps pour composer le code est passé. » and nothing to retry before the reservation ends.
+- [ ] (before: deploy) Send MMGate questions 14 to 18 of `docs/plans/payment-mmgate.md` §7, and question 9 (is our account in passive Orange mode?).
+- [ ] (before: deploy) As 08-01 says: payment stays closed to readers until refunds (08-07) and the review queue (08-09) are live; and until 08-11, or a refused payment can hardly be retried with the same number.
 
 #### 08-03 · Frais de service et taux réglables ([story](../epics/epic-08-payment/story-08-03-service-fees-and-rates/))
 
@@ -113,6 +132,10 @@ main :
 #### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
 
 - [ ] (before: deploy) MMGate ceiling of « binah-api » raised to the expected daily payouts; balance topped up.
+
+#### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
+
+- [ ] (before: deploy) In the real-money session: refuse an MTN request on the phone, then pay again at once with the same number. Does MMGate answer `600`? After 5 minutes, « Payer quand même »: one charge only.
 
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
@@ -346,6 +369,14 @@ main :
 #### Epic 08 — Paiement & argent ([index](../epics/epic-08-payment/index.md))
 
 - [ ] (before: later) CEMAC legal opinion on holding shops' money on our MMGate balance (règlement 04/18/CEMAC/UMAC/COBAC, dossier §9.1, §16.3), and MMGate's written terms — after launch, not blocking (owner, 14/12/2026).
+
+#### 08-01 · Payer avec MTN ([story](../epics/epic-08-payment/story-08-01-pay-with-mtn/))
+
+- [ ] (before: later) Drop the story's throwaway databases `binah_s0801_test` and `binah_s0801_browser`.
+
+#### 08-02 · Payer avec Orange Money ([story](../epics/epic-08-payment/story-08-02-orange-and-duplicates/))
+
+- [ ] (before: later) Drop the story’s throwaway databases `binah_s0802_test` and `binah_s0802_browser`.
 
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
