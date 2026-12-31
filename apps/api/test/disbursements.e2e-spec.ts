@@ -252,8 +252,8 @@ describe('the money going out (story 08-14)', () => {
       expect(await gate()).toMatchObject(gateOpen);
       await tick(14 * MINUTE);
       expect(world.sent).toHaveBeenCalledTimes(2);
-      expect(await drive(second.id)).toBe('QUEUED');
-      await tick(MINUTE);
+      await tick(MINUTE + 1_000);
+      expect(world.sent).toHaveBeenCalledTimes(3);
       expect(await drive(second.id)).toBe('SUCCEEDED');
       expect(world.sent).toHaveBeenCalledTimes(3);
       for (const [request] of world.sent.mock.calls) expect(Object.keys(request).sort()).toEqual(['amountXaf', 'msisdn', 'partnerRef']);
@@ -518,8 +518,9 @@ describe('the money going out (story 08-14)', () => {
       vi.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
         lines.push(inspect(args, { depth: 8 }));
       });
-    const msisdns = [number(0), number(9), number(8), number(5), number(0), number(1)] as const;
-    const [done, lost, bad, ceiling, open, pieces] = [
+    // The 305 one is asked last: it stops the gate again at each restart.
+    const msisdns = [number(0), number(9), number(8), number(0), number(1), number(5)] as const;
+    const [done, lost, bad, open, pieces, ceiling] = [
       await queue(msisdns[0]),
       await queue(msisdns[1]),
       await queue(msisdns[2]),
@@ -557,12 +558,12 @@ describe('the money going out (story 08-14)', () => {
     expect((await row(done.id)).msisdn).toBe(`*******${msisdns[0].slice(-2)}`);
     expect((await row(bad.id)).msisdn).toBe(`*******${msisdns[2].slice(-2)}`);
     // Open ones keep their whole number, however old.
-    for (const [id, msisdn] of [[lost.id, msisdns[1]], [open.id, msisdns[4]]] as const) expect((await row(id)).msisdn).toBe(msisdn);
+    for (const [id, msisdn] of [[lost.id, msisdns[1]], [open.id, msisdns[3]], [ceiling.id, msisdns[5]]] as const) expect((await row(id)).msisdn).toBe(msisdn);
     // Asked again after the mask: still the same request.
     const asked = await row(done.id);
     expect(await queue(msisdns[0], 14_000, { originId: asked.originId })).toEqual({ id: done.id, outcome: 'already' });
     for (const msisdn of msisdns) expect(await everything()).not.toContain(msisdn);
-    expect((await row(ceiling.id)).status).toBeDefined();
-    expect((await row(pieces.id)).status).toBeDefined();
+    expect((await row(ceiling.id)).status).toBe('QUEUED');
+    expect((await row(pieces.id)).status).toBe('SUCCEEDED');
   });
 });

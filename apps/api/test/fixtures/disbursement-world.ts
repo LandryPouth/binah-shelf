@@ -66,7 +66,7 @@ export function recordingHooks() {
     },
     async settled(tx, outcome) {
       hooks.told.push(outcome);
-      await tx.auditEntry.create({ data: { actorId: randomUUID(), action: 'E2E_SETTLED', subjectType: 'DisbursementE2E', subjectId: outcome.id, after: { outcome: outcome.outcome } } });
+      await tx.auditEntry.create({ data: { actorId: randomUUID(), action: 'TEST_SETTLED', subjectType: 'DisbursementE2E', subjectId: outcome.id, after: { outcome: outcome.outcome } } });
       if (hooks.settledThrows) throw new Error('settled is broken');
     },
   };
