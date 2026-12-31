@@ -39,6 +39,7 @@
       "edition": "Edition",
       "language": "Language",
       "languageUnknown": "Language not given",
+      "conditionAndLanguage": "{condition}, {language}",
       "seeShop": "See the shop",
       "photosNote": "Each shop posts its own photos: for a used book, they show the very copy you will receive. The edition's cover, when a shop adds it, shows the book, not the copy.",
       "seeOffers": "See the offers",

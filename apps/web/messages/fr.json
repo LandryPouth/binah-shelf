@@ -39,6 +39,7 @@
       "edition": "Édition",
       "language": "Langue",
       "languageUnknown": "Langue non précisée",
+      "conditionAndLanguage": "{condition}, {language}",
       "seeShop": "Voir la boutique",
       "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez. La couverture de l'édition, quand une boutique l'ajoute, montre le livre, pas l'exemplaire.",
       "seeOffers": "Voir les offres",

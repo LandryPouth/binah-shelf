@@ -240,6 +240,18 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
   const languageName = useLanguageName();
   // Story 15-11: the copies' languages differ (an unknown one counts): each row says its own.
   const mixed = new Set(book.offers.map((offer) => offer.language)).size > 1;
+  const languageOf = (offer: BookPageData["offers"][number]) =>
+    mixed ? (offer.language ? languageName(offer.language) : t("offers.languageUnknown")) : null;
+  // The copy as a button's name says it: its language too, or two of one shop at one price read the same.
+  const named = (offer: BookPageData["offers"][number]) => {
+    const condition = t(`conditions.${offer.condition}`);
+    const language = languageOf(offer);
+    return {
+      shop: offer.store.name,
+      condition: language ? t("offers.conditionAndLanguage", { condition, language }) : condition,
+      price: format.price(offer.priceXaf),
+    };
+  };
   // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book, in that language, on the page.
   const shopAndLanguage = (offer: BookPageData["offers"][number]) => `${offer.store.slug} ${offer.language}`;
   const perShop = new Map<string, number>();
@@ -264,7 +276,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                 shopHref={storeHref(offer.store.slug)}
                 where={t("where", { district: offer.store.district, city: tFilters(`cities.${offer.store.city}`) })}
                 cityNames={cityNames}
-                language={mixed ? (offer.language ? languageName(offer.language) : t("offers.languageUnknown")) : null}
+                language={languageOf(offer)}
                 edition={offer.edition ? <EditionLabel edition={offer.edition} /> : null}
                 heart={
                   <ClientMessages segment="keepHeart">
@@ -272,7 +284,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                       listingId={offer.listingId}
                       initialKept={hearts.kept.has(offer.listingId)}
                       userId={hearts.userId}
-                      label={t("offers.keep", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
+                      label={t("offers.keep", named(offer))}
                     />
                   </ClientMessages>
                 }
@@ -284,7 +296,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                       kept={hearts.kept.has(offer.listingId)}
                       inCart={hearts.inCart.has(offer.listingId)}
                       copy={{ title: book.title, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
-                      label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
+                      label={t("offers.addToCart", named(offer))}
                     />
                   </ClientMessages>
                 }
@@ -292,7 +304,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                   <ReportCopy
                     listingId={offer.listingId}
                     userId={hearts.userId}
-                    label={t("report.linkOf", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
+                    label={t("report.linkOf", named(offer))}
                   />
                 }
                 marked={offer.listingId === marked}

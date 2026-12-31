@@ -92,7 +92,8 @@ export function OfferRow({ offer, title, author, where, shopHref, language, edit
   const main = offer.photos[0];
   const mainAlt = coverAlt && offer.photos.length === 1 ? coverAlt : alt;
   const last = lastCopy;
-  const priced = { condition, price: format.price(offer.priceXaf) };
+  // In a button's name the language follows the condition when the offers' differ (story 15-11).
+  const priced = { condition: language ? t("offers.conditionAndLanguage", { condition, language }) : condition, price: format.price(offer.priceXaf) };
 
   useEffect(() => {
     // The offer a shared link, the shelf or a shop page pointed to: brought into view once.
