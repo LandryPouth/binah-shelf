@@ -46,5 +46,5 @@ Validation: `vitest` packages/ui 28/28, apps/web dev-routes 2/2, `tsc`, `oxlint`
 
 ## Human to-do
 
-- Confirm the two token choices that differ from the mockup: buttons at 16 px radius (mockup: pill) and the `ink`/`sky` tile colours.
-- Update the board `Compte-deconnexion-mobile` in the mockup if it should show the confirmation as a drawer, as the new rule says.
+- [ ] Confirm the two token choices that differ from the mockup: buttons at 16 px radius (mockup: pill) and the `ink`/`sky` tile colours.
+- [ ] Update the board `Compte-deconnexion-mobile` in the mockup if it should show the confirmation as a drawer, as the new rule says.

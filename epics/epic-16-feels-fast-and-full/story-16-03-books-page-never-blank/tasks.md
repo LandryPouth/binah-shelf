@@ -22,8 +22,8 @@
 
 ## Human to-do
 
-- (later) `DROP DATABASE binah14_browser` (copy of the dev database for this story's browser check).
-- (later) `DROP DATABASE binah14_test` (this worktree's private test database) once the story has landed.
+- [ ] (later) `DROP DATABASE binah14_browser` (copy of the dev database for this story's browser check).
+- [ ] (later) `DROP DATABASE binah14_test` (this worktree's private test database) once the story has landed.
 
 ## Result
 

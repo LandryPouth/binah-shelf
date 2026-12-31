@@ -23,7 +23,7 @@
 
 - [ ] (before: deploy) set `OPEN_LIBRARY_CONTACT` on the API host (a real contact address, never committed): without it the job does nothing.
 
-- [ ] (later) open this story's PR once 15-01 (#111) and 15-03 (#114) have landed and `develop` is merged into this branch: the branch carries both, unmerged (the run does it, not the owner).
+- [x] (later) open this story's PR once 15-01 (#111) and 15-03 (#114) have landed and `develop` is merged into this branch: the branch carries both, unmerged (the run does it, not the owner). — obsolete (30/12/2026) : PR #125 fusionnée dans `develop` (9b82daa4).
 
 ## Result
 

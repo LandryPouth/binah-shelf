@@ -24,8 +24,10 @@ webhook.
 
 ## Sauvegardes (story 13-04)
 
-Pas encore en place. La story 13-04 fait ouvrir une *issue* GitHub par tout échec de la sauvegarde
-ou du test de restauration.
+Les workflows de la story 13-04 sont en place ; les passages programmés ne font rien tant que
+`BACKUP_ENABLED` n'est pas posé ([backups.md](backups.md)). Tout échec de la sauvegarde ou du test
+de restauration ouvre une *issue* GitHub. Aucun moniteur « battement de cœur » ne signale un
+horaire qui ne passe plus : regarder *Actions → Backup* une fois par semaine.
 
 | Alerte | Règle | Premiers contrôles |
 |---|---|---|
@@ -52,6 +54,8 @@ uptimerobot newMonitor friendly_name="Binah production - Accueil" type=2 url="<s
 ```
 
 Les moniteurs de préview peuvent être créés par le run ; ceux de production seulement sur go.
+Tant que Vercel protège la préview par sa connexion (réglage par défaut), les deux moniteurs du
+site de préview ne voient que cette protection (`deployment.md`, « Préview »).
 
 ## Ce que voit chaque point de santé
 

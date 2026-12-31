@@ -41,8 +41,8 @@ Deux limites de GitHub : les horaires ne partent que de la branche par défaut (
 GitHub les coupe après 60 jours sans activité sur un dépôt public (un email prévient ; les
 rallumer dans *Actions*). Aucune issue ne s'ouvre pour un horaire coupé ou désactivé à la main :
 **l'arrêt est silencieux, et la règle des 30 jours vide le bucket pendant ce temps** (plus aucune
-sauvegarde environ 31 jours après la dernière nuit réussie). Une surveillance « battement de cœur »
-qui alerte quand la nuit ne passe plus est à poser avec la story 13-05 ; d'ici là, regarder
+sauvegarde environ 31 jours après la dernière nuit réussie). Aucune surveillance « battement de
+cœur » n'alerte quand la nuit ne passe plus (la story 13-05 n'en a pas posé) : regarder
 *Actions → Backup* au moins une fois par semaine.
 
 ## Mise en place (le propriétaire)

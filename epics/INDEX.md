@@ -143,7 +143,8 @@ the proof-derived state comes from `ai-flow status`.
 - 13-03 · Pages légales et conditions acceptées à l'inscription · planned
 - 13-04 · Sauvegardes chiffrées et restauration prouvée · planned
 - 13-05 · On voit les pannes en production · planned
-- 13-06 · Preview de bout en bout et checklist de lancement · planned
+- 13-06 · Checklist de lancement et répétition locale · planned
+- 13-07 · La préview en ligne, de bout en bout · blocked
 
 ### Epic 14 — Socle MVP (`epics/epic-14-mvp-foundation/`)
 

@@ -41,6 +41,12 @@ jobs:
         with:
           node-version: lts/*
           cache: pnpm
+      # Story 13-06: the launch checklist is compared with the stories for a release only (pull
+      # request to main, or push on main): in `pnpm test`, two branches that were each right turned
+      # develop red once both had landed.
+      - name: The launch checklist matches the stories (release to main)
+        if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
+        run: node scripts/launch-checklist.mjs --check
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run lint
