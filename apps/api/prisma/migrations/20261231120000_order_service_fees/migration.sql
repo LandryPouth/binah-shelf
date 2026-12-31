@@ -1,6 +1,6 @@
 -- Story 08-03: « Frais de service ». Every order keeps, from its creation, the three rates and the
 -- two fees of the reader and the shop (rule A2), NOT NULL without a default: a write that forgets one
--- fails. The API is stopped while this runs: the old code cannot place an order on the new table.
+-- fails. The old code cannot place an order on the new table: until the new API serves, its « Payer » fails.
 
 ALTER TABLE "Order"
 ADD COLUMN "providerFeeBps" INTEGER,

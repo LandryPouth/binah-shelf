@@ -62,7 +62,7 @@ The review: 30/12/2026, before any code. « 12 » = story 08-12.
 - The odd franc is the reader's: at most 1 F an order.
 - An order of before this story keeps its 10 % on the shop, even if it is paid after: neither its reader nor its shop is asked for another amount.
 - « Pour vous » and not the reader's total on the shop's side: the shop would otherwise expect 15 690 F.
-- Migration in one step, not expand then contract: nobody orders yet. The API is stopped while it runs (Rollback).
+- Migration in one step, not expand then contract: nobody orders yet. The deploy has a window where « Payer » fails, accepted for that reason (Rollback).
 
 While implementing (31/12), assumptions of the implementer:
 
@@ -181,7 +181,11 @@ pnpm run test
 
 ## Rollback
 
-- Update: stop the API, migrate, start the new API and the new web together. The old API cannot place an order on the new table.
+- Update, as we deploy (docs/deployment.md, « Une migration » and « Publier une nouvelle version »): the API is not stopped.
+  1. Manual Deploy of `binah-api`: the pre-deploy applies the migration while the old API still serves. Until the new API takes the traffic, every « Payer » answers 500 (the old code names none of the new columns).
+  2. Promote the web build. Until then a « Payer » from an old page answers 400 (no `serviceFeeXaf`), and an old shop page reads money fields the API no longer answers. After it, a page left open must be reloaded.
+- That window is accepted: payment is not open yet and nobody orders. Nothing is written in it, so no order gets a wrong fee.
+- Closing it was looked at and left: a column default would let the old code place an order with no fee or commission, and a body without `serviceFeeXaf` could only be accepted safely when the fee is 0, which is not the launch rate.
 - Going back: stop the API, run the rollback file (`psql -v ON_ERROR_STOP=1 -1 -f …`), start the old code. The file first refuses if any order has `buyerFeeXaf > 0`: the old rule « total = books + delivery » would be false for it, and removing the column would lose what its reader paid. It puts `commissionRateBps` back to nullable and leaves its values.
 - Once a fee has been charged, there is no way back: correct forward. To stop charging at once: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart; new orders have no fee for anyone.
 
@@ -191,7 +195,7 @@ pnpm run test
 
 - [x] P1-1 apps/web/lib/client-messages.ts:41 — `serviceFee` is missing from the `orders` segment: /orders/<ref> shows the fee with no label, the « i » has no name and opens an empty panel — fix: add it; the order page's tests render with the page's own segment; a guard in `client-messages.test.ts`.
 - [x] P2-1 prisma/rollbacks/20261231120000_order_service_fees.down.sql, docs/deployment.md — the runbook's `psql -f` has no `ON_ERROR_STOP` nor `-1`: « Rollback refused » is printed, then the columns are dropped — fix: the file is safe by itself, and the runbook says `-v ON_ERROR_STOP=1 -1`.
-- [ ] P2-2 « stop the API, migrate, start API and web together » is not how we deploy (the pre-deploy migrates while the old API serves) — fix: write the real order of steps and accept the window, payment not being open.
+- [x] P2-2 « stop the API, migrate, start API and web together » is not how we deploy (the pre-deploy migrates while the old API serves) — fix: write the real order of steps and accept the window, payment not being open.
 - [ ] P3-a service-fees.e2e-spec.ts, « two « Payer » with different keys » stays green without the fee comparison — fix: the stale call goes first, deterministically.
 - [ ] P3-b service-fees.e2e-spec.ts, « two « Payer » of the same key…, the rates moving » — the rates never move — fix: make them move.
 - [ ] P3-c components/orders/service-fee-line.tsx — the popover has no accessible name — fix: name it from the label.

@@ -74,7 +74,7 @@ After R2, the shop receives 9 000 + 1 000 − 585 = 9 415 F and we keep 1 170 F:
 - The split changed but the reader's fee is the same: her total is the one she saw, the order is placed with the rates of now.
 - Lines no longer available in the cart: `booksXaf` leaves them out, so the fee too.
 - Books at 0 F, or a rate of 0: no fee, no line, total = books + delivery.
-- A page opened before the update sends no `serviceFeeXaf`: 400, « Payer » fails until she reloads. API and web are updated together.
+- A page opened before the update sends no `serviceFeeXaf`: 400, « Payer » fails until the new web is promoted and she reloads. API and web are deployed one after the other: that window is accepted while payment is not open (plan.md, Rollback).
 
 ## UX
 

@@ -34,7 +34,7 @@ An e2e file runs through `binah-heavy` (test database), alone.
 ## Human to-do
 
 - [ ] (before: deploy) In the real-money tests: is the payer charged exactly the amount asked, or more? Read MMGate's fees for a collection and for a payout, MTN and Orange, then set the provider rate (dearer collection + dearer payout) in « Réglages » (08-12), or `PROVIDER_FEE_BPS` (3 % = 300) if 08-12 is not there yet.
-- [ ] (before: deploy) Stop the API, run `prisma migrate deploy` (migration `20261231120000_order_service_fees`), then start the new API and the new web together: a page or an API from before cannot place an order. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
+- [ ] (before: deploy) Deploying 08-03, in this order: check that payment is still closed and nobody orders; Manual Deploy of `binah-api` (its pre-deploy applies `20261231120000_order_service_fees` while the old API serves: every « Payer » answers 500 until the new one takes over); then at once Promote the web build (until then an old page's « Payer » answers 400; a page left open is reloaded). No order is written in that window. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
 - [ ] (before: deploy) Update the terms of use and sale, fr and en (`legal.terms.sections.payment`): they still say Binah Shelf takes a commission on the price of the books; since 08-03 the reader pays a service fee and the shop receives its whole price. Decide whether `TERMS_VERSION` goes up (every account then accepts again).
 
 ## Result
