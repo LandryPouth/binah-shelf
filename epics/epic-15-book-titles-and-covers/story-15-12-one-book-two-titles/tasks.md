@@ -41,7 +41,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 ## Validation
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
-- [ ] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 14); servers stopped after
+- [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 14); servers stopped after (done with Playwright and the Chromium already on disk, not cdt)
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
@@ -50,24 +50,55 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 - [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231175000_title_vouchers_and_found_books` or `20261231180000_one_book_two_titles`), then deploy again.
 - [ ] (after: deploy) Once, when the new API serves, on the production database: a draft the previous code published during the deploy, after the migration, has no vote for its title. `UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c JOIN "Listing" l ON l."id" = c."listingId" WHERE c."aliasId" = v."aliasId" AND c."storeId" = v."storeId" AND v."publishedAt" IS NULL AND l."publishedAt" IS NOT NULL;` (run again if it is cancelled by a deadlock).
 
+## Test Exemption
+
+Assertions replaced or added because the contract or the rule changed, none loosened (against `develop`):
+
+- `search.e2e-spec.ts`, three exact cards: each gains `titleLanguage: 'fr'`. The p95 fixture gains 400 pairs and the line `pairedTitle`; three pairs join the equivalence cases.
+- `home.e2e-spec.ts`, two arrival cards: `titleLanguage: null`. `books.e2e-spec.ts`, one offer: `title: null`.
+- `title-aliases.e2e-spec.ts` and `title-links.e2e-spec.ts`, one `otherTitles` object each: `separates: false`.
+- `apps/web/__tests__/` fixtures and expected objects: `titleLanguage`, the offers' `title`, `separates`.
+- `migrations/no-reference-moderation.e2e-spec.ts`: the exact list of indexes of `Book` gains `Book_workAuthor_idx`.
+- `fixtures/stock-summary.ts`: the recomputation groups the printings by pairs, in TypeScript. `fixtures/forced-deadlock.ts`: `whileWorkKeyHeld` takes an optional probe (an alias or voucher row instead of the `Book` row).
+- Criterion 13, the writes: written by this story in `works.e2e-spec.ts`, moved unchanged (200 ms median, 1 s) to `works-speed.e2e-spec.ts`, run alone.
+
 ## Result
 
-Built on start commit `34b5b701`. Status stays in-progress: what is below under « Due » is not done.
+Built on start commit `34b5b701`, then merged with 15-13 (`b5f55f23`, which carries 15-15 and 15-11's final search) and `develop` (`a2ac6864`). Status stays in-progress: see « Open ».
 
-**Done.** A French and an English title whose link is sure (the owner's row, an open source, or two shops) are one work: one result, one page, one copy list, under the site's language. The removal separates them at once and for good, requests included. Carts, holds, orders and stock do not move. Acceptance traceability: `plan.md`, « Acceptance Traceability ».
+**Done.** A French and an English title whose link is sure (the owner's row, an open source, or two shops) are one work: one result, one page, one copy list, under the site's language. The removal separates them at once and for good, requests included. Carts, holds, orders and stock do not move. The findings of review rounds 1 and 2 are closed (`plan.md`, « Review findings »). Acceptance traceability: `plan.md`.
 
-**Migrations.** `20261231170000_title_alias_source_owner` (the enum value alone), `20261231175000_title_vouchers_and_found_books` (two columns, review round 1) and `20261231180000_one_book_two_titles`, each with a rollback.
+**Migrations.** `20261231170000_title_alias_source_owner` (the enum value alone), `20261231175000_title_vouchers_and_found_books` (two columns; it also records the printing of the requests already found) and `20261231180000_one_book_two_titles`, each with a rollback; all three come after every merged migration. Run the rollbacks newest first: the columns' one refuses while the pair functions exist.
 
-**Tests** (targeted, private database).
+**Merge.** 15-11's final search merged without a conflict marker but broke: `scored` no longer selected `aliasText` and `found` had no `several`, so every search with words answered 500. Fixed in `search.service.ts`.
 
-- API unit: 160 files, 1 651 tests passed.
-- API e2e: the files of this story, of stock, search, requests, listings, orders and payments, and every migration spec; the last run of each file passed.
-- Web: 134 files, 2 162 tests passed.
-- Typecheck, lint (0 errors) and `lint:deps` pass on the whole repository.
+**Tests** on the merged tree (private database).
 
-**Criterion 13, the writes** (500 printings under one author, this machine loaded): publish median 80, 100 and 144 ms in three runs (max 98, 128 and 197), ten holds in 366, 503 and 645 ms. Not measured on the start commit.
+- API e2e: 14 files (this story’s and its migrations, works, books, my-books, isbn-facts, the request files, seller listings, checkout, home, titles and title links), 347 tests passed. `search.e2e-spec.ts` (equivalence suite included), `CI=true`: 54 passed, the p95 test failed (below). `works-speed.e2e-spec.ts`, `CI=true`: passed. `notification-preferences.e2e-spec.ts`: 15 passed.
+- API unit (`catalog`, `listings`, `requests`): 29 files, 197 tests. Web (the touched pages): 11 files, 254 tests.
+- Typecheck, lint, `lint:deps`, launch checklist `--check`.
 
-**Due, not done.**
+**Criterion 13, the writes** (500 printings under one author), `CI=true`: publish median 100 ms (max 166), ten holds in 398 ms, load about 3. Earlier runs alone, load 7.6 to 11: 98, 155 and 170 ms, 491, 987 and 723 ms. Beside another group of files at load 6 it failed once (175 ms, 1 424 ms). Not measured on the start commit.
 
-- The p95 test (criterion 13, the reads): neither before nor after. Its fixture now has 400 pairs and the line `pairedTitle`, and has **never been run**.
-- The browser check (criterion 14), `ai-flow verify`, a build.
+**Criterion 13, the reads: not met on this machine, which was never quiet.** 20 000 books, 400 pairs, `CI=true`, p95 in ms, load 2.6 to 5.9. The whole-file run had one line over (`oneOrTwoLetters` 149). Then three runs of this branch against three with `develop`'s `search.service.ts` in the same database, alternated (the start of the merged tree, not `34b5b701`). Medians, branch / without:
+
+| Line | Branch | Without | Line | Branch | Without |
+|---|---|---|---|---|---|
+| fiveLettersOrMore | 57 | 50 | sellerEditionsWords | 24 | 29 |
+| oneOrTwoLetters | **117** | **100** | rayonAlone | 67 | 45 |
+| otherTitles | 41 | 51 | rayonNewest | 73 | 54 |
+| sixWords | 60 | 39 | cityPriceDesc | 71 | 62 |
+| threeOrFourLetters | 37 | 32 | usedInCity | **101** | **104** |
+| suggestTwoLetters | 83 | 62 | languageAlone | 55 | 59 |
+| suggestSixWords | 66 | 64 | languageInCity | 64 | 56 |
+| filteredBroad | **126** | **111** | pairedTitle | 53 | 42 |
+| wordsInLanguage | 85 | 131 | sellerEditionsTwoLetters | 25 | 41 |
+
+Every run of both versions had a line over 100 ms. One more run timed the two query by query, in turn, on one fixture (load 8, 40 times each): the branch’s p50 is at most 7 ms above the other’s, except `sixWords` (60 against 45) and `suggestSixWords` (47 against 34). The lines without words run no code of this story, so their gaps are the noise. The two six-word lines are **not explained**: no `EXPLAIN` taken.
+
+**Browser** (criterion 14, Playwright, private database, 390 and 1440 px, `/fr` and `/en`): the live search by either title, and the results by either title and by the English ISBN, give the pair as one result under the site’s title (« une vie de boy » also lists the school edition, another book), with the « why » line when the other title was typed; the page by either address shows the four copies, the other title once without a link, one canonical per language; with only the English copy in stock the French card says « Anglais », the filter « Français » gives nothing, « Anglais » gives « The Red River », and the phone's bar says « The Red River · Anglais »; the « Houseboy » copy added from its row (both widths) and from the phone's bar is the one stored and shown in the cart; « Retirer ce titre » as admin, then two results, each with its own copies, address and canonical. Servers stopped.
+
+**Open.**
+
+- Criterion 13, the reads: a run on a quiet machine, and the explanation of the six-word lines if the gap stays.
+- `binah-heavy ai-flow verify --story`, and a production build.

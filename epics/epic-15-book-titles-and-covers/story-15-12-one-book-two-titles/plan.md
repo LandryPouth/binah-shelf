@@ -362,14 +362,14 @@ binah-heavy ai-flow verify --story    # once, at the end
 | 4 | one shop, then two | `apps/api/test/works.e2e-spec.ts::criterion 4` |
 | 5 | never two books in one | `apps/api/test/works.e2e-spec.ts::criterion 5`, `::a removed title refuses the pair in its own language only`, `::the pair ends with a printing deleted`, `::the links of one kind`, `::a book listed after its link` |
 | 6 | the undo | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 6`, `apps/web/__tests__/book-page.test.tsx::story 15-12: removing the book's own other title` |
-| 7 | a late link, and requests | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15`, `::the sweep reads the copies again under the work's key` |
+| 7 | a late link, and requests | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15`, `::the sweep reads the copies again under the work's key`, `::review 2 P2-1`, `::review 2 P3-1`, `::review 2 P3-3` |
 | 8 | writes that cross | `apps/api/test/works.e2e-spec.ts::criterion 8, twenty rounds`, `::the admin's removal and a seller's other title take the work's key` |
 | 9 | one language in stock, filters, the bar | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 3 and 9`, `apps/web/__tests__/book-page.test.tsx::every copy under it: the phone bar` |
 | 10 | the exact copy | `apps/api/test/checkout.e2e-spec.ts::story 15-12 (criterion 10)` |
 | 11 | the studio, a request, the suggestions | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 11` (two tests) |
-| 12 | the migrations | `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::joins the pairs already sure`, `::the code of 15-13 writes`, `::does not hold the migration up`, `::run with a plain psql it applies nothing` |
-| 13 | speed, reads and writes | `apps/api/test/works-speed.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads, **not run**) |
-| 14 | browser check | **not done** |
+| 12 | the migrations | `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::joins the pairs already sure`, `::the code of 15-13 writes`, `::does not hold the migration up`, `::run with a plain psql it applies nothing`, `::the columns’ rollback refuses to run`, `::a request found before the migration` |
+| 13 | speed, reads and writes | `apps/api/test/works-speed.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads, run on a busy machine, **lines over 100 ms**, with and without the story: `tasks.md`, « Result ») |
+| 14 | browser check | done at 390 and 1440 px, `/fr` and `/en`: `tasks.md`, « Result » |
 | 15 | the message | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15` |
 
 ## Situations for the review
