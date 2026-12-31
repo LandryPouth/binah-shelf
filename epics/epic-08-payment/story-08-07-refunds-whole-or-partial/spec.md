@@ -46,7 +46,11 @@ When a reader is owed money, they get it back on the number they paid with, with
 - Left by 08-04, for this story to do:
   - name the order and its shop on every `ESCROW_HELD`, `REFUNDS_PENDING` and `SHOP_AVAILABLE` line, those of `REFUND_SETTLED` included, so that balances by shop stay whole; a `SUSPENSE` line names no shop, as 08-04 booked it;
   - the origin of `REFUND_SETTLED` is the disbursement, not the refund: a refund partly paid then tried again has two;
-  - before choosing between queued and `PENDING_DEBT`, lock the shop's row as 08-06 does (after the order's row, never before), then read its balance: a payout cannot take the money in between.
+  - before choosing between queued and `PENDING_DEBT`, lock the shop's row as 08-06 does (after the order's row, never before), then read its balance: a payout cannot take the money in between;
+  - lock order of a **first** refund: the order's row → the shop's row → the refund row → 08-14's `queue()` → the ledger. A first queue only writes a new row, which the job cannot hold;
+  - lock order of a refund **retry** (`queue` with `retryOf`), `resume` or `cancel`: the disbursement door first, then the order's row and the refund's. 08-14 holds the disbursement while its hook books `REFUND_SETTLED`, which takes the order's row at commit: the order first would deadlock with it;
+  - a refund's disbursement books `REFUND_SETTLED` only, never a `PAYOUT_*` entry nor a `PAYOUT_IN_FLIGHT` line (the database refuses the line under another kind);
+  - never write a shop's `PAYOUT_QUEUED` and a refund that leaves that shop owing in one database transaction: the payout check sums at commit and refuses the pair, though either one alone, in turn, passes.
 
 ## UX
 

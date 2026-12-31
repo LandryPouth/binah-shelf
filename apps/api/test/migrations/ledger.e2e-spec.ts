@@ -596,24 +596,107 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await balance('SHOP_AVAILABLE', 'storeId', shop)).toBe(-300);
   });
 
-  it('nothing is written under REPEATABLE READ, whose old snapshot would let two writers take the same money; SERIALIZABLE holds', async () => {
-    const take = (order: string): { kind: string; lines: Line[] } => ({ kind: 'REFUND_OWED', lines: [{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }] });
-    const repeatable = await newOrder();
-    await book(held(1_100, repeatable));
-    await expect(race([take(repeatable), take(repeatable)], 'REPEATABLE READ')).rejects.toThrow(/REPEATABLE READ/);
-    expect(await balance('ESCROW_HELD', 'orderId', repeatable)).toBe(-1_100);
-    const serializable = await newOrder();
-    await book(held(1_100, serializable));
-    const { refusal } = await race([take(serializable), take(serializable)], 'SERIALIZABLE');
-    expect(refusal).toMatch(/could not serialize|below 0/);
-    expect(await balance('ESCROW_HELD', 'orderId', serializable)).toBe(0);
+  const takeHeld = (order: string): { kind: string; lines: Line[] } => ({ kind: 'REFUND_OWED', lines: [{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }] });
+
+  it('the ledger is written under READ COMMITTED only: an older snapshot would let two writers take the same money', async () => {
+    for (const isolation of ['REPEATABLE READ', 'SERIALIZABLE']) {
+      const order = await newOrder();
+      await book(held(1_100, order));
+      await expect(race([takeHeld(order), takeHeld(order)], isolation), isolation).rejects.toThrow(/written under READ COMMITTED only/);
+      expect(await balance('ESCROW_HELD', 'orderId', order), isolation).toBe(-1_100);
+    }
+  });
+
+  it('a SERIALIZABLE writer never takes again what a READ COMMITTED one took since it began', async () => {
+    const shop = await newStore();
+    await earned(shop, 1_000);
+    const order = await newOrder();
+    await book(held(1_100, order));
+    /** A SERIALIZABLE session reads, another books `entry` and commits, then the first books it too. */
+    const afterReadCommitted = async (entry: { kind: string; lines: Line[] }) => {
+      const session = await connect();
+      try {
+        await session.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+        await session.query('SELECT 1 FROM "Store" LIMIT 1');
+        await book(entry.lines, entry.lines.length, { kind: entry.kind });
+        const id = randomUUID();
+        await expect(
+          (async () => {
+            await insertTransaction(entry.lines.length, id, randomUUID(), session, entry.kind);
+            for (const line of entry.lines) await insertLine(id, line, session);
+            await session.query('COMMIT');
+          })(),
+          entry.kind,
+        ).rejects.toThrow(/written under READ COMMITTED only/);
+      } finally {
+        await session.end();
+      }
+    };
+    await afterReadCommitted({ kind: 'PAYOUT_QUEUED', lines: queuedLines(1_000, shop) });
+    await afterReadCommitted(takeHeld(order));
+    // Each taken once, by the READ COMMITTED writer.
+    expect([await balance('SHOP_AVAILABLE', 'storeId', shop), await balance('PAYOUT_IN_FLIGHT', 'storeId', shop), await balance('ESCROW_HELD', 'orderId', order)]).toEqual([0, -1_000, 0]);
   });
 
   it('the money in flight for a payout is what its own payout entries put there', async () => {
     const shop = await newStore();
+    await earned(shop, 800);
+    const [other, id] = [randomUUID(), randomUUID()];
+    await queued(other, 500, shop);
+    // Never queued under this disbursement, though the shop has money in flight under another.
+    await expect(settled(id, 1, shop)).rejects.toThrow(/PAYOUT_IN_FLIGHT .* below 0/);
+    await queued(id, 300, shop);
+    await expect(settled(id, 301, shop)).rejects.toThrow(/PAYOUT_IN_FLIGHT .* below 0/);
+    await settled(id, 300, shop);
+    expect(await balance('PAYOUT_IN_FLIGHT', 'storeId', shop)).toBe(-500);
+  });
+
+  it('money in flight is moved by a payout’s own entries only, whatever the origin id', async () => {
+    const shop = await newStore();
+    await earned(shop, 1_000);
     const id = randomUUID();
-    await book(queuedLines(500, shop), 2, { kind: 'PROVIDER_FEE', id });
-    await expect(settled(id, 500, shop)).rejects.toThrow(/PAYOUT_IN_FLIGHT .* below 0/);
+    await queued(id, 1_000, shop);
+    const kept = await contents();
+    for (const kind of ['REFUND_SETTLED', 'PROVIDER_FEE', 'OWNER_WITHDRAWAL']) {
+      // Taken out under the payout's own disbursement, and put there without one.
+      await expect(book(settledLines(1_000, shop), 2, { kind, id }), kind).rejects.toThrow(new RegExp(`PAYOUT_IN_FLIGHT does not belong to an entry ${kind}`));
+      await expect(book([inFlight(-1_000, shop), { account: 'PROVIDER_CASH', amount: 1_000 }], 2, { kind }), kind).rejects.toThrow(/does not belong to an entry/);
+    }
+    expect(await contents()).toEqual(kept);
+    await settled(id, 1_000, shop);
+  });
+
+  it('a payout is queued from, and returned to, the shop’s money only', async () => {
+    const shop = await newStore();
+    const order = await newOrder(shop);
+    await book(held(1_100, order, shop));
+    const empty = await newStore();
+    const paying = await newStore();
+    await earned(paying, 500);
+    const id = randomUUID();
+    await queued(id, 500, paying);
+    const kept = await contents();
+    const refused = (account: string, kind: string) => new RegExp(`Ledger account ${account} does not belong to an entry ${kind}`);
+    const queue = (lines: Line[]) => book(lines, lines.length, { kind: 'PAYOUT_QUEUED' });
+    // From our commission, from the cash, and from an order's money still held.
+    await expect(queue([{ account: 'PLATFORM_REVENUE', amount: 5_000 }, inFlight(-5_000, empty)])).rejects.toThrow(refused('PLATFORM_REVENUE', 'PAYOUT_QUEUED'));
+    await expect(queue([{ account: 'PROVIDER_CASH', amount: 5_000 }, inFlight(-5_000, empty)])).rejects.toThrow(refused('PROVIDER_CASH', 'PAYOUT_QUEUED'));
+    await expect(queue([{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: shop }, inFlight(-1_100, shop)])).rejects.toThrow(refused('ESCROW_HELD', 'PAYOUT_QUEUED'));
+    // The shop's line given back in the same entry: its balance never moves, yet 700 F would be in flight.
+    await expect(queue([...queuedLines(700, empty), { account: 'SHOP_AVAILABLE', amount: -700, storeId: empty }, { account: 'PLATFORM_REVENUE', amount: 700 }])).rejects.toThrow(refused('PLATFORM_REVENUE', 'PAYOUT_QUEUED'));
+    // Returned to anything but the shop.
+    await expect(book([inFlight(500, paying), { account: 'PLATFORM_REVENUE', amount: -500 }], 2, { kind: 'PAYOUT_RETURNED', id })).rejects.toThrow(refused('PLATFORM_REVENUE', 'PAYOUT_RETURNED'));
+    expect(await contents()).toEqual(kept);
+    await returned(id, 500, paying);
+  });
+
+  it('a payout is confirmed from what is in flight to the cash, never straight from the shop’s money', async () => {
+    const shop = await newStore();
+    const kept = await contents();
+    await expect(book([{ account: 'SHOP_AVAILABLE', amount: 9_000, storeId: shop }, { account: 'PROVIDER_CASH', amount: -9_000 }], 2, { kind: 'PAYOUT_SETTLED' })).rejects.toThrow(
+      /Ledger account SHOP_AVAILABLE does not belong to an entry PAYOUT_SETTLED/,
+    );
+    expect(await contents()).toEqual(kept);
   });
 
   it('a temporary table of the same name never hides the ledger from its checks', async () => {

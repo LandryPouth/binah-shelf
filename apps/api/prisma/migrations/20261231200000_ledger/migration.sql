@@ -155,10 +155,12 @@ CREATE TRIGGER "LedgerEntry_no_truncate" BEFORE TRUNCATE ON "LedgerEntry" FOR EA
 -- money never becomes another's) and one shop at most (a release credits the shop it takes from). No
 -- order's money held, set aside or to be refunded goes below 0; no payout's money in flight does (a payout
 -- is not both confirmed and returned); and no payout is queued above what its shop has. These are credit
--- accounts: the signed sum never goes above 0.
+-- accounts: the signed sum never goes above 0. A payout's entries keep to their accounts: money in flight
+-- is theirs alone.
 -- The sums are right because each writer queues on a row, then reads what the one before it committed:
--- READ COMMITTED (or SERIALIZABLE, which refuses the second). "pg_temp" comes last, or a temporary table
--- of the same name would be read instead of the ledger's.
+-- READ COMMITTED, the only level accepted. A REPEATABLE READ or SERIALIZABLE writer keeps its old
+-- snapshot: beside a READ COMMITTED one it would take the same money again. "pg_temp" comes last, or a
+-- temporary table of the same name would be read instead of the ledger's.
 CREATE FUNCTION public.binah_ledger_check_transaction()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -174,9 +176,9 @@ DECLARE
   kind "LedgerOriginKind";
   origin_id uuid;
 BEGIN
-  -- Its snapshot would be the transaction's first: two of them could both take the same money.
-  IF current_setting('transaction_isolation') = 'repeatable read' THEN
-    RAISE EXCEPTION 'The ledger is not written under REPEATABLE READ' USING ERRCODE = 'check_violation';
+  -- Another level's snapshot is the transaction's first: it would not see what was taken since.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'The ledger is written under READ COMMITTED only, not %', upper(current_setting('transaction_isolation')) USING ERRCODE = 'check_violation';
   END IF;
   IF TG_TABLE_NAME = 'LedgerTransaction' THEN
     transaction_id := NEW."id";
@@ -202,6 +204,13 @@ BEGIN
   END IF;
 
   IF TG_TABLE_NAME = 'LedgerEntry' THEN
+    -- Money in flight is a payout's: "queued" and "returned" move it with the shop's money only, "settled"
+    -- with the cash only. Another kind or account would pass the sums below unseen.
+    IF (NEW."account" = 'PAYOUT_IN_FLIGHT' AND kind NOT IN ('PAYOUT_QUEUED', 'PAYOUT_SETTLED', 'PAYOUT_RETURNED'))
+      OR (kind IN ('PAYOUT_QUEUED', 'PAYOUT_RETURNED') AND NEW."account" NOT IN ('SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT'))
+      OR (kind = 'PAYOUT_SETTLED' AND NEW."account" NOT IN ('PROVIDER_CASH', 'PAYOUT_IN_FLIGHT')) THEN
+      RAISE EXCEPTION 'Ledger account % does not belong to an entry %', NEW."account", kind USING ERRCODE = 'check_violation';
+    END IF;
     -- Only a debit can take a credit account below 0.
     IF NEW."amountXaf" > 0 THEN
       IF NEW."account" IN ('ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING') THEN

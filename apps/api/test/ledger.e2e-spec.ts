@@ -570,7 +570,7 @@ describe('every payment received is booked (story 08-04), through the simulated 
       const after = await totals(prisma);
       expect(after.PROVIDER_CASH - before.PROVIDER_CASH).toBe(3_000_000_000);
       expect(after.ESCROW_HELD - before.ESCROW_HELD).toBe(3_000_000_000);
-      expect(after.PAYOUT_IN_FLIGHT).toBe(0);
+      expect(after.PAYOUT_IN_FLIGHT).toBe(before.PAYOUT_IN_FLIGHT);
       expect(Object.keys(after)).toHaveLength(9);
     });
 
