@@ -1063,7 +1063,7 @@ export class SearchService {
           ? Prisma.sql`printings AS (SELECT r."id", r."workId", 0 AS "rank", 0::float8 AS "score", r."rayon", r."language" FROM ranked r)`
           : Prisma.sql`several AS (SELECT DISTINCT "workId" FROM "Book" WHERE "workId" <> "id"),
         scored AS (
-          SELECT r."id", r."workId", r."rayon", r."language", r."ownTier", r."aliasTier", r."aliasTitle", r."aliasLanguage"${authorMatch ? Prisma.sql`, r."authorMatch"` : Prisma.empty},
+          SELECT r."id", r."workId", r."rayon", r."language", r."ownTier", r."aliasTier", r."aliasTitle", r."aliasLanguage", r."aliasText"${authorMatch ? Prisma.sql`, r."authorMatch"` : Prisma.empty},
             ${words ? compositeRank(lang) : Prisma.sql`r."ownTier"`} AS "rank", ${score(query, normalised)} AS "score",
             w."workId" IS NOT NULL AS "several"
           FROM ranked r LEFT JOIN several w ON w."workId" = r."workId"
@@ -1080,8 +1080,8 @@ export class SearchService {
         ),
         -- What the page's cards read of the works found: read once, for the page only.
         found AS NOT MATERIALIZED (
-          SELECT s."workId", ${matched} FROM (SELECT scored.*, "ownTier" AS "workTier" FROM scored WHERE NOT "several") s
-          UNION ALL SELECT f."workId", f."matchedTitle", f."matchedLanguage" FROM best f
+          SELECT s."workId", FALSE AS "several", ${matched} FROM (SELECT scored.*, "ownTier" AS "workTier" FROM scored WHERE NOT "several") s
+          UNION ALL SELECT f."workId", TRUE, f."matchedTitle", f."matchedLanguage" FROM best f
         ),
         printings AS (
           SELECT s."id", s."workId", s."rank", s."score", s."rayon", s."language"${authorMatch ? Prisma.sql`, s."authorMatch"` : Prisma.empty}
