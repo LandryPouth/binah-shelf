@@ -120,7 +120,9 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string, s
   // dropping it could charge, or pay, twice.
   if (sending) {
     const idoper = idoperOf(body);
-    if (idoper) {
+    // MMGate numbers no operation 0: on a payout it names none we could follow, and nobody says nothing left.
+    const zero = route === 'disburse' && idoper !== null && /^0+$/.test(idoper);
+    if (idoper && !zero) {
       const unexpected = inserted && !twice ? undefined : { route, etat, codeInterpretation: interpretation };
       // 200 only: a « send failed » (201) asks nobody to dial.
       const orange = route === 'collect' ? orangeOf(body, etat === 200 && !twice) : null;
@@ -128,7 +130,7 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string, s
       return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}), ...(mismatch ? { mismatch } : {}) };
     }
     // A payout naming an operation we cannot read: the money may have left, whatever its code.
-    if (route === 'disburse' && body.IDOPER != null && typeof body.IDOPER !== 'string') return unknown(route, etat, interpretation);
+    if (route === 'disburse' && (zero || (body.IDOPER != null && typeof body.IDOPER !== 'string'))) return unknown(route, etat, interpretation);
   }
 
   // The interpretations name their case whatever the number says.

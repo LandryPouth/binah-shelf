@@ -80,12 +80,15 @@ export const inserted = (script: 'pays' | 'refused' | 'ignored', ETAT = 300): Bo
 export function disbursementWorld() {
   const captured: Mock<(error: unknown, context: { errorCode?: string }) => void> = vi.fn();
   const hooks = recordingHooks();
+  /** Whether what was captured has left (Sentry's flush): true unless a test says it is down. */
+  const flushed: Mock<(timeoutMs: number) => Promise<boolean>> = vi.fn(async () => true);
   let script: Body[] = [];
   let offset = 0;
   let numbers = 0;
 
   const world = {
     captured,
+    flushed,
     hooks,
     app: undefined as unknown as INestApplication,
     prisma: undefined as unknown as PrismaService,
@@ -99,7 +102,7 @@ export function disbursementWorld() {
     start: async () => {
       const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
         .overrideProvider(ErrorReporter)
-        .useValue({ capture: captured })
+        .useValue({ capture: captured, flush: flushed })
         .overrideProvider(DisbursementHooks)
         .useValue(hooks)
         .compile();
@@ -125,6 +128,8 @@ export function disbursementWorld() {
     reset: async () => {
       vi.restoreAllMocks();
       captured.mockReset();
+      flushed.mockReset();
+      flushed.mockImplementation(async () => true);
       hooks.reset();
       script = [];
       offset = 0;
@@ -173,6 +178,8 @@ export function disbursementWorld() {
       return (await world.operations(disbursementId)).reduce((sum, { state, amountXaf }) => (state === 'SUCCEEDED' ? sum + (amountXaf ?? 0) : sum), 0);
     },
     gate: () => world.doors.gate(),
+    /** The owner restarts the stop shown to them now. */
+    restart: async (actorId: string, reason: string) => world.doors.restart(actorId, reason, (await world.doors.gate()).stopId),
     reports: (errorCode: string) => captured.mock.calls.filter(([, context]) => context.errorCode === errorCode),
     journal: (action: string) => world.prisma.auditEntry.findMany({ where: { subjectType: 'MoneyOutGate', action } }),
     amounts: () => world.sent.mock.calls.map(([request]) => request.amountXaf),

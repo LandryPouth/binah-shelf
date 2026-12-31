@@ -74,7 +74,7 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       expect((await row(sending.id)).status).toBe('UNKNOWN');
       expect(await gate()).toMatchObject({ stopCode: 'UNKNOWN_ANSWER' });
       expect(reports('DISBURSEMENT_UNKNOWN')).toHaveLength(1);
-      await world.doors.restart(randomUUID(), 'checked');
+      await world.restart(randomUUID(), 'checked');
       await tick(DAY);
       await tick(DAY);
       await ends(sending.id, calls);
@@ -252,7 +252,7 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       const answer = await call(sending);
       await tick(3 * MINUTE);
       await book.writeAnswer(sending.operationId, sending.id, answer, clock);
-      await world.doors.restart(randomUUID(), 'checked');
+      await world.restart(randomUUID(), 'checked');
       await tick(HOUR);
       expect(await row(sending.id)).toMatchObject({ status: 'HELD', reason: 'NOT_SENT' });
       await tick(DAY);
@@ -268,6 +268,143 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       expect(await operations(sending.id)).toEqual(before);
       expect(reports('PAYMENT_ANSWER_LOST')).toHaveLength(1);
       await ends(sending.id, 1);
+    });
+  });
+
+  describe('another amount or number answered, through crashes and late answers (review round 2)', () => {
+    const OTHER_AMOUNT = { ETAT: 300, IDOPER: 'SIM-pays-', MONT: 50_000 };
+    const late = (idoper: string) => ({ kind: 'accepted' as const, idoper, mismatch: 'recipient' as const });
+
+    /** Nothing more leaves, whatever the owner restarts: the calls made so far stay the only ones. */
+    async function staysUnknown(id: string, calls: number) {
+      await world.restart(randomUUID(), 'go on');
+      for (let run = 0; run < 4; run++) await tick(6 * HOUR);
+      expect((await row(id)).status).toBe('UNKNOWN');
+      await ends(id, calls);
+    }
+
+    it('crashed after the answer, before T3: restarted, nothing more leaves and it is never paid', async () => {
+      answers(OTHER_AMOUNT);
+      const sending = await taken();
+      await book.writeAnswer(sending.operationId, sending.id, await call(sending), clock);
+      expect(await row(sending.id)).toMatchObject({ status: 'IN_PROGRESS', mismatch: 'amount' });
+      expect(await drive(sending.id)).toBe('UNKNOWN');
+      await staysUnknown(sending.id, 1);
+      expect(await paid(sending.id)).toBe(0);
+    });
+
+    it('crashed after a « réussie » on a mismatched piece, before T3: under review, no next piece', async () => {
+      answers({ ETAT: 311, capaciteMaxUneOperation: 5000 }, OTHER_AMOUNT);
+      const { id } = await queue(number(0));
+      await tick();
+      const [, piece] = await operations(id);
+      await book.writeStatus(piece!.id, id, { kind: 'succeeded' }, clock);
+      expect((await operations(id))[1]).toMatchObject({ state: 'REQUIRES_REVIEW', raw: { kind: 'accepted', mismatch: 'amount', read: 'succeeded' } });
+      expect((await row(id)).status).toBe('IN_PROGRESS');
+      await staysUnknown(id, 2);
+    });
+
+    it('learnt late, after the call was given up as unknown: followed, then never paid', async () => {
+      answers(OTHER_AMOUNT);
+      const sending = await taken();
+      const answer = await call(sending);
+      await tick(3 * MINUTE);
+      await book.writeAnswer(sending.operationId, sending.id, answer, clock);
+      expect(await row(sending.id)).toMatchObject({ mismatch: 'amount' });
+      expect(await gate()).toMatchObject({ stopped: true });
+      await world.restart(randomUUID(), 'read at MMGate');
+      expect(await drive(sending.id)).toBe('UNKNOWN');
+      expect(await operations(sending.id)).toMatchObject([{ state: 'REQUIRES_REVIEW' }]);
+      await staysUnknown(sending.id, 1);
+    });
+
+    it.each(['ACCEPTED', 'PENDING', 'REQUIRES_REVIEW'] as const)('a late answer to an operation already %s never takes the place of its IDOPER', async (state) => {
+      const sending = await taken();
+      await book.writeAnswer(sending.operationId, sending.id, await call(sending), clock);
+      await world.prisma.providerOperation.update({ where: { id: sending.operationId }, data: { state } });
+      const before = await operations(sending.id);
+      await book.writeAnswer(sending.operationId, sending.id, { kind: 'accepted', idoper: 'SIM-pays-another' }, clock);
+      expect(await operations(sending.id)).toEqual(before);
+      expect(reports('PAYMENT_ANSWER_LOST')).toHaveLength(1);
+      await ends(sending.id, 1);
+    });
+
+    it.each(['ACCEPTED', 'PENDING', 'REQUIRES_REVIEW'] as const)('a mismatch learnt late on a piece already %s is kept: its IDOPER too, and nothing else leaves', async (state) => {
+      answers({ ETAT: 311, capaciteMaxUneOperation: 5000 });
+      const { id } = await queue(number(0));
+      await tick();
+      const [, piece] = await operations(id);
+      await world.prisma.providerOperation.update({ where: { id: piece!.id }, data: { state } });
+      await book.writeAnswer(piece!.id, id, late('SIM-pays-another'), clock);
+      expect((await operations(id))[1]).toMatchObject({ state, idoper: piece!.idoper, raw: { kind: 'accepted', late: { mismatch: 'recipient' } } });
+      expect(await row(id)).toMatchObject({ mismatch: 'recipient' });
+      expect(await gate()).toMatchObject({ stopped: true, stopCode: 'MISMATCH' });
+      await world.restart(randomUUID(), 'read at MMGate');
+      expect(await drive(id)).toBe('UNKNOWN');
+      await staysUnknown(id, 2);
+      expect(await paid(id)).toBe(0);
+    });
+
+    it('learnt late with a piece paid and more waiting: the next piece never leaves', async () => {
+      answers({ ETAT: 311, capaciteMaxUneOperation: 5000 });
+      const { id } = await queue(number(0));
+      await tick();
+      world.money.enabled = false;
+      await tick(6_000);
+      await tick(6_000);
+      expect((await row(id)).status).toBe('QUEUED');
+      const [, piece] = await operations(id);
+      expect(piece).toMatchObject({ state: 'SUCCEEDED' });
+      await book.writeAnswer(piece!.id, id, late(piece!.idoper!), clock);
+      world.money.enabled = true;
+      expect(await drive(id)).toBe('UNKNOWN');
+      await staysUnknown(id, 2);
+      expect(hooks.told.map(({ outcome }) => outcome)).toEqual(['held']);
+    });
+
+    it('learnt late on a failed one: its retry, queued before, never leaves; no retry after', async () => {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      answers(inserted('refused'));
+      expect(await drive(id)).toBe('FAILED');
+      world.money.enabled = false;
+      const retry = await queue(msisdn, 14_000, { originId, retryOf: id });
+      const [operation] = await operations(id);
+      await book.writeAnswer(operation!.id, id, late(operation!.idoper!), clock);
+      expect(await row(id)).toMatchObject({ status: 'FAILED', mismatch: 'recipient' });
+      world.money.enabled = true;
+      expect(await drive(retry.id)).toBe('UNKNOWN');
+      await world.restart(randomUUID(), 'read at MMGate');
+      await tick(DAY);
+      expect(await operations(retry.id)).toEqual([]);
+      expect(world.sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('no retry of a failed one once a mismatch is known of it', async () => {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      answers(inserted('refused'));
+      expect(await drive(id)).toBe('FAILED');
+      const [operation] = await operations(id);
+      await book.writeAnswer(operation!.id, id, late(operation!.idoper!), clock);
+      await expect(queue(msisdn, 14_000, { originId, retryOf: id })).rejects.toMatchObject({ name: 'DisbursementRefused', code: 'MISMATCH' });
+      expect(await world.prisma.disbursement.count({ where: { originId } })).toBe(1);
+    });
+
+    it('with an IDOPER already taken too: unknown, the mismatch kept, both causes journaled', async () => {
+      const [first, second] = [await queue(number(4)), await queue(number(4))];
+      const send = world.sent.getMockImplementation()!;
+      world.sent.mockImplementation(async (request) => {
+        await send(request);
+        const answered = { kind: 'accepted' as const, idoper: 'SIM-ignored-twice' };
+        return world.sent.mock.calls.length === 1 ? answered : { ...answered, mismatch: 'amount' as const };
+      });
+      await tick();
+      expect(await operations(second.id)).toMatchObject([{ state: 'UNKNOWN', idoper: null, raw: { mismatch: 'amount' } }]);
+      expect(await row(second.id)).toMatchObject({ status: 'UNKNOWN', mismatch: 'amount' });
+      expect(await row(first.id)).toMatchObject({ mismatch: null });
+      const causes = (await world.journal('MONEY_OUT_STOPPED')).map((line) => (line.after as { cause: string }).cause).sort();
+      expect(causes).toEqual(['MISMATCH', 'UNKNOWN_ANSWER']);
     });
   });
 
@@ -390,6 +527,31 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       expect(hooks.told).toHaveLength(1);
       expect((await row(id)).status).toBe('SUCCEEDED');
       await ends(id, 1);
+    });
+
+    it('a mismatch learnt on the first row while a second retry is being queued: that one is marked too', async () => {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      answers(inserted('refused'), inserted('refused'));
+      expect(await drive(id)).toBe('FAILED');
+      const second = await queue(msisdn, 14_000, { originId, retryOf: id });
+      expect(await drive(second.id)).toBe('FAILED');
+      const [operation] = await operations(id);
+      const door = held();
+      let third = '';
+      // The queue holds the second row, which the late answer on the first does not lock by itself.
+      const queuing = world.prisma.$transaction(async (tx) => {
+        third = (await world.doors.queue(tx, { kind: 'SHOP', originId, operator: 'MTN', msisdn, amountXaf: 14_000, retryOf: second.id })).id;
+        await door.waiting;
+      });
+      await soon();
+      const learnt = book.writeAnswer(operation!.id, id, { kind: 'accepted', idoper: operation!.idoper!, mismatch: 'recipient' }, clock);
+      await soon();
+      door.release();
+      await Promise.all([queuing, learnt]);
+      expect(await row(third)).toMatchObject({ mismatch: 'recipient', status: 'IN_PROGRESS' });
+      expect(await drive(third)).toBe('UNKNOWN');
+      expect(world.sent).toHaveBeenCalledTimes(2);
     });
 
     it('a late answer against the stale sweep: whichever comes first, one call, and the answer is kept', async () => {

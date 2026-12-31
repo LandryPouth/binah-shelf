@@ -30,6 +30,7 @@ CREATE TABLE "Disbursement" (
     "nextStepAt" TIMESTAMP(3) NOT NULL,
     "triesFrom" TIMESTAMP(3) NOT NULL,
     "alertedAt" TIMESTAMP(3),
+    "mismatch" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "settledAt" TIMESTAMP(3),
@@ -42,6 +43,7 @@ CREATE TABLE "MoneyOutGate" (
     "id" UUID NOT NULL,
     "stoppedAt" TIMESTAMP(3),
     "stopCode" TEXT,
+    "stopId" UUID,
     "alertedAt" TIMESTAMP(3),
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -80,7 +82,8 @@ ALTER TABLE "Disbursement"
   ADD CONSTRAINT "Disbursement_masked_when_settled" CHECK ("msisdn" !~ '^[*]' OR "settledAt" IS NOT NULL),
   ADD CONSTRAINT "Disbursement_settled_when_final" CHECK (("status" IN ('SUCCEEDED', 'FAILED')) = ("settledAt" IS NOT NULL)),
   ADD CONSTRAINT "Disbursement_reason" CHECK (("status" IN ('HELD', 'FAILED')) = ("reason" IS NOT NULL)),
-  ADD CONSTRAINT "Disbursement_piece_max" CHECK ("pieceMaxXaf" >= 500);
+  ADD CONSTRAINT "Disbursement_piece_max" CHECK ("pieceMaxXaf" >= 500),
+  ADD CONSTRAINT "Disbursement_mismatch_field" CHECK ("mismatch" IN ('amount', 'recipient', 'both'));
 ALTER TABLE "MoneyOutGate"
   ADD CONSTRAINT "MoneyOutGate_single" CHECK ("id" = 'c0ffee00-0814-4000-8000-000000000001'),
   ADD CONSTRAINT "MoneyOutGate_stop" CHECK (("stoppedAt" IS NULL) = ("stopCode" IS NULL));
@@ -90,17 +93,23 @@ ALTER TABLE "ProviderOperation"
   -- Null, so true, for a collection.
   ADD CONSTRAINT "ProviderOperation_payout_amount" CHECK (("disbursementId" IS NULL) = ("amountXaf" IS NULL) AND "amountXaf" > 0);
 
--- A payout's operations: never more asked than the total, never an amount changed or a final one reopened.
+-- A payout's operations: never more asked than the total, never one after a mismatch, never an amount
+-- changed or a final one reopened.
 CREATE FUNCTION "ProviderOperation_payout_guard"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
   total bigint;
   asked bigint;
+  differs text;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     RAISE EXCEPTION 'ProviderOperation_payout_frozen';
   END IF;
   -- The disbursement's lock: two operations of it are summed one after the other.
-  SELECT "amountXaf" INTO total FROM "Disbursement" WHERE "id" = NEW."disbursementId" FOR UPDATE;
+  SELECT "amountXaf", "mismatch" INTO total, differs FROM "Disbursement" WHERE "id" = NEW."disbursementId" FOR UPDATE;
+  -- MMGate once answered another amount or number: nothing more leaves until the owner answers (08-09).
+  IF differs IS NOT NULL THEN
+    RAISE EXCEPTION 'ProviderOperation_payout_after_mismatch';
+  END IF;
   SELECT coalesce(sum("amountXaf"), 0) INTO asked FROM "ProviderOperation" WHERE "disbursementId" = NEW."disbursementId" AND "state" <> 'CANCELLED';
   IF asked > total THEN
     RAISE EXCEPTION 'ProviderOperation_payout_above_total';
@@ -120,7 +129,8 @@ CREATE TRIGGER "ProviderOperation_payout_frozen"
     OR (OLD."state" IN ('SUCCEEDED', 'CANCELLED') AND NEW."state" <> OLD."state")))
   EXECUTE FUNCTION "ProviderOperation_payout_guard"();
 
--- What was asked never changes; the number is only ever masked; final is final; paid means paid in full.
+-- What was asked never changes; the number is only ever masked; final is final; paid means paid in full;
+-- with a mismatch nobody answered, nothing is final.
 -- No message holds a value: a number would reach the logs.
 CREATE FUNCTION "Disbursement_guard"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -133,6 +143,9 @@ BEGIN
     RAISE EXCEPTION 'Disbursement_final';
   END IF;
   IF NEW."status" IN ('SUCCEEDED', 'FAILED') AND OLD."status" NOT IN ('SUCCEEDED', 'FAILED') THEN
+    IF NEW."mismatch" IS NOT NULL THEN
+      RAISE EXCEPTION 'Disbursement_mismatch';
+    END IF;
     IF NEW."status" = 'SUCCEEDED' AND (SELECT coalesce(sum("amountXaf"), 0) FROM "ProviderOperation" WHERE "disbursementId" = NEW."id" AND "state" = 'SUCCEEDED') <> NEW."amountXaf" THEN
       RAISE EXCEPTION 'Disbursement_not_paid_in_full';
     END IF;

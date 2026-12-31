@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { AuditService } from '../../audit/public/index.js';
+import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import { operatorOf } from '../../common/phone/cameroon-phone.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { DisbursementKind, PaymentOperator } from '../../generated/prisma/enums.js';
@@ -21,7 +21,7 @@ export type QueueRequest = {
   retryOf?: string;
 };
 
-export type RefusalCode = 'NO_HOOK' | 'BAD_AMOUNT' | 'BAD_NUMBER' | 'WRONG_OPERATOR' | 'ORIGIN_ALREADY_QUEUED' | 'BAD_RETRY' | 'ALREADY_RETRIED' | 'NOT_FOUND' | 'NOT_HELD' | 'NOT_CANCELLABLE';
+export type RefusalCode = 'NO_HOOK' | 'BAD_AMOUNT' | 'BAD_NUMBER' | 'WRONG_OPERATOR' | 'ORIGIN_ALREADY_QUEUED' | 'BAD_RETRY' | 'ALREADY_RETRIED' | 'MISMATCH' | 'NOT_FOUND' | 'NOT_HELD' | 'NOT_CANCELLABLE' | 'STOP_CHANGED' | 'NOT_BY_HAND';
 
 /** A request refused before any write. Its code only: never a number. */
 export class DisbursementRefused extends Error {
@@ -48,7 +48,8 @@ export class Disbursements {
 
   /**
    * One row, once per `(kind, originId)`: the same call again answers `already`, another number,
-   * operator or amount throws. A retry (`retryOf`) is a new row, once per failed row.
+   * operator or amount throws; so does any number once the row's is masked. A retry (`retryOf`) is a
+   * new row, once per failed row.
    */
   async queue(tx: Prisma.TransactionClient, request: QueueRequest): Promise<{ id: string; outcome: 'queued' | 'already' }> {
     const { kind, originId, operator, msisdn, amountXaf, retryOf } = request;
@@ -69,18 +70,18 @@ export class Disbursements {
     if (written === 1) return { id, outcome: 'queued' };
     if (retryOf) throw new DisbursementRefused('ALREADY_RETRIED');
     const first = await tx.disbursement.findFirstOrThrow({ where: { kind, originId, retryOfId: null }, select: { id: true, operator: true, msisdn: true, amountXaf: true } });
-    // Masked 30 days after its end: its last two digits are all there is to compare.
-    const sameNumber = first.msisdn === msisdn || first.msisdn === `*******${msisdn.slice(-2)}`;
-    if (!sameNumber || first.operator !== operator || first.amountXaf !== amountXaf) throw new DisbursementRefused('ORIGIN_ALREADY_QUEUED');
+    // Masked 30 days after its end, nothing tells whether it is the same number: refused, never « already » for another.
+    if (first.msisdn !== msisdn || first.operator !== operator || first.amountXaf !== amountXaf) throw new DisbursementRefused('ORIGIN_ALREADY_QUEUED');
     return { id: first.id, outcome: 'already' };
   }
 
-  /** The failed row, locked first: of the same origin, asked for exactly its unpaid part, never retried yet. */
+  /** The failed row, locked first: of the same origin, asked for exactly its unpaid part, never retried yet, no mismatch unanswered. */
   private async checkRetry(tx: Prisma.TransactionClient, retryOf: string, kind: DisbursementKind, originId: string, amountXaf: number): Promise<void> {
     await tx.$queryRaw`SELECT "id" FROM "Disbursement" WHERE "id" = ${retryOf}::uuid FOR UPDATE`;
-    const failed = await tx.disbursement.findUnique({ where: { id: retryOf }, select: { kind: true, originId: true, status: true, amountXaf: true, retry: { select: { id: true } }, operations: { select: { state: true, amountXaf: true } } } });
+    const failed = await tx.disbursement.findUnique({ where: { id: retryOf }, select: { kind: true, originId: true, status: true, amountXaf: true, mismatch: true, retry: { select: { id: true } }, operations: { select: { state: true, amountXaf: true } } } });
     if (failed?.status !== 'FAILED' || failed.kind !== kind || failed.originId !== originId) throw new DisbursementRefused('BAD_RETRY');
     if (failed.retry) throw new DisbursementRefused('ALREADY_RETRIED');
+    if (failed.mismatch !== null) throw new DisbursementRefused('MISMATCH');
     const unpaid = failed.amountXaf - paidOf(failed.operations.map(({ state, amountXaf: piece }) => ({ state, amountXaf: piece ?? 0 })));
     if (amountXaf !== unpaid) throw new DisbursementRefused('BAD_RETRY');
   }
@@ -112,21 +113,27 @@ export class Disbursements {
     return row;
   }
 
-  /** The owner lets money leave again, by hand only, journaled. False when it was not stopped. */
-  async restart(actorId: string, reason: string): Promise<boolean> {
+  /**
+   * The owner lets money leave again, by hand only, journaled. `stopId`: the stop they were shown
+   * (`gate`); a newer cause since then throws, so a second click or an old page lifts nothing they
+   * never saw. False when it was not stopped.
+   */
+  async restart(actorId: string, reason: string, stopId: string | null): Promise<boolean> {
+    if (actorId === SYSTEM_ACTOR_ID) throw new DisbursementRefused('NOT_BY_HAND');
     return this.prisma.$transaction(async (tx) => {
       const gate = await lockGate(tx);
       if (!gate) throw new DisbursementRefused('NOT_FOUND');
       if (!gate.stoppedAt) return false;
-      await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stoppedAt: null, stopCode: null, alertedAt: null } });
+      if (gate.stopId !== stopId) throw new DisbursementRefused('STOP_CHANGED');
+      await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stoppedAt: null, stopCode: null, stopId: null, alertedAt: null } });
       await this.audit.record(tx, { actorId, action: 'MONEY_OUT_RESTARTED', subjectType: 'MoneyOutGate', subjectId: MONEY_OUT_GATE_ID, reason, after: { cause: gate.stopCode } });
       return true;
     });
   }
 
   /** Whether money is stopped, and why. A missing row reads as stopped. */
-  async gate(): Promise<{ stopped: boolean; stopCode: string | null; stoppedAt: Date | null }> {
-    const row = await this.prisma.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true } });
-    return { stopped: !row || row.stoppedAt !== null, stopCode: row?.stopCode ?? null, stoppedAt: row?.stoppedAt ?? null };
+  async gate(): Promise<{ stopped: boolean; stopCode: string | null; stopId: string | null; stoppedAt: Date | null }> {
+    const row = await this.prisma.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true, stopId: true } });
+    return { stopped: !row || row.stoppedAt !== null, stopCode: row?.stopCode ?? null, stopId: row?.stopId ?? null, stoppedAt: row?.stoppedAt ?? null };
   }
 }

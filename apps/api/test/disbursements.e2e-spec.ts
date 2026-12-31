@@ -3,6 +3,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { vi } from 'vitest';
+import { SYSTEM_ACTOR_ID } from '../src/audit/public/index.js';
 import { CRON_LOCK, withCronLock } from '../src/common/cron-lock.js';
 import { DisbursementBook, DISBURSEMENT_JOB, MmgateProvider, ProviderUnreachable } from '../src/payments/public/index.js';
 import { DAY, disbursementWorld, HOUR, inserted, MINUTE } from './fixtures/disbursement-world.js';
@@ -185,7 +186,7 @@ describe('the money going out (story 08-14)', () => {
     expect(await gate()).toMatchObject({ stopped: true, stopCode: 'UNKNOWN_ANSWER' });
     expect(hooks.told).toMatchObject([{ outcome: 'held', reason: 'UNKNOWN', paidXaf: 0 }]);
     for (let run = 0; run < 8; run++) await tick(6 * HOUR);
-    expect(await world.doors.restart(randomUUID(), 'seen with MMGate')).toBe(true);
+    expect(await world.restart(randomUUID(), 'seen with MMGate')).toBe(true);
     await refusal(world.prisma.$transaction((tx) => world.doors.resume(tx, id)), 'NOT_HELD');
     await refusal(world.prisma.$transaction((tx) => world.doors.cancel(tx, id)), 'NOT_CANCELLABLE');
     for (let run = 0; run < 8; run++) await tick(6 * HOUR);
@@ -208,8 +209,8 @@ describe('the money going out (story 08-14)', () => {
     expect(await journal('MONEY_OUT_STOPPED')).toMatchObject([{ after: { cause: code } }]);
 
     const admin = randomUUID();
-    expect(await world.doors.restart(admin, 'the ceiling is raised')).toBe(true);
-    expect(await world.doors.restart(admin, 'again')).toBe(false);
+    expect(await world.restart(admin, 'the ceiling is raised')).toBe(true);
+    expect(await world.restart(admin, 'again')).toBe(false);
     expect(await gate()).toMatchObject(gateOpen);
     expect(await journal('MONEY_OUT_RESTARTED')).toMatchObject([{ actorId: admin, reason: 'the ceiling is raised', after: { cause: code } }]);
     for (const id of ids) expect(await drive(id)).toBe('SUCCEEDED');
@@ -228,7 +229,7 @@ describe('the money going out (story 08-14)', () => {
     expect(reports('MONEY_OUT_STOPPED_AUTH')).toHaveLength(1);
     expect(await journal('MONEY_OUT_STOPPED')).toHaveLength(1);
     balance.mockRestore();
-    await world.doors.restart(randomUUID(), 'new token');
+    await world.restart(randomUUID(), 'new token');
     expect(await drive(id)).toBe('SUCCEEDED');
   });
 
@@ -279,11 +280,11 @@ describe('the money going out (story 08-14)', () => {
       ['no request of ours that it could repeat', async () => queue(number(0)), DUPLICATE],
       ['an IDOPER beside it', async () => (await twins()).second, { ...DUPLICATE, IDOPER: 'SOMEBODY-ELSE' }],
       [
-        'a request of ours over 15 min old',
+        'a request of ours over 10 min old',
         async () => {
           const { first, second } = await twins();
           const [old] = await operations(first.id);
-          await world.prisma.providerOperation.update({ where: { id: old!.id }, data: { createdAt: new Date(old!.createdAt.getTime() - 16 * MINUTE) } });
+          await world.prisma.providerOperation.update({ where: { id: old!.id }, data: { createdAt: new Date(old!.createdAt.getTime() - 10 * MINUTE) } });
           return second;
         },
         DUPLICATE,
@@ -397,11 +398,123 @@ describe('the money going out (story 08-14)', () => {
     expect(reports('DISBURSEMENT_MISMATCH')).toHaveLength(1);
     expect(reports('MONEY_OUT_STOPPED_MISMATCH')).toHaveLength(1);
     expect(await journal('MONEY_OUT_STOPPED')).toMatchObject([{ after: { cause: 'MISMATCH' } }]);
-    expect(await drive(id)).toBe('SUCCEEDED');
+    // Its status says « réussie »: not taken at its word, the owner answers (08-09).
+    expect(await drive(id)).toBe('UNKNOWN');
+    expect(await operations(id)).toMatchObject([{ state: 'REQUIRES_REVIEW', nextPollAt: null, settledAt: null, raw: { kind: 'accepted', mismatch, read: 'succeeded' } }]);
+    expect(await row(id)).toMatchObject({ mismatch, settledAt: null, reason: null });
+    expect(hooks.told).toMatchObject([{ id, outcome: 'held', reason: 'UNKNOWN', paidXaf: 0, unpaidXaf: 14_000 }]);
     await tick(DAY);
     expect(world.sent).toHaveBeenCalledTimes(1);
     expect(await operations(next.id)).toEqual([]);
     expect(inspect(world.captured.mock.calls, { depth: 8 })).not.toContain(msisdn);
+  });
+
+  describe('once MMGate answered another amount or number (review round 2)', () => {
+    /** 14 000 F by pieces: the first piece of 5 000 is answered with another amount. */
+    async function mismatchedPiece() {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      const other = await queue(number(0));
+      answers({ ETAT: 311, capaciteMaxUneOperation: 5000 }, { ETAT: 300, IDOPER: 'SIM-pays-', MONT: 50_000 });
+      await tick();
+      return { id, msisdn, originId, other };
+    }
+
+    it('no other piece after a restart, no resume, cancel nor retry; the others leave', async () => {
+      const { id, msisdn, originId, other } = await mismatchedPiece();
+      expect(await drive(id)).toBe('UNKNOWN');
+      expect(await world.restart(randomUUID(), 'read at MMGate')).toBe(true);
+      expect(await drive(other.id)).toBe('SUCCEEDED');
+      for (let run = 0; run < 6; run++) await tick(6 * HOUR);
+      expect(amounts()).toEqual([14_000, 5_000, 14_000]);
+      expect((await row(id)).status).toBe('UNKNOWN');
+      expect(await operations(id)).toMatchObject([{ state: 'CANCELLED' }, { state: 'REQUIRES_REVIEW', raw: { kind: 'accepted', mismatch: 'amount' } }]);
+      expect(await paid(id)).toBe(0);
+      expect(hooks.told.filter((outcome) => outcome.id === id)).toMatchObject([{ outcome: 'held', reason: 'UNKNOWN', paidXaf: 0 }]);
+      await refusal(world.prisma.$transaction((tx) => world.doors.resume(tx, id)), 'NOT_HELD');
+      await refusal(world.prisma.$transaction((tx) => world.doors.cancel(tx, id)), 'NOT_CANCELLABLE');
+      await refusal(queue(msisdn, 14_000, { originId, retryOf: id }), 'BAD_RETRY');
+    });
+
+    it('a « 403 » naming the operation cancels it, and the disbursement stays unknown: never failed, never retried', async () => {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      answers({ ETAT: 300, IDOPER: 'SIM-refused-', BENO: '699999999' });
+      expect(await drive(id)).toBe('UNKNOWN');
+      expect(await operations(id)).toMatchObject([{ state: 'CANCELLED', raw: { kind: 'accepted', mismatch: 'recipient', read: 'cancelled' } }]);
+      expect(await row(id)).toMatchObject({ reason: null, settledAt: null, mismatch: 'recipient' });
+      expect(hooks.told).toMatchObject([{ outcome: 'held', reason: 'UNKNOWN' }]);
+      await world.restart(randomUUID(), 'read at MMGate');
+      await tick(DAY);
+      await tick(DAY);
+      expect(world.sent).toHaveBeenCalledTimes(1);
+      await refusal(queue(msisdn, 14_000, { originId, retryOf: id }), 'BAD_RETRY');
+    });
+
+    it('the owner’s answer alone moves it on, as 08-09 will write it: that piece paid, the rest leaves', async () => {
+      const { id, other } = await mismatchedPiece();
+      expect(await drive(id)).toBe('UNKNOWN');
+      await world.restart(randomUUID(), 'read at MMGate');
+      const [, piece] = await operations(id);
+      await world.prisma.providerOperation.update({ where: { id: piece!.id }, data: { state: 'SUCCEEDED', settledAt: new Date() } });
+      await world.prisma.disbursement.update({ where: { id }, data: { mismatch: null } });
+      expect(await drive(id)).toBe('SUCCEEDED');
+      expect(await drive(other.id)).toBe('SUCCEEDED');
+      expect(await paid(id)).toBe(14_000);
+      expect(hooks.told.filter((outcome) => outcome.id === id).map(({ outcome }) => outcome)).toEqual(['held', 'paid']);
+    });
+  });
+
+  describe('restart lifts only the stop that was shown (review round 2)', () => {
+    const admin = randomUUID();
+    const stop = (code: 'BALANCE' | 'CEILING' | 'UNKNOWN_ANSWER' | 'MISMATCH') => world.app.get(DisbursementBook).stopGate(code, world.clock);
+    const causes = async () => (await journal('MONEY_OUT_STOPPED')).map((line) => (line.after as { cause: string }).cause).sort();
+
+    it('a double click or a stale page lifts nothing', async () => {
+      await stop('BALANCE');
+      const shown = await gate();
+      expect(await world.doors.restart(admin, 'topped up', shown.stopId)).toBe(true);
+      expect(await world.doors.restart(admin, 'topped up', shown.stopId)).toBe(false);
+      await stop('MISMATCH');
+      await refusal(world.doors.restart(admin, 'topped up', shown.stopId), 'STOP_CHANGED');
+      expect(await gate()).toMatchObject({ stopped: true, stopCode: 'MISMATCH' });
+      expect(await journal('MONEY_OUT_RESTARTED')).toHaveLength(1);
+    });
+
+    it('never by the system: a hand only', async () => {
+      await stop('BALANCE');
+      await refusal(world.doors.restart(SYSTEM_ACTOR_ID, 'on its own', (await gate()).stopId), 'NOT_BY_HAND');
+      expect(await gate()).toMatchObject({ stopped: true });
+      expect(await journal('MONEY_OUT_RESTARTED')).toHaveLength(0);
+    });
+
+    it.each(['UNKNOWN_ANSWER', 'MISMATCH'] as const)('%s replaces a benign cause, is told at once; every cause is journaled, and each changes the stop', async (serious) => {
+      await stop('BALANCE');
+      await tick();
+      expect(reports('MONEY_OUT_STOPPED_BALANCE')).toHaveLength(1);
+      const benign = await gate();
+      await stop(serious);
+      expect(await gate()).toMatchObject({ stopCode: serious });
+      await refusal(world.doors.restart(admin, 'topped up', benign.stopId), 'STOP_CHANGED');
+      await tick(MINUTE);
+      expect(reports(`MONEY_OUT_STOPPED_${serious}`)).toHaveLength(1);
+      const shown = await gate();
+      await stop('CEILING');
+      expect(await gate()).toMatchObject({ stopCode: serious });
+      expect(await causes()).toEqual(['BALANCE', 'CEILING', serious]);
+      await refusal(world.doors.restart(admin, 'read at MMGate', shown.stopId), 'STOP_CHANGED');
+      expect(await world.restart(admin, 'read at MMGate')).toBe(true);
+    });
+  });
+
+  it('30 days after its end, another number with the same last two digits is not « already »', async () => {
+    const [msisdn, originId] = [number(0), randomUUID()];
+    const { id } = await queue(msisdn, 14_000, { originId });
+    expect(await drive(id)).toBe('SUCCEEDED');
+    await tick(31 * DAY);
+    expect((await row(id)).msisdn).toBe(`*******${msisdn.slice(-2)}`);
+    const other = `${msisdn.slice(0, 4)}${msisdn[4] === '9' ? '8' : '9'}${msisdn.slice(5)}`;
+    await refusal(queue(other, 14_000, { originId }), 'ORIGIN_ALREADY_QUEUED');
   });
 
   it('criterion 14: a settled that throws keeps the answer and moves nothing; 5 min later it commits once', async () => {
@@ -473,7 +586,7 @@ describe('the money going out (story 08-14)', () => {
     const [done, running, lost] = [await queue(number(0), 400_000), await queue(number(4), 400_000), await queue(number(9), 160_000)];
     expect(await drive(done.id)).toBe('SUCCEEDED');
     expect([(await row(running.id)).status, (await row(lost.id)).status]).toEqual(['IN_PROGRESS', 'UNKNOWN']);
-    await world.doors.restart(randomUUID(), 'the unknown one is being checked');
+    await world.restart(randomUUID(), 'the unknown one is being checked');
 
     const over = await queue(number(0), 40_001);
     await tick(MINUTE);
@@ -483,7 +596,7 @@ describe('the money going out (story 08-14)', () => {
     expect(world.sent).toHaveBeenCalledTimes(3);
 
     await world.prisma.$transaction((tx) => world.doors.cancel(tx, over.id));
-    await world.doors.restart(randomUUID(), 'the big one is given up');
+    await world.restart(randomUUID(), 'the big one is given up');
     const under = await queue(number(0), 40_000);
     await tick(MINUTE);
     expect(await operations(under.id)).toHaveLength(1);
@@ -630,6 +743,40 @@ describe('the money going out (story 08-14)', () => {
       expect(lines.join('\n')).toContain(newest.id);
     });
 
+    it('nothing is marked told until the report has left: Sentry slow or down, it is told again', async () => {
+      const { id } = await queue(number(0));
+      await world.prisma.disbursement.update({ where: { id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED' } });
+      await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: new Date(), stopCode: 'BALANCE' } });
+      const gateToldAt = async () => (await world.prisma.moneyOutGate.findFirstOrThrow()).alertedAt;
+      const atFlush: unknown[] = [];
+      world.flushed.mockImplementation(async (timeoutMs) => {
+        atFlush.push({ timeoutMs, held: reports('DISBURSEMENT_HELD').length, stopped: reports('MONEY_OUT_STOPPED_BALANCE').length, row: (await row(id)).alertedAt, gate: await gateToldAt() });
+        return false;
+      });
+      await tick();
+      // Captured first, then flushed within a bound, and only then marked.
+      expect(atFlush).toEqual([{ timeoutMs: 2_000, held: 1, stopped: 1, row: null, gate: null }]);
+      expect([(await row(id)).alertedAt, await gateToldAt()]).toEqual([null, null]);
+      await tick(MINUTE);
+      expect([reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length]).toEqual([2, 2]);
+      world.flushed.mockImplementation(async () => true);
+      await tick(MINUTE);
+      await tick(MINUTE);
+      expect([reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length]).toEqual([3, 3]);
+      expect(await gateToldAt()).not.toBeNull();
+    });
+
+    it('one held in this run stays owed until its report has left', async () => {
+      hooks.allow = () => false;
+      world.flushed.mockImplementation(async () => false);
+      const { id } = await queue(number(0));
+      await tick();
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
+      expect((await row(id)).alertedAt).toBeNull();
+      await tick(MINUTE);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(2);
+    });
+
     it('a missing gate reads as stopped, and is told', async () => {
       const gateRow = await world.prisma.moneyOutGate.findFirstOrThrow();
       await world.prisma.moneyOutGate.deleteMany();
@@ -666,7 +813,7 @@ describe('the money going out (story 08-14)', () => {
     hooks.allow = (id) => id !== open.id;
     await tick();
     for (let run = 0; run < 6; run++) {
-      await world.doors.restart(randomUUID(), 'go on');
+      await world.restart(randomUUID(), 'go on');
       await tick(MINUTE);
     }
     hooks.settledThrows = true;
@@ -694,9 +841,9 @@ describe('the money going out (story 08-14)', () => {
     expect((await row(bad.id)).msisdn).toBe(`*******${msisdns[2].slice(-2)}`);
     // Open ones keep their whole number, however old.
     for (const [id, msisdn] of [[lost.id, msisdns[1]], [open.id, msisdns[3]], [ceiling.id, msisdns[5]]] as const) expect((await row(id)).msisdn).toBe(msisdn);
-    // Asked again after the mask: still the same request.
+    // Asked again after the mask: whether it is the same number cannot be told any more, so it is refused.
     const asked = await row(done.id);
-    expect(await queue(msisdns[0], 14_000, { originId: asked.originId })).toEqual({ id: done.id, outcome: 'already' });
+    await refusal(queue(msisdns[0], 14_000, { originId: asked.originId }), 'ORIGIN_ALREADY_QUEUED');
     for (const msisdn of msisdns) expect(await everything()).not.toContain(msisdn);
     expect((await row(ceiling.id)).status).toBe('QUEUED');
     expect((await row(pieces.id)).status).toBe('SUCCEEDED');

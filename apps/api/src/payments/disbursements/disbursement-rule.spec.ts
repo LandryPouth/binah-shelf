@@ -1,6 +1,6 @@
 import type { ProviderOperationState } from '../../generated/prisma/enums.js';
 import { normalise } from '../provider/normalise.js';
-import { decideAnswer, DISBURSEMENT_MAX_XAF, nextPiece, nextStatus, type OperationFacts, usableCapacity } from './disbursement-rule.js';
+import { decideAnswer, DISBURSEMENT_MAX_XAF, DUPLICATE_WAIT_MS, TWIN_WINDOW_MS, nextPiece, nextStatus, type OperationFacts, usableCapacity } from './disbursement-rule.js';
 
 const NOW = new Date('2026-12-31T12:00:00Z');
 const MINUTE = 60_000;
@@ -168,6 +168,23 @@ describe('what a disbursement becomes from its operations', () => {
       expect(next([op(state)])).toEqual({ status: 'UNKNOWN' });
       expect(next([op(state)], lost)).toBeNull();
     }
+  });
+
+  it('a mismatch nobody answered: nothing settles nor queues it, unknown once nothing is followed', () => {
+    const mismatched = { ...running, mismatch: 'amount' };
+    const piece = op('SUCCEEDED', null, { amountXaf: 5_000 });
+    for (const operations of [[], [op('SUCCEEDED')], [piece], [op('CANCELLED', 'cancelled')], [op('CANCELLED', 'accepted')], [op('REQUIRES_REVIEW')]]) {
+      expect(nextStatus(mismatched, operations, NOW)).toEqual({ status: 'UNKNOWN' });
+      expect(nextStatus({ ...mismatched, status: 'UNKNOWN' }, operations, NOW)).toBeNull();
+    }
+    for (const state of ['SENDING', 'ACCEPTED', 'PENDING'] as const) {
+      expect(nextStatus(mismatched, [op(state)], NOW)).toBeNull();
+      expect(nextStatus({ ...mismatched, status: 'UNKNOWN' }, [op(state)], NOW)).toEqual({ status: 'IN_PROGRESS' });
+    }
+  });
+
+  it('a 600 is blamed on a request under 10 min old, MMGate’s own window; the next send still waits 15', () => {
+    expect([TWIN_WINDOW_MS, DUPLICATE_WAIT_MS]).toEqual([10 * MINUTE, 15 * MINUTE]);
   });
 
   it('paid in full: succeeded; a piece paid with some left: queued now', () => {

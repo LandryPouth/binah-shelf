@@ -23,8 +23,11 @@ const REFUSALS_WINDOW_MS = 24 * HOUR;
 export const NO_PIECE_WAIT_MS = 30 * MINUTE;
 /** After a 600 we can explain: MMGate says « about 10 minutes ». */
 export const DUPLICATE_WAIT_MS = 15 * MINUTE;
-/** How old, at most, the request a 600 repeats may be: MMGate refuses one for « about 10 minutes ». */
-export const TWIN_WINDOW_MS = 15 * MINUTE;
+/**
+ * How old, at most, the request a 600 repeats may be: MMGate's own « about 10 minutes », no more. An
+ * older one of ours cannot be what it repeats. The next send still waits `DUPLICATE_WAIT_MS`.
+ */
+export const TWIN_WINDOW_MS = 10 * MINUTE;
 
 /** Why money stops leaving, for everyone, until the owner restarts it. */
 export type GateStopCode = 'CEILING' | 'BALANCE' | 'AUTH' | 'IDENTIFICATION' | 'UNKNOWN_ANSWER' | 'DAILY_LIMIT' | 'MISMATCH';
@@ -46,7 +49,7 @@ const nothingSent = (stop: GateStopCode | null, report = false): AnswerDecision 
 
 /**
  * What an answer to `disburse` does to its operation and to the gate. `twin`: we have another
- * operation with an IDOPER, the same number and amount, under 15 min old, which a plain 600 then
+ * operation with an IDOPER, the same number and amount, under 10 min old, which a plain 600 then
  * repeats. Without it, something outside our records sent that request: the money may have left.
  */
 export function decideAnswer(answer: DisburseAnswer, twin: boolean): AnswerDecision {
@@ -129,14 +132,18 @@ const later = (now: Date, ms: number) => new Date(now.getTime() + ms);
 /**
  * What a disbursement `IN_PROGRESS` or `UNKNOWN` becomes, from all its operations; null when nothing
  * changes. Unknown while one operation is; queued again only after an answer that says nothing left.
+ * With a `mismatch` (MMGate answered another amount or number), nothing settles nor queues it: it is
+ * followed, then unknown until the owner's answer (08-09) clears it.
  */
 export function nextStatus(
-  current: { status: 'IN_PROGRESS' | 'UNKNOWN'; amountXaf: number; pieceMaxXaf: number | null; triesFrom: Date },
+  current: { status: 'IN_PROGRESS' | 'UNKNOWN'; amountXaf: number; pieceMaxXaf: number | null; triesFrom: Date; mismatch?: string | null },
   operations: readonly OperationFacts[],
   now: Date,
 ): Next | null {
-  if (operations.some(({ state }) => state === 'UNKNOWN' || state === 'REQUIRES_REVIEW')) return current.status === 'UNKNOWN' ? null : { status: 'UNKNOWN' };
-  if (operations.some(({ state }) => state === 'SENDING' || state === 'ACCEPTED' || state === 'PENDING')) return current.status === 'IN_PROGRESS' ? null : { status: 'IN_PROGRESS' };
+  const followed = operations.some(({ state }) => state === 'SENDING' || state === 'ACCEPTED' || state === 'PENDING');
+  const lost = operations.some(({ state }) => state === 'UNKNOWN' || state === 'REQUIRES_REVIEW');
+  if (lost || (current.mismatch && !followed)) return current.status === 'UNKNOWN' ? null : { status: 'UNKNOWN' };
+  if (followed) return current.status === 'IN_PROGRESS' ? null : { status: 'IN_PROGRESS' };
 
   const paid = paidOf(operations);
   if (paid >= current.amountXaf) return { status: 'SUCCEEDED' };

@@ -2290,6 +2290,10 @@ model Disbursement {
   triesFrom   DateTime
   /// When the owner was last told it waits; null again at each new status.
   alertedAt   DateTime?
+  /// What MMGate once answered that was not asked (`amount`, `recipient`, `both`; a CHECK). While it
+  /// is set nothing settles the disbursement and no call leaves for it: the owner's answer (08-09)
+  /// clears it. Never the amount or the number answered.
+  mismatch    String?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   settledAt   DateTime?
@@ -2307,6 +2311,9 @@ model MoneyOutGate {
   id        String    @id @db.Uuid
   stoppedAt DateTime?
   stopCode  String?
+  /// New at every cause to stop: `restart` takes the one its caller was shown, so a stop nobody saw
+  /// is never lifted.
+  stopId    String?   @db.Uuid
   /// When what lasts was last reported; null: report it at the next run.
   alertedAt DateTime?
   updatedAt DateTime  @updatedAt

@@ -146,6 +146,23 @@ describe(`migration ${MIGRATION}`, () => {
     await expect(db.query(`UPDATE "MoneyOutGate" SET "stoppedAt" = now()`)).rejects.toThrow(/MoneyOutGate_stop/);
   });
 
+  it('with a mismatch nobody answered, nothing is final and no operation is added', async () => {
+    const { id } = await disbursement();
+    const set = (value: string, on = id) => db.query(`UPDATE "Disbursement" SET "mismatch" = ${value} WHERE "id" = '${on}'`);
+    await expect(set(`'671731499'`)).rejects.toThrow(/Disbursement_mismatch_field/);
+    await payout(id, 'SUCCEEDED', 14_000);
+    await set(`'amount'`);
+    const paid = `UPDATE "Disbursement" SET "status" = 'SUCCEEDED', "settledAt" = now() WHERE "id" = '${id}'`;
+    await expect(db.query(paid)).rejects.toThrow(/Disbursement_mismatch\b/);
+    await expect(db.query(`UPDATE "Disbursement" SET "status" = 'FAILED', "reason" = 'REFUSED', "settledAt" = now() WHERE "id" = '${id}'`)).rejects.toThrow(/Disbursement_mismatch\b/);
+    const other = await disbursement();
+    await set(`'recipient'`, other.id);
+    await expect(payout(other.id, 'SENDING', 1_000)).rejects.toThrow(/ProviderOperation_payout_after_mismatch/);
+    // The owner's answer clears it.
+    await set('NULL');
+    await db.query(paid);
+  });
+
   it('criteria 3 and 19: in plain SQL, nothing above the total, nothing asked twice, nothing changed', async () => {
     for (const amount of [0, -1, 500_001]) await expect(disbursement({ amount })).rejects.toThrow(/Disbursement_amount_range/);
     for (const msisdn of ['67173140', '+237671731400', '222000000']) await expect(disbursement({ msisdn })).rejects.toThrow(/Disbursement_msisdn_shape/);

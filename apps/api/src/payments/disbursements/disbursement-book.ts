@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import { ErrorReporter } from '../../common/reporting/error-reporter.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -6,10 +7,10 @@ import type { DisbursementStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { databaseNow } from '../database-clock.js';
 import { OperationBook, PaymentOperationProblem, WRITE_RETRY_MS } from '../operation-book.js';
-import { stepAfterStatus, storedAnswer } from '../operation-step.js';
+import { stepAfterStatus, type StoredAnswer, storedAnswer } from '../operation-step.js';
 import { answerKindOf } from '../payment-state.js';
 import { nextPollAt, SENDING_STALE_AFTER_MS } from '../poll-schedule.js';
-import type { ProviderAnswer } from '../provider/normalise.js';
+import type { Mismatch, ProviderAnswer } from '../provider/normalise.js';
 import { type DisbursementHook, DisbursementHooks, type DisbursementOutcome } from './disbursement-hooks.js';
 import { type AnswerDecision, decideAnswer, type DisburseAnswer, type GateStopCode, type Next, nextPiece, nextStatus, NO_PIECE_WAIT_MS, paidOf, TWIN_WINDOW_MS } from './disbursement-rule.js';
 
@@ -39,12 +40,17 @@ const LATE_AFTER_MS = 2 * 3_600_000;
 /** A number keeps its last two digits this long after the end. */
 const MASK_AFTER_MS = 30 * 24 * 3_600_000;
 const BATCH = 100;
+/** How long a report may take to leave before it is left owed: the job is not held by the error service. */
+const REPORT_FLUSH_MS = 2_000;
+/** The causes a serious one (nobody knows, or another amount or number) replaces on the gate. */
+const BENIGN_STOPS: ReadonlySet<string> = new Set<GateStopCode>(['CEILING', 'BALANCE', 'AUTH', 'IDENTIFICATION', 'DAILY_LIMIT']);
+const SERIOUS_STOPS: ReadonlySet<GateStopCode> = new Set<GateStopCode>(['UNKNOWN_ANSWER', 'MISMATCH']);
 
-export type Gate = { stoppedAt: Date | null; stopCode: string | null; alertedAt: Date | null };
+export type Gate = { stoppedAt: Date | null; stopCode: string | null; stopId: string | null; alertedAt: Date | null };
 
 /** The gate under its row lock; null when the row is missing, which reads as stopped. */
 export async function lockGate(tx: Prisma.TransactionClient): Promise<Gate | null> {
-  const [gate] = await tx.$queryRaw<Gate[]>`SELECT "stoppedAt", "stopCode", "alertedAt" FROM "MoneyOutGate" WHERE "id" = ${MONEY_OUT_GATE_ID}::uuid FOR UPDATE`;
+  const [gate] = await tx.$queryRaw<Gate[]>`SELECT "stoppedAt", "stopCode", "stopId", "alertedAt" FROM "MoneyOutGate" WHERE "id" = ${MONEY_OUT_GATE_ID}::uuid FOR UPDATE`;
   return gate ?? null;
 }
 
@@ -99,10 +105,16 @@ export class DisbursementBook {
     return clock(await databaseNow(tx));
   }
 
-  /** Stops the money going out, once: one journal line, and the report of the next run. Holds the gate's lock. */
+  /**
+   * Stops the money going out: every cause is journaled, and each gives the stop a new id, so
+   * `restart` never lifts a cause its caller was not shown. A serious cause takes a benign one's
+   * place and is told at the next run. Holds the gate's lock.
+   */
   private async stop(tx: Prisma.TransactionClient, code: GateStopCode, now: Date, operationId?: string): Promise<void> {
-    const { count } = await tx.moneyOutGate.updateMany({ where: { id: MONEY_OUT_GATE_ID, stoppedAt: null }, data: { stoppedAt: now, stopCode: code, alertedAt: null } });
-    if (count === 0) return;
+    const gate = await tx.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true } });
+    if (!gate) return;
+    const shown = !gate.stoppedAt || (SERIOUS_STOPS.has(code) && BENIGN_STOPS.has(gate.stopCode!));
+    await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stopId: randomUUID(), ...(shown ? { stoppedAt: gate.stoppedAt ?? now, stopCode: code, alertedAt: null } : {}) } });
     this.logger.warn(`Money going out stopped: ${code}`);
     await this.audit.record(tx, {
       actorId: SYSTEM_ACTOR_ID,
@@ -163,13 +175,21 @@ export class DisbursementBook {
     const report = await this.prisma.$transaction(async (tx) => {
       await lockDisbursement(tx, disbursementId);
       await lockOperation(tx, operationId);
-      const operation = await tx.providerOperation.findUniqueOrThrow({ where: { id: operationId }, select: { state: true, raw: true, createdAt: true } });
+      const operation = await tx.providerOperation.findUniqueOrThrow({ where: { id: operationId }, select: { state: true, raw: true, createdAt: true, disbursement: { select: { mismatch: true } } } });
       // Another read, or another instance, ended it: nothing moves a final operation.
       if (operation.state !== 'ACCEPTED' && operation.state !== 'PENDING') return false;
       const now = await this.now(tx, clock);
-      const read = { raw, attempts: { increment: 1 } };
-      if (step.to === 'SUCCEEDED' || step.to === 'CANCELLED') {
-        await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: step.to, settledAt: now, nextPollAt: null } });
+      const mismatched = operation.disbursement!.mismatch !== null;
+      // The answer that named another amount or number stays: what a read says is noted beside it.
+      const { unanswered: _, ...first } = objectOf(operation.raw);
+      const noted = (seen: StoredAnswer) => (mismatched ? { ...first, read: seen.kind, ...(seen.unanswered ? { unanswered: seen.unanswered } : {}) } : seen);
+      const read = { raw: noted(raw), attempts: { increment: 1 } };
+      // « Réussie » after such an answer is not taken at its word: the owner answers (08-09).
+      const to = mismatched && step.to === 'SUCCEEDED' ? 'REQUIRES_REVIEW' : step.to;
+      if (to === 'SUCCEEDED' || to === 'CANCELLED') {
+        await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: to, settledAt: now, nextPollAt: null } });
+      } else if (to === 'REQUIRES_REVIEW') {
+        await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: to, nextPollAt: null } });
       } else {
         let next = nextPollAt(operation.createdAt, now);
         let kept = raw;
@@ -178,10 +198,10 @@ export class DisbursementBook {
           next = after(now, UNANSWERED_RETRY_MS);
           kept = { ...raw, unanswered };
         }
-        await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, raw: kept, state: next === null ? 'REQUIRES_REVIEW' : step.to === 'PENDING' ? 'PENDING' : operation.state, nextPollAt: next } });
+        await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, raw: noted(kept), state: next === null ? 'REQUIRES_REVIEW' : to === 'PENDING' ? 'PENDING' : operation.state, nextPollAt: next } });
       }
       // Said once per answer, not at every read of the same operation.
-      return step.report && answerKindOf(operation.raw) !== raw.kind;
+      return step.report && (mismatched ? first.read : answerKindOf(operation.raw)) !== raw.kind;
     });
     if (report) this.operations.report(operationId, answer);
   }
@@ -229,13 +249,20 @@ export class DisbursementBook {
     await lockGate(tx);
     await lockDisbursement(tx, disbursementId);
     await lockOperation(tx, operationId);
-    const operation = await tx.providerOperation.findUniqueOrThrow({ where: { id: operationId }, select: { state: true, idoper: true, raw: true, createdAt: true, amountXaf: true, disbursement: { select: { msisdn: true } } } });
+    const operation = await tx.providerOperation.findUniqueOrThrow({ where: { id: operationId }, select: { state: true, idoper: true, raw: true, createdAt: true, amountXaf: true, disbursement: { select: { msisdn: true, mismatch: true } } } });
     const now = await this.now(tx, clock);
     const plain = typeof answer !== 'string' && answer.kind === 'duplicate' && !answer.unexpected;
     const twin = plain && (await this.knownTwin(tx, operationId, operation.disbursement!.msisdn, operation.amountXaf!, now));
     const decision = taken ?? decideAnswer(answer, twin);
     const raw = answer === 'not_called' ? { kind: 'not_called' } : storedAnswer(answer);
+    const mismatch = typeof answer !== 'string' && answer.kind === 'accepted' ? answer.mismatch : undefined;
     if (operation.state !== 'SENDING' && operation.state !== 'UNKNOWN') {
+      // Learnt late, on an operation this answer can no longer move: the mismatch is kept all the same.
+      if (mismatch && operation.disbursement!.mismatch === null) {
+        await tx.providerOperation.update({ where: { id: operationId }, data: { raw: { ...objectOf(operation.raw), late: raw } } });
+        await this.keepMismatch(tx, disbursementId, mismatch, now);
+        await this.stop(tx, 'MISMATCH', now, operationId);
+      }
       // A lost commit's own write, seen by the next try; anything else is an answer we cannot keep.
       const ours = retried && (decision.idoper ? operation.idoper === decision.idoper : operation.state === decision.to && answerKindOf(operation.raw) === raw.kind);
       return { decision, written: ours ? 'before' : 'lost' };
@@ -246,13 +273,29 @@ export class DisbursementBook {
     } else {
       await tx.providerOperation.update({ where: { id: operationId }, data: { state: decision.to, raw, nextPollAt: null, ...(decision.to === 'CANCELLED' ? { settledAt: now } : {}) } });
     }
+    if (mismatch) await this.keepMismatch(tx, disbursementId, mismatch, now);
     if (decision.stop) await this.stop(tx, decision.stop, now, operationId);
+    // Beside another cause (an IDOPER already taken), the mismatch is journaled too.
+    if (mismatch && decision.stop !== 'MISMATCH') await this.stop(tx, 'MISMATCH', now, operationId);
     return { decision, written: 'now' };
   }
 
   /**
+   * Kept on every row of the origin, a failed one and its retries: none of them sends nor settles as
+   * paid until the owner answers. One waiting for a call or a hand goes to its end again, which makes
+   * it unknown and tells its origin.
+   */
+  private async keepMismatch(tx: Prisma.TransactionClient, disbursementId: string, mismatch: Mismatch, now: Date): Promise<void> {
+    const { kind, originId } = await tx.disbursement.findUniqueOrThrow({ where: { id: disbursementId }, select: { kind: true, originId: true } });
+    // Locked first: a retry being queued holds its failed row, so the writes below see the retry too.
+    await tx.$queryRaw`SELECT "id" FROM "Disbursement" WHERE "kind" = ${kind}::"DisbursementKind" AND "originId" = ${originId}::uuid FOR UPDATE`;
+    await tx.disbursement.updateMany({ where: { kind, originId }, data: { mismatch } });
+    await tx.disbursement.updateMany({ where: { kind, originId, status: { in: ['QUEUED', 'HELD'] } }, data: { status: 'IN_PROGRESS', reason: null, nextStepAt: now, alertedAt: null } });
+  }
+
+  /**
    * Whether a 600 repeats a request we know: another operation with an IDOPER, the same number and
-   * amount, under 15 min old. A collection's number and amount are kept on its intent for its latest
+   * amount, under 10 min old. A collection's number and amount are kept on its intent for its latest
    * try only: an older try is not counted.
    */
   private async knownTwin(tx: Prisma.TransactionClient, operationId: string, msisdn: string, amountXaf: number, now: Date): Promise<boolean> {
@@ -350,7 +393,9 @@ export class DisbursementBook {
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT d."id" FROM "Disbursement" d WHERE d."nextStepAt" <= ${now} AND (
         (d."status" = 'IN_PROGRESS' AND NOT EXISTS (SELECT 1 FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING')))
-        OR (d."status" = 'UNKNOWN' AND NOT EXISTS (SELECT 1 FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" IN ('UNKNOWN', 'REQUIRES_REVIEW'))))
+        OR (d."status" = 'UNKNOWN' AND NOT EXISTS (SELECT 1 FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" IN ('UNKNOWN', 'REQUIRES_REVIEW'))
+          -- With a mismatch and nothing followed, it stays unknown until the owner answers.
+          AND (d."mismatch" IS NULL OR EXISTS (SELECT 1 FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING')))))
       ORDER BY d."nextStepAt" LIMIT ${BATCH}`;
     return rows.map(({ id }) => id);
   }
@@ -377,7 +422,7 @@ export class DisbursementBook {
     await tx.$queryRaw`SELECT "id" FROM "ProviderOperation" WHERE "disbursementId" = ${disbursementId}::uuid ORDER BY "createdAt", "id" FOR UPDATE`;
     const row = await tx.disbursement.findUniqueOrThrow({
       where: { id: disbursementId },
-      select: { kind: true, originId: true, amountXaf: true, status: true, pieceMaxXaf: true, triesFrom: true, nextStepAt: true, operations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, state: true, amountXaf: true, raw: true, createdAt: true } } },
+      select: { kind: true, originId: true, amountXaf: true, status: true, mismatch: true, pieceMaxXaf: true, triesFrom: true, nextStepAt: true, operations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, state: true, amountXaf: true, raw: true, createdAt: true } } },
     });
     const { status } = row;
     const now = await this.now(tx, clock);
@@ -433,46 +478,61 @@ export class DisbursementBook {
   /**
    * What lasts (a stop, a held or unknown one, a queued one 2 h late) is reported when nothing was
    * yet, then once per 24 h: also what a process that died never reported. Each row keeps its own
-   * time, so none hides another's. `told`: reported in this run already.
+   * time, so none hides another's. It is marked told only once the reports have left (`flush`): until
+   * then it is reported again at each run. `told`: reported in this run already.
    */
   async remind(clock: Clock, told: ReadonlySet<string>): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const gate = await lockGate(tx);
-      const now = await this.now(tx, clock);
-      const dayAgo = after(now, -REMIND_EVERY_MS);
-      const gateToldAt = gate ? (gate.alertedAt?.getTime() ?? 0) : this.gateMissingToldAt;
-      if ((!gate || gate.stoppedAt) && gateToldAt <= dayAgo.getTime()) {
-        const errorCode = `MONEY_OUT_STOPPED_${gate?.stopCode ?? 'GATE_MISSING'}`;
-        this.logger.warn(`Money going out is stopped: ${errorCode}`);
-        this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode });
-        if (gate) await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { alertedAt: now } });
-        else this.gateMissingToldAt = now.getTime();
-      }
+    const now = await this.timeOf(clock);
+    const dayAgo = after(now, -REMIND_EVERY_MS);
+    const gate = await this.prisma.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true, stopId: true, alertedAt: true } });
+    const gateToldAt = gate ? (gate.alertedAt?.getTime() ?? 0) : this.gateMissingToldAt;
+    const gateOwed = (!gate || gate.stoppedAt !== null) && gateToldAt <= dayAgo.getTime();
+    if (gateOwed) {
+      const errorCode = `MONEY_OUT_STOPPED_${gate?.stopCode ?? 'GATE_MISSING'}`;
+      this.logger.warn(`Money going out is stopped: ${errorCode}`);
+      this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode });
+    }
 
-      if (told.size) await tx.disbursement.updateMany({ where: { id: { in: [...told] }, status: { in: ['HELD', 'UNKNOWN'] } }, data: { alertedAt: now } });
-      const owed: Prisma.DisbursementWhereInput = {
-        AND: [
-          { OR: [{ status: { in: ['HELD', 'UNKNOWN'] } }, { status: 'QUEUED', nextStepAt: { lte: after(now, -LATE_AFTER_MS) } }] },
-          { OR: [{ alertedAt: null }, { alertedAt: { lte: dayAgo } }] },
-        ],
-      };
-      const waiting = await tx.disbursement.findMany({
-        where: owed,
-        select: { id: true, status: true, operations: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true } } },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        take: BATCH,
-      });
-      for (const { id, status, operations } of waiting) {
-        this.tell(id, status === 'QUEUED' ? 'DISBURSEMENT_LATE' : status === 'HELD' ? 'DISBURSEMENT_HELD' : 'DISBURSEMENT_UNKNOWN', undefined, operations[0]?.id);
-        // Only as it was read: one that moved meanwhile is owed its own report.
-        await tx.disbursement.updateMany({ where: { id, status }, data: { alertedAt: now } });
-      }
-      const more = waiting.length === BATCH ? await tx.disbursement.count({ where: owed }) : 0;
-      if (more === 0) return;
+    const owed: Prisma.DisbursementWhereInput = {
+      AND: [
+        { id: { notIn: [...told] } },
+        { OR: [{ status: { in: ['HELD', 'UNKNOWN'] } }, { status: 'QUEUED', nextStepAt: { lte: after(now, -LATE_AFTER_MS) } }] },
+        { OR: [{ alertedAt: null }, { alertedAt: { lte: dayAgo } }] },
+      ],
+    };
+    const waiting = await this.prisma.disbursement.findMany({
+      where: owed,
+      select: { id: true, status: true, operations: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: BATCH,
+    });
+    for (const { id, status, operations } of waiting)
+      this.tell(id, status === 'QUEUED' ? 'DISBURSEMENT_LATE' : status === 'HELD' ? 'DISBURSEMENT_HELD' : 'DISBURSEMENT_UNKNOWN', undefined, operations[0]?.id);
+    const more = waiting.length === BATCH ? (await this.prisma.disbursement.count({ where: owed })) - BATCH : 0;
+    if (more > 0) {
       this.logger.warn(`Disbursements waiting: ${more} more, named at the next run`);
       this.reporter.capture(new PaymentOperationProblem('DISBURSEMENT_MORE_WAITING'), { source: 'payment', errorCode: 'DISBURSEMENT_MORE_WAITING' });
-    });
+    }
+
+    if (!gateOwed && told.size === 0 && waiting.length === 0) return;
+    if ((await this.reporter.flush?.(REPORT_FLUSH_MS)) === false) {
+      this.logger.warn('Money going out: the reports have not left, told again at the next run');
+      return;
+    }
+    if (gateOwed) {
+      // Only the stop that was reported: a cause that came meanwhile is owed its own report.
+      if (gate) await this.prisma.moneyOutGate.updateMany({ where: { id: MONEY_OUT_GATE_ID, stopId: gate.stopId }, data: { alertedAt: now } });
+      else this.gateMissingToldAt = now.getTime();
+    }
+    if (told.size) await this.prisma.disbursement.updateMany({ where: { id: { in: [...told] }, status: { in: ['HELD', 'UNKNOWN'] } }, data: { alertedAt: now } });
+    // Only as it was read: one that moved meanwhile is owed its own report.
+    for (const { id, status } of waiting) await this.prisma.disbursement.updateMany({ where: { id, status }, data: { alertedAt: now } });
   }
+}
+
+/** A row's `raw`, as the object it is. */
+function objectOf(raw: Prisma.JsonValue): Prisma.JsonObject {
+  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {};
 }
 
 /** How many status reads in a row past 24 h had no answer, as the row's `raw` keeps it. */

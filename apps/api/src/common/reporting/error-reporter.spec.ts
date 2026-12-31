@@ -11,6 +11,7 @@ import {
 vi.mock('@sentry/node', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/node')>()),
   captureException: vi.fn(() => 'event-id'),
+  flush: vi.fn(async () => true),
 }));
 
 const captureException = vi.mocked(Sentry.captureException);
@@ -69,6 +70,17 @@ describe('SentryErrorReporter', () => {
         status: '500',
       },
     });
+  });
+
+  it('flush waits for Sentry no longer than asked, and answers false when it could not', async () => {
+    const flush = vi.mocked(Sentry.flush);
+    const reporter = new SentryErrorReporter();
+    expect(await reporter.flush(2_000)).toBe(true);
+    expect(flush).toHaveBeenLastCalledWith(2_000);
+    flush.mockResolvedValueOnce(false);
+    expect(await reporter.flush(2_000)).toBe(false);
+    flush.mockRejectedValueOnce(new Error('transport down'));
+    expect(await reporter.flush(2_000)).toBe(false);
   });
 
   it('a send failure is swallowed and never logged as an error', () => {

@@ -33,6 +33,12 @@ export type ErrorContext = {
  */
 export abstract class ErrorReporter {
   abstract capture(error: unknown, context: ErrorContext): void;
+
+  /**
+   * Waits for what was captured to leave, `timeoutMs` at most; false when it has not. It never
+   * throws. A reporter that buffers nothing has none.
+   */
+  flush?(timeoutMs: number): Promise<boolean>;
 }
 
 /** Local development, tests, and any environment without a DSN: nothing leaves. */
@@ -78,6 +84,14 @@ export function reportableError(error: unknown): Error {
  */
 @Injectable()
 export class SentryErrorReporter extends ErrorReporter {
+  async flush(timeoutMs: number): Promise<boolean> {
+    try {
+      return await Sentry.flush(timeoutMs);
+    } catch {
+      return false;
+    }
+  }
+
   capture(error: unknown, context: ErrorContext): void {
     try {
       Sentry.captureException(reportableError(error), {
