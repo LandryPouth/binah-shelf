@@ -81,6 +81,7 @@ function subjectOf(line: AuditPageLine, names: JournalNames): JournalSubjectDto 
       };
     }
     case 'TranslationSwitch':
+    case 'MoneyOutGate':
       return { type: 'setting', id, name: null, openable: false };
     default:
       return { type: 'other', id, name: null, openable: false };

@@ -40,12 +40,38 @@ Le tag `job` donne la tâche :
 | 12 | purge des vues de livres |
 | 13 | récupération des couvertures |
 | 14 | relance des litiges |
+| 18 | envoi de l'argent (versements et remboursements) |
 
 1. La pile dans Sentry et les lignes `cron-…` de même `requestId` dans Render.
 2. La base répond-elle (`?deep=1`) ? Une coupure fait échouer plusieurs tâches à la fois.
 3. Est-ce répété à l'exécution suivante ? Une tâche reprend d'elle-même à son prochain passage ;
    si elle échoue encore, vérifier ce qu'elle laisse en retard (commandes non expirées, stock
    réservé, messages non partis).
+
+## L'argent ne sort plus
+
+Alerte Sentry `source:payment`, `errorCode` en `MONEY_OUT_STOPPED_…` ou `DISBURSEMENT_…`, redite une
+fois par jour tant que rien ne change. Ne rien relancer avant d'avoir compris : un envoi parti deux
+fois ne se reprend pas. Ne jamais refaire un envoi à la main chez MMGate sans avoir lu son état.
+
+| Code | Ce qui s'est passé | Quoi faire |
+|---|---|---|
+| `MONEY_OUT_STOPPED_CEILING` | plafond MMGate atteint (305) | demander à MMGate de le relever |
+| `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | recharger le compte MMGate |
+| `MONEY_OUT_STOPPED_AUTH` | jeton refusé | vérifier `MMGATE_API_TOKEN` chez l'hébergeur |
+| `MONEY_OUT_STOPPED_IDENTIFICATION` | MMGate ne reconnaît pas le partenaire ou le compte | voir avec MMGate |
+| `MONEY_OUT_STOPPED_UNKNOWN_ANSWER` | on ne sait pas si un envoi est parti | lire chez MMGate, puis l'inscrire (story 08-09) |
+| `MONEY_OUT_STOPPED_DAILY_LIMIT` | plafond de 24 h du site atteint | vérifier les demandes ; relever `MONEY_OUT_DAILY_MAX_XAF` seulement si elles sont justes |
+| `MONEY_OUT_STOPPED_GATE_MISSING` | la ligne `MoneyOutGate` manque : tout est arrêté | la base a été modifiée à la main : comprendre avant de la recréer |
+| `DISBURSEMENT_HELD` | un versement attend une décision | le relancer ou l'annuler (story 08-06) |
+| `DISBURSEMENT_UNKNOWN` | un envoi dont on ne connaît pas le résultat | lire chez MMGate (story 08-09), ne jamais le renvoyer |
+| `DISBURSEMENT_LATE` | en file depuis plus de 2 h | MMGate répond-il ? la tâche 18 tourne-t-elle ? `MONEY_OUT` est-il à `on` ? |
+| `DISBURSEMENT_HOOK_FAILED` | la suite d'un versement n'a pas pu s'écrire | la pile dans Sentry ; reprise seule toutes les 5 min, rien n'est renvoyé |
+
+La relance est manuelle (`restart`, avec un motif, journalisé) : le bouton arrive avec la story
+08-06. Pour ne plus rien envoyer tout de suite : retirer `MONEY_OUT` et redémarrer l'API ; les envois
+déjà partis restent suivis. Une ligne `PAYMENT_ANSWER_LOST` porte le numéro d'opération
+(`providerRef`, `IDOPER-…`) : le noter avant que les journaux ne tournent.
 
 ## WhatsApp
 

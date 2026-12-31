@@ -3936,6 +3936,8 @@
       "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
       "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
+      "MONEY_OUT_STOPPED": "Money going out stopped",
+      "MONEY_OUT_RESTARTED": "Money going out restarted",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",

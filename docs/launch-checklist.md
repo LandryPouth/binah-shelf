@@ -138,6 +138,13 @@ main :
 - [ ] (before: deploy) In the real-money session: refuse an MTN request on the phone, then pay again at once with the same number. Does MMGate answer `600`? After 5 minutes, « Payer quand même »: one charge only.
 - [ ] (before: deploy) In the same session: leave an MTN request unanswered. How long can it still be approved on the phone, and does MMGate end by answering 403? If it can be approved after 10 minutes, raise `OTHER_REQUEST_LIVE_MS`.
 
+#### 08-14 · L'argent qui sort ([story](../epics/epic-08-payment/story-08-14-money-going-out/))
+
+- [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07 and 08-09 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.
+- [ ] (before: deploy) Create the Sentry rule « L'argent qui sort » of `docs/ops/alerts.md` (each event, not only new issues) and check that its email arrives.
+- [ ] (before: deploy) Ask MMGate: is a 301 without an IDOPER always « nothing sent »? Do 302 to 306 speak of us or of the person paid? Can a 500 or 501 to a payout have sent the money? Until it answers, we never send again in these cases.
+- [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less.
+
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
 - [ ] (before: deploy) Set `HANDOVER_CODE_SECRET` (random, 32+ bytes) in each environment's API variables; never rotate it while orders are ready (live codes change).

@@ -244,6 +244,24 @@ export const API_ENV: readonly EnvVariable[] = [
     checkedBy: 'payments/provider/provider.config.ts',
   }),
 
+  // Money going out (story 08-14)
+  operator({
+    name: 'MONEY_OUT',
+    requiredInProduction: false,
+    secret: false,
+    description: 'on or off: whether payouts and refunds may leave. on in production needs SENTRY_DSN.',
+    developmentDefault: 'on with the simulated provider in development and tests, off in every other case',
+    checkedBy: 'payments/disbursements/money-out.config.ts',
+  }),
+  operator({
+    name: 'MONEY_OUT_DAILY_MAX_XAF',
+    requiredInProduction: false,
+    secret: false,
+    description: 'Francs that may leave in 24 h, all kinds together; above, everything stops.',
+    developmentDefault: '1000000',
+    checkedBy: 'payments/disbursements/money-out.config.ts',
+  }),
+
   // Error reporting
   operator({ name: 'SENTRY_DSN', requiredInProduction: false, secret: false, description: 'Sentry project of the API; unset, nothing is sent.', checkedBy: 'common/reporting/sentry-options.ts' }),
   operator({ name: 'SENTRY_ENVIRONMENT', requiredInProduction: false, secret: false, description: "Sentry's environment name (preview, production).", developmentDefault: 'NODE_ENV', checkedBy: 'common/reporting/sentry-options.ts' }),
@@ -269,6 +287,8 @@ const valueOf = (env: NodeJS.ProcessEnv, name: string) => env[name]?.trim() ?? '
  */
 const REQUIRED_WHEN: readonly { name: string; when: (env: NodeJS.ProcessEnv) => boolean; because: string }[] = [
   { name: 'DEEPL_API_KEY', when: (env) => valueOf(env, 'TRANSLATION_PROVIDER') === 'deepl', because: 'TRANSLATION_PROVIDER is deepl' },
+  // Story 08-14: a stopped or unknown payment out is told through Sentry only.
+  { name: 'SENTRY_DSN', when: (env) => valueOf(env, 'MONEY_OUT') === 'on', because: 'MONEY_OUT is on' },
 ];
 
 /** Values a production start refuses (story 08-01): production never pays through the simulated provider. */

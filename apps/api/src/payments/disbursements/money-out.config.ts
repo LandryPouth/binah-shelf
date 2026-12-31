@@ -1,0 +1,24 @@
+import { isDevelopmentLike } from '../../common/config/env.js';
+import type { PaymentProvider } from '../provider/payment-provider.js';
+
+/** Over this in 24 h, all kinds together, the gate stops (story 08-14). */
+const DAILY_MAX_XAF = 1_000_000;
+
+export type MoneyOutConfig = { enabled: boolean; dailyMaxXaf: number };
+
+/** The Nest token of the environment's switch, read once at start. */
+export const MONEY_OUT_CONFIG = Symbol('MONEY_OUT_CONFIG');
+
+/**
+ * Whether money may leave here (story 08-14). `MONEY_OUT` is `on` or `off`; unset, it is on in
+ * development and tests with the simulated provider only, off in every other case. Off, `queue`
+ * still writes and statuses are still read, but no `disburse` leaves. Errors name variables, never values.
+ */
+export function moneyOutConfig(provider: PaymentProvider['name'], env: NodeJS.ProcessEnv = process.env): MoneyOutConfig {
+  const said = env.MONEY_OUT?.trim() ?? '';
+  if (said !== '' && said !== 'on' && said !== 'off') throw new Error('MONEY_OUT must be on or off');
+  const enabled = said === '' ? isDevelopmentLike(env) && provider === 'simulated' : said === 'on';
+  const max = env.MONEY_OUT_DAILY_MAX_XAF?.trim() ?? '';
+  if (max !== '' && !/^\d{1,12}$/.test(max)) throw new Error('MONEY_OUT_DAILY_MAX_XAF must be a whole number of francs');
+  return { enabled, dailyMaxXaf: max === '' ? DAILY_MAX_XAF : Number(max) };
+}
