@@ -10,7 +10,7 @@ export type PaymentOrder = {
   ref: string;
   buyerId: string;
   status: OrderStatus;
-  /** Whole CFA francs: what the reader pays (books + delivery; fees arrive with 08-03). */
+  /** Whole CFA francs: what the reader pays (books + delivery + their service fee, story 08-03). */
   totalXaf: number;
   /** When the holds end unless paid. */
   holdExpiresAt: Date;

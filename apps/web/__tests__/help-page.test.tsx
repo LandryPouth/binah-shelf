@@ -1,5 +1,5 @@
 import { setViewport } from "@binah/ui/test/viewport";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,8 +79,11 @@ describe("/help (story 10-01)", () => {
     const anchors = [...topics.querySelectorAll("a")].map((link) => link.getAttribute("href"));
     expect(anchors).toEqual(["#commander", "#payer", "#recevoir", "#souci"]);
     for (const anchor of anchors) expect(container.querySelector(anchor!)).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Quelle commission prend Binah Shelf ?" }));
-    expect(container.querySelector("#libraires")).toHaveTextContent("10 % du prix des livres, jamais sur la livraison");
+    fireEvent.click(screen.getByRole("button", { name: "Que me coûte une vente ?" }));
+    expect(container.querySelector("#libraires")).toHaveTextContent("vous recevez le prix de vos livres et vos frais de livraison en entier");
+    // Story 08-03: what the reader pays, under « Payer ».
+    fireEvent.click(within(container.querySelector<HTMLElement>("#payer")!).getByRole("button", { name: "Que sont les frais de service ?" }));
+    expect(container.querySelector("#payer")).toHaveTextContent("Ils se calculent sur le prix des livres, jamais sur la livraison.");
     expect(container.querySelector("#idee")).not.toBeNull();
   });
 
@@ -218,6 +221,6 @@ describe("help messages (story 10-01)", () => {
     // Story 09-04: the answer sends the reader to the order's « Un souci avec cette commande ? ».
     expect(fr.help.faq.items.problem.a).toContain("Un souci avec cette commande ?");
     const t = createTranslator({ locale: "fr", messages: fr, namespace: "help" });
-    expect(t("sellers.items.commission.a")).toContain("jamais sur la livraison");
+    expect(t("sellers.items.commission.a")).toContain("Le lecteur paie des frais de service en plus.");
   });
 });

@@ -12,7 +12,6 @@ function fakeApi(found: string | null = ORDER_ID) {
     status: 'PAID' as const,
     paidAt: new Date('2026-12-12T10:00:00Z'),
     acceptBy: new Date('2026-12-12T12:00:00Z'),
-    commissionRateBps: 1000,
   }));
   const settled = vi.fn(async () => undefined);
   const api: MarkPaidApi = { orderIdOf, markPaid, settled };

@@ -86,12 +86,14 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
     expect(ownerMails(email)).toHaveLength(1);
 
     const [message] = ownerMails(email);
-    expect(message!.subject).toBe(`Nouvelle commande ${order.ref} · 2 livres · 14 000 F`);
+    expect(message!.subject).toBe(`Nouvelle commande ${order.ref} · 2 livres · 14 000 F pour vous`);
     expect(message!.text).toContain(order.ref);
     expect(message!.text).toContain('Les Impatientes');
     expect(message!.text).toContain('Petit Pays');
     expect(message!.text).toContain('Retrait à la boutique');
-    expect(message!.text).toContain('14 000 F');
+    expect(message!.text).toContain('Pour vous : 14 000 F');
+    // Story 08-03: never what the reader paid (14 000 F of books + 1 820 F of service fee).
+    expect(`${message!.subject}\n${message!.text}`).not.toContain('15 820');
     expect(message!.text).toContain('à accepter avant 12 h');
     expect(message!.text).toContain('Voir le colis');
     expect(new URL(message!.link).pathname).toBe(`/fr/seller/orders/${order.ref}`);
@@ -163,7 +165,9 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
     await vi.waitFor(() => expect(ownerMails(email)).toHaveLength(1));
 
     const [message] = ownerMails(email);
-    expect(message!.subject).toBe(`New order ${order.ref} · 2 books · 14,000 F`);
+    expect(message!.subject).toBe(`New order ${order.ref} · 2 books · 14,000 F for you`);
+    expect(message!.text).toContain('For you: 14,000 F');
+    expect(message!.text).not.toContain('15,820');
     expect(message!.text).toContain('Pickup at the shop');
     expect(message!.text).toContain('to accept by 16:30');
     expect(message!.text).toContain('See the parcel');

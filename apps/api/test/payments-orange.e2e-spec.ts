@@ -89,7 +89,7 @@ describe('a reader pays with Orange Money (story 08-02), through the simulated p
       const answer = { ETAT: 200, IDOPER: `SIM-dialed-${request.partnerRef}`, MONT: request.amountXaf, ...body };
       return new MmgateProvider('fake-partner-token', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify(answer) })).collect(request);
     });
-  const orangeBody = (over: Record<string, unknown> = {}) => ({ MODE_ORANGE: 'CLIENT_INITIE', USSD_CLIENT: CODE, TEL_URI: `tel:${encodeURIComponent(CODE)}`, MONTANT_A_COMPOSER: 14_000, CLIENT_VALIDATION_SEC: 180, ...over });
+  const orangeBody = (over: Record<string, unknown> = {}) => ({ MODE_ORANGE: 'CLIENT_INITIE', USSD_CLIENT: CODE, TEL_URI: `tel:${encodeURIComponent(CODE)}`, MONTANT_A_COMPOSER: 15_820, CLIENT_VALIDATION_SEC: 180, ...over });
 
   it('criterion 1: without the box ticked: 422, no row, nothing sent, whatever the operator is called', async () => {
     const order = await pending('consent');

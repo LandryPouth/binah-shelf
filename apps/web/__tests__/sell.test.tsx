@@ -13,22 +13,22 @@ vi.mock("next-intl/server", () => ({
 const loose = (text: string) => new RegExp(text.replace(/ /g, "\\s"));
 
 afterEach(() => {
-  vi.doUnmock("@binah/shared");
   vi.resetModules();
 });
 
 describe("/sell", () => {
-  it("10 % and the example follow the constant", async () => {
+  it("the tariff (story 08-03): the price paid in full, the fee on the reader, the example's three figures", async () => {
     const { default: SellRoute, generateMetadata } = await import("@/app/[locale]/(reader)/sell/page");
     renderWithIntl(<SellRoute />);
     expect(screen.getByRole("heading", { level: 1, name: "Votre rayon, ouvert à tout le pays." })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "10 %, seulement sur les livres remis." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Votre prix, versé en entier." })).toBeInTheDocument();
+    expect(screen.getByText(/Le lecteur paie des frais de service en plus du prix de vos livres/)).toBeInTheDocument();
     const example = screen.getByText("Vous vendez « Les Impatientes »").closest("dl")!;
     expect(example).toHaveTextContent("Vous vendez « Les Impatientes »");
     expect(example).toHaveTextContent(loose("7 500 F"));
-    expect(example).toHaveTextContent("Commission Binah Shelf · 10 %");
-    expect(example).toHaveTextContent(loose("− 750 F"));
-    expect(example).toHaveTextContent(loose("6 750 F"));
+    const values = within(example).getAllByRole("definition").map((dd) => dd.textContent!.replace(/\s/g, " "));
+    expect(values.slice(0, 3)).toEqual(["7 500 F", "0 F", "7 500 F"]);
+    expect(example).toHaveTextContent("Frais à votre charge");
     // The payout delay is epic 08's: not « sous 48 h après la remise ».
     expect(example).toHaveTextContent("après la remise · frais de livraison reversés en entier");
     expect(example).not.toHaveTextContent("sous 48 h");
@@ -43,23 +43,15 @@ describe("/sell", () => {
     expect(screen.getByText(/Validation sous 48 h\./)).toBeInTheDocument();
     // Decision of 01/12/2026: no pilot counter, no testimonial, no SMS promised.
     expect(document.body).not.toHaveTextContent(/boutiques à Yaoundé et Douala|20 places|Avant, je répondais|SMS|5 %/);
-    expect(await generateMetadata()).toMatchObject({ title: "Vendre sur Binah Shelf", description: expect.stringContaining("10 %") });
+    expect(await generateMetadata()).toMatchObject({ title: "Vendre sur Binah Shelf", description: "Ouvrez votre boutique sur Binah Shelf : publication gratuite, sans abonnement." });
+    expect(document.body).not.toHaveTextContent(/commission|10 %/i);
   });
 
-  it("a rate changed in the shared constant moves the title, the example and the home's line", async () => {
-    vi.doMock("@binah/shared", async (importOriginal) => ({ ...(await importOriginal<typeof import("@binah/shared")>()), COMMISSION_RATE_PERCENT: 12 }));
-    const { default: SellRoute } = await import("@/app/[locale]/(reader)/sell/page");
-    const view = renderWithIntl(<SellRoute />);
-    expect(screen.getByRole("heading", { name: "12 %, seulement sur les livres remis." })).toBeInTheDocument();
-    const example = screen.getByText("Vous vendez « Les Impatientes »").closest("dl")!;
-    expect(example).toHaveTextContent("Commission Binah Shelf · 12 %");
-    expect(example).toHaveTextContent(loose("− 900 F"));
-    expect(example).toHaveTextContent(loose("6 600 F"));
-    view.unmount();
-
+  it("the home's seller line says when the money comes, no rate (story 08-03)", async () => {
     const { SellerCall } = await import("@/components/home/seller-call");
     renderWithIntl(<SellerCall />);
-    expect(screen.getByText("12 % de commission, seulement sur les livres remis.")).toBeInTheDocument();
+    expect(screen.getByText("Votre argent arrive par Mobile Money après chaque remise.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/commission|%/i);
   });
 
   it("links to onboarding and from the home", async () => {
