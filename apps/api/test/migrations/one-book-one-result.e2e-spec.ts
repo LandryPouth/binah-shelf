@@ -293,6 +293,12 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await storedWorks(run, BOOK_IDS)).toEqual(await recomputedWorks(run, BOOK_IDS));
   });
 
+  it('a write that has only locked its copy (a cart’s hold) is waited for before any "Book" is locked', async () => {
+    const run = pgRun(db);
+    expect(await writeUnderWay([lockedCopy], migrationSql(MIGRATION))).toEqual({ script: 'done', write: 'done' });
+    expect(await storedWorks(run, BOOK_IDS)).toEqual(await recomputedWorks(run, BOOK_IDS));
+  });
+
   it('the rollback waits for a hold that has locked its copy and its shop, never deadlocked with it', async () => {
     const run = pgRun(db);
     await db.query(migrationSql(MIGRATION));

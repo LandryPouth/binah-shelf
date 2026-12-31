@@ -7,7 +7,9 @@
 -- `prisma migrate deploy` applies it again (and groups and fills again).
 
 -- As the migration: no write while this runs (one in flight would end on the dropped functions).
--- "Store" too in ACCESS EXCLUSIVE mode: dropping its foreign key takes it anyway.
+-- "Store" too in ACCESS EXCLUSIVE mode: dropping its foreign key takes it anyway. A transaction that
+-- crosses these is a deadlock, as for the migration and more easily here (one that holds its shop
+-- FOR SHARE and then locks its copy): if this one is cancelled, nothing is applied, run it again.
 LOCK TABLE "Listing" IN EXCLUSIVE MODE;
 LOCK TABLE "Store", "Book" IN ACCESS EXCLUSIVE MODE;
 

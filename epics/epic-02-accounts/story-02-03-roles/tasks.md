@@ -22,7 +22,7 @@ done
 
 ## Human to-do
 
-- First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
+- [ ] (after: deploy) First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
 
   ```sql
   BEGIN;
@@ -34,8 +34,8 @@ done
   ```
 
   Every guard refuses the account from the next request (`deletedAt`). Then sign up yourself and run `admin:grant` again. On production this waits for the explicit go of epic 12.
-- The grant CLI needs `DATABASE_URL` (from `apps/api/.env`) and the dev dependencies (`tsx`): run it from a checkout with dev dependencies installed, pointed at the target database, never from the pruned production image.
-- Pilot sellers until epic 03 validates shops: `pnpm --filter @binah/api run seller:grant <email>`. A grant that would lower a role (an admin given `seller:grant`) is refused; add `--allow-downgrade` only when that is intended. Any role, `reader` included: `pnpm --filter @binah/api run role:grant <admin|seller|reader> <email> [--allow-downgrade]` (same `.env` loading; `--unverified` was removed in 02-04).
+  - The grant CLI needs `DATABASE_URL` (from `apps/api/.env`) and the dev dependencies (`tsx`): run it from a checkout with dev dependencies installed, pointed at the target database, never from the pruned production image.
+- [x] Pilot sellers until epic 03 validates shops: `pnpm --filter @binah/api run seller:grant <email>`. A grant that would lower a role (an admin given `seller:grant`) is refused; add `--allow-downgrade` only when that is intended. Any role, `reader` included: `pnpm --filter @binah/api run role:grant <admin|seller|reader> <email> [--allow-downgrade]` (same `.env` loading; `--unverified` was removed in 02-04). — obsolete (30/12/2026): epic 03 validates shops (stories 03-01 to 03-07 are done).
 
 ## Result
 

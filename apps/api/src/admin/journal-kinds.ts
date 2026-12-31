@@ -41,6 +41,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   PAYMENT_SUCCEEDED: 'payments',
   PAYMENT_FAILED: 'payments',
   PAYMENT_UNMATCHED: 'payments',
+  // Story 08-11: a reader confirmed a request identical to an earlier one.
+  PAYMENT_DUPLICATE_CONFIRMED: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

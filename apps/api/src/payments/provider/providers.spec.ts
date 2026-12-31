@@ -71,6 +71,23 @@ describe('MmgateProvider (v2, never called for real here): what it sends and how
     ]);
   });
 
+  it('sends X-MMGate-Confirm-Duplicate only when asked to, and only on a collection (story 08-11)', async () => {
+    const { calls, fetcher } = recorder(JSON.stringify({ IDOPER: 'OP1', ETAT: 200 }));
+    const provider = new MmgateProvider(TOKEN, MMGATE_BASE_URL_DEFAULT, fetcher);
+    const plain = { 'X-Partner-Token': TOKEN, Accept: 'application/json', 'Content-Type': 'application/json' };
+    await provider.collect({ ...request('671731430'), confirmDuplicate: true });
+    await provider.collect({ ...request('671731430'), confirmDuplicate: false });
+    await provider.collect(request('671731430'));
+    expect(calls.map((call) => call.headers)).toEqual([{ ...plain, 'X-MMGate-Confirm-Duplicate': '1' }, plain, plain]);
+    // The header says it: the body MMGate reads is the same.
+    expect(calls[0]?.body).toBe(calls[2]?.body);
+    // A payout answered 600 is queued again, never confirmed by itself (08-06).
+    await provider.disburse({ ...request('699000000'), ...{ confirmDuplicate: true } });
+    await provider.status('OP1');
+    await provider.balance();
+    for (const call of calls.slice(3)) expect(call.headers).not.toHaveProperty('X-MMGate-Confirm-Duplicate');
+  });
+
   it('reads a status by IDOPER, the IDOPER escaped in the path', async () => {
     const { calls, fetcher } = recorder(JSON.stringify({ IDOPER: 'a/b', ETATO: '400' }));
     const provider = new MmgateProvider(TOKEN, MMGATE_BASE_URL_DEFAULT, fetcher);
@@ -167,6 +184,18 @@ describe('SimulatedProvider (G11): the script picked by the last digit', () => {
     const provider = new SimulatedProvider();
     expect(await provider.collect(request('670000006'))).toEqual({ kind: 'duplicate' });
     await expect(provider.collect(request('670000009'))).rejects.toEqual(new ProviderUnreachable('timeout'));
+  });
+
+  it('…6 with the confirmation: the usual script, MTN and Orange (story 08-11)', async () => {
+    const provider = new SimulatedProvider();
+    const mtn = (await provider.collect({ ...request('670000006'), confirmDuplicate: true })) as { idoper: string };
+    expect(await provider.status(mtn.idoper)).toEqual({ kind: 'pending' });
+    expect(await provider.status(mtn.idoper)).toEqual({ kind: 'succeeded' });
+    const orange = (await provider.collect({ ...request('690000006'), confirmDuplicate: true })) as { idoper: string };
+    expect(orange).toMatchObject({ kind: 'accepted', orange: { code: '#150*47*000000#' } });
+    for (let read = 0; read < 6; read++) expect(await provider.status(orange.idoper)).toEqual({ kind: 'pending' });
+    expect(await provider.status(orange.idoper)).toEqual({ kind: 'succeeded' });
+    expect(await provider.collect(request('690000006'))).toEqual({ kind: 'duplicate' });
   });
 
   it('after a restart, starts the script again rather than answer paid at once; an unknown id is not found', async () => {

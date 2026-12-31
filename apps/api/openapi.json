@@ -6341,7 +6341,7 @@
             }
           },
           "409": {
-            "description": "ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent",
+            "description": "ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order; PAYMENT_DUPLICATE_WAIT: the same number and amount were just asked (this order’s 600, or another order of the account under way for less than 10 minutes); PAYMENT_DUPLICATE_CONFIRM: send it again with `confirmDuplicate` (and `confirmOther` as shown). Both carry `details` `{ here, secondsLeft, other }`, `here`: this order has its own refusal; …_WAIT also carries `payableAfterWait`: the reservation still leaves time to pay once the wait is over, and `orangeSecondsLeft`: how long an Orange number can still be asked. Nothing sent",
             "content": {
               "application/json": {
                 "schema": {
@@ -18461,6 +18461,27 @@
           "stockState"
         ]
       },
+      "OtherRequestDto": {
+        "type": "object",
+        "properties": {
+          "orderRef": {
+            "type": "string",
+            "example": "BNH-1512-0001"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "RECEIVED"
+            ],
+            "description": "OPEN: its request may still go through. RECEIVED: its money came."
+          }
+        },
+        "required": [
+          "orderRef",
+          "state"
+        ]
+      },
       "PayOrderDto": {
         "type": "object",
         "properties": {
@@ -18480,6 +18501,18 @@
           "consent": {
             "type": "boolean",
             "description": "Required `true` when the operator is Orange: the payer read that they dial a code within 3 minutes."
+          },
+          "confirmDuplicate": {
+            "type": "boolean",
+            "description": "« Payer quand même » (story 08-11): a request identical to an earlier one is meant. Ignored when nothing asks for it."
+          },
+          "confirmOther": {
+            "description": "With `confirmDuplicate`: the other order’s request exactly as the reader was shown it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherRequestDto"
+              }
+            ]
           }
         },
         "required": [
@@ -18515,6 +18548,63 @@
           "step",
           "code",
           "secondsLeft"
+        ]
+      },
+      "PaymentDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "WAIT",
+              "READY",
+              "CLOSED"
+            ],
+            "description": "WAIT: this number may be tried again in `secondsLeft`. READY: it may be, once confirmed. CLOSED: the reservation ends too soon for that."
+          },
+          "secondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds left of the wait, on the server’s clock; set in WAIT only."
+          },
+          "canPayOther": {
+            "type": "boolean",
+            "description": "The reservation still leaves time to pay with another number."
+          },
+          "holdSecondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date."
+          },
+          "askSecondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds during which this payment’s number can still be asked (the reservation less its operator’s minimum): when the page reads again."
+          },
+          "orangeSecondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds during which an Orange number can still be asked; 0: « another number » can only be an MTN one."
+          },
+          "other": {
+            "nullable": true,
+            "description": "Another order of the reader’s with the same request, else null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherRequestDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "step",
+          "secondsLeft",
+          "canPayOther",
+          "holdSecondsLeft",
+          "askSecondsLeft",
+          "orangeSecondsLeft",
+          "other"
         ]
       },
       "PaymentDto": {
@@ -18576,6 +18666,16 @@
                 "$ref": "#/components/schemas/PaymentDialDto"
               }
             ]
+          },
+          "duplicate": {
+            "nullable": true,
+            "description": "A payment refused as a probable duplicate (failure DUPLICATE), its order not ended: when the same number may be tried again; else null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentDuplicateDto"
+              }
+            ]
           }
         },
         "required": [
@@ -18586,7 +18686,8 @@
           "msisdn",
           "amountXaf",
           "orderEnded",
-          "dial"
+          "dial",
+          "duplicate"
         ]
       },
       "VerifiedPhoneDto": {

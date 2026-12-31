@@ -1,0 +1,137 @@
+{
+  "generatedAt": "2026-12-31T04:29:32.611Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-31T04:29:32.612Z",
+    "git": {
+      "commit": "0d9b11a6550c68588c290c18411c94ac6d79b0c9",
+      "shortCommit": "0d9b11a",
+      "branch": "story-08-11-duplicate-payments",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "0ee5424491a121e5f634b2f58be4a72680e86072"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-11-duplicate-payments",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "6b333c069d47124776a5183c91fd4e151706e247",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "secret",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/src/payments/database-clock.ts",
+      "apps/api/src/payments/duplicate-rule.spec.ts",
+      "apps/api/src/payments/duplicate-rule.ts",
+      "apps/api/src/payments/operation-book.ts",
+      "apps/api/src/payments/paying-lock.ts",
+      "apps/api/src/payments/payments.controller.ts",
+      "apps/api/src/payments/payments.dto.ts",
+      "apps/api/src/payments/payments.service.ts",
+      "apps/api/src/payments/provider/mmgate.provider.ts",
+      "apps/api/src/payments/provider/payment-provider.ts",
+      "apps/api/src/payments/provider/providers.spec.ts",
+      "apps/api/src/payments/provider/simulated.provider.ts",
+      "apps/api/src/payments/public/index.ts",
+      "apps/api/test/payments-duplicate.e2e-spec.ts",
+      "apps/api/test/payments.e2e-spec.ts",
+      "apps/web/__tests__/order-page-payment.test.tsx",
+      "apps/web/__tests__/payment-duplicate.test.tsx",
+      "apps/web/__tests__/payment-orange.test.tsx",
+      "apps/web/__tests__/payment.test.tsx",
+      "apps/web/components/payments/confirm-payment.tsx",
+      "apps/web/components/payments/dial-code.tsx",
+      "apps/web/components/payments/duplicate-screen.tsx",
+      "apps/web/components/payments/orange-consent.tsx",
+      "apps/web/components/payments/pay-order.tsx",
+      "apps/web/components/payments/payment-view.tsx",
+      "apps/web/components/payments/use-seconds-until.tsx",
+      "apps/web/lib/payments.ts",
+      "docs/plans/payment-mmgate.md"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/src/payments/database-clock.ts, apps/api/src/payments/duplicate-rule.spec.ts, apps/api/src/payments/duplicate-rule.ts, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-08-payment/story-08-11-duplicate-payments/spec.md",
+    "epics/epic-08-payment/story-08-11-duplicate-payments/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts.map looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts.map"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js.map looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js.map"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the story's commits; no migration, no configuration. A `600` reads again « attendez quelques minutes » and two orders are again guarded by MMGate's check only. `PAYMENT_DUPLICATE_CONFIRMED` journal lines stay, shown by their code.",
+  "remainingRisks": []
+}

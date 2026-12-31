@@ -20,8 +20,8 @@
 
 ## Human to-do
 
-- (before: deploy) `prisma migrate deploy` applies `20261212230000_parcel_picking` (`OrderItem.pickedAt`, `Order.readyAt`); rollback: `apps/api/prisma/rollbacks/20261212230000_parcel_picking.down.sql` with `psql -1`.
-- (before: close) the `cdt` check at 390 and 1440 px needs an existing seller test account whose password is known; none was findable outside the repo.
+- [ ] (before: deploy) `prisma migrate deploy` applies `20261212230000_parcel_picking` (`OrderItem.pickedAt`, `Order.readyAt`); rollback: `apps/api/prisma/rollbacks/20261212230000_parcel_picking.down.sql` with `psql -1`.
+- [ ] (before: close) the `cdt` check at 390 and 1440 px needs an existing seller test account whose password is known; none was findable outside the repo.
 
 ## Result
 
