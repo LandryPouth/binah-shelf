@@ -1,6 +1,6 @@
 # Tasks — Story 08-02
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -19,7 +19,7 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close)
+- [x] Commands green via `heavy` (one verify at close)
 - [x] Browser 390/1440, fr/en, through `binah-heavy binah-serve` and `cdt`: the sheet, …0 to « C'est payé », …4 past the 3 minutes, …5, an order that ended (evidence under criterion 11 of spec.md)
 
 ## Human to-do
@@ -62,6 +62,8 @@ Closure, 31/12:
 - Merged the 08-01 branch (87808f6d with develop f3225d26, then d11bc9fd). Message files: both sides kept, no key lost. The « Paiements » row of the personal data register now names the Orange code.
 - Browser check again, on the simulated provider: MTN paid (…0), MTN refused (…3) and Orange paid (…0), each at 390 and 1440 px in /fr and /en, 12 flows ending as expected; no console error, no horizontal overflow, no resource from another origin. One run lost its tab (the agents’ browser is shared) and passed when run again.
 - Content-Security-Policy: `next dev` sends none, so the check added the production policy to each loaded page without `default-src` and `script-src` (development needs `eval`): no violation. The enforced script rule was not tried on these screens (to-do above).
+- Closing verify green on 30872e9f (`.coding-flow/runs/2026-12-31T03-01-07-636Z-verify.json`, about 23 minutes; web 133 files, 2016 tests). `origin/develop` 259ad0fe (PR #171) merged afterwards: 08-01’s closing records only, no code.
+- Review captured: round 2, PASS. Its reviewer read up to 9254e07a; the answers to its findings, the two merges of the 08-01 branch and the register row came after and had no second reader.
 
 ### Rollback Notes
 
