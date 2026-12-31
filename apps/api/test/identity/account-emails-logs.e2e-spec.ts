@@ -10,6 +10,7 @@ import { AccountEmails } from '../../src/identity/account-emails.service.js';
 import { PAYMENT_PROVIDER } from '../../src/payments/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { emailWith, FakeMailSender, nextIp, tokenOf } from './account-email-helpers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const PREFIX = 'mail-logs-';
 const email = emailWith(PREFIX);
@@ -78,7 +79,7 @@ describe('account emails in production mode', () => {
         .set('x-binah-client-ip', nextIp())
         .set('x-binah-edge', PROOF)
         .send({ email: address });
-    await http().post('/v1/auth/register').send({ name: 'Aïcha', email: address, password: 'lecture8' }).expect(201);
+    await http().post('/v1/auth/register').send({ name: 'Aïcha', email: address, password: 'lecture8', acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     await forgot().expect(202);
     await emails.idle();
     const confirmToken = tokenOf(mail.to(address)[0], '/confirm-email');

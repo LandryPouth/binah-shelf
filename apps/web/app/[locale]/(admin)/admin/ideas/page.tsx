@@ -1,15 +1,18 @@
 import { getTranslations } from "next-intl/server";
 import { IdeasList } from "@/components/admin/ideas-list";
 import { eyebrowClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { getIdeas } from "@/lib/ideas";
+import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * « Idées » of the desk (story 10-01): what readers and sellers sent from `/help`, unread first.
  * Everything comes from `@Roles('ADMIN')` with the visitor's cookies: the layout's gate is UX only (RULES.md).
  */
 export default async function AdminIdeasPage() {
+  if (await awaitsTerms("admin")) return <TermsPending />;
   const read = await getIdeas(await visitorApi());
   // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
   if (read.kind === "refused") return null;

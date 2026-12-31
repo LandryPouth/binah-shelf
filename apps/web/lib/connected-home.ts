@@ -1,5 +1,5 @@
 import type { ApiClient, ConnectedHome, ReaderTaste } from "@binah/openapi-client";
-import { fetchWithSession } from "./session-client";
+import { fetchWithSession, refusedForTerms } from "./session-client";
 
 /**
  * The connected home (story 11-07). The API keys every call on the session (its httpOnly cookies),
@@ -22,7 +22,7 @@ export async function readConnectedHome(client: ApiClient): Promise<ConnectedHom
 }
 
 /** Why the tastes were not saved: keys of `connectedHome.tastes.errors`. */
-export type TastesError = "signedOut" | "failed";
+export type TastesError = "signedOut" | "terms" | "failed";
 
 /** « Mettre à jour »: the reader's tastes, from the browser, through the site's own origin. */
 export async function saveTastes(tastes: readonly ReaderTaste[], send: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: TastesError }> {
@@ -37,6 +37,8 @@ export async function saveTastes(tastes: readonly ReaderTaste[], send: typeof fe
     return { ok: false, error: "failed" };
   }
   if (res.ok) return { ok: true };
+  // Story 13-03: the acceptance step declined.
+  if (await refusedForTerms(res)) return { ok: false, error: "terms" };
   return { ok: false, error: res.status === 401 ? "signedOut" : "failed" };
 }
 

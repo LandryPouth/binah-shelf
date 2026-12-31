@@ -28,6 +28,11 @@ export const routes = {
   resetPassword: "/reset-password",
   confirmEmail: "/confirm-email",
   help: "/help",
+  /** The four legal pages (story 13-03), public, linked in every footer. */
+  legalTerms: "/legal/terms",
+  legalPrivacy: "/legal/privacy",
+  legalNotice: "/legal/notice",
+  legalCookies: "/legal/cookies",
   sell: "/sell",
   sellOnboarding: "/sell/onboarding",
   seller: "/seller",

@@ -1,4 +1,5 @@
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { OrdersList } from "@/components/orders/orders-list";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
@@ -14,6 +15,7 @@ import { requireSession } from "@/lib/session";
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const access = await requireSession(routes.orders);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const tab = orderTabOf((await searchParams).status);
   const read = await readOrders(await visitorApi(), tab);
   if (read.kind === "signedOut") return <SessionRefresh next={routes.orders} />;

@@ -1,6 +1,6 @@
 import { REPORT_REASONS, REPORT_RULES, reportNoteFits, tidyReportNote, type ReportReason } from "@binah/shared";
 import type { ApiClient, ReportedCopyList } from "@binah/openapi-client";
-import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-client";
+import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate, refusedForTerms } from "./session-client";
 
 /**
  * « Signaler » a copy on its book page and the guichet's « Signalement » rows (story 10-05). The
@@ -10,7 +10,7 @@ import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-
 export { REPORT_REASONS, REPORT_RULES, reportNoteFits, tidyReportNote, type ReportReason };
 
 /** Keys of `book.report.errors`; `signedOut` opens the sign-in modal instead. */
-export type ReportSendError = "signedOut" | "REPORT_LIMIT" | "OWN_LISTING" | "LISTING_NOT_FOUND" | "invalid" | "failed";
+export type ReportSendError = "signedOut" | "REPORT_LIMIT" | "OWN_LISTING" | "LISTING_NOT_FOUND" | "invalid" | "terms" | "failed";
 export type ReportSendOutcome = { ok: true } | { ok: false; error: ReportSendError };
 
 /** The per-account limit or code an error body names. */
@@ -41,6 +41,7 @@ export async function sendReport(listingId: string, reason: ReportReason, note: 
     if (res.status === 429) return { ok: false, error: (await errorOf(res)).limit === "perUserReport" ? "REPORT_LIMIT" : "failed" };
     if (res.status === 409) return { ok: false, error: "OWN_LISTING" };
     if (res.status === 404) return { ok: false, error: "LISTING_NOT_FOUND" };
+    if (await refusedForTerms(res)) return { ok: false, error: "terms" };
     return { ok: false, error: "failed" };
   } catch {
     return { ok: false, error: "failed" };

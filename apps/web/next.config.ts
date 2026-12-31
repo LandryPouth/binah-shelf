@@ -5,11 +5,14 @@ import { apiUrl } from "./lib/api-url.ts";
 import { assertVercelBuildEnvironment } from "./lib/env.ts";
 import { PERMANENT_REDIRECTS } from "./lib/navigation.ts";
 import { pageExtensions } from "./lib/page-extensions.ts";
+import { assertPublisherIdentity } from "./lib/publisher.ts";
 import { securityHeaderRules } from "./lib/security-headers.ts";
 
 // A Vercel deployment missing a variable stops here, naming each one (story 13-01); off Vercel,
 // nothing is checked and the development defaults apply.
 assertVercelBuildEnvironment(process.env);
+// A production deployment with the publisher still unnamed stops too (story 13-03).
+assertPublisherIdentity(process.env);
 
 const withNextIntl = createNextIntlPlugin();
 

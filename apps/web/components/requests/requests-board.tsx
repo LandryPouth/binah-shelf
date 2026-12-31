@@ -29,6 +29,8 @@ export type RequestsBoardProps = {
   /** The reader's own requests, their open ones' ids, the requests they support and the open ones' ids; null signed out. */
   mine: MyRequestsBoard | null;
   signInHref: string;
+  /** No « Mes demandes » tab: the reader's own requests were not read (terms to accept, story 13-03). */
+  hideMine?: boolean;
   /** The page's clock, so « il y a 2 h » reads the same on the server and in the browser. */
   now: string;
   fetchPage?: typeof fetchRequests;
@@ -41,7 +43,7 @@ export type RequestsBoardProps = {
  * « moi aussi » on each row (signed out: the sign-in modal). A tab is read once, when first opened;
  * a tap updates its row everywhere it shows. Never a blank tab.
  */
-export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetchRequests, toggle = setSupport }: RequestsBoardProps) {
+export function RequestsBoard({ popular, mine, signInHref, hideMine = false, now, fetchPage = fetchRequests, toggle = setSupport }: RequestsBoardProps) {
   const t = useTranslations("requests.list");
   const tAll = useTranslations();
   const { openModal } = useOverlays();
@@ -135,7 +137,7 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
             aria-label={t("tabsLabel")}
             className="w-max min-w-full justify-start gap-1 border-b border-line p-0"
           >
-            {TABS.map((name) => (
+            {TABS.filter((name) => !(hideMine && name === "mine")).map((name) => (
               <TabsTrigger
                 key={name}
                 value={name}

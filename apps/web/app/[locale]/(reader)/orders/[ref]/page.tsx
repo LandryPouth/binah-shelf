@@ -1,5 +1,6 @@
 import type { Order } from "@binah/openapi-client";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { OrderView } from "@/components/cart/order-view";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
@@ -29,6 +30,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   // `requireSession` keeps the page asked for under /orders: signing in returns to this order.
   const access = await requireSession(routes.orders);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const client = await visitorApi();
   const [read, dispute] = await Promise.all([readOrder(client, ref), readDispute(client, ref, "reader")]);
   if (read.kind === "signedOut") return <SessionRefresh next={here} />;

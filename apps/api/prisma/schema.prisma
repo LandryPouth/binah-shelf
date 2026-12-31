@@ -11,6 +11,7 @@ datasource db {
 }
 
 /// Une librairie qui possède ses exemplaires (la plateforme ne détient aucun stock).
+/// @personal
 model Store {
   id             String             @id @default(uuid()) @db.Uuid
   slug           String             @unique
@@ -128,6 +129,7 @@ enum StoreActivityType {
 
 /// One line of the journal (rule D1): who did what to which subject, written in the same
 /// transaction as the change. Append-only; no foreign key, so it outlives what it names.
+/// @personal
 model AuditEntry {
   id          String   @id @default(uuid()) @db.Uuid
   actorId     String   @db.Uuid
@@ -295,6 +297,7 @@ enum PhotoUploadStatus {
 /// `publicId` and signs it; the browser posts the file to Cloudinary, then confirms. Size, format
 /// and dimensions are Cloudinary's report, never the client's. Pending for 24 h, or ready and never
 /// attached for 24 h: destroyed by the daily cleanup (photo-cleanup.service.ts).
+/// @personal
 model PhotoUpload {
   id              String            @id @default(uuid()) @db.Uuid
   /// The shop that sent it (a copy's photo); none for a reader's request cover (story 11-04).
@@ -333,6 +336,7 @@ model PhotoUpload {
 }
 
 /// A copy's photo at its place (story 04-03): 0 is the main one, at most 6 (CHECK ListingPhoto_position_range).
+/// @personal
 model ListingPhoto {
   id        String           @id @default(uuid()) @db.Uuid
   listingId String           @db.Uuid
@@ -372,6 +376,7 @@ enum BookCondition {
 }
 
 /// L'annonce d'une boutique pour un livre : son prix, son état, son stock.
+/// @personal
 model Listing {
   id                String                @id @default(uuid()) @db.Uuid
   bookId            String                @db.Uuid
@@ -451,6 +456,7 @@ enum Role {
 
 /// Un compte. L'email est stocké en minuscules ; `passwordHash` est vide pour un compte
 /// ouvert par Google ou Facebook (epic 02, story 05).
+/// @personal
 model User {
   id                      String                   @id @default(uuid()) @db.Uuid
   name                    String
@@ -467,6 +473,10 @@ model User {
   credentialsChangedAt    DateTime?
   /// The reader's language (story 12-01): null until chosen or first signed in; then it follows the account across devices.
   locale                  Locale?
+  /// The terms and privacy policy this account accepted (story 13-03): when, and which version. Both
+  /// null until accepted (CHECK User_terms_acceptance_whole); erased when the account is deleted.
+  termsAcceptedAt         DateTime?
+  termsVersion            String?
   oneTimeTokens           OneTimeToken[]
   socialAccounts          SocialAccount[]
   store                   Store?                   @relation("StoreOwner")
@@ -535,6 +545,7 @@ enum SocialProvider {
 
 /// Un compte Google ou Facebook relié à un compte Binah Shelf : un seul par service et
 /// par compte, et un identifiant de service ne sert qu'un compte (pas de bascule muette).
+/// @personal
 model SocialAccount {
   id             String         @id @default(uuid()) @db.Uuid
   userId         String         @db.Uuid
@@ -556,6 +567,7 @@ enum OneTimeTokenPurpose {
 
 /// Le jeton d'un lien envoyé par email : aléatoire, stocké haché (SHA-256), à usage unique,
 /// à durée limitée. Une nouvelle demande remplace la précédente du même usage.
+/// @personal
 model OneTimeToken {
   id        String              @id @default(uuid()) @db.Uuid
   userId    String              @db.Uuid
@@ -575,6 +587,7 @@ model OneTimeToken {
 /// `userId` n'a pas de clé étrangère : la table suit le contrat de stockage de
 /// `@nestjs/authentication`, testé avec des identifiants synthétiques ; la suppression
 /// d'un compte révoque ses sessions explicitement.
+/// @personal
 model Session {
   id             String         @id
   userId         String
@@ -593,6 +606,7 @@ model Session {
 }
 
 /// Un jeton de rafraîchissement, à usage unique, stocké haché (SHA-256).
+/// @personal
 model RefreshToken {
   id        String    @id
   sessionId String
@@ -605,6 +619,7 @@ model RefreshToken {
   @@index([sessionId])
 }
 
+/// @personal
 model PhoneVerification {
   id                String    @id @default(uuid()) @db.Uuid
   userId            String    @db.Uuid
@@ -643,6 +658,7 @@ model PhoneVerification {
 /// A copy a reader keeps aside on « Mon étagère » (story 06-06): one shop's listing, not
 /// the book. Read and written only by the `shelf` module, always keyed on the session's
 /// user. At most 500 per reader (`SHELF_MAX`, checked under a per-reader lock).
+/// @personal
 model ShelfItem {
   userId                String    @db.Uuid
   listingId             String    @db.Uuid
@@ -673,6 +689,7 @@ model ShelfItem {
 /// One status event received on the WhatsApp webhook (story 03-06): the replay guard. The same
 /// event delivered again (Meta retries for 36 h) hits the unique key and changes nothing. Holds
 /// no personal data: the message id, Meta's status word and time, and what was done with it.
+/// @personal
 model WhatsAppEvent {
   id            String   @id @default(uuid()) @db.Uuid
   /// Meta's message id (`wamid`).
@@ -701,6 +718,7 @@ model WhatsAppEvent {
 /// it until it answers « START ». Never blocks epic 03's codes, which the person asks for. Written by
 /// `notifications` only. Kept indefinitely, account deletion included: the person's instruction about
 /// a number, not account data (story 11-02, privacy decision).
+/// @personal
 model WhatsAppOptOut {
   phoneE164 String   @id
   /// True after « STOP »; false after « START » (the row stays, so a late older word changes nothing).
@@ -736,6 +754,7 @@ enum StockReason {
 /// One change of a copy's on-hand quantity, kept forever (story 05-01). Written by `inventory` only, in the
 /// transaction that changes `Listing.quantity`. CHECKs: StockMovement_delta_not_zero, StockMovement_quantity_after
 /// (0–999), StockMovement_note_length (1–200 characters), StockMovement_reason_type (a reason only with its type).
+/// @personal
 model StockMovement {
   id            String            @id @default(uuid()) @db.Uuid
   listingId     String            @db.Uuid
@@ -777,6 +796,7 @@ enum StockReservationStatus {
 /// (`inventory/public` `StockHolds`). `holderRef` is the caller's opaque reference (a checkout id), never personal data.
 /// One call of `reserve` writes one row per line, all with its `holderRef` and `idempotencyKey`.
 /// CHECKs: StockReservation_quantity (1–999), StockReservation_refs (1–100 characters), StockReservation_ended.
+/// @personal
 model StockReservation {
   id             String                 @id @default(uuid()) @db.Uuid
   listingId      String                 @db.Uuid
@@ -898,6 +918,7 @@ model PickupHours {
 
 /// A reader's cart (story 07-01): one per signed-in account, tied to ONE shop (rule S5). Written by
 /// `cart` only; `orders` empties it in the order's transaction (through `cart/public`).
+/// @personal
 model Cart {
   id        String     @id @default(uuid()) @db.Uuid
   userId    String     @unique @db.Uuid
@@ -913,6 +934,7 @@ model Cart {
 
 /// One line of a cart: a copy and how many (1–99, CHECK CartItem_quantity_range). No price: a line
 /// always shows the copy's current price; the order copies it at creation.
+/// @personal
 model CartItem {
   cartId    String   @db.Uuid
   cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
@@ -948,6 +970,7 @@ enum HandoverMode {
 /// An order (story 07-01): one shop, its lines' snapshot, its copies held through `inventory`'s
 /// `StockHolds` (`holderRef` = this id) in the transaction that writes it. Written by `orders` only.
 /// A commercial record: the buyer and the shop are RESTRICT (an account is anonymised, never removed).
+/// @personal
 model Order {
   id                     String                @id @default(uuid()) @db.Uuid
   /// « BNH-DDMM-NNNN »: day and month of creation in Africa/Douala, then `order_ref_seq` mod 10 000.
@@ -1043,6 +1066,7 @@ model Order {
 }
 
 /// One line of an order, with the snapshot of what was bought (§10.2): it never reads the copy back.
+/// @personal
 model OrderItem {
   id            String        @id @default(uuid()) @db.Uuid
   orderId       String        @db.Uuid
@@ -1069,6 +1093,7 @@ model OrderItem {
 }
 
 /// Every status an order took, in order (story 07-01): the first row has no `from`.
+/// @personal
 model OrderStatusHistory {
   id      String       @id @default(uuid()) @db.Uuid
   orderId String       @db.Uuid
@@ -1086,6 +1111,7 @@ model OrderStatusHistory {
 /// One code typed by the shop at handover (story 09-01), right (`ok`) or wrong. The lock reads the
 /// wrong ones of the last 15 minutes: 5 of them hold the order's handover until the oldest is 15 min old.
 /// Never holds the code itself.
+/// @personal
 model HandoverCodeAttempt {
   id         String   @id @default(uuid()) @db.Uuid
   orderId    String   @db.Uuid
@@ -1105,6 +1131,7 @@ model HandoverCodeAttempt {
 /// uses it (no route of its own), at most 5 per reader (the least recently used is replaced),
 /// deleted with the account (an `AccountDeletionHooks` hook). Orders keep their own snapshot.
 /// Personal data: never logged, only ever read by its own reader.
+/// @personal
 model DeliveryAddress {
   id              String    @id @default(uuid()) @db.Uuid
   userId          String    @db.Uuid
@@ -1132,6 +1159,7 @@ model DeliveryAddress {
 /// by `translation` only. The key is the sha256 of the normalised text and of everything that shapes
 /// the translation (source, target, provider, its options, the schema version): the text itself is
 /// never a key nor logged. A shop's words, translated: read only to show them on public pages.
+/// @personal
 model TranslationMemory {
   /// sha256 hex (64 characters) of `memoryKey` (packages/translation).
   key                String   @id
@@ -1152,6 +1180,7 @@ model TranslationMemory {
 
 /// The register of machine translation (story 12-05, R6): what each author cost each UTC day,
 /// per provider, summed after every call. Never a text. Written by `translation` only.
+/// @personal
 model TranslationUsage {
   /// The UTC day.
   day              DateTime @db.Date
@@ -1171,6 +1200,7 @@ model TranslationUsage {
 /// The owner's switch of machine translation (story 12-05, R7): a single row, off until the
 /// owner turns it on in /admin. Each change is journaled (`TRANSLATION_SWITCHED`). Written by
 /// `translation` only.
+/// @personal
 model TranslationSwitch {
   /// Always `TRANSLATION_SWITCH_ID` (a CHECK keeps the row single).
   id          String    @id @db.Uuid
@@ -1198,6 +1228,7 @@ enum BookTitleAliasSource {
 
 /// A book's title as published in another language (story 15-03), never machine-translated.
 /// Live while `removedAt` is null; a removed one is a tombstone, never matched or created again.
+/// @personal
 model BookTitleAlias {
   id           String                  @id @default(uuid()) @db.Uuid
   bookId       String                  @db.Uuid
@@ -1263,6 +1294,7 @@ enum BookRequestStatus {
 
 /// « On cherche… » (story 11-01): a book a signed-in reader could not find, shown to the approved
 /// shops of its city without the reader's name or id. Written by `requests` only.
+/// @personal
 model BookRequest {
   id                String            @id @default(uuid()) @db.Uuid
   /// The reader; their account's deletion removes the request (the `requests` deletion hook).
@@ -1322,6 +1354,7 @@ enum RequestCondition {
 }
 
 /// « moi aussi » (story 11-04): one per reader and request, never on one's own. Written by `requests` only.
+/// @personal
 model RequestSupport {
   requestId String      @db.Uuid
   request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
@@ -1437,6 +1470,7 @@ enum NotificationSkipReason {
 /// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
 /// phone number and no message text: both are rebuilt from `refType` / `refId` when sending.
 /// Written by `notifications` only.
+/// @personal
 model Notification {
   id                String                  @id @default(uuid()) @db.Uuid
   userId            String                  @db.Uuid
@@ -1479,6 +1513,7 @@ enum NotificationPreferenceKind {
 /**
  * One switch of « Ce qu'on vous envoie » (story 11-03). No row: off. Written by `notifications` only.
  */
+/// @personal
 model NotificationPreference {
   userId    String                     @db.Uuid
   user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1494,6 +1529,7 @@ model NotificationPreference {
  * belongs to the number's holder at that time, so a new number needs a new yes. Written by
  * `notifications` only.
  */
+/// @personal
 model NotificationConsent {
   userId      String   @id @db.Uuid
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1508,6 +1544,7 @@ model NotificationConsent {
 /// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two
 /// lines, the owner reads them under « Idées » on the guichet and marks them read. No reply.
 /// The author is nulled when the account is deleted (an `AccountDeletionHooks` hook); the text stays.
+/// @personal
 model Idea {
   id        String    @id @default(uuid()) @db.Uuid
   authorId  String?   @db.Uuid
@@ -1603,6 +1640,7 @@ model CoverCandidate {
 
 /// An account's authenticator app (story 10-07). The TOTP secret is sealed with AES-256-GCM
 /// under `SECOND_FACTOR_KEY`; `confirmedAt` is null while the setup waits for its first code.
+/// @personal
 model SecondFactor {
   userId           String    @id @db.Uuid
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1617,6 +1655,7 @@ model SecondFactor {
 }
 
 /// A single-use recovery code (story 10-07), stored as a peppered SHA-256 hash only.
+/// @personal
 model RecoveryCode {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
@@ -1632,6 +1671,7 @@ model RecoveryCode {
 /// an existing one (one at most, partial unique index ListingDraft_one_per_listing). Saved as typed, half
 /// filled allowed: `book` and `copy` hold the create body's shapes with every field optional. Private to
 /// its shop; nothing of it reaches a reader until « Publier » applies it and deletes the row.
+/// @personal
 model ListingDraft {
   id                      String   @id @default(uuid()) @db.Uuid
   storeId                 String   @db.Uuid
@@ -1686,6 +1726,7 @@ enum ReaderTasteKind {
 
 /// A taste the reader chose (story 11-07), written by `home` only (`PUT /v1/me/tastes`); deleted with
 /// the account (`home`'s deletion hook).
+/// @personal
 model ReaderTaste {
   userId    String          @db.Uuid
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1699,6 +1740,7 @@ model ReaderTaste {
 /// `home` at the reader's first home of the week, kept all week (criterion 2), cleared when the
 /// reader saves new tastes. One row per reader: a new week overwrites it. Only `home` reads it; a
 /// pick sold out, withdrawn or bought since is left out and its place filled on the next read.
+/// @personal
 model ReaderWeekPicks {
   userId        String   @id @db.Uuid
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1715,6 +1757,7 @@ model ReaderWeekPicks {
 /// at most one row per reader, book and Douala day (`day`, YYYY-MM-DD). A pick signal for that
 /// reader alone: never shown to shops or anyone else, purged after 90 days by a daily job, deleted
 /// with the account. Signed-out visitors write nothing.
+/// @personal
 model ProductView {
   userId   String   @db.Uuid
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1774,6 +1817,7 @@ model IsbnFacts {
 
 /// « Signaler une erreur » (story 15-07): a shop telling the owner which facts of an ISBN are wrong.
 /// One OPEN per shop and ISBN (partial unique index IsbnFactsReport_one_open).
+/// @personal
 model IsbnFactsReport {
   id           String                @id @default(uuid()) @db.Uuid
   isbn         String
@@ -1816,6 +1860,7 @@ enum ListingReportOutcome {
 /// `ListingReport_other_has_note` (`OTHER` needs a note), `ListingReport_closed_whole` (closed date and
 /// outcome together). The reporter is detached when their account is deleted (02-06 anonymises the row:
 /// no cascade fires, the module's deletion hook does it).
+/// @personal
 model ListingReport {
   id         String                @id @default(uuid()) @db.Uuid
   listingId  String                @db.Uuid
@@ -1919,6 +1964,7 @@ enum DisputeDisagreeReason {
 /// RESTRICT, the opener is detached when their account is deleted. Written by `disputes` only.
 /// CHECKs: `Dispute_items_present` (at least one line), `Dispute_outcome_whole` (outcome and its
 /// author together, a refund of items names them), `Dispute_closed_dated` (RESOLVED/DECIDED have `resolvedAt`).
+/// @personal
 model Dispute {
   id                     String                 @id @default(uuid()) @db.Uuid
   orderId                String                 @db.Uuid
@@ -1963,6 +2009,7 @@ model Dispute {
 /// CHECK `DisputeMessage_text_range`) on OPENED, MESSAGE and DISAGREE only (CHECK
 /// `DisputeMessage_text_kind`); `disagreeReason` on DISAGREE only. The author is detached when their
 /// account is deleted (« Compte supprimé »). Written by `disputes` only.
+/// @personal
 model DisputeMessage {
   id             String                 @id @default(uuid()) @db.Uuid
   disputeId      String                 @db.Uuid
@@ -1985,6 +2032,7 @@ model DisputeMessage {
 /// pipeline), 0–3 a message (CHECK `DisputePhoto_position_range`). Shown only to the order's parties
 /// (and the owner, story 09-05). The upload's cleanup destroys it one year after the dispute closed,
 /// and its row goes with it (cascade). Written by `disputes` only.
+/// @personal
 model DisputePhoto {
   id        String         @id @default(uuid()) @db.Uuid
   messageId String         @db.Uuid

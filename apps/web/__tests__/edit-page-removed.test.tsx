@@ -36,6 +36,8 @@ const client = {
   ),
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: EditBookPage } = await import("@/app/[locale]/(seller)/seller/books/[id]/page");
 const page = async () => renderWithIntl(await EditBookPage({ params: Promise.resolve({ id: COPY_ID, locale: "fr" }) }));

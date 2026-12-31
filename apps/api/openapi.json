@@ -645,7 +645,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED",
+            "description": "TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -655,7 +655,7 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN",
+            "description": "TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN",
             "content": {
               "application/json": {
                 "schema": {
@@ -1142,6 +1142,60 @@
           },
           "403": {
             "description": "REAUTH_REQUIRED: sign in with Google or Facebook again first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/terms": {
+      "post": {
+        "operationId": "MeController_acceptTerms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The current terms are recorded as accepted"
+          },
+          "400": {
+            "description": "TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TERMS_VERSION_CHANGED: another version than the current one was shown",
             "content": {
               "application/json": {
                 "schema": {
@@ -12734,12 +12788,22 @@
                 "$ref": "#/components/schemas/Locale"
               }
             ]
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
           }
         },
         "required": [
           "email",
           "password",
-          "name"
+          "name",
+          "acceptTerms",
+          "termsVersion"
         ]
       },
       "UserRole": {
@@ -12782,6 +12846,9 @@
                 "$ref": "#/components/schemas/Locale"
               }
             ]
+          },
+          "termsAccepted": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12790,7 +12857,8 @@
           "email",
           "role",
           "emailVerified",
-          "locale"
+          "locale",
+          "termsAccepted"
         ]
       },
       "LoginDto": {
@@ -12985,6 +13053,23 @@
             ]
           }
         }
+      },
+      "AcceptTermsDto": {
+        "type": "object",
+        "properties": {
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
+          }
+        },
+        "required": [
+          "acceptTerms",
+          "termsVersion"
+        ]
       },
       "DeleteAccountDto": {
         "type": "object",

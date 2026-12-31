@@ -11,6 +11,7 @@ import { GlobalOverlays } from "@/components/overlays/global-overlays";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { LocaleSync } from "@/components/shell/locale-sync";
 import { TopLoader } from "@/components/shell/top-loader";
+import { TermsGate } from "@/components/legal/terms-gate";
 import { UrlLocaleProvider } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { SessionRefresh } from "@/components/auth/session-refresh";
@@ -69,7 +70,8 @@ export default async function RootLayout({ children, params }: { children: React
         <TopLoader />
         <UrlLocaleProvider locale={locale}>
         <ClientMessages segment="root">
-          {children}
+          {/* The terms to accept (story 13-03): a first Google or Facebook sign-in, or a newer version. */}
+          <TermsGate needsTerms={user?.termsAccepted === false}>{children}</TermsGate>
           <GlobalOverlays signedIn={user !== null} providers={providers} />
           {renew ? <SessionRefresh /> : null}
           {user ? <LocaleSync userId={user.id} accountLocale={user.locale ?? null} pageLocale={locale} /> : null}

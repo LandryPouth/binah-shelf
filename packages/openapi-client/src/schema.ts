@@ -304,6 +304,22 @@ export interface paths {
         patch: operations["MeController_update"];
         trace?: never;
     };
+    "/v1/me/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MeController_acceptTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/sessions": {
         parameters: {
             query?: never;
@@ -3088,6 +3104,10 @@ export interface components {
             /** @example Aïcha Bello */
             name: string;
             locale?: components["schemas"]["Locale"];
+            /** @description The box is ticked; anything but true is 400 TERMS_REQUIRED */
+            acceptTerms: boolean;
+            /** @description The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED */
+            termsVersion: string;
         };
         /** @enum {string} */
         UserRole: "READER" | "SELLER" | "ADMIN";
@@ -3101,6 +3121,7 @@ export interface components {
             role: components["schemas"]["UserRole"];
             emailVerified: boolean;
             locale: components["schemas"]["Locale"] | null;
+            termsAccepted: boolean;
         };
         LoginDto: {
             /** @example aicha@example.com */
@@ -3152,6 +3173,12 @@ export interface components {
             /** @example Aïcha Ngono */
             name?: string;
             locale?: components["schemas"]["Locale"];
+        };
+        AcceptTermsDto: {
+            /** @description The box is ticked; anything but true is 400 TERMS_REQUIRED */
+            acceptTerms: boolean;
+            /** @description The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED */
+            termsVersion: string;
         };
         DeleteAccountDto: {
             /**
@@ -6901,7 +6928,7 @@ export interface operations {
                     "application/json": components["schemas"]["SessionUserDto"];
                 };
             };
-            /** @description VALIDATION_FAILED */
+            /** @description TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6910,7 +6937,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EMAIL_TAKEN */
+            /** @description TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7349,6 +7376,55 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_acceptTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptTermsDto"];
+            };
+        };
+        responses: {
+            /** @description The current terms are recorded as accepted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TERMS_VERSION_CHANGED: another version than the current one was shown */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
