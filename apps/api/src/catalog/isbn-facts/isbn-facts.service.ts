@@ -5,7 +5,7 @@ import { onceMoreIfCrossed } from '../../common/errors/crossed-transaction.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { BookFactsSource as FactsSourceName } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { lockIsbnFacts, SUGGESTED_EDITION, toSellerEdition } from '../book-resolution.js';
+import { lockIsbnFacts, printingsOfText, SUGGESTED_EDITION, toSellerEdition } from '../book-resolution.js';
 import { isbn13Of } from '../isbn.js';
 import type { SellerEditionDto } from '../seller-editions.dto.js';
 import { referenceDecided } from '../seller-editions.service.js';
@@ -391,15 +391,7 @@ export class IsbnFactsService implements OnModuleInit, OnModuleDestroy {
         update: { status: 'FOUND', source: 'ADMIN', ...after, checkedAt: now },
       });
       if (before.edition) {
-        // Review P3: a title and author another book of that language already has would make two books of one. 409,
-        // nothing written. In another language it is the same work, printed twice (story 15-13): allowed, unless
-        // either language is unknown.
-        const [twin] = await tx.$queryRaw<Array<{ title: string; author: string }>>`
-          SELECT "title", "author" FROM "Book"
-          WHERE "searchTitle" = public.binah_normalise(${after.title}) AND "searchAuthor" = public.binah_normalise(${after.author})
-            AND "id" <> ${before.edition.workId}::uuid
-            AND ("language" IS NULL OR ${after.language}::text IS NULL OR "language" = ${after.language})
-          LIMIT 1`;
+        const twin = await this.twinOf(tx, before.edition.workId, after.title!, after.author!, after.language);
         if (twin) throw sameAsOtherWork(twin);
         await tx.bookEdition.update({
           where: { id: before.edition.id },
@@ -435,6 +427,30 @@ export class IsbnFactsService implements OnModuleInit, OnModuleDestroy {
         after: { isbn: isbn13, reports: open.map((report) => report.id) },
       });
     });
+  }
+
+  /**
+   * The printing a correction of the printing `bookId` would make a second book of, or none (review
+   * P3): another one of the corrected title and author, compared as printings are grouped, in that
+   * language. In another language it is the same work, printed twice (story 15-13): allowed, unless
+   * either language is unknown. Only what the correction changes is compared (review round 1, P1: two
+   * printings may already share a title and a language): a title or author of another book, or, for the
+   * same one, another language, against the known ones alone.
+   */
+  private async twinOf(tx: Prisma.TransactionClient, bookId: string, title: string, author: string, language: string | null) {
+    const { where } = await printingsOfText(tx, title, author);
+    const [held] = await tx.$queryRaw<Array<{ language: string | null; same: boolean | null }>>(
+      Prisma.sql`SELECT "language", (${where}) AS "same" FROM "Book" WHERE "id" = ${bookId}::uuid`,
+    );
+    const relanguaged = language !== null && language !== held?.language;
+    if (held?.same && !relanguaged) return undefined;
+    const clash = held?.same
+      ? Prisma.sql`"language" = ${language}`
+      : Prisma.sql`("language" IS NULL OR ${language}::text IS NULL OR "language" = ${language})`;
+    const [twin] = await tx.$queryRaw<Array<{ title: string; author: string }>>(
+      Prisma.sql`SELECT "title", "author" FROM "Book" WHERE ${where} AND "id" <> ${bookId}::uuid AND ${clash} LIMIT 1`,
+    );
+    return twin;
   }
 
   /** The open reports of an ISBN, locked `FOR UPDATE` (a correction and a dismissal never both close them), the oldest first; 404 when none. */

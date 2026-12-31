@@ -267,19 +267,24 @@ function leftUnchanged(edition: SuggestedRow, book: BookFields, isbn: string | n
 type Candidate = { id: string; language: string | null };
 
 /**
- * The printings the title and author of `book` name, the oldest first: those of its work's key
- * (story 15-11: « Newport, Cal » is « Cal Newport »), or, when the author names nobody and there is
- * no key, those of the exact normalised title and author (a second « Mathématiques » by « Collectif »
- * joins the first). `grouped`: a new printing of them would join their work.
+ * The condition on "Book" (unqualified columns) a printing of this title and author meets, one place
+ * for resolution and « Corriger »: its work's key (story 15-11: « Newport, Cal » is « Cal Newport »),
+ * or, when the author names nobody and there is no key, the exact normalised title and author (a
+ * second « Mathématiques » by « Collectif » joins the first). `grouped`: a new printing of them would
+ * join their work.
  */
-async function printingsNamed(tx: Tx, book: BookFields): Promise<{ candidates: Candidate[]; grouped: boolean }> {
-  const [named] = await tx.$queryRaw<Array<{ key: string | null }>>`SELECT public.binah_work_key(${book.title}, ${book.author}) AS "key"`;
+export async function printingsOfText(tx: Tx, title: string, author: string): Promise<{ where: Prisma.Sql; grouped: boolean }> {
+  const [named] = await tx.$queryRaw<Array<{ key: string | null }>>`SELECT public.binah_work_key(${title}, ${author}) AS "key"`;
   const key = named?.key ?? null;
-  const same = key
-    ? Prisma.sql`"workKey" = ${key}`
-    : Prisma.sql`"searchTitle" = public.binah_normalise(${book.title}) AND "searchAuthor" = public.binah_normalise(${book.author})`;
+  const where = key ? Prisma.sql`"workKey" = ${key}` : Prisma.sql`"searchTitle" = public.binah_normalise(${title}) AND "searchAuthor" = public.binah_normalise(${author})`;
+  return { where, grouped: key !== null };
+}
+
+/** The printings the title and author of `book` name (`printingsOfText`), the oldest first. */
+async function printingsNamed(tx: Tx, book: BookFields): Promise<{ candidates: Candidate[]; grouped: boolean }> {
+  const { where: same, grouped } = await printingsOfText(tx, book.title, book.author);
   const candidates = await tx.$queryRaw<Candidate[]>(Prisma.sql`SELECT "id", "language" FROM "Book" WHERE ${same} ORDER BY "createdAt", "id"`);
-  return { candidates, grouped: key !== null };
+  return { candidates, grouped };
 }
 
 /** The printing of the copy an edit moves, and whether it may take another language itself (`mayRelabel`). */

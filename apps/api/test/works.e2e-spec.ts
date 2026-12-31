@@ -482,8 +482,8 @@ describe('the printings of one work (story 15-11)', () => {
             .set('Cookie', b.cookie)
             .send({ book: { title: fresh, author: 'Newport, Cal' }, condition: 'GOOD', priceXaf: 2000, quantity: 1, publish: true, photoUploadIds: [movedPhoto.id] })
             .then((r) => r.status),
-          // « Corriger »: the corrected title joins the old one's work.
-          http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ title: old, author: 'Newport Cal', publisher: null, publishedYear: null, pages: null, language: 'en', reason: 'Lu sur la couverture' }).then((r) => r.status),
+          // « Corriger »: the corrected title joins the old one's work, in a language none of its printings has.
+          http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ title: old, author: 'Newport Cal', publisher: null, publishedYear: null, pages: null, language: 'de', reason: 'Lu sur la couverture' }).then((r) => r.status),
           http().delete(`/v1/seller/listings/${draft.id}`).set('Cookie', c.cookie).then((r) => r.status),
           new StockHolds(holder).reserve(ask([[heldIds[0]!, 1], [heldIds[1]!, 1]])).then((r) => (r.ok ? 201 : 409)),
           http().patch(`/v1/seller/listings/${relanguaged.id}`).set('Cookie', c.cookie).send({ book: { title: old, author: 'Cal Newport', language: 'fr' } }).then((r) => r.status),

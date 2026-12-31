@@ -887,6 +887,73 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     }
   });
 
+  /** A title of this file, unlike any other: each story 15-13 case its own printings. */
+  const titled = (label: string) => `${PREFIX}${label} ${randomUUID().slice(0, 8)}`;
+  /** A printing the catalogue made (its edition names no shop). */
+  const catalogued = (title: string, language: string | null, author = 'Cal Newport') =>
+    createWork(prisma, { slug: `${PREFIX}tirage-${randomUUID()}`, title, author, language }, { publisher: 'Autre' });
+  /** « Signaler » then « Corriger » `isbn`: the sheet as given, its pages and language included. */
+  async function corrector(me: Seller, label: string) {
+    const admin = await account(`${label}-admin`, 'ADMIN');
+    return async (isbn: string, sheet: { title: string; author: string; language: string | null; pages?: number }, status: number) => {
+      expect([200, 201]).toContain((await report(me, isbn, { fields: ['pages'] })).status);
+      const res = await http()
+        .put(`/v1/admin/isbn-facts/${isbn}`)
+        .set('Cookie', admin.cookie)
+        .send({ publisher: null, publishedYear: null, pages: null, ...sheet, reason: 'Fiche relue' })
+        .expect(status);
+      if (status === 409) expect(res.body.error.code).toBe('FACTS_SAME_AS_OTHER_BOOK');
+    };
+  }
+  const groupOf = async (id: string) =>
+    (await prisma.$queryRaw<Array<{ workKey: string; workId: string }>>`SELECT "workKey", "workId" FROM "Book" WHERE "id" = ${id}::uuid`)[0]!;
+
+  it('story 15-13 (review P1): printings of one title share a language, or one has none: « Corriger » of the pages alone, or of the same author otherwise written, is 204', async () => {
+    const me = await seller('pages');
+    const correct = await corrector(me, 'pages');
+    const title = titled('pages');
+    const isbn = newIsbn();
+    const made = (await create(me, { isbn, title, author: 'Cal Newport', language: 'fr' }).expect(201)).body;
+    await create(me, { title, author: 'Cal Newport', language: 'en' }).expect(201);
+    // Listed without a language: a third printing, with none.
+    const unsaid = (await create(me, { title, author: 'Cal Newport' }).expect(201)).body;
+    expect((await editionOf(unsaid.id)).book.language).toBeNull();
+
+    await correct(isbn, { title, author: 'Cal Newport', language: 'fr', pages: 321 }, 204);
+    expect((await editionOf(made.id)).pages).toBe(321);
+    // Two printings in one language.
+    await catalogued(title, 'fr');
+    await correct(isbn, { title, author: 'Cal Newport', language: 'fr', pages: 322 }, 204);
+    await correct(isbn, { title: title.toUpperCase(), author: 'Newport, Cal', language: 'fr', pages: 323 }, 204);
+    expect(await editionOf(made.id)).toMatchObject({ pages: 323, book: { title: title.toUpperCase(), author: 'Newport, Cal' } });
+
+    // The language alone changes: known languages only are compared.
+    await correct(isbn, { title, author: 'Cal Newport', language: 'en' }, 409);
+    await correct(isbn, { title, author: 'Cal Newport', language: 'de' }, 204);
+    await correct(isbn, { title, author: 'Cal Newport', language: null }, 204);
+    await correct(isbn, { title, author: 'Cal Newport', language: 'fr' }, 409);
+    expect((await editionOf(made.id)).book.language).toBeNull();
+  });
+
+  it('story 15-13 (review P3-3): the twin of a correction is compared as printings are grouped; a « Collectif » one exactly', async () => {
+    const me = await seller('cle');
+    const correct = await corrector(me, 'cle');
+    for (const [typed, twin] of [
+      ['Cal Newport', 'Newport, Cal'],
+      ['Collectif', 'Collectif'],
+    ] as const) {
+      const title = titled('cle');
+      const isbn = newIsbn();
+      const made = (await create(me, { isbn, title: `${title} faux`, author: typed, language: 'fr' }).expect(201)).body;
+      await catalogued(title, 'fr', twin);
+      await correct(isbn, { title, author: typed, language: 'fr' }, 409);
+      expect((await editionOf(made.id)).book.title).toBe(`${title} faux`);
+      // Its own title and author again, a twin of them born meanwhile: the pages alone are corrected.
+      await catalogued(`${title} faux`, 'fr', typed);
+      await correct(isbn, { title: `${title} faux`, author: typed, language: 'fr', pages: 99 }, 204);
+    }
+  });
+
   it('story 15-13: the ISBN taken out of the form and another language typed: the copy leaves the source’s printing, which keeps its own', async () => {
     const me = await seller('isbn-retire');
     const isbn = newIsbn();
