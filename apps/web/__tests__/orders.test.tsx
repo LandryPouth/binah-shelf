@@ -68,6 +68,8 @@ const firstPage: OrderList = {
 
 let observed: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = [];
 beforeEach(() => {
+  // The page names the year of the first order only once it is another one: the clock stays in the orders' year.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-12T14:00:00.000Z") });
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   observed = [];
@@ -86,7 +88,10 @@ beforeEach(() => {
   refresh.mockReset();
   push.mockReset();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobile)", () => {
   it("tabs and counts: « Toutes · 25 », « En cours · 23 », « Reçues · 0 », never « Litige »; the eyebrow counts since the first month", () => {
@@ -99,6 +104,12 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     // The board's « En route » block with the code is epic 09's.
     expect(screen.queryByText(/En route/)).toBeNull();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("the year after, the eyebrow names the year of the first order", () => {
+    vi.setSystemTime(new Date("2027-01-01T08:00:00.000Z"));
+    renderSegment(<OrdersList list={firstPage} firstName="Aïcha" />);
+    expect(screen.getByText("Aïcha · 25 commandes depuis mars 2026")).toBeInTheDocument();
   });
 
   it("list and order page: one row per order, its covers, titles, « Page 237 · BNH-… », status and total, opening the order; delivery or pickup only, never who delivers", () => {
