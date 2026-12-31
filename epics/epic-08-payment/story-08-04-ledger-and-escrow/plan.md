@@ -160,6 +160,7 @@ Review round 2 (31/12/2026), « Assumption (owner absent) »:
 Review round 3 (31/12/2026), « Assumption (owner absent) »:
 - A ledger write is accepted under READ COMMITTED only. The round 2 test raced two SERIALIZABLE sessions and expected one to pass: it now expects both refused, and adds a SERIALIZABLE writer beside a READ COMMITTED one. The changed expectation is a stricter rule, not a weakened test.
 - The round 2 test « the money in flight for a payout is what its own payout entries put there » booked money in flight under `PROVIDER_FEE` and expected the confirmation refused: the booking itself is now refused. What it protected is kept with accepted shapes (money in flight under another disbursement, or less than asked under this one, confirms nothing). The payout kinds in the sum's filter are now only there for the index of origins.
+- The migration is renamed `20261231230000_ledger` (it was dated 20:00 of 31/12): 08-12 merged `20261231210000_pricing_setting` and 08-14 takes `20261231220000`, and ours must sort after every merged one. A private database that applied the old name is recreated, not migrated.
 
 Review round 1 (31/12/2026):
 - Guards in the database rather than a note: the line's shop, one shop per entry, a payout never both confirmed and returned. 08-06 must give a payout's three entries its disbursement as origin (written in its spec).

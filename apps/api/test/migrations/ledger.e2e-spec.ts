@@ -6,14 +6,14 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261231200000_ledger (story 08-04): the ledger's two tables and the escrow's work list.
+ * Migration 20261231230000_ledger (story 08-04): the ledger's two tables and the escrow's work list.
  * The database refuses to change or delete a line, or to keep an entry that does not balance, whoever
  * writes (here: plain SQL, as the API's own role); it also ties an order's two fees to its rates. It
  * books nothing for payments received before it. The rollback refuses once money is recorded. On a
  * scratch database of its own (`<test db>_ledger_migration_test`), built by replaying every migration
  * before it, with orders written before 08-03 filled its columns.
  */
-const MIGRATION = '20261231200000_ledger';
+const MIGRATION = '20261231230000_ledger';
 const FEES_MIGRATION = '20261231120000_order_service_fees';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');

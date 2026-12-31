@@ -2300,7 +2300,7 @@ enum EscrowClosing {
 
 /// One entry of the ledger (story 08-04), with its origin, booked once. Written by `ledger` only and
 /// never changed: the database refuses UPDATE, DELETE and TRUNCATE, and at commit a transaction that
-/// does not have `lineCount` lines (2 or more) summing to 0 (triggers of migration 20261231200000_ledger).
+/// does not have `lineCount` lines (2 or more) summing to 0 (triggers of migration 20261231230000_ledger).
 /// @personal
 model LedgerTransaction {
   id         String           @id @default(uuid()) @db.Uuid

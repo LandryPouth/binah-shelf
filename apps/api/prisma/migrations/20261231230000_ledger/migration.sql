@@ -9,7 +9,7 @@
 -- behind a long transaction the file fails and leaves nothing (docs/deployment.md, « Si une migration
 -- échoue ») rather than queue every order.
 --
--- Rollback: prisma/rollbacks/20261231200000_ledger.down.sql (refused once money is recorded).
+-- Rollback: prisma/rollbacks/20261231230000_ledger.down.sql (refused once money is recorded).
 SET lock_timeout = '5s';
 
 -- An order's two fees are its rates on its books, half up (pricing/service-fees.ts). The release and

@@ -24,7 +24,7 @@ function francs(sum: bigint | null): number {
 
 /**
  * The only writer of the ledger (story 08-04, rule A5). It adds entries; nothing changes or removes
- * one, and the database refuses whoever tries (migration 20261231200000_ledger).
+ * one, and the database refuses whoever tries (migration 20261231230000_ledger).
  */
 @Injectable()
 export class Ledger {

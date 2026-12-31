@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 /*
  * The ledger is written by `ledger` alone and never changed (story 08-04, rule A5), read from the
  * source of `src/` and `prisma/` and from every other migration: what dependency-cruiser cannot see.
- * The database refuses the change too (migration 20261231200000_ledger); nothing here may switch its
+ * The database refuses the change too (migration 20261231230000_ledger); nothing here may switch its
  * triggers off, drop them or replace their functions. A later story that has to extend a check says so
  * here, by the name of its migration. SQL is read whatever its case.
  */
 const API = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const MIGRATION = '20261231200000_ledger';
+const MIGRATION = '20261231230000_ledger';
 const CHANGE = 'update|updateMany|updateManyAndReturn|upsert|delete|deleteMany';
 const WRITE = `create|createMany|createManyAndReturn|${CHANGE}`;
 const TABLES = '(?:LedgerTransaction|LedgerEntry)';

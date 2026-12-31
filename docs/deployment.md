@@ -453,7 +453,7 @@ MMGate demande d'abord de le coder. En préview (mode développement), le fourni
 le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent
 que le paiement n'est pas ouvert : l'ouvrir est un changement de conditions.
 
-Avant la migration `20261231200000_ledger` (story 08-04, le grand livre) : le paiement est
+Avant la migration `20261231230000_ledger` (story 08-04, le grand livre) : le paiement est
 fermé. La première requête répond `0` : elle compte les encaissements déjà réussis, que le grand
 livre ne reprend pas.
 

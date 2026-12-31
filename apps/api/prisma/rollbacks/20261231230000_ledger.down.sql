@@ -1,6 +1,6 @@
--- Reverse of migrations/20261231200000_ledger (story 08-04). Not run by Prisma.
+-- Reverse of migrations/20261231230000_ledger (story 08-04). Not run by Prisma.
 -- Runbook: close payment, stop the API, then
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261231200000_ledger.down.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261231230000_ledger.down.sql
 -- then start the old code, payment still closed: it books nothing.
 -- It refuses, changing nothing, once one of the three tables has a row: that is the record of money
 -- received, and after the first payment there is no way back. Correct forward.
@@ -20,5 +20,5 @@ BEGIN
   DROP TYPE "LedgerAccount", "LedgerOriginKind", "EscrowClosing";
   ALTER TABLE "Order" DROP CONSTRAINT "Order_fees_match_rates";
   DROP INDEX "Order_id_storeId_key";
-  DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231200000_ledger';
+  DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261231230000_ledger';
 END $$;
