@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { operatorOf } from '../../common/phone/cameroon-phone.js';
 import { normalise, type ProviderAnswer } from './normalise.js';
-import { type MoneyRequest, type PaymentProvider, ProviderUnreachable } from './payment-provider.js';
+import { type CollectRequest, type MoneyRequest, type PaymentProvider, ProviderUnreachable } from './payment-provider.js';
 
 /**
  * The scripts, by the number's last digit (gap G11: MMGate has no sandbox). Each step is the body
  * MMGate would answer, read through `normalise` like the real one:
  * - …3: inserted, then refused on the phone (402, then 403);
- * - …6: probable duplicate (600), nothing created;
+ * - …6: probable duplicate (600), nothing created; confirmed (story 08-11), as any other digit;
  * - …9: the call times out (30 s, G9): inserted or not, nobody knows;
  * - any other digit (…0 the documented one): inserted (200), awaiting validation (402), paid (400).
  *
@@ -15,7 +15,7 @@ import { type MoneyRequest, type PaymentProvider, ProviderUnreachable } from './
  * - …4: nobody ever dials it: 402 for ever;
  * - …5: the amount to type is not the one asked: no usable code;
  * - any other digit: 402 six times before 400, the time to read the code;
- * - …3, …6, …9 as above.
+ * - …3, …6, …9 as above (…6 confirmed: a code to dial, then paid).
  */
 type Script = 'pays' | 'refused' | 'dialed' | 'ignored';
 
@@ -49,10 +49,10 @@ export class SimulatedProvider implements PaymentProvider {
   readonly name = 'simulated' as const;
   private readonly steps = new Map<string, number>();
 
-  async collect(request: MoneyRequest): Promise<ProviderAnswer> {
+  async collect(request: CollectRequest): Promise<ProviderAnswer> {
     const last = request.msisdn.at(-1);
     if (last === '9') throw new ProviderUnreachable('timeout');
-    if (last === '6') return normalise('collect', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE', requiresConfirmDuplicate: true });
+    if (last === '6' && request.confirmDuplicate !== true) return normalise('collect', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE', requiresConfirmDuplicate: true });
     const orange = operatorOf(request.msisdn) === 'ORANGE';
     const script: Script = last === '3' ? 'refused' : !orange ? 'pays' : last === '4' ? 'ignored' : 'dialed';
     const idoper = `SIM-${script}-${randomUUID()}`;

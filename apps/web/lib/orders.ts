@@ -28,7 +28,8 @@ export function orderRefOf(param: string): string | null {
 
 /**
  * The hold's end as Douala reads it (UTC+1 all year): « 14 h 32 » in French, as the boards write
- * it; « 14:32 » in English (`formatTime`, story 12-03).
+ * it; « 14:32 » in English (`formatTime`, story 12-03). Its spaces do not break: at 390 px
+ * « 3 / h 09 » was cut over two lines (story 08-11).
  */
 export function doualaTime(at: string | Date, locale: string = "fr"): string {
   let time: string;
@@ -41,7 +42,7 @@ export function doualaTime(at: string | Date, locale: string = "fr"): string {
   }
   if (locale === "en") return time;
   const [hour, minute] = time.split(":");
-  return `${Number(hour)} h ${minute}`;
+  return `${Number(hour)}\u00a0h\u00a0${minute}`;
 }
 
 /** « Mes commandes »'s tabs, in the boards' order (story 07-05; « Litige » is epic 09's). */

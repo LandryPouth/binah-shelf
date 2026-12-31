@@ -956,7 +956,9 @@
       "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
       "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
       "PAYMENT_TOO_LATE": "Your books’ reservation ends too soon to pay. Order again afterwards.",
-      "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money."
+      "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money.",
+      "PAYMENT_DUPLICATE_WAIT": "Wait a few minutes before trying again with this number, or pay with another one.",
+      "PAYMENT_DUPLICATE_CONFIRM": "First confirm that you want to send a new request."
     },
     "handoverCode": {
       "title": "Your handover code",
@@ -1057,7 +1059,6 @@
         "title": "The payment did not go through.",
         "reasons": {
           "REFUSED": "The payment was declined, cancelled, or not approved in time. Nothing was charged.",
-          "DUPLICATE": "An identical payment was just requested with this number. Wait a few minutes before trying again.",
           "BAD_NUMBER": "The operator does not recognise this number. Check it or pay with another one.",
           "UNAVAILABLE": "Mobile payment is not available right now. Nothing was charged."
         }
@@ -1115,6 +1116,37 @@
           "title": "Orange Money gave no usable code.",
           "text": "If a request for {amount} arrives on the phone of {number}, you can approve it. If not, nothing will be charged: your order ends at {time}, and you can then order these books again."
         }
+      },
+      "duplicate": {
+        "title": "A request was just sent to this number.",
+        "wait": "A request for <b>{amount}</b> was already sent to <b>{number}</b> a short while ago. This time, nothing was charged. You can try again with this number in 5 minutes at most.",
+        "waitOther": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. For this order, nothing was charged.",
+        "orOther": "Or pay now with another number{network, select, mtn { (MTN only)} other {}}.",
+        "left": "before you can try again with this number",
+        "readyTitle": "You can try again.",
+        "ready": "The last request for <b>{amount}</b> to <b>{number}</b> for this order did not go through: nothing was charged for this order. You can send a new one.",
+        "alsoOpen": "Separately, we are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through.",
+        "alsoReceived": "Separately, we have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>.",
+        "unsaid": "Nothing was charged for this order. You can pay with another number.",
+        "closedTitle": "This number can no longer pay for this order.",
+        "closed": "Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible before then.",
+        "closedPendingTitle": "This number cannot pay for this order right now.",
+        "closedPending": "Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible right now.",
+        "closedOther": "Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}.",
+        "closedOver": "You can order these books again after {time}.",
+        "endedTitle": "This order is over.",
+        "ended": "Nothing was charged for this request. You can order these books again.",
+        "anyway": "Pay anyway",
+        "other": "Pay with another number",
+        "follow": "Follow the other payment",
+        "cancel": "Cancel",
+        "confirmTitle": "Send a new request?",
+        "confirmHere": "A request for <b>{amount}</b> was sent to <b>{number}</b> a short while ago. If it was already approved on that phone for these books, do not confirm: they would be paid twice.",
+        "confirmOpen": "We are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through. Confirm only if you agree to pay for this order as well.",
+        "confirmReceived": "We have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>. Confirm only if you want to pay for this order as well.",
+        "heldTitle": "An identical payment is under way.",
+        "held": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number in {minutes, plural, one {# minute} other {# minutes}} at most.",
+        "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}."
       }
     }
   },
@@ -3189,6 +3221,8 @@
     "DISPUTE_TOO_EARLY": "You can ask Binah Shelf for help 24 hours after the dispute was opened.",
     "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed.",
     "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money.",
+    "PAYMENT_DUPLICATE_WAIT": "Wait a few minutes before trying again with this number, or pay with another one.",
+    "PAYMENT_DUPLICATE_CONFIRM": "First confirm that you want to send a new request.",
     "DISPUTE_ALREADY_DECIDED": "This dispute has already been decided.",
     "DISPUTE_DECISION_INVALID": "This decision does not hold: pick books of the dispute, and an outcome that goes with them.",
     "DISPUTE_NOT_ESCALATED": "This dispute was not sent to Binah Shelf: the reader and the shop are still settling it.",
@@ -3903,8 +3937,9 @@
       "DISPUTE_RESOLVED": "Dispute settled",
       "DISPUTE_ESCALATED": "Dispute passed to Binah Shelf",
       "PAYMENT_SUCCEEDED": "Payment confirmed by the operator",
-      "PAYMENT_FAILED": "Payment refused or cancelled",
+      "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
+      "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",

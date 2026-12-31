@@ -186,6 +186,7 @@ Ce qu'on en retient :
 16. Forme exacte de `MODE_ORANGE`, `USSD_CLIENT`, `TEL_URI` (le `#` est-il encodé ?), `MONTANT_A_COMPOSER` (frais compris ? à taper par le payeur ?) et `CLIENT_VALIDATION_SEC`. (08-02 n'affiche aucun code si le code est illisible ou si le montant n'est pas celui de la commande.)
 17. Contrôle 600 : durée exacte, et compte-t-il les demandes refusées, sans réponse, ou les dépôts ? Une réponse 600 prolonge-t-elle le délai ? (08-11 attend 5 minutes puis demande confirmation.)
 18. Comment MMGate trouve-t-il l'opérateur d'un numéro, l'appel n'en portant aucun ? À qui sont les 62, 66 et 685 ? (08-02 suit les préfixes connus, puis ce que dit la réponse.)
+19. `MMGATE_ORANGE_RET_MODE` (suite de la question 9) : est-ce un réglage de notre compte, et qui le change ? S’il n’est pas en mode passif, comment l’activer, et que répond alors un encaissement Orange ? (Notre code ne lit ni n’envoie ce réglage ; sans code dans la réponse, 08-02 n’en affiche aucun.)
 
 ## 8. Essais en argent réel (avec le propriétaire, petits montants)
 

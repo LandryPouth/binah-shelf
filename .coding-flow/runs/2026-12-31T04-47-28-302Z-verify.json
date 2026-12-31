@@ -1,0 +1,283 @@
+{
+  "generatedAt": "2026-12-31T04:47:28.302Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments",
+  "provenance": {
+    "capturedAt": "2026-12-31T04:47:26.068Z",
+    "git": {
+      "commit": "103649271ccf74ce66a79cdcd8af2ba7910a8358",
+      "shortCommit": "1036492",
+      "branch": "story-08-11-duplicate-payments",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7d6f0b29462902146848600c896e7798ce76fdd4"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-11-duplicate-payments",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "959f549641294f127395a46549e39c6b16cea6d8",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "becc35c31fb0e7f7bc86469930d4ee595d1c77e505038754046e49b1e669109b"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "c23534407e68648b442caec5369667a792a0dbd6",
+    "source": "default",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "9 test file(s) strengthened alongside 29 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/src/admin/journal-kinds.ts",
+      "apps/api/src/common/errors/error-codes.ts",
+      "apps/api/src/payments/database-clock.ts",
+      "apps/api/src/payments/duplicate-rule.spec.ts",
+      "apps/api/src/payments/duplicate-rule.ts",
+      "apps/api/src/payments/operation-book.ts",
+      "apps/api/src/payments/paying-lock.ts",
+      "apps/api/src/payments/payments.controller.ts",
+      "apps/api/src/payments/payments.dto.ts",
+      "apps/api/src/payments/payments.service.ts",
+      "apps/api/src/payments/provider/mmgate.provider.ts",
+      "apps/api/src/payments/provider/payment-provider.ts",
+      "apps/api/src/payments/provider/providers.spec.ts",
+      "apps/api/src/payments/provider/simulated.provider.ts",
+      "apps/api/src/payments/public/index.ts",
+      "apps/api/test/payments-duplicate.e2e-spec.ts",
+      "apps/api/test/payments.e2e-spec.ts",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/format-display.test.ts",
+      "apps/web/__tests__/order-page-payment.test.tsx",
+      "apps/web/__tests__/payment-duplicate.test.tsx",
+      "apps/web/__tests__/payment-orange.test.tsx",
+      "apps/web/__tests__/payment.test.tsx",
+      "apps/web/app/[locale]/(reader)/orders/[ref]/page.tsx",
+      "apps/web/components/payments/confirm-payment.tsx",
+      "apps/web/components/payments/dial-code.tsx",
+      "apps/web/components/payments/duplicate-screen.tsx",
+      "apps/web/components/payments/orange-consent.tsx",
+      "apps/web/components/payments/pay-order.tsx",
+      "apps/web/components/payments/payment-view.tsx",
+      "apps/web/components/payments/use-seconds-until.tsx",
+      "apps/web/lib/orders.ts",
+      "apps/web/lib/payments.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "docs/launch-checklist.md",
+      "docs/plans/payment-mmgate.md",
+      "epics/epic-08-payment/index.md",
+      "epics/epic-08-payment/story-08-11-duplicate-payments/plan.md",
+      "epics/epic-08-payment/story-08-11-duplicate-payments/spec.md",
+      "epics/epic-08-payment/story-08-11-duplicate-payments/tasks.md",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/audit.ts",
+      "packages/shared/src/errors.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/payments/duplicate-rule.spec.ts",
+      "apps/api/src/payments/provider/providers.spec.ts",
+      "apps/api/test/payments-duplicate.e2e-spec.ts",
+      "apps/api/test/payments.e2e-spec.ts",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/format-display.test.ts",
+      "apps/web/__tests__/order-page-payment.test.tsx",
+      "apps/web/__tests__/payment-duplicate.test.tsx",
+      "apps/web/__tests__/payment-orange.test.tsx",
+      "apps/web/__tests__/payment.test.tsx"
+    ],
+    "neutralTests": [
+      "apps/web/__tests__/cart.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 15,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [
+        "1. Given a `600`, When she looks at the page, Then she reads that a request for the same amount was just sent to this number and the time left out of 5 minutes, can pay with another number at once, and sees the same after leaving and coming back. → 1. Given a `600`, When she looks at the payment page, Then she reads that a request of {amount} was just sent to {number}, that she can try again in 5 minutes at most, the time left, and can pay with another number at once; and When she leaves and comes back, reloads, or her phone's clock is wrong, Then the time left is the server's.",
+        "2. Given less than 5 minutes since the `600`, When the same number is sent, confirmed or not, Then 409 `PAYMENT_DUPLICATE_WAIT` with the seconds left, and `collect` is not called. → 2. Given this order's latest try is a `600` less than 5 minutes old, When the same number is sent, confirmed or not, Then 409 `PAYMENT_DUPLICATE_WAIT` with the seconds left, no operation is written and `collect` is not called.",
+        "3. Given the 5 minutes over, When the same number is sent without the confirmation, Then 409 `PAYMENT_DUPLICATE_CONFIRM` and `collect` is not called; When she taps « Payer quand même » and confirms, Then one operation is sent with the header, one `PAYMENT_DUPLICATE_CONFIRMED` line exists, and the order can become `PAID`. → 3. Given those 5 minutes over, When the same number is sent without the confirmation, Then 409 `PAYMENT_DUPLICATE_CONFIRM` and `collect` is not called; When she taps « Payer quand même » and confirms, Then one operation is sent with the header, one `PAYMENT_DUPLICATE_CONFIRMED` line exists without her number, and the order can become `PAID`.",
+        "4. Given no `600` before, or one for another number, When `confirmDuplicate: true` is sent, Then the request leaves without the header. → 4. Given no `600` before, or one for another number, When `confirmDuplicate: true` is sent, Then the request leaves without the header; Given a `600` for A, then a refusal for B, When A is sent again, Then it leaves at once, without the header.",
+        "6. Given a reservation too short for the wait, When she looks at the page, Then there is no countdown nor « Payer quand même », and she reads to pay with another number or to order again after the reservation. → 9. Given a reservation too short for the wait, or a `600` with fields we did not expect, When she looks at the page, Then there is no countdown nor « Payer quand même »; she reads to pay with another number, or, under 2 minutes, only to order again after the reservation.",
+        "7. Given a refused payment, then a `600`, then a confirmation, in one hour with one number, When she tries once more, Then the number limit still has a place for her. → 12. Given a refused payment, then a `600`, then a confirmation, in one hour with one number, When she tries once more, Then the number limit still has a place for her.",
+        "8. Given an Orange number, When she confirms, Then the overlay asks for the 3-minute checkbox and the API refuses without `consent: true`. → 13. Given an Orange number, When she confirms, Then the overlay asks for the 3-minute box; When she confirms without it, Then it stays open and says so beside the box, nothing is sent; and the API refuses without `consent: true`.",
+        "9. Given the wait, the confirmation and the « too short » screens at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they show what plan.md lists, with shadcn components only. → (removed)",
+        "(added) → 6. Given her order 1 has the same request under way or unknown for less than 10 minutes, When she pays order 2, with or without a `600`, confirmed or not, Then 409 `PAYMENT_DUPLICATE_WAIT` naming order 1 and `collect` is not called; she can follow order 1's payment or pay with another number; and When order 1's payment is refused, Then those 10 minutes no longer hold order 2 (its own `600`, if any, still does).",
+        "(added) → 7. Given the same request on order 1 is older than 10 minutes and still not final, or was received less than 10 minutes ago, When she pays order 2, Then 409 `PAYMENT_DUPLICATE_CONFIRM` naming order 1 and what is known of it, and nothing is sent; When she confirms what she was shown, Then it is sent, with the header only if order 2 had its own `600`; When order 1's payment changed in between, Then 409 again with the new state.",
+        "(added) → 8. Given orders 1 and 2 of one account, same number and amount, When both are paid at the same time, Then one operation is written and sent and the other call is a 409; Given the same between two accounts, Then neither answer says anything of the other account or its order.",
+        "(added) → 10. Given a `600`, When the order ends or is cancelled, the page open or reopened, Then it says the order is over, that nothing was charged for this request and that these books can be ordered again, with « Voir la commande » only.",
+        "(added) → 11. Given the same number typed again in the sheet, from the order page or the payment page, or an old tab that taps « Payer quand même », When the API answers either 409 with `here: true`, or the answer is lost, Then she is on the payment page and it shows what `current` says now.",
+        "(added) → 14. Given each screen and overlay of plan.md, When rendered in `/fr` and `/en`, Then it shows the listed words, the number and the amount, with no message missing, no code nor technical word; the change at 0:00 is announced once, the seconds are not, and the keyboard focus is never lost.",
+        "(added) → 15. Given the same screens at 390 px and 1440 px, Then there is no horizontal overflow, with shadcn components only."
+      ],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "c23534407e68648b442caec5369667a792a0dbd6",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 617,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": " binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs 6ff74961f3765223\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:build: cache hit, replaying logs e4620808aa5fc00b\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:build: cache hit, replaying logs ff0b00adef6ef59f\n@binah/translation:build: cache hit, replaying logs 0ecfa1d966ac0fd2\n@binah/openapi-client:typecheck: cache hit, replaying logs 11cba2756fdfed99\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: cache hit, replaying logs 3864e82390f0748a\n@binah/ui:typecheck: cache hit, replaying logs 9e0222c923ef1eb3\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs cea039e47cabd81f\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 7a6b648e4ebe3c03\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs 70d9511128294e94\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 09d1b0995c5fc35a\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    153ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 952518,
+      "cache": "partial",
+      "cached": 10,
+      "total": 11,
+      "stdoutTail": " inventory internals (story 11-06), naming the rule\nok 173 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 906.726398\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 174 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 876.092696\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 175 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 840.782334\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 176 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 895.274586\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports listings internals (story 11-07), naming the rule\nok 177 - lint:deps fails when home imports listings internals (story 11-07), naming the rule\n  ---\n  duration_ms: 761.504748\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports orders internals (story 11-07), naming the rule\nok 178 - lint:deps fails when home imports orders internals (story 11-07), naming the rule\n  ---\n  duration_ms: 650.41376\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\nok 179 - lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\n  ---\n  duration_ms: 557.430784\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home internals (story 11-07), naming the rule\nok 180 - lint:deps fails when a module imports home internals (story 11-07), naming the rule\n  ---\n  duration_ms: 601.298877\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 181 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 571.199831\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 182 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 555.676474\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 183 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 564.529155\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 184 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 582.376303\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 185 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1112.652948\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 186 - lint:deps passes on the real tree\n  ---\n  duration_ms: 5058.636074\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 187 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 292.87421\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 188 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 193.476099\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 189 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 215.412742\n  type: 'test'\n  ...\n1..189\n# tests 189\n# suites 0\n# pass 189\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 24864.570296\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6776,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "der.ref, wrongOf(code, i + 1))));\n@binah/api:lint:  220 |     const statuses = answers.map((res) => res.status).sort();\n@binah/api:lint:      :                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  221 |     expect(statuses.filter((status) => status === 422)).toHaveLength(4);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:561:14]\n@binah/api:lint:  560 |       const [only] = await worksTitled(title);\n@binah/api:lint:  561 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  562 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:676:14]\n@binah/api:lint:  675 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  676 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  677 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:488:12]\n@binah/api:lint:  487 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  488 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  489 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:639:16]\n@binah/api:lint:  638 | function isbn13(prefix12: string): string {\n@binah/api:lint:  639 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  640 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:367:12]\n@binah/api:lint:  366 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  367 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  368 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 40 warnings and 0 errors.\n@binah/api:lint: Finished in 4.4s on 781 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    51ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5111,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-11-duplicate-payments\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1912 modules, 8213 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
