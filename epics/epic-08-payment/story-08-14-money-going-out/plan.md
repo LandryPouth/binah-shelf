@@ -382,3 +382,23 @@ pnpm run test
 - **Stop money first:** `MONEY_OUT=off`, then wait until no `DISBURSE` operation is `SENDING`, `ACCEPTED` or `PENDING`. The old code does not follow them.
 - **Code only:** then revert. The tables stay; the old code writes collections on the new schema.
 - **Tables:** the rollback file, once the reverted code is up. One `DO` block, so a refusal changes nothing under a plain `psql -f`: `set_config('lock_timeout', '5s', true)`; lock the three tables; raise if `Disbursement` has one row (no override: it is the record of money sent); drop the three triggers, the two functions, the three CHECKs, `disbursementId` and `amountXaf`; `intentId` `NOT NULL` again; drop the two tables and two types; delete the `_prisma_migrations` row. After the first disbursement, correct forward.
+
+## Review findings
+
+### Round 1 — FAIL (money, Opus, full diff at b11fcceb, 31/12/2026)
+
+- [ ] P1-1 `apps/api/test/migrations/disbursements.e2e-spec.ts:118`, `apps/api/test/disbursements-collections.e2e-spec.ts:97` — since 08-03 was merged in, the migration spec cannot insert its `Order` (`commissionRateBps` null: AC 19, 20 and the SQL half of AC 3 unproven) and the « refund equal to a collection » test is red (the total now holds the reader's fee); the last test of that file passes for the wrong reason — fix: give the insert 08-03's five columns, take the refund amount from the `PaymentIntent` in both collection tests, rerun on the merged tree, correct the Result.
+- [ ] P2-1 `payments/provider/normalise.ts` (`status`) — a 403 naming no operation is final (`FAILED/REFUSED`), so `retryOf` is accepted and the payout can be paid again — fix: an unnamed 403 is unknown for a payout, as an unnamed 400 already is; collections keep 08-01's behaviour.
+- [ ] P2-2 `disbursement-rule.ts:27` (`TWIN_WINDOW_MS`), `disbursement-book.ts:241` — a 600 is explained by a request up to 1 h old, while MMGate's window is about 10 min: a 50 min twin gives `CANCELLED` then a second send — fix: 15 min, `UNKNOWN` beyond; spec AC 10 changes with it.
+- [ ] P2-3 `disbursement-book.ts:417-441` — one `alertedAt` for everything: a row that becomes `HELD` or `UNKNOWN` just before a crash, within 24 h of another report, stays unreported up to 23 h — fix: an `alertedAt` per row, or the gate's reset in the transaction that writes the state.
+- [ ] P2-4 tasks.md `## Test Exemption` — does not name the renamed and widened guard test of `payments-writes.spec.ts:41`.
+- [ ] P2-5 plan.md « Left open » — the unconfirmed assumptions (302 to 306 stop everyone, 6 refusals, 10 pieces, 30-day mask) are only prose — fix: a `## Human to-do` line.
+- [ ] P3-1 `normalise.ts` `idoperOf` — a 305, 310 or 311 beside an unreadable non-empty IDOPER reads as « nothing sent » — fix: `unknown`.
+- [ ] P3-2 the send loop — when the four write tries of an unknown answer fail, another payout can still leave until the 2 min sweep — fix: end the loop when `writeAnswer` gives up.
+- [ ] P3-3 an operation followed for more than 24 h goes to `REQUIRES_REVIEW` on one unreachable first read after a long stop of the API — fix: ask at least once with an answer before giving up.
+- [ ] P3-4 `money-out.config.ts` — `MONEY_OUT_DAILY_MAX_XAF` has no upper bound: one extra zero passes the owner's 1 000 000 F silently — fix: refuse above a constant to be changed in code.
+- [ ] P3-5 `remind` — 100 rows with no order: some may never be named — fix: oldest first, and count the rest.
+- [ ] P3-6 `docs/ops/alerts.md` — `PAYMENT_ANSWER_LOST` and `PAYMENT_IDOPER_TAKEN` on a payout fall outside the « each event » rule.
+- [ ] P3-7 a balance read answering 500 or 501 stops everything as `AUTH`, and the runbook then points to the token — fix: its own reason, or a line in the runbook.
+- [ ] P3-8 the amount and the recipient MMGate answers (`MONT`, `BENO`) are never compared with what was asked — fix: report a mismatch and stop the gate, never resend.
+- [ ] P3-9 no story test checks the 24 h limit under concurrency (four runs at once; the reviewer's probe passes today) — fix: add it; also match `provider['disburse']` in the write guard.
