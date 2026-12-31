@@ -1,0 +1,43 @@
+import type { Provider } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { PaymentsModule } from './payments.module.js';
+import { PAYMENT_PROVIDER } from './provider/payment-provider.js';
+
+/**
+ * Story 08-01, criterion 7: the API refuses to START in production with the simulated provider or
+ * without the token. The module's own provider is built as Nest builds it at start, so it fails
+ * there, naming the variable; read later (on the first « Payer »), it would let the API start.
+ */
+describe('the payment provider is read when the API starts (story 08-01)', () => {
+  const names = ['NODE_ENV', 'PAYMENT_PROVIDER', 'MMGATE_API_TOKEN', 'MMGATE_BASE_URL'] as const;
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+
+  function env(values: Partial<Record<(typeof names)[number], string>>) {
+    for (const name of names) {
+      const value = values[name];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+  afterEach(() => env(saved));
+
+  const provider = (Reflect.getMetadata('providers', PaymentsModule) as Provider[]).find((p) => typeof p === 'object' && p.provide === PAYMENT_PROVIDER)!;
+  const build = () => Test.createTestingModule({ providers: [provider] }).compile();
+
+  it('production with the simulated provider refuses to build, naming PAYMENT_PROVIDER', async () => {
+    env({ NODE_ENV: 'production', PAYMENT_PROVIDER: 'simulated', MMGATE_API_TOKEN: 'test-only-token' });
+    await expect(build()).rejects.toThrow(/PAYMENT_PROVIDER/);
+  });
+
+  it('production without the token refuses to build, naming MMGATE_API_TOKEN', async () => {
+    env({ NODE_ENV: 'production' });
+    await expect(build()).rejects.toThrow(/MMGATE_API_TOKEN/);
+  });
+
+  it('production with a token builds MMGate; development, the simulated one', async () => {
+    env({ NODE_ENV: 'production', MMGATE_API_TOKEN: 'test-only-token' });
+    expect((await build()).get(PAYMENT_PROVIDER)).toMatchObject({ name: 'mmgate' });
+    env({ NODE_ENV: 'development' });
+    expect((await build()).get(PAYMENT_PROVIDER)).toMatchObject({ name: 'simulated' });
+  });
+});

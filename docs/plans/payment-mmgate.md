@@ -178,6 +178,9 @@ Ce qu'on en retient :
 8. Pourquoi `partner_ref` ne déduplique pas, et peut-on désactiver le contrôle 600 pour nos commandes ?
 9. Orange en mode passif : est-ce le mode par défaut de notre compte (`MMGATE_ORANGE_RET_MODE`) ?
 10. Moov et Airtel : couverts au Cameroun pour nous ?
+11. `ETAT 201` à l'encaissement : un IDOPER est-il parfois donné, et l'opération peut-elle encore aboutir ? La lecture d'une opération renvoie-t-elle toujours son IDOPER ? (08-01 suit l'IDOPER s'il existe, et n'accepte pas la réponse d'un autre.)
+12. `ETAT 500` ou `501` à l'encaissement : la demande a-t-elle pu partir vers le téléphone ? (08-01 ne dit ni payé ni échoué, et n'en renvoie pas une autre.)
+13. Un IDOPER à côté d'un code d'erreur (202 à 205, 500, 600) est-il possible, et désigne-t-il alors l'opération demandée ou, pour 600, la précédente ? (08-01 le suit et le signale, sauf à côté d’un 600 : jamais suivi, seulement signalé.)
 
 ## 8. Essais en argent réel (avec le propriétaire, petits montants)
 

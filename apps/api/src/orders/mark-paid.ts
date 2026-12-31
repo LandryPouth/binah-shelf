@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { newOrderMail } from './new-order-mail.js';
 import { transition } from './order-transitions.js';
 import { SOLD_STATUSES } from './sold-statuses.js';
+import { shopCanTakeOrder } from './payment-facts.js';
 import { commissionRateBps, orderAcceptHours } from './payment.config.js';
 
 /**
@@ -80,18 +81,38 @@ export class OrderPayments {
     return paid.result;
   }
 
+  /**
+   * `markPaid` inside the caller's transaction `tx` (story 08-01: the payment's polling job writes
+   * its operation `SUCCEEDED` in the same unit of work as the order's payment). Same rules, same
+   * answers; a hold that cannot be sold rolls back only this call's own writes (a savepoint), so the
+   * caller still records what it learnt. The shop's new-order email waits for the commit: call
+   * `tell()` once `tx` committed (it does nothing when this call did not move the order).
+   * `moved`: whether this call paid the order; `ok` without it is an order something else had paid.
+   */
+  async markPaidIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean; tell: () => void }> {
+    if (typeof orderId !== 'string' || !UUID.test(orderId)) return { result: { ok: false, reason: 'NOT_FOUND' }, moved: false, tell: () => undefined };
+    await tx.$executeRaw`SAVEPOINT mark_paid`;
+    let paid: { result: MarkPaidResult; moved: boolean };
+    try {
+      paid = await this.payIn(tx, orderId, now);
+    } catch (error) {
+      if (!(error instanceof HoldNotSold)) throw error;
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT mark_paid`;
+      return { result: { ok: false, reason: error.reason }, moved: false, tell: () => undefined };
+    }
+    await tx.$executeRaw`RELEASE SAVEPOINT mark_paid`;
+    const { result, moved } = paid;
+    return { result, moved, tell: () => (moved && result.ok ? this.tellShop(result.orderId, result.ref) : undefined) };
+  }
+
   private async payIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean }> {
-    const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus; storeId: string }>>(Prisma.sql`
-      SELECT "id", "ref", "status"::text AS "status", "storeId" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
+    const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus }>>(Prisma.sql`
+      SELECT "id", "ref", "status"::text AS "status" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
     if (!order) return { result: { ok: false, reason: 'NOT_FOUND' }, moved: false };
     if (SOLD_STATUSES.includes(order.status)) return { result: await this.paid(tx, order.id), moved: false };
     if (order.status !== 'PENDING_PAYMENT') return { result: { ok: false, reason: order.status as 'PAYMENT_EXPIRED' | 'CANCELLED' }, moved: false };
-    // A shop suspended since the order was placed cannot take it (story 10-03, review P2): not paid,
-    // nothing sold, its holds left to expire. The row is held (`FOR SHARE`): a suspension in flight
-    // waits for this payment, or this payment sees it.
-    const [shop] = await tx.$queryRaw<Array<{ status: string }>>(Prisma.sql`
-      SELECT "status"::text AS "status" FROM "Store" WHERE "id" = ${order.storeId}::uuid FOR SHARE`);
-    if (shop?.status === 'SUSPENDED') return { result: { ok: false, reason: 'SHOP_SUSPENDED' }, moved: false };
+    // Not paid, nothing sold, its holds left to expire.
+    if (!(await shopCanTakeOrder(tx, order.id))) return { result: { ok: false, reason: 'SHOP_SUSPENDED' }, moved: false };
 
     // All the copies, then their stock summary, are locked up front, as a cart's `reserve` does (review P2).
     const sales = await this.holds.convertHolderToSaleIn(tx, order.id, now);

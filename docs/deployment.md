@@ -31,7 +31,8 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   valeur). Les modules gardent leurs propres contrôles (colonne « Rôle » : celui qui la lit).
   Il nomme aussi les variables qui dépendent d'une autre : `DEEPL_API_KEY` quand
   `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les dix modèles WhatsApp,
-  la paire Google, la paire Facebook).
+  la paire Google, la paire Facebook). Il refuse `PAYMENT_PROVIDER=simulated` : la production
+  paie toujours par MMGate, avec `MMGATE_API_TOKEN` (story 08-01).
 - **Préview** (`SENTRY_ENVIRONMENT=preview`, quel que soit `NODE_ENV`) : le même contrôle exige
   `FRONTEND_URL` et `PRODUCTION_DB_HOST`, refuse un `DATABASE_URL` sur l'hôte de production
   (direct ou `-pooler`) et refuse `BINAH_DEV_ROUTES`. Il passe avant les migrations de la préview.
@@ -121,9 +122,14 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `ISBN_PREFIX_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `FACTS_REPORT_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `DISPUTE_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
+| `PAYMENT_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
+| `PAYMENT_NUMBER_LIMIT` | API | — | — | outil/test | the built-in limit | Payment requests an hour to one paying number, whatever the account. Honoured in development and tests only (the e2e suite raises it). |
 | `OPEN_LIBRARY_CONTACT` | API | oui | — | vous | contact@example.org (apps/api/.env.example) | The contact Open Library asks of identified clients (in the User-Agent); unset, no cover or fact is looked up. |
 | `DEEPL_API_KEY` | API | — | oui | vous | — | DeepL key of the shops' texts translation; unset, texts show as written. |
 | `TRANSLATION_PROVIDER` | API | — | — | vous | none | fake (development and tests only) or deepl. |
+| `PAYMENT_PROVIDER` | API | — | — | vous | simulated (no money moves); mmgate in production | simulated (development and tests only, refused in production) or mmgate. |
+| `MMGATE_API_TOKEN` | API | oui | oui | vous | unused: the simulated provider pays (set PAYMENT_PROVIDER=mmgate to use it) | X-Partner-Token of the « binah-api » MMGate user (v2 API). Read by the payment adapter only, never logged. |
+| `MMGATE_BASE_URL` | API | — | — | vous | https://www.mmgate.org/mmgweb | MMGate's base, if MMGate moves it (an https URL). |
 | `TRANSLATION_DAILY_CHARACTERS` | API | — | — | vous | 200000 | Billed characters a day for the app. |
 | `TRANSLATION_SHOP_DAILY_CHARACTERS` | API | — | — | vous | 20000 | Billed characters a day for one shop. |
 | `TRANSLATION_MONTHLY_CHARACTERS` | API | — | — | vous | 500000 | The month shown on /admin/translation. |

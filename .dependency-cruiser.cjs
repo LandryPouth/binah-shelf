@@ -168,6 +168,30 @@ module.exports = {
       to: { path: '^apps/api/src/disputes/', pathNot: '^apps/api/src/disputes/public/' },
     },
     {
+      name: 'payments-boundaries',
+      comment: 'Epic 08 (story 08-01) : payments n\'utilise que orders/public (l\'acheteur, le statut et le total d\'une commande, markPaidIn), identity/public, audit/public, prisma (ses tables PaymentIntent et ProviderOperation) et common ; du client Prisma généré, seulement client et enums. Le reste (ledger, disputes, shops, notifications) arrive avec sa story.',
+      severity: 'error',
+      from: { path: '^apps/api/src/payments/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(payments/|orders/public/|identity/public/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'payments-public-only',
+      comment: 'Epic 08 : les autres modules n\'utilisent que payments/public ; l\'adaptateur du fournisseur (jeton, codes ETAT) reste interne.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/payments/' },
+      to: { path: '^apps/api/src/payments/', pathNot: '^apps/api/src/payments/public/' },
+    },
+    {
+      name: 'orders-no-payments',
+      comment: 'Epic 08 (story 08-01) : orders ne dépend pas de payments (payments appelle orders/public).',
+      severity: 'error',
+      from: { path: '^apps/api/src/orders/' },
+      to: { path: '^apps/api/src/payments/' },
+    },
+    {
       name: 'orders-no-disputes',
       comment: 'Epic 09 (story 09-04) : orders ne dépend pas de disputes (disputes lit orders/public) ; la pastille « Litige » de la liste des colis lit la table en lecture seule.',
       severity: 'error',

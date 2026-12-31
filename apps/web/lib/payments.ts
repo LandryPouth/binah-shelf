@@ -1,0 +1,94 @@
+import type { ApiClient, Payment } from "@binah/openapi-client";
+import { normalizeCameroonPhone } from "@binah/shared";
+import { routes } from "./navigation";
+import { fetchWithSession } from "./session-client";
+
+/** The page asks where the payment stands every 3 s, 3 minutes at most, then says « Vérification en cours » (story 08-01). */
+export const PAYMENT_POLL_MS = 3_000;
+export const PAYMENT_POLL_FOR_MS = 3 * 60_000;
+
+/** `/orders/BNH-…/pay`: the payment under way. */
+export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;
+
+/** The payment as its page reads it: none asked yet (or not the visitor's order), or signed out meanwhile. */
+export type PaymentRead = { kind: "payment"; payment: Payment } | { kind: "none" } | { kind: "signedOut" };
+
+/** `GET /v1/orders/{ref}/payments/current` through a client that speaks for the visitor. Throws when the API fails. */
+export async function readPayment(client: ApiClient, ref: string): Promise<PaymentRead> {
+  const { data, response } = await client.GET("/v1/orders/{ref}/payments/current", { params: { path: { ref } }, cache: "no-store" });
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 404 || response.status === 400) return { kind: "none" };
+  if (!data) throw new Error(`GET /v1/orders/{ref}/payments/current failed with status ${response.status}`);
+  return { kind: "payment", payment: data };
+}
+
+/**
+ * The same for the order's page: the order still shows when its payment cannot be read, and the page
+ * claims nothing about it (`unread`).
+ */
+export async function readPaymentOrUnread(client: ApiClient, ref: string): Promise<PaymentRead | { kind: "unread" }> {
+  try {
+    return await readPayment(client, ref);
+  } catch {
+    return { kind: "unread" };
+  }
+}
+
+/** Money may be moving, or is owed back: neither a second payment, nor a cancel, nor the books back in the cart. */
+export const holdsMoney = (payment: Payment | null): payment is Payment => payment !== null && ["WAITING_PHONE", "CHECKING", "REFUND_DUE"].includes(payment.state);
+
+/** The paying number as the API takes it (9 digits from 6), or null: a landline cannot pay. */
+export function payingNumber(typed: string): string | null {
+  const phone = normalizeCameroonPhone(typed)?.slice(4);
+  return phone?.startsWith("6") ? phone : null;
+}
+
+export type PaymentAnswer =
+  | { ok: true; payment: Payment }
+  | { ok: false; error: "signedOut" | "rateLimited" | "numberLimited" | "failed" }
+  /** A 4xx of ours, by its code (`ORDER_NOT_PAYABLE`…). */
+  | { ok: false; error: "refused"; code: string };
+
+/** Whether a 429 is about the paying number (`details.limit`), not the reader's own tries: another number still works. */
+async function aboutNumber(res: Response): Promise<boolean> {
+  const body = (await res.json().catch(() => null)) as { error?: { details?: { limit?: unknown } } } | null;
+  return body?.error?.details?.limit === "payingNumber";
+}
+
+async function call(path: string, init: RequestInit, send: typeof fetch): Promise<PaymentAnswer> {
+  try {
+    const res = await fetchWithSession(path, { credentials: "same-origin", cache: "no-store", ...init }, send);
+    if (res.status === 401) return { ok: false, error: "signedOut" };
+    if (res.status === 429) return { ok: false, error: (await aboutNumber(res)) ? "numberLimited" : "rateLimited" };
+    const body = (await res.json()) as Payment & { error?: { code?: unknown } };
+    if (res.ok) return { ok: true, payment: body };
+    return res.status < 500 && typeof body.error?.code === "string" ? { ok: false, error: "refused", code: body.error.code } : { ok: false, error: "failed" };
+  } catch {
+    // The network, or an answer that is not JSON.
+    return { ok: false, error: "failed" };
+  }
+}
+
+/** « Payer »: `POST /v1/orders/{ref}/payments`. Sent twice, the API answers the same payment and asks once. */
+export function payOrder(ref: string, msisdn: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+  return call(
+    `/api/v1/orders/${encodeURIComponent(ref)}/payments`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ operator: "MTN", msisdn }) },
+    send,
+  );
+}
+
+/**
+ * After a « Payer » whose answer was lost or came too late: the API may have asked the phone all the
+ * same. The payment to follow, or null when nothing says so (which does not say nothing was asked).
+ * `retry`: a refusal read now may be the one before, so it says nothing of this call.
+ */
+export async function paymentAfterLostAnswer(ref: string, retry: boolean, send: typeof fetch = fetch): Promise<Payment | null> {
+  const answer = await fetchPayment(ref, send);
+  return answer.ok && !(retry && answer.payment.state === "FAILED") ? answer.payment : null;
+}
+
+/** Where the payment stands now, from the browser. */
+export function fetchPayment(ref: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+  return call(`/api/v1/orders/${encodeURIComponent(ref)}/payments/current`, {}, send);
+}

@@ -27,7 +27,9 @@ const nextConfig: NextConfig = {
   devIndicators: { position: "top-right" },
   // Rewrites otherwise match any case (`/API/v1/…`) while proxy.ts matches exactly: a call the
   // proxy misses would reach the API without the visitor named (lib/edge.ts).
-  experimental: { caseSensitiveRoutes: true },
+  // `proxyTimeout`: Next cuts a proxied call at 30 s by default, as long as the API waits for the
+  // payment provider: « Payer » would lose an answer the API is about to give (story 08-01).
+  experimental: { caseSensitiveRoutes: true, proxyTimeout: 45_000 },
   // The browser calls the API on the site's own origin, so its session cookies are
   // first-party (httpOnly, SameSite=Lax) and the page never holds a token.
   // Every answer's fixed security headers (story 13-02); each page's CSP and nonce come from proxy.ts.

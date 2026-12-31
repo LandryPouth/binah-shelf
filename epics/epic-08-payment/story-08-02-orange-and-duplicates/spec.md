@@ -30,6 +30,10 @@ With Orange, the reader has to dial a USSD code within 3 minutes: the page tells
 - The countdown reaches 0 while a 400 arrives: the page reads « Payée » on its next poll; « Relancer » is never shown after success.
 - The reader leaves the page during the 5-minute block: the block is stored on the intent, not in the browser.
 
+- Left by 08-01:
+  - `ProviderOperation_one_open` (partial unique index) forbids a second open operation on one intent: « Relancer » needs a migration that relaxes it, and `begin` in `payments.service.ts` must stop answering the open one;
+  - `operatorOf` (shared, and its API twin) tells an Orange number: the 422 and the web's field message go once Orange is enabled, the operator following the number.
+
 ## UX
 
 Board Checkout-payer-mobile. `Checkbox`, `Button` (« Composer »), countdown text, `AlertOverlay` (drawer on mobile).

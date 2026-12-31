@@ -1,11 +1,11 @@
 /**
  * The owner's « Journal » (story 10-02): which kind each action code of the audit table belongs
- * to, for the chips « Boutiques · Rappels · Modération · Commandes · Réglages · Sécurité ». One table: a later story that
+ * to, for the chips « Boutiques · Rappels · Modération · Commandes · Paiements · Réglages · Sécurité ». One table: a later story that
  * writes a new code adds it here (and its `journal.actions.<CODE>` message), and the journal shows
  * it with no other change. `apps/web/__tests__/audit-actions.test.ts` fails naming any code written
  * in `apps/api/src` that is missing here or has no message.
  */
-export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "orders", "settings", "security"] as const;
+export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "orders", "payments", "settings", "security"] as const;
 export type AuditKind = (typeof AUDIT_KIND_NAMES)[number];
 
 export const AUDIT_KINDS = {
@@ -42,6 +42,11 @@ export const AUDIT_KINDS = {
   DISPUTE_ESCALATED: "orders",
   // The owner's decision on an escalated dispute (story 09-05).
   DISPUTE_DECIDED: "orders",
+  // A reader's payment the provider confirmed, refused, or confirmed for an order that could no longer
+  // be paid (late or suspended shop: booked and refunded by 08-04 / 08-07), story 08-01.
+  PAYMENT_SUCCEEDED: "payments",
+  PAYMENT_FAILED: "payments",
+  PAYMENT_UNMATCHED: "payments",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   REQUEST_REPORTED: "moderation",

@@ -32,6 +32,14 @@ When a reader is owed money, they get it back on the number they paid with, with
 - Partial refund then whole refund on the same order: the second is capped to the remainder.
 - Refund payout fees: ours (`PROVIDER_FEES`), never deducted from the reader.
 
+- Left by 08-01:
+  - its payment reads `REFUND_DUE` (« Paiement reçu, à vous rembourser », no date) until the refund: this story gives the next states, and lets « Remettre dans le panier » back once refunded;
+  - `orderOutcome = ALREADY_PAID` (an order something else had paid) is a `DOUBLE_PAYMENT`;
+  - the number of a deleted account is masked once nothing is owed: a refund not finished must keep it in clear, and a finished one release it (`closedWhere` in `payments/payer-number.ts`), disputed orders included;
+  - the reader's list of orders (`components/orders/orders-list.tsx`) says « En attente de paiement » while the money is received or being checked: it does not read the payment, only the order's page and `/pay` do;
+  - a decided dispute says only that the refund is owed (`disputes.thread.decidedRefundLater`, `adminDisputes.decision.noMoney`): replaced by the refund's state;
+  - a refund is a `disburse`: it needs 08-06's corrections to `normalise('disburse')` (an IDOPER beside an error code is followed, 500 / 501 is `UNKNOWN`), or a retry refunds twice.
+
 ## UX
 
 Order page line and timeline step; owner « Argent › Remboursements » (08-09's tab). Board Litige for the outcome text.

@@ -846,8 +846,7 @@
     "total": "Total",
     "pickupAt": "Pickup at the shop · {address}",
     "pickupAtShop": "Pickup at the shop · {shop}",
-    "created": "Order placed · payment to come",
-    "createdText": "Your books are reserved until {time}. Payment is coming soon to Binah Shelf.",
+    "created": "Order placed",
     "fee": "Delivery",
     "handover": "Handover",
     "modes": {
@@ -888,7 +887,7 @@
     "delay": "Delay",
     "statuses": {
       "PENDING_PAYMENT": "Awaiting payment",
-      "PAYMENT_EXPIRED": "Payment not received · books back on the shelf",
+      "PAYMENT_EXPIRED": "Reservation over · books back on the shelf",
       "CANCELLED": "Cancelled",
       "PAID": "Paid · waiting for the shop",
       "ACCEPTED": "Being prepared",
@@ -944,12 +943,17 @@
     },
     "refused": {
       "ORDER_NOT_FOUND": "This order cannot be found.",
+      "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with an MTN number.",
       "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
       "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now.",
       "HANDOVER_CODE_RENEW_LIMIT": "You have already asked for 3 new codes for this order.",
-      "ORDER_NOT_READY": "This order no longer awaits its handover: no new code."
+      "ORDER_NOT_READY": "This order no longer awaits its handover: no new code.",
+      "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
+      "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
+      "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
+      "PAYMENT_TOO_LATE": "Your books are held for less than 2 more minutes: too short to pay. Order again afterwards."
     },
     "handoverCode": {
       "title": "Your handover code",
@@ -986,6 +990,93 @@
     "dispute": {
       "open": "A problem with this order?",
       "see": "See the dispute"
+    },
+    "payment": {
+      "metaTitle": "Payment",
+      "pay": "Pay {total}",
+      "follow": "Follow the payment",
+      "retry": "Try again",
+      "close": "Close",
+      "with": "Pay with",
+      "withText": "You approve on your phone. Binah Shelf never sees your PIN.",
+      "method": "Payment method",
+      "operators": {
+        "MTN": "MTN Mobile Money",
+        "ORANGE": "Orange Money"
+      },
+      "mtnHint": "approve with *126#",
+      "soon": "coming soon",
+      "number": "Paying number",
+      "numberInvalid": "Cameroon mobile number expected (6XX XX XX XX).",
+      "numberOrange": "This is an Orange number. Orange Money is coming soon: pay with an MTN number.",
+      "failed": "The payment could not be requested. Try again.",
+      "unsure": "We did not get the answer. Look at your phone: a payment request may already be there. If not, try again in a moment.",
+      "numberLimited": "Too many payment requests for this number. Pay with another number, or order again later.",
+      "notice": {
+        "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends, with another number, or with the same one a few minutes later. If it is not confirmed before the reservation ends, the order ends by itself.",
+        "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
+      },
+      "backToOrder": "See the order",
+      "waiting": {
+        "status": "Awaiting payment",
+        "title": "Confirm on your phone.",
+        "text": "{operator} is sending a request for <b>{amount}</b> to <b>{number}</b>. Enter your PIN to confirm.",
+        "nothing": "Nothing received? Dial <code>*126#</code> to see the request."
+      },
+      "steps": {
+        "label": "Payment steps",
+        "sent": "Request sent to {operator}",
+        "code": "Waiting for your PIN",
+        "codeHint": "This page updates by itself.",
+        "confirmed": "Payment confirmed by {operator}"
+      },
+      "countdown": "{minutes, plural, one {# minute} other {# minutes}} and {seconds, plural, one {# second} other {# seconds}} left",
+      "countdownHint": "before your books go back on the shelf",
+      "phone": {
+        "text": "Confirm the payment of {amount}, ref. {ref}. Enter your PIN:",
+        "cancel": "Cancel",
+        "send": "Send"
+      },
+      "refundDue": {
+        "status": "Payment received",
+        "title": "Payment received, owed back to you.",
+        "text": "We received your {amount}, but this order could no longer be paid. This amount is owed back to you. Do not pay again."
+      },
+      "checking": {
+        "status": "Checking",
+        "title": "Checking your payment.",
+        "text": "We do not know yet whether your payment went through. Do not pay a second time. If it is not confirmed before {time}, your order ends by itself. You can close this page.",
+        "ended": "This order is over while its payment is still being checked. Do not approve the request on your phone any more, and do not pay again. If the money still reaches us, it will be owed back to you.",
+        "again": "Check now",
+        "unreadable": "We cannot check the payment right now. Try again in a moment."
+      },
+      "failure": {
+        "status": "Payment not completed",
+        "title": "The payment did not go through.",
+        "reasons": {
+          "REFUSED": "The request was declined or cancelled on the phone. Nothing was charged.",
+          "DUPLICATE": "An identical payment was just requested with this number. Wait a few minutes before trying again.",
+          "BAD_NUMBER": "The operator does not recognise this number. Check it or pay with another one.",
+          "UNAVAILABLE": "Mobile payment is not available right now. Nothing was charged."
+        }
+      },
+      "paid": {
+        "title": "It’s paid.",
+        "shop": "{shop} is preparing your books.",
+        "text": "Order <code>{ref}</code>. Your money is kept aside until the handover.",
+        "follow": "Follow my order",
+        "search": "Keep browsing"
+      },
+      "next": {
+        "title": "What happens next",
+        "paid": "Payment confirmed",
+        "accepts": "{shop} accepts and prepares",
+        "code": "Your 4-digit code appears",
+        "codeHint": "when the parcel is ready to hand over",
+        "delivery": "Delivery to your address",
+        "pickup": "Pickup at {shop}",
+        "handoverHint": "you check the books, then give the code"
+      }
     }
   },
   "orderTimeline": {
@@ -1007,7 +1098,7 @@
     },
     "ends": {
       "CANCELLED": "Order cancelled",
-      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf"
+      "PAYMENT_EXPIRED": "Reservation over: books back on the shelf"
     }
   },
   "orderContact": {
@@ -2288,9 +2379,9 @@
       "payment": {
         "title": "Mobile Money numbers",
         "tap": "Mobile Money",
-        "hint": "Coming soon, with payment",
+        "hint": "Coming soon",
         "description": "Orange Money and MTN Mobile Money, always confirmed on your phone. Binah Shelf never stores your PIN.",
-        "arrives": "They arrive with payment."
+        "arrives": "For now, give your number when you pay."
       }
     },
     "errors": {
@@ -2969,12 +3060,18 @@
     "ORDER_NOT_ACCEPTABLE": "This order can no longer be accepted.",
     "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
     "ORDER_NOT_FOUND": "This order cannot be found.",
+    "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
+    "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
+    "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
+    "PAYMENT_TOO_LATE": "Your books are held for less than 2 more minutes: too short to pay. Order again afterwards.",
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
     "OWN_ORDER": "You are this order’s buyer or shop: another admin confirms it.",
     "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
+    "PAYMENT_NOT_FOUND": "No payment for this order.",
+    "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with an MTN number.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
     "PHONE_NOT_ON_WHATSAPP": "This number has no WhatsApp.",
     "PHONE_NOT_VERIFIED": "First verify this number with the code received on WhatsApp.",
@@ -3457,7 +3554,7 @@
       },
       "pay": {
         "title": "Paying",
-        "hint": "Mobile payment, soon"
+        "hint": "MTN MoMo, on your phone"
       },
       "receive": {
         "title": "Receiving",
@@ -3485,7 +3582,7 @@
         },
         "pay": {
           "q": "How do I pay for my order?",
-          "a": "Soon: payment with Orange Money and MTN MoMo is coming to the app. A payment is confirmed only by the operator, never by the app alone."
+          "a": "On your order’s page, tap “Pay”, choose MTN MoMo and the paying number, then confirm with your PIN on your phone. Orange Money is coming soon. A payment is confirmed only by the operator, never by the app alone."
         },
         "delivery": {
           "q": "How much does delivery cost?",
@@ -3726,6 +3823,7 @@
       "callbacks": "Callbacks",
       "orders": "Orders",
       "moderation": "Moderation",
+      "payments": "Payments",
       "settings": "Settings",
       "security": "Security"
     },
@@ -3734,6 +3832,7 @@
       "callbacks": "Callback",
       "moderation": "Moderation",
       "orders": "Order",
+      "payments": "Payment",
       "settings": "Setting",
       "security": "Security",
       "other": "Other"
@@ -3763,6 +3862,9 @@
       "DISPUTE_REFUND_AGREED": "Refund agreed by the shop",
       "DISPUTE_RESOLVED": "Dispute settled",
       "DISPUTE_ESCALATED": "Dispute passed to Binah Shelf",
+      "PAYMENT_SUCCEEDED": "Payment confirmed by the operator",
+      "PAYMENT_FAILED": "Payment refused or cancelled",
+      "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -3833,7 +3935,11 @@
       "rayon": "Shelf",
       "workStatus": "Work status",
       "refusedIsbn": "Refused ISBN",
-      "handedOverAt": "Handed over on"
+      "handedOverAt": "Handed over on",
+      "amountXaf": "Amount (FCFA)",
+      "operator": "Operator",
+      "cause": "Cause",
+      "orderOutcome": "Order"
     },
     "values": {
       "status": {
@@ -3905,6 +4011,30 @@
         "BD_MANGAS": "Comics & manga",
         "RELIGION": "Religion",
         "ESSAIS": "Essays & non-fiction"
+      },
+      "operator": {
+        "MTN": "MTN MoMo",
+        "ORANGE": "Orange Money"
+      },
+      "cause": {
+        "cancelled": "Declined or cancelled by the payer",
+        "duplicate": "Probable duplicate",
+        "not_sent": "Request not sent to the operator",
+        "bad_number": "Number not recognised",
+        "auth": "Provider access refused",
+        "invalid": "Request refused by the provider",
+        "ceiling": "Account ceiling reached",
+        "balance": "Balance too low",
+        "modem_liquidity": "Operator short of liquidity"
+      },
+      "orderOutcome": {
+        "ALREADY_PAID": "Already paid another way",
+        "EXPIRED": "Reservation over",
+        "RELEASED": "Books back on the shelf",
+        "PAYMENT_EXPIRED": "Order expired",
+        "CANCELLED": "Order cancelled",
+        "SHOP_SUSPENDED": "Shop suspended",
+        "NOT_FOUND": "Order not found"
       }
     },
     "older": "Older",
@@ -4164,7 +4294,7 @@
       "binah": "Binah Shelf",
       "photos": "Photos",
       "photo": "Photo {n}",
-      "refundLater": "The refund will be sent with the payment.",
+      "refundLater": "This refund is owed to you.",
       "kinds": {
         "OPENED": "Reported: {reason}",
         "DISAGREE": "Does not agree: {reason}",
@@ -4178,7 +4308,7 @@
         "DECIDED_REFUND_ITEMS": "Decided: refund of {titles}",
         "DECIDED_NO_REFUND": "Decided: no refund"
       },
-      "decidedRefundLater": "Any refund will be handled with the payment."
+      "decidedRefundLater": "Any refund decided here is owed to the reader."
     },
     "status": {
       "OPEN_reader": "{shop} received your report and answers within 48 h.",
@@ -4209,7 +4339,7 @@
       },
       "refund": {
         "title": "Refund",
-        "hint": "sent with the payment if the shop agrees"
+        "hint": "if the shop agrees"
       }
     },
     "resolve": {
@@ -4276,7 +4406,7 @@
       "items": "The ticked books",
       "confirm": "Refund",
       "done": "Refund recorded.",
-      "later": "The refund will be sent with the payment."
+      "later": "The reader will see that this refund is owed to them."
     },
     "disagree": {
       "action": "I do not agree",
@@ -4411,7 +4541,7 @@
         "action": "Decide"
       },
       "done": "Dispute {ref} decided.",
-      "noMoney": "Any refund will be handled with the payment.",
+      "noMoney": "No money is sent from here: any refund decided is still owed to the reader.",
       "outcomeNone": "Choose a decision.",
       "sideNone": "Choose in whose favour."
     },
