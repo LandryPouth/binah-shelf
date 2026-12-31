@@ -27,7 +27,7 @@
 ## Human to-do
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
-- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–10000, default 1000 = 10 %) in the API's environment; the API refuses to start on a bad value.
+- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value.
 
 ## Result
 

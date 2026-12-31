@@ -80,7 +80,7 @@ main :
 #### 07-06 · Vos colis ([story](../epics/epic-07-cart-and-order/story-07-06-seller-parcels/))
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
-- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–10000, default 1000 = 10 %) in the API's environment; the API refuses to start on a bad value.
+- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value.
 
 #### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
 
@@ -124,6 +124,8 @@ main :
 #### 08-03 · Les frais de service sur la commande ([story](../epics/epic-08-payment/story-08-03-service-fees-and-rates/))
 
 - [ ] (before: deploy) In the real-money tests: is the payer charged exactly the amount asked, or more? Read MMGate's fees for a collection and for a payout, MTN and Orange, then set the provider rate (dearer collection + dearer payout) in « Réglages » (08-12), or `PROVIDER_FEE_BPS` (3 % = 300) if 08-12 is not there yet.
+- [ ] (before: deploy) Stop the API, run `prisma migrate deploy` (migration `20261231120000_order_service_fees`), then start the new API and the new web together: a page or an API from before cannot place an order. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
+- [ ] (before: deploy) Update the terms of use and sale, fr and en (`legal.terms.sections.payment`): they still say Binah Shelf takes a commission on the price of the books; since 08-03 the reader pays a service fee and the shop receives its whole price. Decide whether `TERMS_VERSION` goes up (every account then accepts again).
 
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 

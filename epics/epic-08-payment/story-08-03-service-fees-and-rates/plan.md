@@ -64,6 +64,29 @@ The review: 30/12/2026, before any code. « 12 » = story 08-12.
 - « Pour vous » and not the reader's total on the shop's side: the shop would otherwise expect 15 690 F.
 - Migration in one step, not expand then contract: nobody orders yet. The API is stopped while it runs (Rollback).
 
+While implementing (31/12), assumptions of the implementer:
+
+- Migration `20261231120000_order_service_fees`, after 15-11's and 15-15's of other branches.
+- The rollback file also refuses when a shop's kept `shopFeeXaf` differs from the old commission formula (a later split): the old code would pay that shop another share.
+- `serviceFees` computes in `BigInt`: no float, exact on large amounts.
+- Where spec and code differed, the code won: the checkout's terms sentence was already replaced by 13-03 and is kept (the « Screens » row `checkout.terms` is not applied).
+- The legal terms (`legal.terms.sections.payment`) are not edited: changing them bumps what every account accepted, the owner's call (human to-do). The AC 10 search leaves `legal.` out.
+- The AC 10 search also keeps two sentences that stay true: « aucune commission sur la livraison » (help, delivery) and the journal's label `COMMISSION_RATE_CHANGED` (08-12).
+- The journal kind and `payments` are untouched: a payment already asks `order.totalXaf`, so its own-refusal and duplicate rules (08-01, 08-11) compare the new total.
+- The e2e suite runs at 10 % + 3 %; expected totals of existing tests gained their fee (below), none was set to a rate of 0 to keep an old total.
+
+Expectations changed because of the story:
+
+| Tests | Change | Reason |
+|---|---|---|
+| `cart`, `orders`, `checkout` e2e | cart and order answers gain `serviceFeeXaf` (and `totalBeforeDeliveryXaf`); totals include the fee (14 000 → 15 690, …) | requirements |
+| `payments`, `payments-orange`, `payments-duplicate` e2e | 14 000 → 15 820, 14 500 → 16 320 asked | the payment asks the order's total |
+| `mark-paid` e2e | no `commissionRateBps` in the result; the order holds its rates before payment | rates copied at creation |
+| `seller-parcel`, `seller-orders`, `new-order-email` e2e and specs, web seller tests | money is `{ booksXaf, deliveryFeeXaf, shopFeeXaf, payoutXaf }`; rows and email give « pour vous » | requirements |
+| `reader-orders`, `connected-home`, `discover`, `drafts` e2e, `cart-world` fixture | direct order writes give the five columns; the pickup body sends the fee shown | NOT NULL without default |
+| web `sell`, `stores`, `home`, `help-page`, `listing-form` | texts without a rate | AC 10 |
+| web `cart`, `checkout`, `orders`, `handover-code`, `order-contact`, `order-page-payment`, `rate-limited`, `terms-reopen`, `cart-one-shop`, `seller-suspended` | fixtures gain the new fields | the API's types |
+
 ## Design
 
 - `Pricing.current(db)` takes the caller's client, so that 08-12 reads its table inside the order's transaction without touching a caller.
@@ -135,18 +158,18 @@ Unit: 1, 11. e2e: 2 to 6 (`Pricing` replaced by a double whose rates the test ch
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
-10.
-11.
-12.
+1. `apps/api/src/pricing/service-fees.spec.ts::%s: %i F of books, %i F of delivery` (N1…), `::R1 and R2: 4 000 F of the 13 000 F refunded`, `::R3…`, `::R4…`, `::for any split of the books, no part is negative and the parts sum to the stored fees`
+2. `apps/api/test/service-fees.e2e-spec.ts::AC 2: 10 % + 3 % on 13 000 F delivered for 1 000 F…`
+3. `apps/api/test/service-fees.e2e-spec.ts::AC 3: the reader pays half…`
+4. `apps/api/test/service-fees.e2e-spec.ts::AC 4: rates changed after the order…`
+5. `apps/api/test/service-fees.e2e-spec.ts::AC 5: she saw 1 690 F, the rates now give 1 430 F…` (nothing written, the next « Payer »), `::two « Payer » of the same key at the same moment…`; page: `apps/web/__tests__/checkout.test.tsx::409 SERVICE_FEE_CHANGED (story 08-03)…`
+6. `apps/api/test/service-fees.e2e-spec.ts::AC 6: %s is refused (400) and nothing is written`
+7. `apps/api/test/migrations/order-service-fees.e2e-spec.ts::keeps every old order’s total and shop’s share…`, `::rolls back while no reader was charged a fee…`, `::refuses to roll back once a reader has a fee…`; `apps/api/test/service-fees.e2e-spec.ts::AC 7: an order of before the story, awaiting payment, is paid for its old total…`
+8. `apps/web/__tests__/cart.test.tsx::the service fee (story 08-03)…`, `::a fee of zero shows no line…`, `::the order page shows the order's own service fee…`; `apps/web/__tests__/checkout.test.tsx::the service fee (story 08-03)…`. The explanation is opened by click and closed by Escape in jsdom; touch and Enter not tried in a browser.
+9. `apps/api/test/service-fees.e2e-spec.ts::AC 2…`, `::AC 3…` (list, parcel, email); `apps/api/test/new-order-email.e2e-spec.ts`; `apps/web/__tests__/seller-parcel.test.tsx::money block: … no fee line at zero…`, `::money block: the shop's part of the fee…`
+10. `apps/web/__tests__/service-fee-messages.test.ts::%s says neither` (legal terms left out, see Decisions); `apps/web/__tests__/help-page.test.tsx`
+11. `apps/api/src/pricing/pricing.config.spec.ts::refuses %s, naming the variable` (the parser; `Pricing` reads it when built, so the API does not start: not tried by booting one)
+12. Not done: the browser check at 390 and 1440 px in `/fr` and `/en`.
 
 ## Commands
 
