@@ -1229,9 +1229,12 @@ describe('GET /v1/search', () => {
       const inShop = await find({ rayon: 'SCOLAIRE', store: yaounde.slug });
       expect(inShop.query).toBeNull();
       expect(inShop.items.map((i) => [i.slug, i.minPriceXaf])).toEqual([[`${PREFIX}zephyrin-deux`, 2800]]);
-      // Every school book with a copy in stock, the seed's included.
-      const inStock = await prisma.book.count({ where: { rayon: 'SCOLAIRE', listings: { some: { quantity: { gt: 0 } } } } });
-      expect(res.total).toBe(inStock);
+      // Every school work with a copy in stock, the seed's included: one result per book (story
+      // 15-11), however many printings it has. Raw SQL: Prisma does not filter on the work's columns.
+      const [inStock] = await prisma.$queryRaw<Array<{ works: number }>>`
+        SELECT count(DISTINCT b."workId")::int AS "works" FROM "Book" b
+        WHERE b."workRayon" = 'SCOLAIRE' AND EXISTS (SELECT 1 FROM "Listing" l WHERE l."bookId" = b."id" AND l."quantity" > 0)`;
+      expect(res.total).toBe(inStock!.works);
 
       for (const query of [{}, { sort: 'price-asc' }, { q: '   ' }]) {
         const error = await refusal(query);

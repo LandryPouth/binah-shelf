@@ -405,7 +405,8 @@ describe('the printings of one work (story 15-11)', () => {
       }
     });
 
-    it('opposite carts over the two printings of one work, then a hold on the last copy while its work regroups', async () => {
+    // Twenty rounds, each checked against a full recomputation: 10 to 15 s alone, past the 20 s default in the whole suite.
+    it('opposite carts over the two printings of one work, then a hold on the last copy while its work regroups', { timeout: 60_000 }, async () => {
       const [s1, s2] = await Promise.all([shop('cart-a'), shop('cart-b')]);
       const [a, b] = [client(), client()];
       for (let round = 0; round < 10; round++) {
