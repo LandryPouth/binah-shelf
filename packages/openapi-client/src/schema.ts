@@ -4249,6 +4249,16 @@ export interface components {
              */
             booksXaf: number;
             /**
+             * @description « Frais de service » the reader pays on those books at the rates of now (story 08-03), whole CFA francs: what `POST /v1/orders` sends back as `serviceFeeXaf`
+             * @example 1690
+             */
+            serviceFeeXaf: number;
+            /**
+             * @description `booksXaf + serviceFeeXaf`: the total before delivery
+             * @example 14690
+             */
+            totalBeforeDeliveryXaf: number;
+            /**
              * @description Copies in the cart (Σ quantity): the navigation's bag count
              * @example 2
              */
@@ -4494,6 +4504,11 @@ export interface components {
              */
             booksXaf: number;
             /**
+             * @description The service fee the page showed (the cart’s `serviceFeeXaf`): another fee now is 409 SERVICE_FEE_CHANGED, never charged
+             * @example 1690
+             */
+            serviceFeeXaf: number;
+            /**
              * @description The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED
              * @example 00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2
              */
@@ -4638,7 +4653,15 @@ export interface components {
             booksXaf: number;
             /** @example 0 */
             deliveryFeeXaf: number;
-            /** @example 13000 */
+            /**
+             * @description « Frais de service » this reader pays (story 08-03), as computed when the order was placed; 0 on an order of before
+             * @example 1690
+             */
+            serviceFeeXaf: number;
+            /**
+             * @description `booksXaf + deliveryFeeXaf + serviceFeeXaf`: what the reader pays
+             * @example 14690
+             */
             totalXaf: number;
             /**
              * Format: date-time
@@ -4713,8 +4736,11 @@ export interface components {
              * @example Nlongkak
              */
             district: string | null;
-            /** @example 9000 */
-            totalXaf: number;
+            /**
+             * @description « Pour vous » (story 08-03): what the shop receives of the order, never the reader’s total
+             * @example 9000
+             */
+            payoutXaf: number;
             mode: components["schemas"]["HandoverMode"];
             /**
              * @description Delivery: the delay promised; pickup: the half-day chosen
@@ -4844,25 +4870,20 @@ export interface components {
             /** @example 11800 */
             booksXaf: number;
             /**
-             * @description The delivery fee, 0 for a pickup; no commission on it (rule A1)
+             * @description The delivery fee, 0 for a pickup; no fee on it (rule A1)
              * @example 2000
              */
             deliveryFeeXaf: number;
             /**
-             * @description Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`
-             * @example 1000
+             * @description The part of the service fee this shop bears (story 08-03), as kept on the order; 0: no line to show
+             * @example 0
              */
-            commissionRateBps: number | null;
+            shopFeeXaf: number;
             /**
-             * @description The commission on the books at the copied rate, rounded half up; null when the rate is
-             * @example 1180
+             * @description « Pour vous, après la remise »: `booksXaf + deliveryFeeXaf − shopFeeXaf`
+             * @example 13800
              */
-            commissionXaf: number | null;
-            /**
-             * @description « Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is
-             * @example 12620
-             */
-            payoutXaf: number | null;
+            payoutXaf: number;
         };
         SellerParcelDto: {
             /** @example BNH-2611-0469 */
@@ -10715,7 +10736,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept */
+            /** @description CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept */
             409: {
                 headers: {
                     [name: string]: unknown;

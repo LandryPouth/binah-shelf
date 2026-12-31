@@ -99,6 +99,8 @@ const checkout: Checkout = {
     store: { slug: "page-237", name: "Page 237", district: "Bastos", city: "YAOUNDE" },
     items: [copy(IMPATIENTES, "Les Impatientes", 7500), copy(PETIT_PAYS, "Petit Pays", 5500)],
     booksXaf: 13_000,
+    serviceFeeXaf: 0,
+    totalBeforeDeliveryXaf: 13_000,
     count: 2,
     suggestions: [],
   },
@@ -115,6 +117,7 @@ const order: Order = {
   items: [],
   booksXaf: 13_000,
   deliveryFeeXaf: 1000,
+  serviceFeeXaf: 0,
   totalXaf: 14_000,
   holdExpiresAt: "2026-12-12T09:15:00.000Z",
   createdAt: "2026-12-12T09:00:00.000Z",
@@ -204,6 +207,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
       zoneId: BASTOS,
       feeXaf: 1000,
       booksXaf: 13_000,
+      serviceFeeXaf: 0,
       cartKey: SHOWN_KEY,
       acceptTerms: true,
       address: { name: "Aïcha N.", phone: "6 90 12 34 56", district: "Bastos", addressLine: "Rue 1.839, portail bleu", landmark: "après la pharmacie" },
@@ -426,7 +430,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
 
     // The refreshed server page hands the view the cart as it is now (a third book, another total).
     const added = copy("00000000-0000-4000-8000-000000000003", "Munyal", 500);
-    const now: Checkout = { ...checkout, cart: { ...checkout.cart, items: [...checkout.cart.items, added], booksXaf: 13_500 } };
+    const now: Checkout = { ...checkout, cart: { ...checkout.cart, items: [...checkout.cart.items, added], booksXaf: 13_500, totalBeforeDeliveryXaf: 13_500 } };
     rerender(
       <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.checkout)}>
         <CheckoutView checkout={now} />
@@ -435,6 +439,50 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     await act(async () => fireEvent.click(payButton("13 500 F")));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
     expect(bodyOf(1)).toMatchObject({ booksXaf: 13_500, cartKey: `${SHOWN_KEY},00000000-0000-4000-8000-000000000003:1` });
+    expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+  });
+
+  it("the service fee (story 08-03): its line, the total with it everywhere, « dont … de frais » in the bar, and « Payer » sends the fee shown", async () => {
+    fetchMock.mockResolvedValueOnce(json(201, order));
+    const withFee: Checkout = { ...checkout, cart: { ...checkout.cart, serviceFeeXaf: 1690, totalBeforeDeliveryXaf: 14_690 } };
+    const { container, onError } = renderSegment("checkout", <CheckoutView checkout={withFee} />);
+    const summary = screen.getByRole("complementary");
+    const row = (term: string) => within(summary).getByText(term).closest("dt")!.nextElementSibling!.textContent!.replace(/\s/g, " ");
+    await pickDistrict(/^Bastos/);
+    expect(row("Livres")).toBe("13 000 F");
+    expect(row("Livraison")).toBe("1 000 F");
+    expect(row("Frais de service")).toBe("1 690 F");
+    expect(row("Total à payer")).toBe("15 690 F");
+    const bar = [...container.querySelectorAll<HTMLElement>(".desktop\\:hidden")].find((el) => el.textContent?.startsWith("Total"))!;
+    expect(bar.textContent!.replace(/\s/g, " ")).toContain("dont 1 690 F de frais");
+    type("Nom", "Aïcha N.");
+    type("Téléphone (pour la livraison)", "6 90 12 34 56");
+    type("Adresse", "Rue 1.839, portail bleu");
+    await act(async () => fireEvent.click(payButton("15 690 F")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
+    expect(bodyOf(0)).toMatchObject({ booksXaf: 13_000, feeXaf: 1000, serviceFeeXaf: 1690 });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("409 SERVICE_FEE_CHANGED (story 08-03): the new fee is said, the page reloads, and « Payer » sends it with the same key", async () => {
+    fetchMock.mockResolvedValueOnce(json(409, { error: { code: "SERVICE_FEE_CHANGED", message: "api", details: { serviceFeeXaf: 1950 } } })).mockResolvedValueOnce(json(201, order));
+    const withFee: Checkout = { ...checkout, cart: { ...checkout.cart, serviceFeeXaf: 1690, totalBeforeDeliveryXaf: 14_690 } };
+    const { rerender } = renderSegment("checkout", <CheckoutView checkout={withFee} />);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]!);
+    type("Nom", "Aïcha N.");
+    type("Téléphone", "690123456");
+    await act(async () => fireEvent.click(payButton("14 690 F")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Les frais de service ont changé : ils sont maintenant de 1\s950 F\./)));
+    expect(refresh).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.checkout)}>
+        <CheckoutView checkout={{ ...checkout, cart: { ...checkout.cart, serviceFeeXaf: 1950, totalBeforeDeliveryXaf: 14_950 } }} />
+      </NextIntlClientProvider>,
+    );
+    await act(async () => fireEvent.click(payButton("14 950 F")));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders/BNH-1212-0001"));
+    expect(bodyOf(1)).toMatchObject({ serviceFeeXaf: 1950 });
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
   });
 
@@ -472,7 +520,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
 
     // /cart reads the cart again: the line sold meanwhile is marked, the other is not (review round 2).
     const sold = { ...checkout.cart.items[1]!, available: 0, state: "SOLD_OUT" as const, copy: { ...checkout.cart.items[1]!.copy, inStock: false } };
-    renderSegment("cart", <CartView cart={{ ...checkout.cart, items: [checkout.cart.items[0]!, sold], booksXaf: 7500 }} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
+    renderSegment("cart", <CartView cart={{ ...checkout.cart, items: [checkout.cart.items[0]!, sold], booksXaf: 7500, totalBeforeDeliveryXaf: 7500 }} shop={{ href: "/stores/page-237", where: "Bastos, Yaoundé" }} />);
     const rows = within(screen.getByRole("list", { name: "Les livres de votre panier" })).getAllByRole("listitem");
     expect(rows[1]).toHaveAttribute("data-state", "SOLD_OUT");
     expect(rows[1]).toHaveTextContent("Plus en stock");
@@ -645,7 +693,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
   });
 
   it("the order page after « Payer »: « Commande créée », the mode, its fee and the address", () => {
-    renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />);
+    renderSegment("orders", <OrderView order={order} readerName="Aïcha N." />);
     expect(screen.getByText("Commande créée")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
     // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
@@ -663,10 +711,11 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(priceOf(options, "YAOUNDE", "nlongkak")).toEqual({ zoneId: BASTOS, delay: "NEXT_DAY", feeXaf: 1000 });
     expect(priceOf(options, "YAOUNDE", "Mvog-Mbi")).toEqual({ zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 });
     expect(priceOf(options, "DOUALA", "Akwa")).toBeNull();
-    expect(orderBody({ mode: { kind: "delivery" }, price: { zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 }, addressId: SAVED }, "k", { booksXaf: 13_000, cartKey: SHOWN_KEY })).toEqual({
+    expect(orderBody({ mode: { kind: "delivery" }, price: { zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 }, addressId: SAVED }, "k", { booksXaf: 13_000, serviceFeeXaf: 1690, cartKey: SHOWN_KEY })).toEqual({
       idempotencyKey: "k",
       feeXaf: 2000,
       booksXaf: 13_000,
+      serviceFeeXaf: 1690,
       cartKey: SHOWN_KEY,
       acceptTerms: true,
       mode: "SELLER_DELIVERY",
@@ -695,7 +744,7 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
   });
 
   it("the order page: the status from the catalogue, the hold's end on a 24-hour clock", () => {
-    const { onError } = renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />, "en");
+    const { onError } = renderSegment("orders", <OrderView order={order} readerName="Aïcha N." />, "en");
     // The status sits under the title since 07-05 (`OrderStatus`), in the catalogue's words.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Order BNH");
     expect(document.body).toHaveTextContent("Awaiting payment");
@@ -731,13 +780,13 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   const restOrder: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste de Yaoundé", delayLabel: "Sous 48 h", delay: "WITHIN_48H", restOfCity: "YAOUNDE" } };
 
   it("/en: the pickup half-day, a city's rest and its delay in English", () => {
-    const pickup = renderSegment("cart", <OrderView order={pickupOrder} readerName="Aïcha N." />, "en");
+    const pickup = renderSegment("orders", <OrderView order={pickupOrder} readerName="Aïcha N." />, "en");
     expect(screen.getByText(/^Saturday 12 Dec · 09:00 – 12:00 · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Samedi|déc\./);
     expect(pickup.onError).not.toHaveBeenCalled();
     pickup.unmount();
 
-    const rest = renderSegment("cart", <OrderView order={restOrder} readerName="Aïcha N." />, "en");
+    const rest = renderSegment("orders", <OrderView order={restOrder} readerName="Aïcha N." />, "en");
     // A city's rest reads as it was sold (« Rest of », never « Anywhere in »: other zones name some districts).
     expect(screen.getByText("Rest of Yaoundé · Delivery within 48 hours")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Reste de|Sous 48|Anywhere/);
@@ -745,24 +794,24 @@ describe("an order's handover in the page's language, from its facts (story 12-0
   });
 
   it("/fr: the same facts in French", () => {
-    const pickup = renderSegment("cart", <OrderView order={pickupOrder} readerName="Aïcha N." />, "fr");
+    const pickup = renderSegment("orders", <OrderView order={pickupOrder} readerName="Aïcha N." />, "fr");
     expect(screen.getByText(/^Samedi 12 déc\. · 9\sh\s–\s12\sh · Rue 1\.839, Bastos$/)).toBeInTheDocument();
     pickup.unmount();
-    renderSegment("cart", <OrderView order={restOrder} readerName="Aïcha N." />, "fr");
+    renderSegment("orders", <OrderView order={restOrder} readerName="Aïcha N." />, "fr");
     expect(screen.getByText("Reste de Yaoundé · Livraison sous 48 heures")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Partout/);
   });
 
   it("an old delivery order whose labels the migration could not read shows them as they were frozen", () => {
     const old: Order = { ...order, handover: { ...order.handover!, zoneLabel: "Reste du monde", delayLabel: "Bientôt", delay: null, restOfCity: null } };
-    const { onError } = renderSegment("cart", <OrderView order={old} readerName="Aïcha N." />, "en");
+    const { onError } = renderSegment("orders", <OrderView order={old} readerName="Aïcha N." />, "en");
     expect(screen.getByText("Reste du monde · Bientôt")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });
 
   it("an old order whose label the migration could not read shows that label as it was frozen", () => {
     const old: Order = { ...pickupOrder, handover: { ...pickupOrder.handover!, pickupSlot: "Samedi · le matin", pickupWindow: null } };
-    const { onError } = renderSegment("cart", <OrderView order={old} readerName="Aïcha N." />, "en");
+    const { onError } = renderSegment("orders", <OrderView order={old} readerName="Aïcha N." />, "en");
     expect(screen.getByText("Samedi · le matin · Rue 1.839, Bastos")).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalled();
   });

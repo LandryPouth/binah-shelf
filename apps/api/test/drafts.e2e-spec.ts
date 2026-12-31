@@ -8,6 +8,7 @@ import { AssetStore, type AssetReport } from '../src/common/images/cloudinary-cl
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import type { Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { DRAFTS_MAX, PhotoCleanup } from '../src/listings/public/index.js';
+import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
@@ -41,6 +42,9 @@ class FakeCloudinary extends AssetStore {
     return Promise.resolve();
   }
 }
+
+/** The rates of an order written straight in the table: the suite's (10 % + 3 %, on the reader). */
+const RATES = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
 
 describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
   let app: INestApplication;
@@ -343,7 +347,9 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
         status: 'PAID',
         mode: 'CUSTOMER_PICKUP',
         booksXaf: 2500,
-        totalXaf: 2500,
+        ...RATES,
+        ...serviceFees({ booksXaf: 2500, rates: RATES }),
+        totalXaf: 2825,
         holdExpiresAt: new Date(Date.now() + 15 * 60_000),
         idempotencyKey: randomUUID(),
         items: { create: [{ listingId: published.id, quantity: 1, unitPriceXaf: 2500, title: book.title, author: book.author, condition: 'GOOD', storeName: me.store.name, storeDistrict: 'Bastos' }] },

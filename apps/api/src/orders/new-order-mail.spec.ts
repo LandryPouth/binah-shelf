@@ -8,7 +8,7 @@ function facts(over: Partial<NewOrderFacts> = {}): NewOrderFacts {
     ref: 'BNH-1212-0042',
     mode: 'CUSTOMER_PICKUP',
     district: null,
-    totalXaf: 123_500,
+    payoutXaf: 123_500,
     paidAt: new Date('2026-12-12T14:00:00Z'),
     acceptBy: new Date('2026-12-12T16:00:00Z'),
     items: [{ title: 'Petit Pays', quantity: 1 }],
@@ -19,12 +19,12 @@ function facts(over: Partial<NewOrderFacts> = {}): NewOrderFacts {
 describe('newOrderMail (story 14-05)', () => {
   it('one book: singular, totals grouped per language, the hour in Douala', () => {
     const fr = newOrderMail(facts(), 'fr', ENV);
-    expect(fr.subject).toBe('Nouvelle commande BNH-1212-0042 · 1 livre · 123 500 F');
-    expect(fr.line).toBe('Nouvelle commande payée BNH-1212-0042 : Petit Pays. Retrait à la boutique. Total 123 500 F, à accepter avant 17 h.');
+    expect(fr.subject).toBe('Nouvelle commande BNH-1212-0042 · 1 livre · 123 500 F pour vous');
+    expect(fr.line).toBe('Nouvelle commande payée BNH-1212-0042 : Petit Pays. Retrait à la boutique. Pour vous : 123 500 F, à accepter avant 17 h.');
     expect(fr.link).toBe('https://binah.example/fr/seller/orders/BNH-1212-0042');
     const en = newOrderMail(facts(), 'en', ENV);
-    expect(en.subject).toBe('New order BNH-1212-0042 · 1 book · 123,500 F');
-    expect(en.line).toBe('New paid order BNH-1212-0042: Petit Pays. Pickup at the shop. Total 123,500 F, to accept by 17:00.');
+    expect(en.subject).toBe('New order BNH-1212-0042 · 1 book · 123,500 F for you');
+    expect(en.line).toBe('New paid order BNH-1212-0042: Petit Pays. Pickup at the shop. For you: 123,500 F, to accept by 17:00.');
     expect(en.link).toBe('https://binah.example/en/seller/orders/BNH-1212-0042');
   });
 
@@ -59,6 +59,6 @@ describe('newOrderMail (story 14-05)', () => {
   it('a delivery names its district, nothing else of the buyer', () => {
     expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: 'Bastos' }), 'fr', ENV).line).toContain('Livraison à Bastos.');
     expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: 'Bastos' }), 'en', ENV).line).toContain('Delivery to Bastos.');
-    expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: null }), 'fr', ENV).line).toContain('. Livraison. Total');
+    expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: null }), 'fr', ENV).line).toContain('. Livraison. Pour vous');
   });
 });
