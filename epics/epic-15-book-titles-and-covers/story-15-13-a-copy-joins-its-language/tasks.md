@@ -34,6 +34,6 @@ After 15-11 is merged. In order; tests first, seen failing; then the named files
 
 ## Human to-do
 
-- None.
+None.
 
 ## Result

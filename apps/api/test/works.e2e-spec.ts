@@ -11,7 +11,7 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import type { BookCondition, City, Rayon, Role } from '../src/generated/prisma/enums.js';
 import { StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { TERMS_VERSION } from '../src/identity/terms.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 import { whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 import { prismaRun, recomputedWorks, storedWorks, type WorkState } from './fixtures/stock-summary.js';
