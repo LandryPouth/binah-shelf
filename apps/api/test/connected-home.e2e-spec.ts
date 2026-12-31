@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { pickCandidates } from '../src/catalog/public/index.js';
 import { configureApp } from '../src/app.setup.js';
 import { ConnectedHomeService, pickWeek, PRODUCT_VIEW_PURGE_JOB, ReaderSignals } from '../src/home/public/index.js';
+import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { ShelfService } from '../src/shelf/public/index.js';
 import { READER_PASS } from './fixtures/cart-world.js';
@@ -31,6 +32,9 @@ type Home = {
   tastes: string[];
   shops: { slug: string; name: string; arrivals: number }[];
 };
+
+/** The rates of an order written straight in the table: the suite's (10 % + 3 %, on the reader). */
+const RATES = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
 
 describe('connected home (story 11-07): the signed-in reader’s own home, tastes and opened books', () => {
   let app: INestApplication;
@@ -91,7 +95,9 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
         delayLabel: 'Demain',
         booksXaf: 5500,
         deliveryFeeXaf: 0,
-        totalXaf: 5500,
+        ...RATES,
+        ...serviceFees({ booksXaf: 5500, rates: RATES }),
+        totalXaf: 6215,
         holdExpiresAt: new Date(Date.now() + 15 * 60_000),
         idempotencyKey: randomUUID(),
         paidAt: status === 'CANCELLED' ? null : new Date(),

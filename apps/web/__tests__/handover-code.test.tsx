@@ -30,6 +30,7 @@ function order(over: Partial<Order> = {}): Order {
     ],
     booksXaf: 10500,
     deliveryFeeXaf: 0,
+    serviceFeeXaf: 0,
     totalXaf: 10500,
     holdExpiresAt: "2026-12-12T09:15:00.000Z",
     createdAt: "2026-12-12T09:00:00.000Z",

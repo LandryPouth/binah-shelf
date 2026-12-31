@@ -61,6 +61,8 @@ export class CartDto {
   @ApiProperty({ type: CopyStoreDto, nullable: true, description: 'The shop of every line, with its city; null: the cart is empty, or its shop is no longer approved' }) store: CopyStoreDto | null;
   @ApiProperty({ type: [CartLineDto], description: 'Oldest line first' }) items: CartLineDto[];
   @ApiProperty({ description: 'Σ current price × quantity of the lines still available (available > 0), whole CFA francs (XAF), computed by the API', example: 13000 }) booksXaf: number;
+  @ApiProperty({ minimum: 0, description: '« Frais de service » the reader pays on those books at the rates of now (story 08-03), whole CFA francs: what `POST /v1/orders` sends back as `serviceFeeXaf`', example: 1690 }) serviceFeeXaf: number;
+  @ApiProperty({ minimum: 0, description: '`booksXaf + serviceFeeXaf`: the total before delivery', example: 14690 }) totalBeforeDeliveryXaf: number;
   @ApiProperty({ minimum: 0, description: 'Copies in the cart (Σ quantity): the navigation\'s bag count', example: 2 }) count: number;
   @ApiProperty({
     type: [ListingCopyDto],

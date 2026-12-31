@@ -343,13 +343,30 @@ module.exports = {
       to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(common|generated)/' },
     },
     {
+      name: 'pricing-boundaries',
+      comment: 'Story 08-03 : pricing est une feuille (cart, orders et plus tard payments la lisent sans cycle) : prisma, common et, du client Prisma généré, client et enums seulement.',
+      severity: 'error',
+      from: { path: '^apps/api/src/pricing/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(pricing/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'pricing-public-only',
+      comment: 'Story 08-03 : les autres modules n\'utilisent que pricing/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test|prisma)/', pathNot: '^apps/api/src/pricing/' },
+      to: { path: '^apps/api/src/pricing/', pathNot: '^apps/api/src/pricing/public/' },
+    },
+    {
       name: 'cart-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : cart n\'utilise que identity/public, catalog/public (les exemplaires et leurs faits), prisma, common et, du client Prisma généré, client et enums ; jamais orders ni les internes des autres modules.',
+      comment: 'Epic 07 (approuvé le 07/12) : cart n\'utilise que identity/public, catalog/public (les exemplaires et leurs faits), pricing/public (les frais de service, story 08-03), prisma, common et, du client Prisma généré, client et enums ; jamais orders ni les internes des autres modules.',
       severity: 'error',
       from: { path: '^apps/api/src/cart/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(cart/|identity/public/|catalog/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(cart/|identity/public/|catalog/public/|pricing/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
@@ -361,12 +378,12 @@ module.exports = {
     },
     {
       name: 'orders-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal). Story 09-02 : notifications/public (le suivi de commande sur WhatsApp, par l\'outbox d\'epic 11).',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal). Story 09-02 : notifications/public (le suivi de commande sur WhatsApp, par l\'outbox d\'epic 11). Story 08-03 : pricing/public (les frais de service et la part de la boutique).',
       severity: 'error',
       from: { path: '^apps/api/src/orders/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(orders/|audit/public/|notifications/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(orders/|audit/public/|notifications/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|pricing/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

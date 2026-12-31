@@ -249,7 +249,7 @@
     "sellerMoney": {
       "label": "Coming soon",
       "title": "Your money",
-      "description": "Here: your sales, the commission and your payouts."
+      "description": "Here: your sales and your payouts."
     }
   },
   "overlay": {
@@ -445,7 +445,7 @@
       "eyebrow": "Booksellers, second-hand sellers, resellers",
       "title": "Open your shop in an afternoon.",
       "free": "Posting is free, with no subscription during the launch.",
-      "commission": "{rate} % commission, only on books handed over.",
+      "payout": "Your money comes by Mobile Money after each handover.",
       "control": "Your photos, your prices, your stock. You stay in control.",
       "action": "Open my shop"
     },
@@ -803,7 +803,8 @@
     "enterCode": "Enter the code",
     "view": "View",
     "handedOverAt": "Handed over on {day} at {time}",
-    "dispute": "Dispute"
+    "dispute": "Dispute",
+    "forYou": "{amount} for you"
   },
   "sellerNav": {
     "label": "Seller space",
@@ -1146,6 +1147,12 @@
         "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}."
       }
     }
+  },
+  "serviceFee": {
+    "label": "Service fee",
+    "about": "What is the service fee for?",
+    "text": "It covers the Mobile Money payment and the Binah Shelf service. It is worked out on the price of the books, never on delivery.",
+    "included": "incl. {fee} fee"
   },
   "orderTimeline": {
     "title": "Where the order stands",
@@ -1509,7 +1516,7 @@
       },
       "call": {
         "title": "Do you run a bookshop or a stand?",
-        "body": "Open your bookshop on Binah Shelf: free to publish, only {rate}% on the books handed over.",
+        "body": "Open your bookshop on Binah Shelf: free to publish, no subscription.",
         "action": "Sell on Binah Shelf"
       }
     },
@@ -1560,7 +1567,7 @@
   },
   "sell": {
     "metaTitle": "Sell on Binah Shelf",
-    "metaDescription": "Open your bookshop on Binah Shelf: free to publish, only {rate}% on the books handed over.",
+    "metaDescription": "Open your bookshop on Binah Shelf: free to publish, no subscription.",
     "hero": {
       "eyebrow": "For bookshops, second-hand booksellers and resellers",
       "title": "Your shelves,",
@@ -1571,12 +1578,12 @@
     },
     "tariff": {
       "eyebrow": "Pricing",
-      "title": "{rate}%, only on",
-      "titleEnd": "the books handed over.",
-      "lead": "Publishing is free. No subscription. The commission is taken only once the reader has given their code: a returned or cancelled book costs you nothing.",
+      "title": "Your price,",
+      "titleEnd": "paid in full.",
+      "lead": "Publishing is free, with no subscription. The reader pays a service fee on top of the price of your books, and sees it before ordering.",
       "example": "An example sale",
       "sold": "You sell “{title}”",
-      "commission": "Binah Shelf commission · {rate}%",
+      "fee": "Fees you pay",
       "paid": "Paid to your Mobile Money",
       "paidNote": "after the handover · delivery fees passed on in full"
     },
@@ -2061,8 +2068,7 @@
       "photo": "Photo of the copy",
       "noPrice": "Price to set",
       "receive": "You will receive",
-      "commission": "Commission · {rate}%",
-      "note": "Taken only once the reader has given their code.",
+      "note": "Your full price, after the handover. The reader pays a service fee on top.",
       "cover": "Edition cover"
     },
     "errors": {
@@ -3120,9 +3126,8 @@
       "books": "Books",
       "delivery": "Delivery",
       "pickup": "Pickup",
-      "commission": "Commission · {rate} of the books",
-      "forYou": "Yours, after handover",
-      "noRate": "Commission rate set at payment"
+      "shopFee": "Service fee, your part",
+      "forYou": "Yours, after handover"
     },
     "errors": {
       "notPicked": "Tick every book before marking the parcel ready.",
@@ -3336,7 +3341,8 @@
     "DISPUTE_NOT_ESCALATED": "This dispute was not sent to Binah Shelf: the reader and the shop are still settling it.",
     "TERMS_NOT_ACCEPTED": "Accept the terms of use to continue: open “My account”.",
     "TERMS_REQUIRED": "Tick the box to accept the terms of use.",
-    "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version."
+    "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version.",
+    "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3765,6 +3771,10 @@
           "q": "How do I pay for my order?",
           "a": "On your order’s page, tap “Pay” and give the paying number. With MTN MoMo, you confirm the request received on your phone. With Orange Money, you dial the code shown within 3 minutes. You type your PIN on your phone, never on Binah Shelf. Only the operator confirms a payment."
         },
+        "fees": {
+          "q": "What is the service fee?",
+          "a": "It covers the Mobile Money payment and the Binah Shelf service. It is worked out on the price of the books, never on delivery. You see it in your cart, then before you pay."
+        },
         "delivery": {
           "q": "How much does delivery cost?",
           "a": "Each shop delivers itself and sets its fee for each district in advance. You can also pick your books up at the shop. Binah Shelf takes no commission on delivery."
@@ -3800,17 +3810,17 @@
       "missing": "Contact available soon",
       "sellers": {
         "title": "Booksellers",
-        "hint": "Commission, stock, approval",
+        "hint": "Fees, stock, approval",
         "action": "Seller help"
       }
     },
     "sellers": {
       "title": "Booksellers",
-      "lead": "Commission, stock and your shop’s review.",
+      "lead": "Fees, stock and your shop’s review.",
       "items": {
         "commission": {
-          "q": "What commission does Binah Shelf take?",
-          "a": "10% of the books’ price, never on delivery. The rate is copied onto the order when it is paid and never changes afterwards."
+          "q": "What does a sale cost me?",
+          "a": "Nothing: you receive the price of your books and your delivery fee in full. The reader pays a service fee on top. This split is set when the order is placed and never changes afterwards."
         },
         "stock": {
           "q": "Who manages my stock?",
