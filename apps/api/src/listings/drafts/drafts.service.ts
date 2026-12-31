@@ -525,7 +525,7 @@ export class DraftsService {
   private async requestOf(tx: Tx, row: DraftRow, content: DraftContent): Promise<DraftDto['request']> {
     if (!row.requestId || row.listingId !== null) return null;
     // Tidied as the publish tidies what is typed (`BookFieldsDto`): blank is none.
-    const { title = null, author = null, isbn = null, publisher = null, publishedYear = null, pages = null } = plainToInstance(BookFieldsDto, content.book);
+    const { title = null, author = null, isbn = null, publisher = null, publishedYear = null, pages = null, language = null } = plainToInstance(BookFieldsDto, content.book);
     const condition = (content.copy.condition as DraftForRequest['condition'] | undefined) ?? null;
     const request = await this.published.describe(tx, row.requestId, row.storeId, {
       title,
@@ -535,6 +535,7 @@ export class DraftsService {
       publisher,
       publishedYear,
       pages,
+      language,
       fromEditionId: content.fromEditionId,
     });
     return request && { id: request.id, title: request.title, acceptedCondition: request.acceptedCondition, readers: request.readers, mismatch: request.mismatch };

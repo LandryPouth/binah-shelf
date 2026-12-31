@@ -81,6 +81,8 @@ export function bookJsonLd(book: BookPage, url: string, urlOf?: (slug: string) =
   const prices = book.offers.map((offer) => offer.priceXaf);
   // The page's header picture (story 15-01: the edition cover first), else an offer's photo.
   const image = book.picture ?? book.offers.find((offer) => offer.photos.length)?.photos[0];
+  // Story 15-13: the known languages of the copies; with no copy, that of the printing.
+  const copyLanguages = [...new Set((book.offers.length ? book.offers : [book]).flatMap(({ language }) => (language ? [language] : [])))];
   // Story 15-03: the titles the search trusts fully (an open source, a catalogue match, two shops),
   // and the linked book on sale in another language. Which of the two is the original is not known
   // (no source says it yet, 15-05): each names the other as a translation of the same work.
@@ -96,6 +98,7 @@ export function bookJsonLd(book: BookPage, url: string, urlOf?: (slug: string) =
       ? { workTranslation: linked.map((title) => ({ "@type": "Book", name: title.title, inLanguage: title.language, url: urlOf!(title.linkedSlug!) })) }
       : {}),
     author: { "@type": "Person", name: book.author },
+    ...(copyLanguages.length ? { inLanguage: copyLanguages.length === 1 ? copyLanguages[0] : copyLanguages } : {}),
     ...(book.isbn ? { isbn: book.isbn } : {}),
     ...(image ? { image } : {}),
     url,

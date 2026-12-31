@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { cache } from "react";
+import { cache, type ReactNode } from "react";
 import { EditionLabel } from "@/components/catalog/edition-label";
 import { ShopWords } from "@/components/catalog/shop-words";
 import { AddToCart } from "@/components/cart/add-to-cart";
@@ -25,7 +25,7 @@ import { SectionHead } from "@/components/home/section-head";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
-import { getBookPage, markedOffer, teaser } from "@/lib/books";
+import { getBookPage, type LanguageChoice, languageChoices, markedOffer, offersIn, teaser, UNKNOWN_LANGUAGE } from "@/lib/books";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/locale";
 import { bookJsonLd, localeAlternates, localeUrl, plainDescription } from "@/lib/seo";
 import { bookHref, NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
@@ -36,6 +36,7 @@ import { readKeptIds } from "@/lib/shelf";
 import { readCartListingIds } from "@/lib/cart";
 import { BookSheets } from "./book-sheets";
 import { BookDetailsList, hasDetails, useDetailsTeaser, useLanguageName } from "./copy-details";
+import { LanguageChoices } from "./language-choice";
 import { OfferRow } from "./offer-row";
 import { useFormat } from "@/lib/format";
 
@@ -83,6 +84,8 @@ const OFFERS_ID = "ou-l-acheter";
  * 05/12/2026): the same layout for every book, the work, then every shop's offer in stock. A
  * `?listing=` (the shelf, a shop's page, an old link) marks its offer when it is one of them and
  * is otherwise ignored; the address is never rewritten.
+ * Copies in several languages (story 15-13): `?language=` keeps one language's (`offersIn`), for the
+ * list, the « N boutiques » line and the phone's bar only.
  */
 export default async function BookPage({ params, searchParams }: Props) {
   const { slug, locale } = await params;
@@ -105,7 +108,15 @@ export default async function BookPage({ params, searchParams }: Props) {
       <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)), (other) => localeUrl(bookHref(other), localeOf(locale)))} />
       {/* A signed-in reader opened it: one more signal for their picks (story 11-07); signed out, nothing. */}
       {user ? <BookViewed slug={book.slug} /> : null}
-      <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} admin={admin} />
+      <BookView
+        book={book}
+        address={slug}
+        marked={markedOffer(query.listing, book.offers)}
+        asked={query.language}
+        choices={languageChoices(book.offers, localeOf(locale))}
+        hearts={{ userId: user?.id ?? null, kept, inCart }}
+        admin={admin}
+      />
     </>
   );
 }
@@ -113,7 +124,25 @@ export default async function BookPage({ params, searchParams }: Props) {
 /** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */
 type Hearts = { userId: string | null; kept: Set<string>; inCart: Set<string> };
 
-function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked: string | null; hearts: Hearts; admin: boolean }) {
+function BookView({
+  book,
+  address,
+  marked,
+  asked,
+  choices,
+  hearts,
+  admin,
+}: {
+  book: BookPageData;
+  /** The slug the address names, whose query the choice of language changes. */
+  address: string;
+  marked: string | null;
+  /** The address's `?language=`. */
+  asked: string | string[] | undefined;
+  choices: LanguageChoice[];
+  hearts: Hearts;
+  admin: boolean;
+}) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const languageName = useLanguageName();
@@ -122,6 +151,12 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
   const cheapest = book.offers[0];
   const cover = book.picture ?? cheapest?.photos[0];
   const details = hasDetails(book);
+  // The copies the list, the « N boutiques » line and the phone's bar speak of; all else is the book's.
+  const filtered = offersIn(book.offers, asked, marked);
+  const shown: BookPageData = filtered
+    ? { ...book, offers: filtered.offers, shopsCount: filtered.shopsCount, minPriceXaf: filtered.minPriceXaf, maxPriceXaf: filtered.maxPriceXaf }
+    : book;
+  const markedCopy = book.offers.find((offer) => offer.listingId === marked);
   return (
     <article data-slot="book-page" className={cn(book.offers.length && offersBarRoom)}>
       <Breadcrumb book={book} rayonHref={rayonHref} />
@@ -160,7 +195,7 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
           </h1>
           <p className="mt-1.5 text-muted desktop:mt-2.5 desktop:text-lg desktop:text-ink">{book.author}</p>
           <BookTitles titles={book.otherTitles} admin={admin} />
-          {cheapest ? <OffersCount book={book} className="mt-3 desktop:mt-4.5" /> : null}
+          {cheapest ? <OffersCount book={shown} className="mt-3 desktop:mt-4.5" /> : null}
 
           {book.summary ? (
             <div className="mt-6.5 hidden max-w-[640px] desktop:block">
@@ -206,10 +241,26 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
             ]}
           />
 
-          <Offers book={book} marked={marked} hearts={hearts} />
+          <Offers
+            book={shown}
+            mixed={choices.length > 1}
+            marked={marked}
+            hearts={hearts}
+            choice={
+              choices.length ? (
+                <LanguageChoices
+                  slug={address}
+                  choices={choices}
+                  chosen={filtered?.chosen ?? null}
+                  shops={shown.shopsCount}
+                  listing={markedCopy ? { id: markedCopy.listingId, language: markedCopy.language ?? UNKNOWN_LANGUAGE } : null}
+                />
+              ) : null
+            }
+          />
         </div>
       </div>
-      {cheapest ? <OffersBar book={book} hearts={hearts} /> : null}
+      {cheapest ? <OffersBar book={shown} hearts={hearts} /> : null}
       <SameRayon book={book} rayonHref={rayonHref} />
     </article>
   );
@@ -231,15 +282,17 @@ function OffersCount({ book, className }: { book: BookPageData; className?: stri
   );
 }
 
-/** « Où l'acheter »: one row per offer, cheapest first; none: « Plus aucune boutique ne l'a pour l'instant. » */
-function Offers({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
+/**
+ * « Où l'acheter »: one row per offer, cheapest first; none: « Plus aucune boutique ne l'a pour l'instant. »
+ * `mixed`: the page's copies differ in language (one of no known language counts), whatever `choice` keeps.
+ */
+function Offers({ book, mixed, marked, hearts, choice }: { book: BookPageData; mixed: boolean; marked: string | null; hearts: Hearts; choice: ReactNode }) {
   const format = useFormat();
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
   const languageName = useLanguageName();
-  // Story 15-11: the copies' languages differ (an unknown one counts): each row says its own.
-  const mixed = new Set(book.offers.map((offer) => offer.language)).size > 1;
+  // Story 15-11: with copies in several languages, each row says its own.
   const languageOf = (offer: BookPageData["offers"][number]) =>
     mixed ? (offer.language ? languageName(offer.language) : t("offers.languageUnknown")) : null;
   // The copy as a button's name says it: its language too, or two of one shop at one price read the same.
@@ -264,6 +317,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
         </h2>
         {book.offers.length > 1 ? <span className="text-[12.5px] text-muted desktop:text-[13px]">{t("offers.order")}</span> : null}
       </div>
+      {choice}
       {book.offers.length ? (
         <>
           <ol data-slot="offers" className="mt-3 border-t-2 border-ink desktop:mt-3.5">
@@ -363,6 +417,8 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
       {only ? (
         <ClientMessages segment="addToCart">
           <AddToCart
+            // One copy per language choice: never the previous copy's state.
+            key={only.listingId}
             listingId={only.listingId}
             userId={hearts.userId}
             kept={hearts.kept.has(only.listingId)}
