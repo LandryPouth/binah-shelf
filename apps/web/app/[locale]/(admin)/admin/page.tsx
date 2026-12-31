@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Desk } from "@/components/admin/desk";
 import { AllShops } from "@/components/admin/shops/all-shops";
 import { eyebrowClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { getOwnerDisputeCount } from "@/lib/admin-disputes";
@@ -12,6 +13,7 @@ import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { getReportedCopies } from "@/lib/reports";
 import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * The guichet (story 03-01: the shops waiting; story 03-04: boards Admin-guichet and
@@ -23,6 +25,7 @@ import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from
  * « Toutes les boutiques » (suspend, reinstate).
  */
 export default async function AdminPage() {
+  if (await awaitsTerms("admin")) return <TermsPending />;
   const client = await visitorApi();
   const pending = await getPendingShops(client);
   // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).

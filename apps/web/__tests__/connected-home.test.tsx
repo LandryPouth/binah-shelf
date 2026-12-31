@@ -267,6 +267,13 @@ describe("/ branches on the session (criterion 1)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bonjour, Aïcha.");
   });
 
+  it("a reader who has not accepted the terms gets the public home; /v1/me/home is not asked (story 13-03)", async () => {
+    getSessionUser.mockResolvedValue({ id: "aicha", name: "Aïcha Mbarga", termsAccepted: false });
+    render(await HomePage());
+    expect(screen.getByText("la page publique")).toBeInTheDocument();
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+
   it("the API down or the session gone: the public home stands in", async () => {
     getSessionUser.mockResolvedValue({ id: "aicha", name: "Aïcha Mbarga" });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

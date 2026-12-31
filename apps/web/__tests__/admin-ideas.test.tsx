@@ -26,6 +26,8 @@ vi.mock("sonner", () => ({ toast }));
 const answer: { status: number; data?: unknown } = { status: 200 };
 const client = { GET: vi.fn(async () => ({ data: answer.data, response: new Response(null, { status: answer.status }) })) };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: IdeasPage } = await import("@/app/[locale]/(admin)/admin/ideas/page");
 const { AdminNavLinks } = await import("@/components/admin/admin-nav-links");

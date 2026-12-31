@@ -12,6 +12,7 @@ import { SID_REQUIRED_AFTER, TOKEN_AUDIENCE, TOKEN_ISSUER } from '../../src/iden
 import { refreshTokenId } from '../../src/identity/session.store.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { emailWith, FakeMailSender, setCookies } from './account-email-helpers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const READER_PASS = 'lecture8';
 const NEW_PASS = 'nouveau-pass9';
@@ -100,7 +101,7 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
     const res = await http()
       .post('/v1/auth/register')
       .set('user-agent', userAgent)
-      .send({ name: 'Aïcha Ngono', email: address, password: READER_PASS })
+      .send({ name: 'Aïcha Ngono', email: address, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION })
       .expect(201);
     return { device: new Device().take(res), address };
   }
@@ -541,7 +542,7 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
       // The address is free: a new, separate account.
       const again = await http()
         .post('/v1/auth/register')
-        .send({ name: 'Nouvelle Aïcha', email: address, password: READER_PASS })
+        .send({ name: 'Nouvelle Aïcha', email: address, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION })
         .expect(201);
       expect(again.body.id).not.toBe(user.id);
     });

@@ -23,7 +23,7 @@
 ## Human to-do
 
 - [ ] (before: deploy) Set `HANDOVER_CODE_SECRET` (random, 32+ bytes) in each environment's API variables; never rotate it while orders are ready (live codes change).
-- [ ] (before: deploy) Story 09-03 (lock escalation: blocked after 3 locks) has landed. 09-01 alone only slides a 15-minute window, so a shop could keep guessing while an order stays ready (review 1, P2).
+- [x] (before: deploy) Story 09-03 (lock escalation: blocked after 3 locks) has landed. 09-01 alone only slides a 15-minute window, so a shop could keep guessing while an order stays ready (review 1, P2). — obsolete (30/12/2026) : 09-03 est faite (blocage après 3 verrous, `handoverBlocked`).
 - [ ] (later) Drop the throwaway databases `binah25_browser` and `binah25_test` (private copies for this story; the run does not `DROP DATABASE`).
 
 ## Result

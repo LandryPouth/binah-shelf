@@ -8,6 +8,7 @@ import { SYSTEM_ACTOR_ID } from '../src/audit/public/index.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'journal-e2e-';
@@ -46,7 +47,7 @@ describe('GET /v1/admin/journal (story 10-02): the owner reads who did what, whe
 
   async function account(label: string, role: 'READER' | 'SELLER' | 'ADMIN' = 'READER', name = `Aïcha Ndongo ${label}`): Promise<Account> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
     // An ADMIN here has given the second factor (story 10-07): this file tests the journal, not the gate.
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);

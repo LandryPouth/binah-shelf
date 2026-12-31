@@ -1054,6 +1054,19 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     expect(sent.slice(0, publishAt).filter((c) => c.method === "PATCH").map((c) => c.body?.useEditionCover)).not.toContain(false);
   });
 
+  it("a change of a published copy with 6 photos and a kept cover, not known now (UNKNOWN), nothing missing: « Publier » is open and never unticks it", async () => {
+    cover({ status: "UNKNOWN", url: null, previewUrl: null });
+    studio(full({ listingId: "l1", listingStatus: "PUBLISHED", useEditionCover: true, missing: [] }));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_100)));
+    const user = userEvent.setup();
+    await user.click(step("Vérifier"));
+    expect(screen.getByRole("button", { name: "Publier les modifications" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Publier les modifications" }));
+    await waitFor(() => expect(sent.some((c) => c.url.endsWith("/publish"))).toBe(true));
+    expect(saves().map((c) => c.body?.useEditionCover)).not.toContain(false);
+  });
+
   it("no ISBN: unticked", async () => {
     studio(readyDraft());
     expect(await publishes()).toContain(false);

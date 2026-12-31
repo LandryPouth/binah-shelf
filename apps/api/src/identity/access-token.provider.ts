@@ -1,4 +1,5 @@
 import { type ExecutionContext, Inject, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import {
   AuthenticationError,
   AuthenticationProvider,
@@ -20,6 +21,7 @@ import {
   TOKEN_ISSUER,
 } from './identity.config.js';
 import type { SessionUser } from './public/session-user.js';
+import { ALLOW_WITHOUT_TERMS_KEY, termsAccepted, termsNotAccepted } from './terms.js';
 import { rememberSessionFacts } from './session-facts.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,7 +29,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Signs in a request from its `access_token` cookie (a JWT, 15 min). No cookie: the
  * next provider, or 401 where a user is required. A bad or expired token, or a
- * deleted account: 401.
+ * deleted account: 401. An account that has not accepted the current terms (story 13-03): 403
+ * `TERMS_NOT_ACCEPTED` on every route but those marked `@AllowWithoutTerms()`. Checked here, the
+ * one place every signed-in route goes through, so a new route is covered without saying so.
  */
 @Injectable()
 export class AccessTokenCookieProvider extends AuthenticationProvider<
@@ -40,6 +44,7 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
     private readonly prisma: PrismaService,
     @Inject(IDENTITY_CONFIG) config: IdentityConfig,
     registry: AuthenticationRegistry,
+    private readonly reflector: Reflector,
   ) {
     super();
     this.verifier = new JwtVerifier({
@@ -110,6 +115,8 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       sessionExpiresAt: sid === undefined ? null : user.sessionExpiresAt,
       secondFactorAt: sid === undefined ? null : user.sessionSecondFactorAt,
     });
+    if (!sessionUser.termsAccepted && !this.reflector.get<boolean>(ALLOW_WITHOUT_TERMS_KEY, context.getHandler()))
+      throw termsNotAccepted();
     return { user: sessionUser, session: claims };
   }
 
@@ -119,7 +126,7 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
    */
   private async readUser(id: string, sid: string | undefined): Promise<GuardRow | undefined> {
     const [row] = await this.prisma.$queryRaw<GuardRow[]>`
-      SELECT u.id, u.name, u.email, u.role::text AS role, u."emailVerifiedAt", u."credentialsChangedAt", u.locale::text AS locale,
+      SELECT u.id, u.name, u.email, u.role::text AS role, u."emailVerifiedAt", u."credentialsChangedAt", u.locale::text AS locale, u."termsVersion",
              s."userId" AS "sessionUserId", s."revokedAt" AS "sessionRevokedAt", s."expiresAt" AS "sessionExpiresAt",
              s."secondFactorAt" AS "sessionSecondFactorAt"
       FROM "User" u
@@ -137,6 +144,7 @@ interface GuardRow {
   emailVerifiedAt: Date | null;
   credentialsChangedAt: Date | null;
   locale: SessionUser['locale'];
+  termsVersion: string | null;
   sessionUserId: string | null;
   sessionRevokedAt: Date | null;
   sessionExpiresAt: Date | null;
@@ -150,6 +158,7 @@ export function toSessionUser(user: {
   role: SessionUser['role'];
   emailVerifiedAt: Date | null;
   locale: SessionUser['locale'];
+  termsVersion: string | null;
 }): SessionUser {
   return {
     id: user.id,
@@ -158,5 +167,6 @@ export function toSessionUser(user: {
     role: user.role,
     emailVerified: user.emailVerifiedAt !== null,
     locale: user.locale,
+    termsAccepted: termsAccepted(user),
   };
 }

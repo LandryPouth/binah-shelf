@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { claimedTitles, IsbnFactsService, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
+import { BookFieldsDto, claimedTitles, IsbnFactsService, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { listingRemoved } from '../../common/errors/listing-removed.js';
 import { invalidFields } from '../../common/errors/validation.js';
@@ -12,13 +12,13 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop, ownUnsuspendedShop } from '../../shops/public/index.js';
 import { type AfterCommit, CopyPublishedHooks, type DraftForRequest } from '../copy-published-hooks.js';
 import { CoverCandidates } from '../covers/cover-candidates.service.js';
-import { coverCount, coverCountOfIsbn } from '../covers/edition-covers.service.js';
+import { copyPictures, coverCount, coverCountOfIsbn } from '../covers/edition-covers.service.js';
 import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice, TABLE_OF_CONTENTS } from '../listing-photos.js';
 import { listingNotFound, MyListingsService } from '../my-listings.service.js';
 import { CreateListingDto, type MyListingDto, UpdateListingDto } from '../seller-listings.dto.js';
 import { lostARace, retriedOnRace, SellerListingsService } from '../seller-listings.service.js';
 import type { CoverCount } from '../listing-photos.js';
-import { createBodyOf, type DraftBook, type DraftContent, draftFieldErrors, missingFor, type MissingCode } from './draft-rules.js';
+import { createBodyOf, type DraftBook, type DraftContent, draftFieldErrors, missingFor, type MissingCode, picturesBefore } from './draft-rules.js';
 import type { DraftDto, DraftSummaryDto, SaveDraftDto } from './drafts.dto.js';
 
 type Tx = Prisma.TransactionClient;
@@ -39,7 +39,7 @@ const tableOfContentsRefused = (rule: 'notAmongPhotos' | 'newCopyOnly') =>
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 
-const DRAFT_ROW = { listing: { select: { status: true, description: true } } } satisfies Prisma.ListingDraftInclude;
+const DRAFT_ROW = { listing: { select: { status: true, description: true, editionId: true, useEditionCover: true, photos: { select: { id: true } } } } } satisfies Prisma.ListingDraftInclude;
 type DraftRow = Prisma.ListingDraftGetPayload<{ include: typeof DRAFT_ROW }>;
 
 /** How recent an untouched draft is given again by « Ajouter un livre » (a double tap, a reload). */
@@ -221,7 +221,7 @@ export class DraftsService {
           listingId: row.listingId,
           title: content.book.title?.trim() || null,
           photoUrl: (main && photos.get(main)) ?? null,
-          missing: missingFor(content, errorsOf(row, content), await this.cover(tx, content)),
+          missing: await this.missingOf(tx, row, content, errorsOf(row, content)),
           updatedAt: row.updatedAt.toISOString(),
         });
       }
@@ -305,7 +305,7 @@ export class DraftsService {
         // studio shows the draft as it now is and « Publier » again looks it up first.
         const now13 = content.book.isbn ? isbn13Of(content.book.isbn) : null;
         if (now13 && now13 !== prepared && !(await this.coveredIsbn(tx, now13))) throw draftChanged(await this.toDto(tx, row));
-        const missing = missingFor(content, errorsOf(row, content), await this.cover(tx, content));
+        const missing = await this.missingOf(tx, row, content, errorsOf(row, content));
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
         const hint = content.fromEditionId && (await tx.bookEdition.findUnique({ where: { id: content.fromEditionId }, select: { id: true } })) ? content.fromEditionId : null;
@@ -485,6 +485,14 @@ export class DraftsService {
     return content.fromEditionId ? coverCount(tx, content.fromEditionId, true) : 'NONE';
   }
 
+  /** `missingFor` of the draft `row`, against the pictures its copy counts now (a change). */
+  private async missingOf(tx: Tx, row: DraftRow, content: DraftContent, errors: ReturnType<typeof errorsOf>): Promise<MissingCode[]> {
+    const cover = await this.cover(tx, content);
+    const { listing } = row;
+    const before = listing ? await picturesBefore(content, cover, () => copyPictures(tx, listing)) : 0;
+    return missingFor(content, errors, cover, before);
+  }
+
   private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {
     const content = await this.liveContent(tx, row);
     const errors = errorsOf(row, content);
@@ -506,7 +514,7 @@ export class DraftsService {
       useEditionCover: content.useEditionCover,
       otherTitle: content.otherTitle,
       isbnLookup: (row.isbnLookup as DraftDto['isbnLookup']) ?? null,
-      missing: missingFor(content, errors, await this.cover(tx, content)),
+      missing: await this.missingOf(tx, row, content, errors),
       errors,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -516,10 +524,9 @@ export class DraftsService {
   /** The request a new copy's draft answers, as the studio shows it (story 11-09 review); null once its shop may no longer answer it. */
   private async requestOf(tx: Tx, row: DraftRow, content: DraftContent): Promise<DraftDto['request']> {
     if (!row.requestId || row.listingId !== null) return null;
-    const title = typeof content.book.title === 'string' && content.book.title.trim() ? content.book.title : null;
-    const author = typeof content.book.author === 'string' && content.book.author.trim() ? content.book.author : null;
+    // Tidied as the publish tidies what is typed (`BookFieldsDto`): blank is none.
+    const { title = null, author = null, isbn = null, publisher = null, publishedYear = null, pages = null } = plainToInstance(BookFieldsDto, content.book);
     const condition = (content.copy.condition as DraftForRequest['condition'] | undefined) ?? null;
-    const { isbn = null, publisher = null, publishedYear = null, pages = null } = content.book;
     const request = await this.published.describe(tx, row.requestId, row.storeId, {
       title,
       author,

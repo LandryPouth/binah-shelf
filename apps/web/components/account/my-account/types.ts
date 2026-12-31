@@ -31,5 +31,5 @@ export type AccountOverlay =
   | "payment"
   | "notifications";
 
-export const SOON_SECTIONS = ["addresses", "payment"] as const;
+export const SOON_SECTIONS = ["payment"] as const;
 export type SoonSection = (typeof SOON_SECTIONS)[number];

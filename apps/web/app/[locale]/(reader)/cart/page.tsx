@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { CartView } from "@/components/cart/cart-view";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
@@ -16,6 +17,7 @@ import { storeHref } from "@/lib/stores";
 export default async function CartPage() {
   const access = await requireSession(routes.cart);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const read = await readCart(await visitorApi());
   if (read.signedOut) return <SessionRefresh next={routes.cart} />;
   const { store } = read.cart;

@@ -10,6 +10,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 import { forcedDeadlock, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { createWork } from './fixtures/works.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix, or carries one of its ISBNs, and is deleted by it. */
 const PREFIX = 'e2e-isbn-facts-';
@@ -125,7 +126,7 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
   /** An account; an admin's email is confirmed (story 02-04: refused otherwise). */
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, ...(role === 'ADMIN' && { emailVerifiedAt: new Date() }) }, select: { id: true } });
     // The admin routes want the second factor (story 10-07).
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);

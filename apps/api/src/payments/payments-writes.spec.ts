@@ -1,0 +1,58 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/*
+ * Epic 08's boundaries that dependency-cruiser cannot see (story 08-01), read from the source of
+ * `src/`: `PaymentIntent` and `ProviderOperation` are written by `payments` only; a raw MMGate code
+ * (`ETAT`, `ETATO`) is read by `normalise` only (gap G8); the token's variable by the provider's
+ * configuration only (gap G13); an order is paid only by `orders` itself, its dev script and the
+ * payment's settlement (rule A4: no controller reaches `markPaid`).
+ */
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
+const WRITE = 'create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany';
+const WRITES = new RegExp(`\\.(?:paymentIntent|providerOperation)\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"(?:PaymentIntent|ProviderOperation)"`);
+/** A field access or a quoted key: `body.ETAT`, `['ETATO']`, `'ETATO' in body`. Comments and log words do not match. */
+const RAW_CODE = /\.ETATO?\b|['"`]ETATO?['"`]/;
+const MARK_PAID = /\.markPaid(?:In)?\s*\(/;
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'generated' ? [] : sources(path);
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
+  });
+}
+
+const files = sources(SRC).map((path) => ({ path: relative(SRC, path).split(sep).join('/'), text: readFileSync(path, 'utf8') }));
+const matching = (pattern: RegExp) => files.filter(({ text }) => pattern.test(text)).map(({ path }) => path).sort();
+
+describe('who touches a payment (epic 08 boundaries)', () => {
+  it('the detectors see what they look for, and not its look-alikes', () => {
+    expect(WRITES.test('tx.providerOperation.update({')).toBe(true);
+    expect(WRITES.test('UPDATE "ProviderOperation" SET')).toBe(true);
+    expect(WRITES.test('tx.paymentIntent.findFirst({')).toBe(false);
+    expect(RAW_CODE.test('numeric(body.ETATO)')).toBe(true);
+    expect(RAW_CODE.test("body['ETAT']")).toBe(true);
+    expect(RAW_CODE.test('// ETAT 400 is « réussie »')).toBe(false);
+    expect(MARK_PAID.test('await this.orders.markPaidIn(tx, id, now)')).toBe(true);
+  });
+
+  it('only payments writes PaymentIntent and ProviderOperation', () => {
+    const writers = matching(WRITES);
+    expect(writers.length).toBeGreaterThan(0);
+    expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
+  });
+
+  it('only normalise reads a raw ETAT', () => {
+    expect(matching(RAW_CODE)).toEqual(['payments/provider/normalise.ts']);
+  });
+
+  it('only the provider configuration reads the token', () => {
+    expect(matching(/env\.MMGATE_API_TOKEN|env\[['"]MMGATE_API_TOKEN/)).toEqual(['payments/provider/provider.config.ts']);
+  });
+
+  it('an order is paid only through the job’s settlement and the dev script, never from a route', () => {
+    expect(matching(MARK_PAID)).toEqual(['orders/scripts/mark-paid.ts', 'payments/payment-settlement.service.ts']);
+  });
+});

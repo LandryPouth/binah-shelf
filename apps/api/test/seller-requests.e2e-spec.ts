@@ -394,6 +394,30 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     await publishAnswers(typed.draftId);
   });
 
+  it('story 15-11: spaces left around a tapped suggestion are not another book: the publish tidies them, so does the warning', async () => {
+    const reader = await world.reader('collectif-tidy');
+    const page = await world.sellerShop('page-collectif-tidy', 'Page 237', 'YAOUNDE');
+    const title = `Histoire ${randomUUID().slice(0, 8)}`;
+    const printing = (language: string, publisher?: string) =>
+      createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language }, { publisher });
+    // Not the oldest: only the suggestion left as it was joins the printing asked for.
+    await printing('fr');
+    const asked = await printing('en', 'Nathan');
+    const id = await ask(reader.cookie, { title, bookSlug: asked.slug });
+
+    const ready = await world.readyDraft(page, id, { book: asked });
+    const draftOf = async () =>
+      (await http().get(`/v1/seller/drafts/${ready.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { revision: number; request: { mismatch: string | null } };
+    await http()
+      .patch(`/v1/seller/drafts/${ready.draftId}`)
+      .set('Cookie', page.owner.cookie)
+      .send({ revision: (await draftOf()).revision, fromEditionId: asked.editionId, book: { title: `${title} `, author: ' Collectif', publisher: 'Nathan ' } })
+      .expect(200);
+    expect((await draftOf()).request.mismatch).toBeNull();
+    await world.publish(page, ready.draftId).then((res) => expect(res.status).toBe(200));
+    expect((await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } })).bookId).toBe(asked.id);
+  });
+
   it('roles and other city', async () => {
     const reader = await world.reader('roles');
     const id = await ask(reader.cookie, { title: 'Les Soleils des indépendances' });

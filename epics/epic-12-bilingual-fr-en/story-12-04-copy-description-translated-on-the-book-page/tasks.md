@@ -27,7 +27,7 @@
 - [x] (before: deploy) Create a DeepL API Free key for Binah Shelf and set `DEEPL_API_KEY` in the local `apps/api/.env` — done by the owner (2026-12-11); never written in a file of the repo. Development and the pilot use it once 12-05 has shipped; tests keep the fake
 - [ ] (before: deploy) Set `DEEPL_API_KEY` on the API's host
 - [ ] (before: deploy) Run `prisma migrate deploy` on production for `20261212200000_translation_memory` (adds `TranslationMemory` and the nullable `Listing.descriptionLang`)
-- [ ] (before: merge) Land 12-04 before another story adds a Prisma migration, and let no other worktree `prisma migrate reset` the shared dev database or `binah2_test` meanwhile: both already carry `20261212200000_translation_memory` (see Rollback Notes)
+- [x] (before: merge) Land 12-04 before another story adds a Prisma migration, and let no other worktree `prisma migrate reset` the shared dev database or `binah2_test` meanwhile: both already carry `20261212200000_translation_memory` (see Rollback Notes) — obsolete (30/12/2026) : 12-04 est faite et sa migration `20261212200000_translation_memory` est dans `develop`.
 - [ ] (before: later) Before any private content is translated: a DeepL API Pro key with a signed DPA, DeepL named as processor in the privacy policy, and « seule la version du libraire fait foi » in the terms
 
 ## Result

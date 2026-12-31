@@ -3,6 +3,7 @@ import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { Parcels } from "@/components/seller/parcels/parcels";
 import { SuspendedNotice } from "@/components/seller/suspended-state";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -11,6 +12,7 @@ import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { getMyParcels } from "@/lib/seller-orders-server";
 import { getMySuspension } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("sellerParcels");
@@ -24,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * orders, under the suspension's band and without « Accepter » nor « Préparer ».
  */
 export default async function SellerOrdersPage() {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const client = await visitorApi();
   const [mine, suspension] = await Promise.all([getMyParcels(client), getMySuspension(client)]);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerOrders} />;

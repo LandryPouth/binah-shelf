@@ -10,6 +10,7 @@ import { TRANSLATION_SWITCH_ID, TRANSLATION_SWITCHED } from '../../src/translati
 import { createWork } from '../fixtures/works.js';
 import { cookieHeader } from '../identity/account-email-helpers.js';
 import { proveSecondFactor } from '../fixtures/second-factor.js';
+import { TERMS_VERSION } from '../../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-translation-switch-';
@@ -30,7 +31,7 @@ describe('the owner’s switch of machine translation (story 12-05, R7–R8)', (
 
   async function account(label: string, role: UserRole): Promise<{ id: string; cookie: string }> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     created.userIds.push(user.id);

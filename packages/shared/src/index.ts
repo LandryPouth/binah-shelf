@@ -31,7 +31,7 @@ export {
   type ShopSpeciality,
 } from './shops.ts';
 export { SAFE_NEXT_CASES, safeNext } from './safe-next.ts';
-export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone } from './phone.ts';
+export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone, operatorOf } from './phone.ts';
 export { LISTING_MODERATION_RULES, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, tidyListingText } from './listings.ts';
 export { REQUEST_RULES } from './requests.ts';
 export { charLength } from './text.ts';
@@ -79,6 +79,7 @@ export {
 } from './format.ts';
 export { whatsAppDigits, whatsAppLink } from './whatsapp-link.ts';
 export { API_ERROR_CODES, type ApiErrorCode } from "./errors.ts";
+export { TERMS_DATE, TERMS_VERSION } from './terms.ts';
 export { IDEA_RULES, ideaTextFits, tidyIdeaText } from './ideas.ts';
 export { REPORT_REASONS, REPORT_RULES, reportNoteFits, tidyReportNote, type ReportReason } from './reports.ts';
 export { AUDIT_ACTIONS, AUDIT_KIND_NAMES, AUDIT_KINDS, HISTORICAL_AUDIT_ACTIONS, JOURNAL_PAGE_MAX, auditActionsOf, auditKindOf, type AuditAction, type AuditKind } from "./audit.ts";
