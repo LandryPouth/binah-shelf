@@ -38,6 +38,7 @@ export function SearchIdle({ shelves }: { shelves?: ReactNode }) {
       {shelves}
       <div
         data-slot="search-idle-bar"
+        data-bottom-bar=""
         className="fixed inset-x-4 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[420px] rounded-dialog p-1.5 glass-panel desktop:hidden"
       >
         <SearchDrawerTrigger

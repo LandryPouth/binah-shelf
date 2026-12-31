@@ -56,6 +56,7 @@ export function SearchDock({
   return (
     <div
       data-slot="search-dock"
+      data-bottom-bar=""
       data-merged={away ? "" : undefined}
       data-phase={phase ?? undefined}
       className={cn(
