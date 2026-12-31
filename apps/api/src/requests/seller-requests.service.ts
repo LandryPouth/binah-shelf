@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
-import { inStockOffersOf, isWork, sameWork } from '../catalog/public/index.js';
+import { bookJoined, inStockOffersOf, isWork, sameWork } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -278,7 +278,8 @@ export class SellerRequestsService {
    * The request a studio draft answers, as its shop sees it (story 11-09 review): « Pour la demande
    * « … » », its accepted condition, and whether the draft as it is would be published alone (the
    * same rules as `answerWithCopy`: the title and author compared as the catalogue groups printings,
-   * `isWork`, against the book the request names; the condition against what its reader accepts). Null
+   * `isWork`, and the book the publish would join, `bookJoined`, against the book the request names;
+   * the condition against what its reader accepts). Null
    * once the shop may no longer answer it (`visibleTo`).
    */
   async describeForDraft(tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest, now = new Date()): Promise<RequestForDraft | null> {
@@ -293,7 +294,15 @@ export class SellerRequestsService {
     if (request.bookId && draft.title) {
       // As the publish groups printings (story 15-11): « Newport, Cal » is « Cal Newport », and « Beti »
       // for « Mongo Beti » stays another book (review 11-09 round 2).
-      if (!(await isWork(tx, request.bookId, draft.title, draft.author))) mismatch = 'BOOK';
+      // Then the book the publish would join, as `answerWithCopy` will read it: a book grouped with no
+      // other (« Collectif ») shares its title and author with books the copy may join instead.
+      const { title, author, fromEditionId, isbn, publisher, publishedYear, pages } = draft;
+      const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages }, fromEditionId) : null;
+      if (
+        !(await isWork(tx, request.bookId, title, author)) ||
+        (joined && joined !== request.bookId && !(await sameWork(tx, request.bookId, joined)))
+      )
+        mismatch = 'BOOK';
     } else if (!request.bookId && draft.title) {
       // A typed request (review 11-09 round 2): the title asked for, folded, as `answerWithCopy` checks it.
       const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`

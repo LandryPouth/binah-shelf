@@ -235,15 +235,48 @@ async function ownedAlone(tx: Tx, editionId: string, listingId: string): Promise
 /** Rule 2: the suggestion `fromEditionId`, when it exists and title, author, publisher, year, ISBN and pages are as it has them. */
 async function bySuggestion(tx: Tx, fromEditionId: string, book: BookFields, isbn: string | null): Promise<SuggestedRow | null> {
   const edition = await lockedEdition(tx, fromEditionId);
-  if (!edition) return null;
-  const unchanged =
+  return edition && leftUnchanged(edition, book, isbn) ? edition : null;
+}
+
+/** Whether what was typed is the suggestion `edition` as it has it. */
+function leftUnchanged(edition: SuggestedRow, book: BookFields, isbn: string | null): boolean {
+  return (
     edition.book.title === book.title &&
     edition.book.author === book.author &&
     edition.publisher === (book.publisher ?? null) &&
     edition.publishedYear === (book.publishedYear ?? null) &&
     edition.isbn === isbn &&
-    edition.pages === (book.pages ?? null);
-  return unchanged ? edition : null;
+    edition.pages === (book.pages ?? null)
+  );
+}
+
+/** The oldest work with the title and author of `book`, normalised: the query of rule 3, `FOR UPDATE` added by the caller that writes. */
+const oldestWork = (book: BookFields) => Prisma.sql`
+  SELECT "id" FROM "Book"
+  WHERE "searchTitle" = public.binah_normalise(${book.title}) AND "searchAuthor" = public.binah_normalise(${book.author})
+  ORDER BY "createdAt", "id"
+  LIMIT 1`;
+
+/**
+ * The book a new copy typed so would join (`resolveBook`, rules 1 to 3), read without a lock or a
+ * write; null: a new one, or a publish that would be refused (an ISBN of another book). The studio's
+ * « un autre livre » warning (story 15-11): a book that groups with no other (« Collectif ») is
+ * answered by its own copies only, and the same title and author may be another book's.
+ */
+export async function bookJoined(tx: Tx, book: BookFields, fromEditionId: string | null): Promise<string | null> {
+  const isbn = book.isbn ? isbn13Of(book.isbn) : null;
+  const held = isbn ? await tx.bookEdition.findUnique({ where: { isbn }, select: SUGGESTED_EDITION }) : null;
+  if (held) {
+    const same = await sameNormalised(tx, [
+      [book.title, held.book.title],
+      [book.author, held.book.author],
+    ]);
+    return same ? held.bookId : null;
+  }
+  const tapped = fromEditionId ? await tx.bookEdition.findUnique({ where: { id: fromEditionId }, select: SUGGESTED_EDITION }) : null;
+  if (tapped && leftUnchanged(tapped, book, isbn)) return tapped.bookId;
+  const [found] = await tx.$queryRaw<Array<{ id: string }>>(oldestWork(book));
+  return found?.id ?? null;
 }
 
 /**
@@ -253,12 +286,7 @@ async function bySuggestion(tx: Tx, fromEditionId: string, book: BookFields, isb
  * at once must queue, not each hold a share the other's trigger waits on.
  */
 async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: boolean }> {
-  const [found] = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id" FROM "Book"
-    WHERE "searchTitle" = public.binah_normalise(${book.title}) AND "searchAuthor" = public.binah_normalise(${book.author})
-    ORDER BY "createdAt", "id"
-    LIMIT 1
-    FOR UPDATE`;
+  const [found] = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`${oldestWork(book)} FOR UPDATE`);
   if (found) return { id: found.id, created: false };
   const created = await tx.book.create({
     data: {

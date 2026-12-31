@@ -28,7 +28,17 @@ export type RequestForDraft = {
 };
 
 /** What the draft holds now, to say whether its copy would answer the request. */
-export type DraftForRequest = { title: string | null; author: string | null; condition: BookCondition | null };
+export type DraftForRequest = {
+  title: string | null;
+  author: string | null;
+  condition: BookCondition | null;
+  /** The rest of the book typed and the suggestion tapped: what decides which book the publish joins. */
+  isbn: string | null;
+  publisher: string | null;
+  publishedYear: number | null;
+  pages: number | null;
+  fromEditionId: string | null;
+};
 
 /** Reads the request a draft answers, for its shop; null once that shop may no longer answer it. */
 export type RequestDescriber = (tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest) => Promise<RequestForDraft | null>;
