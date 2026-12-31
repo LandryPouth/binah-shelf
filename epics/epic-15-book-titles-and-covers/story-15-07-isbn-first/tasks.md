@@ -44,8 +44,8 @@
 
 ## Human to-do
 
-- None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
-- Optional cleanup: drop the scratch databases `binah18_test`, `binah18_browser` and `binah35_test` once the story has landed.
+None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
+- [ ] (later) Optional cleanup: drop the scratch databases `binah18_test`, `binah18_browser` and `binah35_test` once the story has landed.
 
 ## Result
 

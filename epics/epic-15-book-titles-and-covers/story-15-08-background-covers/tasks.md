@@ -51,7 +51,7 @@ Story 15-01 assertions changed because 15-08 moves the fetch out of the request 
 
 ## Human to-do
 
-- None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
+None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
 - [ ] (before: later) Drop the private dev database `binah_s1508_dev` (a copy of `binah` made for the browser check; a hook refuses `DROP DATABASE` to agents).
 - [ ] (before: later) Delete the Cloudinary dev asset `binah-shelf/covers/9781544512273` and its listing in `binah_s1508_dev` (published during the browser check), if not wanted.
 - [ ] (before: later) The test sellers `test.seller.1508a@binah.local` / `test.seller.1508b@binah.local` and their shops `couverture-a` / `couverture-b` live only in `binah_s1508_dev`: they go with it.

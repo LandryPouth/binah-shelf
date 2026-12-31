@@ -21,7 +21,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Deploy 07-04 together with (or right after) 07-03: it is 07-04 that makes `POST /v1/orders` refuse a paused shop (`SHOP_PAUSED`); the 07-03 line « pas de prod entre 07-03 et 07-04 » closes once both are deployed.
+- [x] (before: deploy) Deploy 07-04 together with (or right after) 07-03: it is 07-04 that makes `POST /v1/orders` refuse a paused shop (`SHOP_PAUSED`); the 07-03 line « pas de prod entre 07-03 et 07-04 » closes once both are deployed. — obsolete (30/12/2026) : 07-03 et 07-04 sont toutes deux dans `develop` : une publication les emporte ensemble.
 
 ## Result
 
