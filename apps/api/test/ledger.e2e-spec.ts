@@ -513,7 +513,7 @@ describe('every payment received is booked (story 08-04), through the simulated 
   describe('`post`, the only way in', () => {
     /** An order nobody pays: lines of these tests are about it, and go with it at the end. */
     const lines = (o: Order, amount: number): LedgerLine[] => [debit('PROVIDER_CASH', amount), credit('ESCROW_HELD', amount, { orderId: o.id, storeId: o.storeId })];
-    const origin = (): LedgerOrigin => ({ kind: 'PROVIDER_FEE', id: randomUUID() });
+    const origin = (): LedgerOrigin => ({ kind: 'COLLECTION', id: randomUUID() });
     const post = (from: LedgerOrigin, entry: LedgerLine[]) => prisma.$transaction((tx) => ledger.post(tx, { origin: from, lines: entry }));
     const count = (from: LedgerOrigin) => prisma.ledgerEntry.count({ where: { transaction: { originId: from.id } } });
 

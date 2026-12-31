@@ -63,6 +63,32 @@ const held = (amount: number, orderId = ORDER, storeId = STORE): Line[] => [
   { account: 'ESCROW_HELD', amount: -amount, orderId, storeId },
 ];
 
+type Side = 'debit' | 'credit';
+
+/**
+ * What each entry may write, by hand from the specs of the epic (08-04's Numbers, 08-06, 08-07, 08-09,
+ * 08-13): never read from the SQL. Any other kind, account or side must be refused.
+ */
+const PLANNED: Record<string, Record<Side, string[]>> = {
+  // L1 to L4.
+  COLLECTION: { debit: ['PROVIDER_CASH'], credit: ['ESCROW_HELD', 'SUSPENSE'] },
+  // 08-13: L5 to L8, L11, L13.
+  ESCROW_RELEASE: { debit: ['ESCROW_HELD'], credit: ['SHOP_AVAILABLE', 'PLATFORM_REVENUE'] },
+  // 08-06: L14, and its reverse on a failure.
+  PAYOUT_QUEUED: { debit: ['SHOP_AVAILABLE'], credit: ['PAYOUT_IN_FLIGHT'] },
+  PAYOUT_SETTLED: { debit: ['PAYOUT_IN_FLIGHT'], credit: ['PROVIDER_CASH'] },
+  PAYOUT_RETURNED: { debit: ['PAYOUT_IN_FLIGHT'], credit: ['SHOP_AVAILABLE'] },
+  // 08-07: held (L9, L12), set aside, or after the release; then sent (L10).
+  REFUND_OWED: { debit: ['ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PLATFORM_REVENUE'], credit: ['REFUNDS_PENDING'] },
+  REFUND_SETTLED: { debit: ['REFUNDS_PENDING'], credit: ['PROVIDER_CASH'] },
+  // 08-09: L15 and a withdrawal, typed by the owner, so each with its reverse.
+  PROVIDER_FEE: { debit: ['PROVIDER_FEES', 'PROVIDER_CASH'], credit: ['PROVIDER_CASH', 'PROVIDER_FEES'] },
+  OWNER_WITHDRAWAL: { debit: ['OWNER_WITHDRAWN', 'PROVIDER_CASH'], credit: ['PROVIDER_CASH', 'OWNER_WITHDRAWN'] },
+};
+
+/** The refusal of a line that is not in the list. */
+const notPlanned = (side: Side, account: string, kind: string) => new RegExp(`A ${side} of ledger account ${account} does not belong to an entry ${kind}$`);
+
 describe(`migration ${MIGRATION}`, () => {
   const scratch = scratchUrl();
   let db: pg.Client;
@@ -124,8 +150,23 @@ describe(`migration ${MIGRATION}`, () => {
   const queued = (id: string, amount: number, storeId?: string) => book(queuedLines(amount, storeId), 2, { kind: 'PAYOUT_QUEUED', id });
   const settled = (id: string, amount: number, storeId?: string) => book(settledLines(amount, storeId), 2, { kind: 'PAYOUT_SETTLED', id });
   const returned = (id: string, amount: number, storeId?: string) => book(returnedLines(amount, storeId), 2, { kind: 'PAYOUT_RETURNED', id });
-  /** A shop earns `amount`, as a release credits it: what a payout may then queue. */
-  const earned = (storeId: string, amount: number) => book([{ account: 'PROVIDER_CASH', amount }, { account: 'SHOP_AVAILABLE', amount: -amount, storeId }], 2, { kind: 'ESCROW_RELEASE' });
+  /** An order's held money released: `share` to its shop, the rest to our revenue. */
+  const releaseLines = (order: string, storeId: string, amount: number, share = amount): Line[] => [
+    { account: 'ESCROW_HELD', amount, orderId: order, storeId },
+    { account: 'SHOP_AVAILABLE', amount: -share, storeId },
+    ...(share < amount ? [{ account: 'PLATFORM_REVENUE', amount: share - amount }] : []),
+  ];
+  const released = (order: string, storeId: string, amount: number, share?: number) => {
+    const lines = releaseLines(order, storeId, amount, share);
+    return book(lines, lines.length, { kind: 'ESCROW_RELEASE', id: order });
+  };
+  /** A shop earns `amount`: an order of its own, paid then released. What a payout may then queue. */
+  async function earned(storeId: string, amount: number): Promise<string> {
+    const order = await newOrder(storeId);
+    await book(held(amount, order, storeId));
+    await released(order, storeId, amount);
+    return order;
+  }
   /** A shop of one test, so its balances are that test's alone. */
   async function newStore(): Promise<string> {
     const id = randomUUID();
@@ -373,15 +414,16 @@ describe(`migration ${MIGRATION}`, () => {
     const id = randomUUID();
     await insertOrder(id, 'BNH-3112-0110', 1_000, 0, [1000, 0], [100, 0]);
     const kept = await contents();
-    for (const account of ['ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING']) {
-      // A debit takes from a credit account: more than is there.
-      await expect(book([{ account, amount: 1, orderId: id, storeId: STORE }, { account: 'PROVIDER_CASH', amount: -1 }])).rejects.toThrow(/below 0/);
-    }
+    const pending: Line = { account: 'REFUNDS_PENDING', amount: -1, orderId: id };
+    // A debit takes from a credit account: more than is there.
+    await expect(released(id, STORE, 1)).rejects.toThrow(/ESCROW_HELD of order .* below 0/);
+    await expect(book([{ account: 'SUSPENSE', amount: 1, orderId: id }, pending], 2, { kind: 'REFUND_OWED' })).rejects.toThrow(/SUSPENSE of order .* below 0/);
+    await expect(book([{ ...pending, amount: 1 }, { account: 'PROVIDER_CASH', amount: -1 }], 2, { kind: 'REFUND_SETTLED' })).rejects.toThrow(/REFUNDS_PENDING of order .* below 0/);
     expect(await contents()).toEqual(kept);
     await book(held(1_100, id));
-    await expect(book([{ account: 'ESCROW_HELD', amount: 1_101, orderId: id, storeId: STORE }, { account: 'PROVIDER_CASH', amount: -1_101 }])).rejects.toThrow(/below 0/);
+    await expect(released(id, STORE, 1_101)).rejects.toThrow(/ESCROW_HELD of order .* below 0/);
     // All of it, exactly, may go.
-    await book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: id, storeId: STORE }, { account: 'PROVIDER_CASH', amount: -1_100 }]);
+    await released(id, STORE, 1_100);
   });
 
   it('AC 7: two sessions taking the same held money at the same time: the second waits for the first, and is refused', async () => {
@@ -394,9 +436,9 @@ describe(`migration ${MIGRATION}`, () => {
       const take = async (client: pg.Client) => {
         const transactionId = randomUUID();
         await client.query('BEGIN');
-        await insertTransaction(2, transactionId, randomUUID(), client);
+        await insertTransaction(2, transactionId, randomUUID(), client, 'REFUND_OWED');
         await insertLine(transactionId, { account: 'ESCROW_HELD', amount: 1_100, orderId: id, storeId: STORE }, client);
-        await insertLine(transactionId, { account: 'PROVIDER_CASH', amount: -1_100 }, client);
+        await insertLine(transactionId, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: id }, client);
       };
       await take(first);
       await take(second);
@@ -435,7 +477,7 @@ describe(`migration ${MIGRATION}`, () => {
   });
 
   it('AC 9: 3 000 000 000 F, past 32 bits, is written and read back exactly', async () => {
-    const id = await book([{ account: 'PROVIDER_CASH', amount: 3_000_000_000 }, { account: 'PLATFORM_REVENUE', amount: -3_000_000_000 }]);
+    const id = await book([{ account: 'PROVIDER_FEES', amount: 3_000_000_000 }, { account: 'PROVIDER_CASH', amount: -3_000_000_000 }], 2, { kind: 'PROVIDER_FEE' });
     const lines = await db.query(`SELECT "amountXaf"::text AS a FROM "LedgerEntry" WHERE "transactionId" = $1 ORDER BY "amountXaf"`, [id]);
     expect(lines.rows.map((r) => r.a)).toEqual(['-3000000000', '3000000000']);
   });
@@ -458,9 +500,10 @@ describe(`migration ${MIGRATION}`, () => {
       { account: 'SHOP_AVAILABLE', amount: -1_000, ...to },
       { account: 'PLATFORM_REVENUE', amount: -100 },
     ];
-    await expect(book(release(other, { storeId: OTHER_STORE }))).rejects.toThrow(/LedgerEntry_orderId_storeId_fkey/);
+    const from = { kind: 'ESCROW_RELEASE', id };
+    await expect(book(release(other, { storeId: OTHER_STORE }), 3, from)).rejects.toThrow(/LedgerEntry_orderId_storeId_fkey/);
     // The held line right, the shop's line alone wrong: it need not name the order.
-    await expect(book(release(right, { storeId: OTHER_STORE }))).rejects.toThrow(/names more than one shop/);
+    await expect(book(release(right, { storeId: OTHER_STORE }), 3, from)).rejects.toThrow(/names more than one shop/);
     // A shop's line with its order and no shop, which the composite key would not see.
     for (const account of ['ESCROW_HELD', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT']) {
       await expect(book([{ account, amount: -5, orderId: id }, cash(5)]), account).rejects.toThrow(/LedgerEntry_account_needs/);
@@ -479,7 +522,7 @@ describe(`migration ${MIGRATION}`, () => {
     await expect(db.query(`UPDATE "Order" SET "storeId" = '${OTHER_STORE}' WHERE "id" = $1`, [id])).rejects.toThrow(/_fkey/);
     await expect(db.query(`DELETE FROM "Order" WHERE "id" = $1`, [id])).rejects.toThrow(/_fkey/);
     // To its own shop, the release goes.
-    await book(release(right, { storeId: STORE }));
+    await book(release(right, { storeId: STORE }), 3, from);
   });
 
   it('what is in flight for a payout never goes below 0: never both confirmed and returned', async () => {
@@ -543,15 +586,15 @@ describe(`migration ${MIGRATION}`, () => {
     const [a, b] = [await newStore(), await newStore()];
     const late = await newOrder(a);
     await book([{ account: 'PROVIDER_CASH', amount: 1_100 }, { account: 'SUSPENSE', amount: -1_100, orderId: late }]);
-    const released = await newOrder(a);
-    await book(held(1_100, released, a));
-    await book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: released, storeId: a }, { account: 'SHOP_AVAILABLE', amount: -1_000, storeId: a }, { account: 'PLATFORM_REVENUE', amount: -100 }]);
+    const done = await newOrder(a);
+    await book(held(1_100, done, a));
+    await released(done, a, 1_100, 1_000);
     const kept = await contents();
     // Money set aside for shop A's order, credited to shop B.
-    await expect(book([{ account: 'SUSPENSE', amount: 1_100, orderId: late }, { account: 'SHOP_AVAILABLE', amount: -1_100, storeId: b }])).rejects.toThrow(/more than one shop/);
+    await expect(book([{ account: 'SUSPENSE', amount: 1_100, orderId: late }, { account: 'SHOP_AVAILABLE', amount: -1_100, storeId: b }], 2, { kind: 'ESCROW_RELEASE', id: late })).rejects.toThrow(/more than one shop/);
     // Shop A's refund after release, made shop B's debt.
     await expect(
-      book([{ account: 'SHOP_AVAILABLE', amount: 1_000, storeId: b }, { account: 'PLATFORM_REVENUE', amount: 100 }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: released }]),
+      book([{ account: 'SHOP_AVAILABLE', amount: 1_000, storeId: b }, { account: 'PLATFORM_REVENUE', amount: 100 }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: done }], 3, { kind: 'REFUND_OWED' }),
     ).rejects.toThrow(/more than one shop/);
     expect(await contents()).toEqual(kept);
   });
@@ -560,15 +603,17 @@ describe(`migration ${MIGRATION}`, () => {
     const [first, second] = [await newOrder(), await newOrder()];
     await book(held(1_100, first));
     const kept = await contents();
-    await expect(book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: first, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: second }])).rejects.toThrow(/more than one order/);
-    await expect(book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: first, storeId: STORE }, { account: 'ESCROW_HELD', amount: -1_100, orderId: second, storeId: STORE }])).rejects.toThrow(/more than one order/);
+    await expect(book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: first, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: second }], 2, { kind: 'REFUND_OWED' })).rejects.toThrow(/more than one order/);
+    await expect(book([{ account: 'ESCROW_HELD', amount: 1_100, orderId: first, storeId: STORE }, { account: 'ESCROW_HELD', amount: -1_100, orderId: second, storeId: STORE }], 2, { kind: 'REFUND_OWED' })).rejects.toThrow(/more than one order/);
     expect(await contents()).toEqual(kept);
   });
 
   it('a payout is never queued above what the shop has; a refund may still leave it owing', async () => {
     const shop = await newStore();
     const queue = (amount: number, storeId = shop) => queued(randomUUID(), amount, storeId);
-    await earned(shop, 1_000);
+    const order = await newOrder(shop);
+    await book(held(1_100, order, shop));
+    await released(order, shop, 1_100, 1_000);
     const kept = await contents();
     await expect(queue(1_001)).rejects.toThrow(/SHOP_AVAILABLE of shop .* below 0/);
     // Another shop's money is not this one's.
@@ -577,7 +622,6 @@ describe(`migration ${MIGRATION}`, () => {
     await queue(1_000);
     await expect(queue(1)).rejects.toThrow(/below 0/);
     // The refund of an order already paid out: a debt.
-    const order = await newOrder(shop);
     await book([{ account: 'SHOP_AVAILABLE', amount: 1_000, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: 100 }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }], 3, { kind: 'REFUND_OWED' });
     expect(await balance('SHOP_AVAILABLE', 'storeId', shop)).toBe(1_000);
     // The next earnings pay the debt first.
@@ -596,7 +640,7 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await balance('SHOP_AVAILABLE', 'storeId', shop)).toBe(-300);
   });
 
-  const takeHeld = (order: string): { kind: string; lines: Line[] } => ({ kind: 'REFUND_OWED', lines: [{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: STORE }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }] });
+  const takeHeld = (order: string, storeId = STORE): { kind: string; lines: Line[] } => ({ kind: 'REFUND_OWED', lines: [{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: order }] });
 
   it('the ledger is written under READ COMMITTED only: an older snapshot would let two writers take the same money', async () => {
     for (const isolation of ['REPEATABLE READ', 'SERIALIZABLE']) {
@@ -659,8 +703,8 @@ describe(`migration ${MIGRATION}`, () => {
     const kept = await contents();
     for (const kind of ['REFUND_SETTLED', 'PROVIDER_FEE', 'OWNER_WITHDRAWAL']) {
       // Taken out under the payout's own disbursement, and put there without one.
-      await expect(book(settledLines(1_000, shop), 2, { kind, id }), kind).rejects.toThrow(new RegExp(`PAYOUT_IN_FLIGHT does not belong to an entry ${kind}`));
-      await expect(book([inFlight(-1_000, shop), { account: 'PROVIDER_CASH', amount: 1_000 }], 2, { kind }), kind).rejects.toThrow(/does not belong to an entry/);
+      await expect(book(settledLines(1_000, shop), 2, { kind, id }), kind).rejects.toThrow(notPlanned('debit', 'PAYOUT_IN_FLIGHT', kind));
+      await expect(book([inFlight(-1_000, shop), { account: 'PROVIDER_CASH', amount: 1_000 }], 2, { kind }), kind).rejects.toThrow(notPlanned('credit', 'PAYOUT_IN_FLIGHT', kind));
     }
     expect(await contents()).toEqual(kept);
     await settled(id, 1_000, shop);
@@ -676,16 +720,15 @@ describe(`migration ${MIGRATION}`, () => {
     const id = randomUUID();
     await queued(id, 500, paying);
     const kept = await contents();
-    const refused = (account: string, kind: string) => new RegExp(`Ledger account ${account} does not belong to an entry ${kind}`);
     const queue = (lines: Line[]) => book(lines, lines.length, { kind: 'PAYOUT_QUEUED' });
     // From our commission, from the cash, and from an order's money still held.
-    await expect(queue([{ account: 'PLATFORM_REVENUE', amount: 5_000 }, inFlight(-5_000, empty)])).rejects.toThrow(refused('PLATFORM_REVENUE', 'PAYOUT_QUEUED'));
-    await expect(queue([{ account: 'PROVIDER_CASH', amount: 5_000 }, inFlight(-5_000, empty)])).rejects.toThrow(refused('PROVIDER_CASH', 'PAYOUT_QUEUED'));
-    await expect(queue([{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: shop }, inFlight(-1_100, shop)])).rejects.toThrow(refused('ESCROW_HELD', 'PAYOUT_QUEUED'));
+    await expect(queue([{ account: 'PLATFORM_REVENUE', amount: 5_000 }, inFlight(-5_000, empty)])).rejects.toThrow(notPlanned('debit', 'PLATFORM_REVENUE', 'PAYOUT_QUEUED'));
+    await expect(queue([{ account: 'PROVIDER_CASH', amount: 5_000 }, inFlight(-5_000, empty)])).rejects.toThrow(notPlanned('debit', 'PROVIDER_CASH', 'PAYOUT_QUEUED'));
+    await expect(queue([{ account: 'ESCROW_HELD', amount: 1_100, orderId: order, storeId: shop }, inFlight(-1_100, shop)])).rejects.toThrow(notPlanned('debit', 'ESCROW_HELD', 'PAYOUT_QUEUED'));
     // The shop's line given back in the same entry: its balance never moves, yet 700 F would be in flight.
-    await expect(queue([...queuedLines(700, empty), { account: 'SHOP_AVAILABLE', amount: -700, storeId: empty }, { account: 'PLATFORM_REVENUE', amount: 700 }])).rejects.toThrow(refused('PLATFORM_REVENUE', 'PAYOUT_QUEUED'));
+    await expect(queue([...queuedLines(700, empty), { account: 'SHOP_AVAILABLE', amount: -700, storeId: empty }, { account: 'PLATFORM_REVENUE', amount: 700 }])).rejects.toThrow(notPlanned('credit', 'SHOP_AVAILABLE', 'PAYOUT_QUEUED'));
     // Returned to anything but the shop.
-    await expect(book([inFlight(500, paying), { account: 'PLATFORM_REVENUE', amount: -500 }], 2, { kind: 'PAYOUT_RETURNED', id })).rejects.toThrow(refused('PLATFORM_REVENUE', 'PAYOUT_RETURNED'));
+    await expect(book([inFlight(500, paying), { account: 'PLATFORM_REVENUE', amount: -500 }], 2, { kind: 'PAYOUT_RETURNED', id })).rejects.toThrow(notPlanned('credit', 'PLATFORM_REVENUE', 'PAYOUT_RETURNED'));
     expect(await contents()).toEqual(kept);
     await returned(id, 500, paying);
   });
@@ -694,9 +737,155 @@ describe(`migration ${MIGRATION}`, () => {
     const shop = await newStore();
     const kept = await contents();
     await expect(book([{ account: 'SHOP_AVAILABLE', amount: 9_000, storeId: shop }, { account: 'PROVIDER_CASH', amount: -9_000 }], 2, { kind: 'PAYOUT_SETTLED' })).rejects.toThrow(
-      /Ledger account SHOP_AVAILABLE does not belong to an entry PAYOUT_SETTLED/,
+      notPlanned('debit', 'SHOP_AVAILABLE', 'PAYOUT_SETTLED'),
     );
     expect(await contents()).toEqual(kept);
+  });
+
+  it('every kind, account and side: what the specs plan is accepted, everything else is refused', async () => {
+    const enumValues = async (type: string) => (await db.query(`SELECT unnest(enum_range(NULL::"${type}"))::text AS v`)).rows.map((r) => r.v as string);
+    const [kinds, accounts] = [await enumValues('LedgerOriginKind'), await enumValues('LedgerAccount')];
+    expect(kinds).toEqual(expect.arrayContaining(Object.keys(PLANNED)));
+
+    // Money on every account a line may take from, so that only the list can refuse one of 1 F.
+    const shop = await newStore();
+    const order = await newOrder(shop);
+    const payout = randomUUID();
+    await earned(shop, 1_000);
+    await queued(payout, 500, shop);
+    await book(held(1_000, order, shop));
+    await book([{ account: 'PROVIDER_CASH', amount: 1_000 }, { account: 'SUSPENSE', amount: -1_000, orderId: order }]);
+    await book([{ account: 'ESCROW_HELD', amount: 500, orderId: order, storeId: shop }, { account: 'REFUNDS_PENDING', amount: -500, orderId: order }], 2, { kind: 'REFUND_OWED' });
+    const owner: Record<string, Partial<Line>> = {
+      ESCROW_HELD: { orderId: order, storeId: shop },
+      SUSPENSE: { orderId: order },
+      REFUNDS_PENDING: { orderId: order, storeId: shop },
+      SHOP_AVAILABLE: { storeId: shop },
+      PAYOUT_IN_FLIGHT: { storeId: shop },
+    };
+    const originOf: Record<string, string> = { ESCROW_RELEASE: order, PAYOUT_SETTLED: payout, PAYOUT_RETURNED: payout };
+    const lineOf = (side: Side, account: string): Line => ({ account, amount: side === 'debit' ? 1 : -1, ...owner[account] });
+    const kept = await contents();
+
+    /** The entry's own checks of the commit, then nothing of it is kept: each case starts from the same money. */
+    const outcome = async (kind: string, side: Side, account: string): Promise<string> => {
+      const opposite: Side = side === 'debit' ? 'credit' : 'debit';
+      const id = randomUUID();
+      await db.query('BEGIN');
+      try {
+        await insertTransaction(2, id, originOf[kind] ?? randomUUID(), db, kind);
+        await insertLine(id, lineOf(side, account));
+        // The other line is a planned one: only the first can be refused.
+        await insertLine(id, lineOf(opposite, PLANNED[kind]![opposite][0]!));
+        await db.query('SET CONSTRAINTS ALL IMMEDIATE');
+        return 'accepted';
+      } catch (error) {
+        return (error as Error).message;
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    };
+
+    const [found, expected]: Record<string, string>[] = [{}, {}];
+    for (const kind of Object.keys(PLANNED)) {
+      for (const account of accounts) {
+        for (const side of ['debit', 'credit'] as const) {
+          const name = `${kind}: ${side} ${account}`;
+          found![name] = await outcome(kind, side, account);
+          expected![name] = PLANNED[kind]![side].includes(account) ? 'accepted' : `A ${side} of ledger account ${account} does not belong to an entry ${kind}`;
+        }
+      }
+    }
+    expect(found).toEqual(expected);
+    expect(Object.keys(expected!)).toHaveLength(162);
+    expect(Object.values(expected!).filter((o) => o === 'accepted')).toHaveLength(27);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('a payout’s entry written backwards is refused: a shop with nothing neither gets money out nor is credited', async () => {
+    const shop = await newStore();
+    const id = randomUUID();
+    const kept = await contents();
+    const backwards = (lines: Line[]) => lines.map((line) => ({ ...line, amount: -Number(line.amount) }));
+    // « Returned » backwards puts in flight, without the check of the shop's balance, what « settled » then pays.
+    await expect(book(backwards(returnedLines(5_000, shop)), 2, { kind: 'PAYOUT_RETURNED', id })).rejects.toThrow(notPlanned('credit', 'PAYOUT_IN_FLIGHT', 'PAYOUT_RETURNED'));
+    // « Settled » backwards puts in flight, from the cash, what « returned » then credits to the shop.
+    await expect(book(backwards(settledLines(5_000, shop)), 2, { kind: 'PAYOUT_SETTLED', id })).rejects.toThrow(notPlanned('credit', 'PAYOUT_IN_FLIGHT', 'PAYOUT_SETTLED'));
+    // Nor is money in flight given back as « queued » again.
+    await expect(book(backwards(queuedLines(5_000, shop)), 2, { kind: 'PAYOUT_QUEUED', id })).rejects.toThrow(notPlanned('credit', 'SHOP_AVAILABLE', 'PAYOUT_QUEUED'));
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('a refund sent, a fee or a withdrawal never takes a shop’s money to the cash', async () => {
+    const shop = await newStore();
+    await earned(shop, 1_000);
+    const kept = await contents();
+    for (const kind of ['REFUND_SETTLED', 'PROVIDER_FEE', 'OWNER_WITHDRAWAL']) {
+      const entry = book([{ account: 'SHOP_AVAILABLE', amount: 1_000, storeId: shop }, { account: 'PROVIDER_CASH', amount: -1_000 }], 2, { kind });
+      await expect(entry, kind).rejects.toThrow(notPlanned('debit', 'SHOP_AVAILABLE', kind));
+    }
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('a fee or a withdrawal typed wrong is answered by the reverse entry', async () => {
+    const sum = async (account: string) => (await db.query(`SELECT COALESCE(sum("amountXaf"), 0)::bigint::text AS s FROM "LedgerEntry" WHERE "account" = $1::"LedgerAccount"`, [account])).rows[0].s as string;
+    for (const [kind, account] of [['PROVIDER_FEE', 'PROVIDER_FEES'], ['OWNER_WITHDRAWAL', 'OWNER_WITHDRAWN']] as const) {
+      const start = [await sum(account), await sum('PROVIDER_CASH')];
+      for (const amount of [3_000, -3_000]) await book([{ account, amount }, { account: 'PROVIDER_CASH', amount: -amount }], 2, { kind });
+      expect([await sum(account), await sum('PROVIDER_CASH')], kind).toEqual(start);
+    }
+  });
+
+  it('an order is released once: its release has no other origin than the order', async () => {
+    const shop = await newStore();
+    const order = await newOrder(shop);
+    await book(held(1_100, order, shop));
+    await expect(book(releaseLines(order, shop, 500), 2, { kind: 'ESCROW_RELEASE' })).rejects.toThrow(/The release of order .* has another origin/);
+    await released(order, shop, 500);
+    const kept = await contents();
+    await expect(released(order, shop, 600)).rejects.toThrow(/LedgerTransaction_originKind_originId_key/);
+    await expect(book(releaseLines(order, shop, 600), 2, { kind: 'ESCROW_RELEASE' })).rejects.toThrow(/has another origin/);
+    expect(await contents()).toEqual(kept);
+  });
+
+  it('an order is never refunded more than was received for it, before or after its release, in turn or at once', async () => {
+    const shop = await newStore();
+    await earned(shop, 5_000);
+    const paid = async () => {
+      const order = await newOrder(shop);
+      await book(held(1_100, order, shop));
+      return order;
+    };
+    const owed = (order: string, amount: number): { kind: string; lines: Line[] } => ({
+      kind: 'REFUND_OWED',
+      lines: [{ account: 'SHOP_AVAILABLE', amount, storeId: shop }, { account: 'REFUNDS_PENDING', amount: -amount, orderId: order }],
+    });
+    const refund = (order: string, amount: number) => book(owed(order, amount).lines, 2, { kind: 'REFUND_OWED' });
+    // Released, refunded and sent back: the shop still has money, the reader is owed nothing more.
+    const order = await paid();
+    await released(order, shop, 1_100, 1_000);
+    await refund(order, 700);
+    await book([{ account: 'REFUNDS_PENDING', amount: 700, orderId: order }, { account: 'PROVIDER_CASH', amount: -700 }], 2, { kind: 'REFUND_SETTLED' });
+    const kept = await contents();
+    await expect(refund(order, 401)).rejects.toThrow(/refunded more than was received/);
+    // From our revenue too, and for an order nothing was received for.
+    await expect(book([{ account: 'PLATFORM_REVENUE', amount: 401 }, { account: 'REFUNDS_PENDING', amount: -401, orderId: order }], 2, { kind: 'REFUND_OWED' })).rejects.toThrow(/refunded more than was received/);
+    await expect(refund(await newOrder(shop), 1)).rejects.toThrow(/refunded more than was received/);
+    expect(await contents()).toEqual(kept);
+    await refund(order, 400);
+    // Paid twice, refunded twice.
+    const twice = await paid();
+    await book([{ account: 'PROVIDER_CASH', amount: 1_100 }, { account: 'SUSPENSE', amount: -1_100, orderId: twice }]);
+    await book([{ account: 'SUSPENSE', amount: 1_100, orderId: twice }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: twice }], 2, { kind: 'REFUND_OWED' });
+    await book(takeHeld(twice, shop).lines, 2, { kind: 'REFUND_OWED' });
+    await expect(refund(twice, 1)).rejects.toThrow(/refunded more than was received/);
+    // Two at once: the second waits on the order's row.
+    const raced = await paid();
+    await released(raced, shop, 1_100, 1_000);
+    const { refusal, waited } = await race([owed(raced, 700), owed(raced, 700)]);
+    expect(refusal).toMatch(/refunded more than was received/);
+    expect(waited).toBe(true);
+    expect(await balance('REFUNDS_PENDING', 'orderId', raced)).toBe(-700);
   });
 
   it('a temporary table of the same name never hides the ledger from its checks', async () => {
@@ -725,7 +914,7 @@ describe(`migration ${MIGRATION}`, () => {
     await book(held(1_100, order, shop));
     await book([{ account: 'ESCROW_HELD', amount: 440, ...heldOf }, { ...owed, amount: -440 }], 2, { kind: 'REFUND_OWED' });
     for (const sent of [200, 240]) await book([{ ...owed, amount: sent }, { account: 'PROVIDER_CASH', amount: -sent }], 2, { kind: 'REFUND_SETTLED' });
-    await book([{ account: 'ESCROW_HELD', amount: 660, ...heldOf }, { account: 'SHOP_AVAILABLE', amount: -600, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: -60 }], 3, { kind: 'ESCROW_RELEASE' });
+    await book([{ account: 'ESCROW_HELD', amount: 660, ...heldOf }, { account: 'SHOP_AVAILABLE', amount: -600, storeId: shop }, { account: 'PLATFORM_REVENUE', amount: -60 }], 3, { kind: 'ESCROW_RELEASE', id: order });
     expect([await balance('ESCROW_HELD', 'orderId', order), await balance('REFUNDS_PENDING', 'orderId', order), await balance('SHOP_AVAILABLE', 'storeId', shop)]).toEqual([0, 0, -600]);
   });
 
@@ -742,7 +931,7 @@ describe(`migration ${MIGRATION}`, () => {
     await book([{ account: 'REFUNDS_PENDING', amount: 1_100, orderId: order }, { account: 'PROVIDER_CASH', amount: -1_100 }], 2, { kind: 'REFUND_SETTLED' });
   });
 
-  it('money set aside is refunded, or goes back to being held for its order', async () => {
+  it('money set aside is refunded, and nothing else: no planned entry holds it again for its order', async () => {
     const setAside = async () => {
       const order = await newOrder();
       await book([{ account: 'PROVIDER_CASH', amount: 1_100 }, { account: 'SUSPENSE', amount: -1_100, orderId: order }]);
@@ -751,8 +940,11 @@ describe(`migration ${MIGRATION}`, () => {
     const refunded = await setAside();
     await book([{ account: 'SUSPENSE', amount: 1_100, orderId: refunded }, { account: 'REFUNDS_PENDING', amount: -1_100, orderId: refunded }], 2, { kind: 'REFUND_OWED' });
     const kept = await setAside();
-    await book([{ account: 'SUSPENSE', amount: 1_100, orderId: kept }, { account: 'ESCROW_HELD', amount: -1_100, orderId: kept, storeId: STORE }]);
-    expect([await balance('SUSPENSE', 'orderId', refunded), await balance('SUSPENSE', 'orderId', kept), await balance('ESCROW_HELD', 'orderId', kept)]).toEqual([0, 0, -1_100]);
+    for (const kind of Object.keys(PLANNED).filter((k) => k !== 'REFUND_OWED')) {
+      const again = book([{ account: 'SUSPENSE', amount: 1_100, orderId: kept }, { account: 'ESCROW_HELD', amount: -1_100, orderId: kept, storeId: STORE }], 2, { kind });
+      await expect(again, kind).rejects.toThrow(notPlanned('debit', 'SUSPENSE', kind));
+    }
+    expect([await balance('SUSPENSE', 'orderId', refunded), await balance('SUSPENSE', 'orderId', kept), await balance('ESCROW_HELD', 'orderId', kept)]).toEqual([0, -1_100, 0]);
   });
 
   it('a payout partly confirmed and partly returned, in one database transaction or two, and what came back queued again', async () => {
@@ -776,6 +968,19 @@ describe(`migration ${MIGRATION}`, () => {
       }
     });
     expect([await balance('SHOP_AVAILABLE', 'storeId', shop), await balance('PAYOUT_IN_FLIGHT', 'storeId', shop)]).toEqual([0, -800]);
+  });
+
+  it('a kind or an account added later is refused until the list names it', async () => {
+    const order = await newOrder();
+    await book(held(1_100, order));
+    await db.query(`ALTER TYPE "LedgerOriginKind" ADD VALUE 'LATER_KIND'`);
+    await db.query(`ALTER TYPE "LedgerAccount" ADD VALUE 'LATER_ACCOUNT'`);
+    const kept = await contents();
+    await expect(book(takeHeld(order).lines, 2, { kind: 'LATER_KIND' })).rejects.toThrow(notPlanned('debit', 'ESCROW_HELD', 'LATER_KIND'));
+    for (const kind of Object.keys(PLANNED)) {
+      await expect(book([{ account: 'LATER_ACCOUNT', amount: 5 }, { account: 'LATER_ACCOUNT', amount: -5 }], 2, { kind }), kind).rejects.toThrow(notPlanned('debit', 'LATER_ACCOUNT', kind));
+    }
+    expect(await contents()).toEqual(kept);
   });
 
   it('AC 13: with entries, the rollback refuses however psql is called, and changes nothing', async () => {

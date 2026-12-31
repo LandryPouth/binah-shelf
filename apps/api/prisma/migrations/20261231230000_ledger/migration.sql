@@ -155,8 +155,10 @@ CREATE TRIGGER "LedgerEntry_no_truncate" BEFORE TRUNCATE ON "LedgerEntry" FOR EA
 -- money never becomes another's) and one shop at most (a release credits the shop it takes from). No
 -- order's money held, set aside or to be refunded goes below 0; no payout's money in flight does (a payout
 -- is not both confirmed and returned); and no payout is queued above what its shop has. These are credit
--- accounts: the signed sum never goes above 0. A payout's entries keep to their accounts: money in flight
--- is theirs alone.
+-- accounts: the signed sum never goes above 0. An order is released once, and never refunded more than was
+-- received for it. Each line is one of the closed list below: the accounts an entry of each kind touches,
+-- and on which side. A migration that adds a kind or an account replaces this function with its lines, or
+-- every entry using it is refused.
 -- The sums are right because each writer queues on a row, then reads what the one before it committed:
 -- READ COMMITTED, the only level accepted. A REPEATABLE READ or SERIALIZABLE writer keeps its old
 -- snapshot: beside a READ COMMITTED one it would take the same money again. "pg_temp" comes last, or a
@@ -175,6 +177,7 @@ DECLARE
   shops bigint;
   kind "LedgerOriginKind";
   origin_id uuid;
+  is_debit boolean;
 BEGIN
   -- Another level's snapshot is the transaction's first: it would not see what was taken since.
   IF current_setting('transaction_isolation') <> 'read committed' THEN
@@ -204,15 +207,40 @@ BEGIN
   END IF;
 
   IF TG_TABLE_NAME = 'LedgerEntry' THEN
-    -- Money in flight is a payout's: "queued" and "returned" move it with the shop's money only, "settled"
-    -- with the cash only. Another kind or account would pass the sums below unseen.
-    IF (NEW."account" = 'PAYOUT_IN_FLIGHT' AND kind NOT IN ('PAYOUT_QUEUED', 'PAYOUT_SETTLED', 'PAYOUT_RETURNED'))
-      OR (kind IN ('PAYOUT_QUEUED', 'PAYOUT_RETURNED') AND NEW."account" NOT IN ('SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT'))
-      OR (kind = 'PAYOUT_SETTLED' AND NEW."account" NOT IN ('PROVIDER_CASH', 'PAYOUT_IN_FLIGHT')) THEN
-      RAISE EXCEPTION 'Ledger account % does not belong to an entry %', NEW."account", kind USING ERRCODE = 'check_violation';
+    is_debit := NEW."amountXaf" > 0;
+    -- The closed list (spec.md of 08-04, « What each entry may write »). The last two are typed by the
+    -- owner: a mistake is answered by the reverse entry, so both sides are open.
+    IF NOT (CASE kind
+      WHEN 'COLLECTION' THEN CASE WHEN is_debit THEN NEW."account" = 'PROVIDER_CASH' ELSE NEW."account" IN ('ESCROW_HELD', 'SUSPENSE') END
+      WHEN 'ESCROW_RELEASE' THEN CASE WHEN is_debit THEN NEW."account" = 'ESCROW_HELD' ELSE NEW."account" IN ('SHOP_AVAILABLE', 'PLATFORM_REVENUE') END
+      WHEN 'PAYOUT_QUEUED' THEN CASE WHEN is_debit THEN NEW."account" = 'SHOP_AVAILABLE' ELSE NEW."account" = 'PAYOUT_IN_FLIGHT' END
+      WHEN 'PAYOUT_SETTLED' THEN CASE WHEN is_debit THEN NEW."account" = 'PAYOUT_IN_FLIGHT' ELSE NEW."account" = 'PROVIDER_CASH' END
+      WHEN 'PAYOUT_RETURNED' THEN CASE WHEN is_debit THEN NEW."account" = 'PAYOUT_IN_FLIGHT' ELSE NEW."account" = 'SHOP_AVAILABLE' END
+      WHEN 'REFUND_OWED' THEN CASE WHEN is_debit THEN NEW."account" IN ('ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PLATFORM_REVENUE') ELSE NEW."account" = 'REFUNDS_PENDING' END
+      WHEN 'REFUND_SETTLED' THEN CASE WHEN is_debit THEN NEW."account" = 'REFUNDS_PENDING' ELSE NEW."account" = 'PROVIDER_CASH' END
+      WHEN 'PROVIDER_FEE' THEN NEW."account" IN ('PROVIDER_FEES', 'PROVIDER_CASH')
+      WHEN 'OWNER_WITHDRAWAL' THEN NEW."account" IN ('OWNER_WITHDRAWN', 'PROVIDER_CASH')
+      ELSE false
+    END) THEN
+      RAISE EXCEPTION 'A % of ledger account % does not belong to an entry %', CASE WHEN is_debit THEN 'debit' ELSE 'credit' END, NEW."account", kind USING ERRCODE = 'check_violation';
+    END IF;
+    -- A release comes from its order: with the unique origin, an order is released once.
+    IF kind = 'ESCROW_RELEASE' AND NEW."account" = 'ESCROW_HELD' AND NEW."orderId" <> origin_id THEN
+      RAISE EXCEPTION 'The release of order % has another origin, %', NEW."orderId", origin_id USING ERRCODE = 'check_violation';
+    END IF;
+    -- A refund after the release takes from accounts that may go below 0: the reader's side is what bounds
+    -- it. The credits of the held and set aside accounts are what was received, and the list above lets
+    -- nothing else write one. The order's row is locked, so two refunds queue.
+    IF NEW."account" = 'REFUNDS_PENDING' AND NOT is_debit THEN
+      PERFORM 1 FROM "Order" WHERE "id" = NEW."orderId" FOR NO KEY UPDATE;
+      SELECT COALESCE(sum(CASE WHEN "account" = 'REFUNDS_PENDING' THEN -"amountXaf" ELSE "amountXaf" END), 0) INTO total FROM "LedgerEntry"
+        WHERE "account" IN ('ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING') AND "orderId" = NEW."orderId" AND "amountXaf" < 0;
+      IF total > 0 THEN
+        RAISE EXCEPTION 'Order % would be refunded more than was received for it', NEW."orderId" USING ERRCODE = 'check_violation';
+      END IF;
     END IF;
     -- Only a debit can take a credit account below 0.
-    IF NEW."amountXaf" > 0 THEN
+    IF is_debit THEN
       IF NEW."account" IN ('ESCROW_HELD', 'SUSPENSE', 'REFUNDS_PENDING') THEN
         -- The order's row, so two transactions taking the same money queue: the second one's sum (a new
         -- statement) then reads what the first committed. The writers of 08 already hold it.
