@@ -36,7 +36,7 @@ As in 15-11: a **printing** is one `Book` row, a title in one language; a **work
 
 - Same title, author and language: it stays on its printing (price, publisher, year…). It never slips to another language's printing.
 - **Another language: the copy moves** to the work's printing of that language, by the table above. The other shops' copies and the printing left do not change. No more refusal.
-  - Its shop made the printing, no other copy is on it and the work has no printing in the new language: the printing itself changes language, and keeps its address (as today).
+  - Its shop made the printing, no other copy is on it and no printing with this title is in the new language (a work may hold two titles, story 15-12): the printing itself changes language, and keeps its address (as today).
 - **Its ISBN names a printing**: the language is that of the ISBN.
   - Alone on a printing its shop typed: the printing changes language (as today).
   - Shared: 409 `BOOK_SHARED` on the language (as today). The way is « Signaler une erreur ».

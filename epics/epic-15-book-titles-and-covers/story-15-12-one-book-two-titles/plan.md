@@ -210,6 +210,45 @@ Read in 15-13's plan and its code under way on 31/12; to be read again on its fi
 - Assumption (unconfirmed): every French or English edition of the catalogue with an ISBN is queued once for 15-05's lookup (« The one-time queue »).
 - Assumption (unconfirmed): the split, 15-15 beside 15-12; the owner's link cut out as 15-16 (orchestrator, 31/12).
 
+### As built (31/12/2026)
+
+Start commit `34b5b701` (15-13 at `19f0aaf4`, then 15-11 at `2a12a0a4`). Where the code and the spec or this plan differ, the code wins:
+
+- `isWork` does not change: it still compares one printing's key (`namesHeld` reads it, and 15-13's last fixes are in that function). The request's warning asks `isWork`, then `isPrintingOfWork` (new, the pair's other title). `bookJoined`'s `grouped` means « same title key »: once the typed title is one of the request's work, a new printing grouped with it is in that work. `book-resolution.ts` is untouched by this story.
+- `releaseClaims` keeps a `SELLER` alias only when a catalogue printing has the title it names, and it is of the same work or two shops vouched across the alias and its reverse. Two vouchers for a title no printing has keep nothing (15-03's removal stands).
+- The book page's other titles still hide a link inside one title (15-11); only the pair's other title is added.
+- The « why » line is read in `pageItems` (`whyFound`), for works of several printings only.
+- The hourly sweep reads the offers again under the work's key before it turns a request found (not in the plan): a removal committed between its read and its write would otherwise be undone.
+- The lock is keyed on the compared author; a printing whose author names nobody keeps its own id, as before. `setCopyOtherTitle` takes the key of a book the publish already holds (re-entrant).
+- `linkNewBook` runs on creation only (15-13): a relabelled printing does not refresh `linkedBookId`. The pair itself is recomputed by the book's trigger.
+- A source may now change the case or accents of a printing's title (15-13): titles are compared normalised, never exactly.
+- A title typed after a removal is also refused across the two books (`tombstoned` reads the typed title's printings).
+- `binah_title_volume` reads « The Book I Read » as volume 1: two books stay apart, the safe side.
+- Contract added: `BookCardDto.titleLanguage`, `OfferDto.title`, `BookPageTitleDto.separates`.
+
+Limits found while building:
+
+- The studio may still say « un autre livre » for the other title when no printing of it exists yet: the publish makes the printing, then the pair, then answers the request.
+- The owner's « Fiche à corriger » twin search (`twinOf`) does not see the pair's other title.
+- A hidden request keeps its recorded found facts at an undo.
+- The home, « Du même rayon » and « Pour vous » cards give `titleLanguage: null` and no `languages`, as before the story (15-14).
+
+Changed expectations in existing tests (all additions the contract or the index list asks):
+
+| Test | Change | Why |
+|---|---|---|
+| `home.e2e-spec.ts`, two arrival cards | `titleLanguage: null` | contract; these cards are still one per printing, without `languages` (15-14) |
+| `books.e2e-spec.ts`, the offer's shape | `title: null` | contract |
+| `search.e2e-spec.ts`, three cards | `titleLanguage: 'fr'` | contract |
+| `title-aliases.e2e-spec.ts`, `title-links.e2e-spec.ts`, `otherTitles` | `separates: false` | contract |
+| web fixtures | `titleLanguage`, offers' `title`, `separates` | contract |
+| `migrations/no-reference-moderation.e2e-spec.ts` | `Book_workAuthor_idx` listed | new index |
+| `fixtures/stock-summary.ts` | the recomputation groups by pairs, in TypeScript | the oracle of the new rule |
+| `fixtures/forced-deadlock.ts`, `whileWorkKeyHeld` | an optional probe (an alias row) | lock order on aliases |
+| the p95 fixture | 400 pairs, the line `pairedTitle` | criterion 13 |
+
+No expectation listed in « Tests that will move » beyond these had to change.
+
 ## Targets
 
 ### Migration `20261231170000_title_alias_source_owner`
@@ -302,23 +341,23 @@ binah-heavy ai-flow verify --story    # once, at the end
 
 ## Acceptance Traceability
 
-| # | Criterion | Proof (to write) |
+| # | Criterion | Proof |
 |---|---|---|
-| 1 | one result, the site's title | `apps/api/test/search.e2e-spec.ts` |
-| 2 | why this result | `apps/api/test/search.e2e-spec.ts`, `apps/web/__tests__/search-listings.test.tsx`, `live-search.test.tsx` |
-| 3 | the page and its addresses | `apps/api/test/books.e2e-spec.ts`, `apps/web/__tests__/book-page.test.tsx`, `seo-metadata.test.ts`, `json-ld.test.tsx` |
-| 4 | one shop, then two | `apps/api/test/title-aliases.e2e-spec.ts`, `works.e2e-spec.ts` |
-| 5 | never two books in one | `apps/api/test/works.e2e-spec.ts` |
-| 6 | the undo | `apps/api/test/title-aliases.e2e-spec.ts`, `title-links.e2e-spec.ts`, `apps/web/__tests__/title-aliases.test.tsx` |
-| 7 | a late link, and requests | `apps/api/test/reader-requests.e2e-spec.ts`, `seller-requests.e2e-spec.ts`, `checkout.e2e-spec.ts` |
-| 8 | writes that cross | `apps/api/test/works.e2e-spec.ts` |
-| 9 | one language in stock, filters, the bar | `apps/api/test/search.e2e-spec.ts`, `apps/web/__tests__/search-listings.test.tsx`, `book-page.test.tsx` |
-| 10 | the exact copy | `apps/api/test/checkout.e2e-spec.ts` |
-| 11 | the studio, a request, the suggestions | `apps/api/test/seller-listings.e2e-spec.ts`, `seller-requests.e2e-spec.ts`, `title-aliases.e2e-spec.ts` |
-| 12 | the migrations | `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts` |
-| 13 | speed, reads and writes | `apps/api/test/search.e2e-spec.ts` (p95), `works.e2e-spec.ts` (writes), numbers in `tasks.md` |
-| 14 | browser check | `tasks.md`, `## Result` |
-| 15 | the message | `apps/api/test/reader-requests.e2e-spec.ts` |
+| 1 | one result, the site's title | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 1 and 2` |
+| 2 | why this result | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 1 and 2`, `apps/web/__tests__/search-listings.test.tsx::story 15-12` |
+| 3 | the page and its addresses | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 3 and 9`, `apps/web/__tests__/book-page.test.tsx::a copy under the book's other title (story 15-12)` |
+| 4 | one shop, then two | `apps/api/test/works.e2e-spec.ts::criterion 4` |
+| 5 | never two books in one | `apps/api/test/works.e2e-spec.ts::criterion 5`, `::a removed title refuses the pair in its own language only`, `::the pair ends with a printing deleted`, `::the links of one kind`, `::a book listed after its link` |
+| 6 | the undo | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 6`, `apps/web/__tests__/book-page.test.tsx::story 15-12: removing the book's own other title` |
+| 7 | a late link, and requests | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15`, `::the hourly sweep reads the copies again under the work's key` |
+| 8 | writes that cross | `apps/api/test/works.e2e-spec.ts::criterion 8, twenty rounds`, `::the admin's removal and a seller's other title take the work's key` |
+| 9 | one language in stock, filters, the bar | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 3 and 9`, `apps/web/__tests__/book-page.test.tsx::every copy under it: the phone bar` |
+| 10 | the exact copy | `apps/api/test/checkout.e2e-spec.ts::story 15-12 (criterion 10)` |
+| 11 | the studio, a request, the suggestions | `apps/api/test/one-book-two-titles.e2e-spec.ts::criterion 11` (two tests) |
+| 12 | the migrations | `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::joins the pairs already sure`, `::the code of 15-13 writes`, `::does not hold the migration up`, `::run with a plain psql it applies nothing` |
+| 13 | speed, reads and writes | `apps/api/test/works.e2e-spec.ts::criterion 13` (writes, passed); `apps/api/test/search.e2e-spec.ts::p95` (reads, **not run**) |
+| 14 | browser check | **not done** |
+| 15 | the message | `apps/api/test/one-book-two-titles.e2e-spec.ts::criteria 7 and 15` |
 
 ## Situations for the review
 
