@@ -28,6 +28,7 @@ type Errors = { days?: "daysMissing" | "daysBackwards" | "daysTooMany"; amount?:
 export function EntryForm({
   kind,
   lastOverDay,
+  firstUncoveredDay,
   feesNotRecordedSince,
   onRecorded,
   onGone,
@@ -36,12 +37,15 @@ export function EntryForm({
 }: {
   kind: EntryKind;
   lastOverDay: string;
+  /** The first day no fee covers, however short the hole: the fee form offers the days back to it. */
+  firstUncoveredDay: string | null;
+  /** The same day when it is late enough to be warned of. */
   feesNotRecordedSince: string | null;
   /** Written (now, or already by an earlier answer): the list of now. */
   onRecorded: (entries: OwnerEntries) => void;
   /** The form cannot go on: signed out, or the list moved under it. */
   onGone: () => void;
-  /** An answer was lost and the form steps back or closes: the list may be stale, read it again. */
+  /** The list may be stale (an answer was lost, or a refusal proves a line), read it again. */
   onUnanswered: () => void;
   onClose: () => void;
 }) {
@@ -52,7 +56,7 @@ export function EntryForm({
   const amountField = useRef<HTMLInputElement>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const [entryId] = useState(() => crypto.randomUUID());
-  const [days] = useState(() => feeDays(lastOverDay, feesNotRecordedSince));
+  const [days] = useState(() => feeDays(lastOverDay, firstUncoveredDay));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
@@ -99,7 +103,8 @@ export function EntryForm({
     setPending(false);
     if (!answer.ok) {
       if (answer.error === "signedOut") onGone();
-      else toast.error(t("failed"));
+      // After a lost answer, « Rien n’a été enregistré » could be false.
+      else toast.error(lost.current ? t("unanswered") : t("failed"));
       return;
     }
     const refused = answer.data.refusal;
@@ -120,9 +125,11 @@ export function EntryForm({
     if (outcome.error !== "refused") {
       if (outcome.error === "unanswered") lost.current = true;
       if (outcome.error === "signedOut") onGone();
-      else toast.error(outcome.error === "unanswered" ? t("unanswered") : t("failed"));
+      else toast.error(lost.current ? t("unanswered") : t("failed"));
       return;
     }
+    // Each of these proves a line the list may not show.
+    if (outcome.refusal.code === "SAME_ENTRY_RECENTLY" || outcome.refusal.code === "PERIOD_OVERLAP") onUnanswered();
     if (outcome.refusal.code === "SAME_ENTRY_RECENTLY") setSame(true);
     else if (outcome.refusal.code === "ENTRY_ID_TAKEN") {
       // An earlier answer was lost and the form changed since: the list says what was written.

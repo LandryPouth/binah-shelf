@@ -4949,7 +4949,7 @@
       "daysBackwards": "Le dernier jour vient avant le premier.",
       "daysTooMany": "Choisissez {max} jours au plus.",
       "recordFirst": "Enregistrez-le ici avant de le faire chez MMGate.",
-      "feesLate": "Les frais MMGate ne sont pas enregistrés depuis le {date}. Faites-le d’abord : il vous reste peut-être moins.",
+      "feesLate": "Des jours sans frais enregistrés, le premier : {date}. Enregistrez-les d’abord : il vous reste peut-être moins.",
       "cancel": "Annuler",
       "next": "Continuer"
     },

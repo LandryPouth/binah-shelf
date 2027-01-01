@@ -89,7 +89,8 @@ Rien ici ne vient d'une alerte : ce sont les gestes du propriétaire pour que «
 (`/admin/money/entries`, story 08-16). La page écrit au grand livre et n'envoie rien.
 
 1. **Chaque lundi** : « Enregistrer des frais », avec les « Commissions » lues dans le tableau de bord
-   MMGate pour les jours terminés qui ne sont pas encore enregistrés.
+   MMGate pour les jours terminés qui ne sont pas encore enregistrés. Un jour sans frais s'inclut dans
+   la période voisine ; sinon annuler la voisine et la ressaisir plus large.
 2. **Un retrait** : l'enregistrer d'abord ici (« Enregistrer un retrait »), puis le faire chez MMGate,
    du même montant. Un montant refusé ne se retire pas.
 3. **Une ligne fausse** : « Détail », puis « Annuler cette ligne », et saisir la bonne.

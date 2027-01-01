@@ -27,7 +27,7 @@ Tests first in each step.
 
 ## Human to-do
 
-- [ ] (before: deploy) Tell the owner: on MMGate's dashboard, a withdrawal is recorded here first.
+- [ ] (before: deploy) Tell the owner: on MMGate's dashboard, a withdrawal is recorded here first; and recording MMGate's fees here, each Monday, is the owner's task (« Enregistrer des frais »).
 
 ## Test Exemption
 
@@ -38,8 +38,12 @@ Story 10-01 and 10-09's tests renamed with the behaviour they describe, none wea
 | `apps/web/__tests__/admin-ideas.test.tsx` | « lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Commandes (story 09-03), Litiges (story 09-05), Traduction, Réglages (story 08-12), Journal (story 10-02); « Idées » is current on /admin/ideas » | gains « Argent (story 08-16) » in the title and `/admin/money/entries` in the expected tabs: the tenth tab |
 | `apps/web/__tests__/admin-nav.test.tsx` | « the bar's menu shows from 1101 px, one line a tab » | 1160 px: with the tenth tab the account's name was cut at 1101 px; same assertions at the new width |
 | `apps/web/__tests__/admin-nav.test.tsx` | « below 1101 px the four links stay reachable, on a strip under the bar » | 1160 px, for the same reason; same assertions |
+| `apps/web/__tests__/admin-journal.test.tsx` | « comes last, after Traduction and Réglages (story 08-12), and is current on /admin/journal » (story 10-02) | same title; `/admin/money/entries` added to the expected tabs: the tenth tab |
+| `apps/web/__tests__/admin-orders.test.tsx` | « « Commandes » is a tab of the desk, lit on an order's page » (story 09-03) | same title; « Argent » added to the expected tab labels, for the same reason |
 
 Review round 1, the story's own test: « fees are late past 7 days that are over and recorded nowhere » (`owner-entry-rule.spec.ts`) now gives `uncoveredSince` the periods and not the last day covered; the same cases, and one more. « AC 5: the days of two fees never overlap … » (`owner-entries.e2e-spec.ts`) asks for the days up to today from three days ago, no longer from `2026-05-01`: over 92 days, now refused before `PERIOD_NOT_OVER`; the same assertions.
+
+Review round 2, the story's own tests, changed with the behaviour they describe: « a retry after a lost answer, or a refusal of the server, sends the same id … » (`admin-owner-entries.test.tsx`) expects « Pas de réponse… » for the 429 that follows a lost answer, no longer « Rien n’a été enregistré » (a new case keeps that sentence when no answer was lost); the late-fees sentence is the new one; the cases that read `feesNotRecordedSince` for the days offered now give `firstUncoveredDay` too; `owner-entry-rule.spec.ts` reads `uncoveredDays(…).lateSince` where it called `uncoveredSince`, same inputs and days; the empty page of the e2e holds `firstUncoveredDay: null`.
 
 ## Result
 
@@ -86,7 +90,14 @@ Review round 1 (each new case seen red first):
 - Unit: `src/payments` and `src/admin`, 313 passed. Web: `admin-*`, message, audit, api-codes and service-fee tests, 251 passed.
 - E2e, on a private database: owner entries, the migration, journal: 3 files, 44 tests passed.
 - `typecheck` and `lint` of api, web and openapi-client, the message, token, native-element and API checks: passed.
-- Not seen in a browser: « Relire » and its sentence, « 92 jours au plus ».
+
+Review round 2 (new cases seen red first; the `reread()` guard seen red with the guard removed):
+
+- Web: `admin-*`, message, audit, api-codes and service-fee tests, 21 files, 288 passed.
+- API unit: `src/payments`, `src/admin` and `app-logger.spec.ts`, 20 files, 381 passed.
+- E2e, on a fresh database: owner entries and the migration, 2 files, 40 tests passed.
+- `typecheck` and `lint` of api and web, `typecheck` of openapi-client, `lint:deps`, the message, token, native-element and API checks, `launch-checklist --check`: passed.
+- Not run: the full `ai-flow verify`, the other e2e files, Playwright’s own journeys.
 
 ### Browser check (AC 13)
 
@@ -97,13 +108,22 @@ Done with `cdt` on `binah-heavy binah-serve`, on the private database `binah_s08
 - Console: font and CSS preload warnings only, no error.
 - Fixed from the screenshots: at 1101 px in French the tenth tab cut the account's name to « Ad… » (the bar now starts at 1160 px, measured at 1159 and 1160); a « : » wrapped to the start of a line in the gap sentence (non-breaking space).
 - The fee field's label changed after the server stopped (08-12's guard on the word « commission »): not seen again on screen.
-- Not shown in the browser, covered by the web tests only: money missing, the same amount twice, more than MMGate holds, overlapping days, no answer.
+- Then not shown, see below: money missing, the same amount twice, more than MMGate holds, overlapping days, no answer.
+
+Review round 2 (Playwright on the Chromium already on disk, `binah-heavy binah-serve`, same private database with one more collection still held and the first money dated 200 days back):
+
+- `/fr` and `/en` at 390 and 1440 px: the fee label, the late-fees sentence, 200 days offered, « 92 jours au plus », more than MMGate holds, overlapping days, « Il manque », the same amount twice, the answer lost on an undo and on a record (the API had written: 200), a 429 after it, « Retour » and close reading the list again, « La liste n’a pas pu être relue » and « Relire ». No sideways overflow.
+- The day list at 390 px, inside the drawer: touch swipes first grow it to the screen’s height, then scroll it; the oldest day was chosen by touch; no native scrollbar.
+- Tabs at 1159 px (strip) and 1160 px (bar), fr and en: no overflow, the account’s name whole.
+- Console: no error beyond the requests refused or blocked on purpose (409, 429, blocked reads).
+- Not seen in this round: the empty page (an entry cannot be deleted; seen in round 1 at `/fr` 1440 px and covered by a web test), « Cette ligne est déjà annulée », « Choisissez des jours terminés » (the page offers finished days only).
 
 ### Left open
 
 - Nothing here calls MMGate: what is recorded is what the owner types.
 - Fees late counts quiet days too: one with no fee at MMGate and no neighbouring day left to record keeps counting.
-- `apps/api/src/common/logging/app-logger.spec.ts` (« an error name that is not a type identifier is redacted ») fails in this worktree: it asserts that no output holds `awa`, and the stack holds the folder name `story-08-16-fees-and-withdrawals`. Not changed here. A `verify` run from this folder will fail on it until the worktree has a name without `awa`.
+- `apps/api/src/common/logging/app-logger.spec.ts` failed while the worktree’s folder name held `awa`; the folder is now `story-08-16-owner-entries` and it passes. The rename had left the old path in pnpm’s `.bin` shims (the web could not resolve `shadcn/tailwind.css`): rewritten in place, ignored files only.
+- Criterion 9 holds for what « à vous » shows, never below 0. With money held for others, a fee may still take it below (shown as 0 and « Il manque »), as Requirements say: only the cash bounds a fee.
 
 ### Rollback Notes
 

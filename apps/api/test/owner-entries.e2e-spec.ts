@@ -547,7 +547,7 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
   });
 
   it('lists 30 rows a page, newest first, and says since when fees are not recorded', async () => {
-    expect(await page()).toEqual({ yourShareXaf: 0, shortXaf: 0, lastOverDay: dayFromToday(-1), feesNotRecordedSince: null, items: [], nextCursor: null });
+    expect(await page()).toEqual({ yourShareXaf: 0, shortXaf: 0, lastOverDay: dayFromToday(-1), firstUncoveredDay: null, feesNotRecordedSince: null, items: [], nextCursor: null });
     const at = new Date('2026-03-01T10:00:00.000Z');
     const ids = Array.from({ length: 31 }, () => randomUUID()).sort();
     // The same instant for all: the id breaks the tie.
@@ -610,6 +610,18 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
     expect(await lateSince()).toBeNull();
     await undoOf(middle.id).expect(200);
     expect(await lateSince()).toBe(dayFromToday(-30));
+  });
+
+  it('an old hole of a few days is not warned of, and its first day is still told', async () => {
+    await firstMoneyDaysAgo(40);
+    await record(fee(100, dayFromToday(-40), dayFromToday(-31)));
+    const old = fee(101, dayFromToday(-30), dayFromToday(-28));
+    await record(old);
+    await record(fee(102, dayFromToday(-27), dayFromToday(-1)));
+    expect(await page()).toMatchObject({ firstUncoveredDay: null, feesNotRecordedSince: null });
+    // Three days: under the 7 of the warning, still to be typed again from the page.
+    await undoOf(old.id).expect(200);
+    expect(await page()).toMatchObject({ firstUncoveredDay: dayFromToday(-30), feesNotRecordedSince: null });
   });
 
   it('a fee covers 92 days at most, recorded as previewed and compared', async () => {

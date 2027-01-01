@@ -71,8 +71,11 @@ export function OwnerEntriesPanel({ initial }: { initial: OwnerEntries }) {
   async function older() {
     if (!entries.nextCursor) return;
     setLoading(true);
+    const asked = version.current;
     const answer = await readOwnerEntries(entries.nextCursor);
     setLoading(false);
+    // A newer list since: these figures are old, and the line that moved page would be skipped.
+    if (asked !== version.current) return;
     if (answer.ok) {
       // A line already shown is never shown twice, whatever was written meanwhile.
       setEntries((shown) => {
@@ -146,6 +149,7 @@ export function OwnerEntriesPanel({ initial }: { initial: OwnerEntries }) {
         <EntryForm
           kind={form}
           lastOverDay={entries.lastOverDay}
+          firstUncoveredDay={entries.firstUncoveredDay}
           feesNotRecordedSince={entries.feesNotRecordedSince}
           onRecorded={recorded}
           onGone={gone}

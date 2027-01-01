@@ -1,5 +1,5 @@
 import { setViewport } from "@binah/ui/test/viewport";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createTranslator } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,7 +28,7 @@ vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: MoneyPage } = await import("@/app/[locale]/(admin)/admin/money/entries/page");
 
-const EMPTY = { yourShareXaf: 3708, shortXaf: 0, lastOverDay: "2026-12-31", feesNotRecordedSince: null as string | null, items: [] as unknown[], nextCursor: null as string | null };
+const EMPTY = { yourShareXaf: 3708, shortXaf: 0, lastOverDay: "2026-12-31", firstUncoveredDay: null as string | null, feesNotRecordedSince: null as string | null, items: [] as unknown[], nextCursor: null as string | null };
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: "11111111-1111-4111-8111-111111111111",
   kind: "FEE",
@@ -54,9 +54,16 @@ const show = async (entries: unknown = EMPTY) => {
 };
 
 type Call = { method: string; url: string; body?: Record<string, unknown> };
+type Reply = { status: number; body?: unknown } | "lost";
 let calls: Call[] = [];
-let replies: Array<{ status: number; body?: unknown } | "lost"> = [];
+let replies: Array<Reply | Promise<Reply>> = [];
 const reply = (body: unknown, status = 200) => replies.push({ status, body });
+/** A slow answer: nothing comes back until the returned function is called. */
+const held = () => {
+  let answer!: (reply: Reply) => void;
+  replies.push(new Promise<Reply>((resolve) => (answer = resolve)));
+  return (body: unknown) => act(async () => answer({ status: 200, body }));
+};
 const refuse = (code: string, amountXaf?: number) => reply({ error: { code, message: "x", ...(amountXaf === undefined ? {} : { details: { amountXaf } }) } }, 409);
 const posts = () => calls.filter((call) => call.method === "POST");
 
@@ -67,7 +74,7 @@ beforeEach(() => {
   replies = [];
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     calls.push({ method: init?.method ?? "GET", url: input, ...(init?.body ? { body: JSON.parse(init.body as string) as Record<string, unknown> } : {}) });
-    const next = replies.shift();
+    const next = await replies.shift();
     if (!next) throw new Error(`no reply prepared for ${input}`);
     if (next === "lost") throw new TypeError("network");
     return new Response(JSON.stringify(next.body), { status: next.status, headers: { "content-type": "application/json" } });
@@ -86,6 +93,7 @@ const pick = async (label: string, day: RegExp) => {
   fireEvent.keyDown(await screen.findByRole("option", { name: day }), { key: "Enter" });
 };
 const AMOUNT = "Montant retiré";
+const UNANSWERED = "Pas de réponse. Réessayez : la même ligne n’est jamais enregistrée deux fois.";
 const FEE_AMOUNT = "Frais lus dans le tableau de bord MMGate";
 const preview = (yourShareXaf: number, yourShareAfterXaf: number, more: Record<string, unknown> = {}) => ({ yourShareXaf, yourShareAfterXaf, refusal: null, expected: null, ...more });
 
@@ -171,10 +179,10 @@ describe("/admin/money/entries (story 08-16)", () => {
   });
 
   it("a withdrawal: the form, then its confirmation with « à vous » before and after, then written", async () => {
-    await show({ ...EMPTY, feesNotRecordedSince: "2026-12-01" });
+    await show({ ...EMPTY, firstUncoveredDay: "2026-12-01", feesNotRecordedSince: "2026-12-01" });
     open("Enregistrer un retrait");
     expect(within(dialog()).getByText("Enregistrez-le ici avant de le faire chez MMGate.")).toBeInTheDocument();
-    expect(loose(within(dialog()).getByText(/^Les frais MMGate/).textContent)).toMatch(/^Les frais MMGate ne sont pas enregistrés depuis le 1.* déc.* 2026\. Faites-le d’abord : il vous reste peut-être moins\.$/);
+    expect(loose(within(dialog()).getByText(/^Des jours sans frais/).textContent)).toMatch(/^Des jours sans frais enregistrés, le premier : 1.* déc.* 2026\. Enregistrez-les d’abord : il vous reste peut-être moins\.$/);
     type(AMOUNT, "3 000");
     type("Pourquoi", "  retrait   du mois ");
     reply(preview(3708, 708));
@@ -207,7 +215,7 @@ describe("/admin/money/entries (story 08-16)", () => {
     await toConfirmation();
     replies.push("lost");
     press("Enregistrer");
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Pas de réponse. Réessayez : la même ligne n’est jamais enregistrée deux fois."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(UNANSWERED));
     await waitFor(() => expect(footer().getByRole("button", { name: "Enregistrer" })).toBeEnabled());
     reply({ error: { code: "INTERNAL" } }, 500);
     press("Enregistrer");
@@ -215,7 +223,9 @@ describe("/admin/money/entries (story 08-16)", () => {
     await waitFor(() => expect(footer().getByRole("button", { name: "Enregistrer" })).toBeEnabled());
     reply({ error: { code: "RATE_LIMITED" } }, 429);
     press("Enregistrer");
-    await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith("Rien n’a été enregistré. Réessayez."));
+    // An earlier answer was lost: that the line is not written cannot be said.
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
+    expect(toast.error).toHaveBeenLastCalledWith(UNANSWERED);
     await waitFor(() => expect(footer().getByRole("button", { name: "Enregistrer" })).toBeEnabled());
     reply(EMPTY);
     press("Enregistrer");
@@ -229,6 +239,42 @@ describe("/admin/money/entries (story 08-16)", () => {
     expect(posts()[4]!.body!.id).not.toBe(posts()[0]!.body!.id);
   });
 
+  it("a refusal of the server with no lost answer before it says nothing was recorded", async () => {
+    await show();
+    await toConfirmation();
+    reply({ error: { code: "RATE_LIMITED" } }, 429);
+    press("Enregistrer");
+    await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith("Rien n’a été enregistré. Réessayez."));
+  });
+
+  it.each([429, 503])("after a lost answer, a preview answered %i does not say nothing was recorded", async (status) => {
+    await show();
+    await toConfirmation();
+    replies.push("lost");
+    press("Enregistrer");
+    await waitFor(() => expect(footer().getByRole("button", { name: "Retour" })).toBeEnabled());
+    reply(EMPTY);
+    press("Retour");
+    reply({ error: { code: "X" } }, status);
+    press("Continuer");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(toast.error).toHaveBeenLastCalledWith(UNANSWERED);
+  });
+
+  it("after a lost answer to an undo, a later 429 does not say nothing was recorded", async () => {
+    await show({ ...EMPTY, items: [withdrawalRow()] });
+    open("Détail");
+    press("Annuler cette ligne");
+    type("Pourquoi", "tapée par erreur");
+    replies.push("lost");
+    press("Annuler cette ligne");
+    await waitFor(() => expect(footer().getByRole("button", { name: "Annuler cette ligne" })).toBeEnabled());
+    reply({ error: { code: "RATE_LIMITED" } }, 429);
+    press("Annuler cette ligne");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(toast.error).toHaveBeenLastCalledWith(UNANSWERED);
+  });
+
   it("the second tap of a double tap does nothing", async () => {
     await show();
     await toConfirmation();
@@ -240,9 +286,12 @@ describe("/admin/money/entries (story 08-16)", () => {
     await show();
     await toConfirmation();
     refuse("SAME_ENTRY_RECENTLY", 3000);
+    // The other line exists: the list behind the question is read again.
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow()] });
     press("Enregistrer");
     expect(loose((await within(dialog()).findByRole("alert")).textContent)).toBe("Vous avez déjà enregistré 3 000 F aujourd’hui ou hier. Est-ce une autre opération ?");
     expect(posts()[0]!.body).not.toHaveProperty("confirmed");
+    await waitFor(() => expect(screen.getAllByRole("listitem", { hidden: true })).toHaveLength(1));
     reply(EMPTY);
     press("Oui, une autre");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -253,6 +302,7 @@ describe("/admin/money/entries (story 08-16)", () => {
     await show();
     await toConfirmation();
     refuse("SAME_ENTRY_RECENTLY", 3000);
+    reply(EMPTY);
     press("Enregistrer");
     await within(dialog()).findByRole("alert");
     press("Retour");
@@ -311,8 +361,11 @@ describe("/admin/money/entries (story 08-16)", () => {
       ["PERIOD_NOT_OVER", "Choisissez des jours terminés : hier au plus tard."],
     ]) {
       refuse(code!);
+      // Days already recorded prove a line the list may not show: it is read again.
+      if (code === "PERIOD_OVERLAP") reply({ ...EMPTY, items: [row()] });
       press("Enregistrer");
       expect((await within(dialog()).findByRole("alert")).textContent).toBe(sentence);
+      if (code === "PERIOD_OVERLAP") await waitFor(() => expect(screen.getAllByRole("listitem", { hidden: true })).toHaveLength(1));
       reply(preview(5070, 3708));
       press("Continuer");
       await screen.findByRole("heading", { name: /de frais \?$/ });
@@ -500,7 +553,7 @@ describe("/admin/money/entries (story 08-16)", () => {
 
   it("a fee's form offers the days back to the first one not recorded, 92 at most at a time", async () => {
     // 1 September to 31 December 2026: 122 days.
-    await show({ ...EMPTY, feesNotRecordedSince: "2026-09-01" });
+    await show({ ...EMPTY, firstUncoveredDay: "2026-09-01", feesNotRecordedSince: "2026-09-01" });
     open("Enregistrer des frais");
     await pick("Du", /^1(er)?\ssept\.\s2026$/);
     await pick("Au", /^2\sdéc\.\s2026$/);
@@ -515,5 +568,48 @@ describe("/admin/money/entries (story 08-16)", () => {
     press("Continuer");
     await screen.findByRole("heading", { name: /de frais \?$/ });
     expect(calls[0]!.url).toBe("/api/v1/admin/money/entries/preview?kind=FEE&amountXaf=1362&from=2026-09-01&to=2026-12-01");
+  });
+
+  it("an old hole too short to be warned of can still be typed", async () => {
+    // Nothing is late (7 days or less uncovered), but 1 September is uncovered.
+    await show({ ...EMPTY, firstUncoveredDay: "2026-09-01" });
+    open("Enregistrer des frais");
+    await pick("Du", /^1(er)?\ssept\.\s2026$/);
+    press("Annuler");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    open("Enregistrer un retrait");
+    expect(within(dialog()).queryByText(/^Des jours sans frais/)).toBeNull();
+  });
+
+  it("an older page answered after a newer list is dropped: the figures stay, and « Plus ancien » reads from the new end", async () => {
+    await show({ ...EMPTY, items: [row()], nextCursor: "old" });
+    const answerOlder = held();
+    open("Plus ancien");
+    await toConfirmation();
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow()], nextCursor: "new" });
+    press("Enregistrer");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await answerOlder({ ...EMPTY, items: [row({ id: "4", periodFrom: "2026-11-01", periodTo: "2026-11-30" })] });
+    expect(loose(screen.getByText(/^À vous :/).textContent)).toBe("À vous : 708 F");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    reply({ ...EMPTY, yourShareXaf: 708, items: [row()] });
+    fireEvent.click(screen.getByRole("button", { name: "Plus ancien" }));
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
+    expect(calls.at(-1)!.url).toBe("/api/v1/admin/money/entries?after=new");
+  });
+
+  it("a list read again and answered after a newer write is dropped", async () => {
+    await show();
+    await lostWithdrawal();
+    const answerRead = held();
+    dismiss();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await toConfirmation();
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow()] });
+    press("Enregistrer");
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
+    await answerRead(EMPTY);
+    expect(loose(screen.getByText(/^À vous :/).textContent)).toBe("À vous : 708 F");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 });

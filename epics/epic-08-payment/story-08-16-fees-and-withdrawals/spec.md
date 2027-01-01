@@ -41,19 +41,19 @@ With L1 alone (paid, not released): cash 15 690, revenue 0, « à vous » 0: not
 
 ## Acceptance Criteria
 
-- [ ] 1. Given W0 and W1, When the owner records 3 000 F withdrawn with a reason, Then one entry takes 3 000 F from `PROVIDER_CASH` to `OWNER_WITHDRAWN`, revenue stays 5 070, « à vous » reads 708, and one journal line holds both figures and the reason.
-- [ ] 2. Given W3, or 1 F with L1 alone, Then 409 `ABOVE_YOUR_SHARE` with the amount possible, and nothing is written.
-- [ ] 3. Given a shop owing 3 000 F in W1, Then 708 F can be withdrawn and 709 not. Given two withdrawals of 2 000 F at the same time with 3 708 possible, Then one is recorded and the other refused.
-- [ ] 4. Given W1, Then one entry, debit `PROVIDER_FEES`, credit `PROVIDER_CASH`; the page reads recorded 1 362, expected 1 170, gap +192. Given W5, Then refused.
-- [ ] 5. Given a fee for 1 to 15 January, When another is recorded for 15 to 20 January, Then 409 `PERIOD_OVERLAP`; for 16 to 20, it is accepted; for days up to today, 409 `PERIOD_NOT_OVER`; for 1 to 15 after the first was undone, accepted.
-- [ ] 6. Given « Enregistrer » tapped twice, the same request sent again after a lost answer, or in two tabs with the same id, Then one row, one entry, one journal line.
-- [ ] 7. Given the same id with another amount, Then 409 and nothing moves. Given another id, the same kind and amount within 24 h, Then 409 `SAME_ENTRY_RECENTLY`; confirmed, it is recorded.
-- [ ] 8. Given W4, Then the reverse entry exists under its own origin, the first row and entry are unchanged. Given a second undo of it, at once or later, or the undo of an undoing row, Then 409 and nothing is written.
-- [ ] 9. Given a withdrawal and a fee recorded at the same time, Then they queue, and neither takes « à vous » or the cash below 0.
-- [ ] 10. Given in plain SQL an amount of 0, a fee without days, days backwards, two rows undoing the same one, an UPDATE or a DELETE, Then the database refuses.
-- [ ] 11. Given a reader, a seller, or an admin without the second factor, Then 404, 404 and the second factor's refusal (403); signed out, 404; nothing is written.
-- [ ] 12. Given a refused or failed ledger line, Then no `OwnerEntry` and no journal line exist.
-- [ ] 13. Given the page at 390 px and 1440 px in `/fr` and `/en`, Then each text of plan.md shows, shadcn components only, no horizontal overflow; while nothing is recorded, one short line says so.
+- [x] 1. Given W0 and W1, When the owner records 3 000 F withdrawn with a reason, Then one entry takes 3 000 F from `PROVIDER_CASH` to `OWNER_WITHDRAWN`, revenue stays 5 070, « à vous » reads 708, and one journal line holds both figures and the reason.
+- [x] 2. Given W3, or 1 F with L1 alone, Then 409 `ABOVE_YOUR_SHARE` with the amount possible, and nothing is written.
+- [x] 3. Given a shop owing 3 000 F in W1, Then 708 F can be withdrawn and 709 not. Given two withdrawals of 2 000 F at the same time with 3 708 possible, Then one is recorded and the other refused.
+- [x] 4. Given W1, Then one entry, debit `PROVIDER_FEES`, credit `PROVIDER_CASH`; the page reads recorded 1 362, expected 1 170, gap +192. Given W5, Then refused.
+- [x] 5. Given a fee for 1 to 15 January, When another is recorded for 15 to 20 January, Then 409 `PERIOD_OVERLAP`; for 16 to 20, it is accepted; for days up to today, 409 `PERIOD_NOT_OVER`; for 1 to 15 after the first was undone, accepted.
+- [x] 6. Given « Enregistrer » tapped twice, the same request sent again after a lost answer, or in two tabs with the same id, Then one row, one entry, one journal line.
+- [x] 7. Given the same id with another amount, Then 409 and nothing moves. Given another id, the same kind and amount within 24 h, Then 409 `SAME_ENTRY_RECENTLY`; confirmed, it is recorded.
+- [x] 8. Given W4, Then the reverse entry exists under its own origin, the first row and entry are unchanged. Given a second undo of it, at once or later, or the undo of an undoing row, Then 409 and nothing is written.
+- [x] 9. Given a withdrawal and a fee recorded at the same time, Then they queue, and neither takes « à vous » or the cash below 0.
+- [x] 10. Given in plain SQL an amount of 0, a fee without days, days backwards, two rows undoing the same one, an UPDATE or a DELETE, Then the database refuses.
+- [x] 11. Given a reader, a seller, or an admin without the second factor, Then 404, 404 and the second factor's refusal (403); signed out, 404; nothing is written.
+- [x] 12. Given a refused or failed ledger line, Then no `OwnerEntry` and no journal line exist.
+- [x] 13. Given the page at 390 px and 1440 px in `/fr` and `/en`, Then each text of plan.md shows, shadcn components only, no horizontal overflow; while nothing is recorded, one short line says so.
 
 ## Edge Cases
 

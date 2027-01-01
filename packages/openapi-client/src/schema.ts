@@ -7289,7 +7289,12 @@ export interface components {
             lastOverDay: string;
             /**
              * Format: date
-             * @description The first finished day no fee covers since the first money received, when more than 7 are left uncovered in all
+             * @description The first finished day no fee covers since the first money received: a fee can be recorded back to it
+             */
+            firstUncoveredDay: string | null;
+            /**
+             * Format: date
+             * @description That same day when more than 7 finished days are left uncovered in all, to be warned of
              */
             feesNotRecordedSince: string | null;
             /** @description Newest first, 30 a page */

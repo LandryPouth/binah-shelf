@@ -63,13 +63,14 @@ export const shareAfter = (amountXaf: number, shareXaf: number, undoing: boolean
 export const shownShare = (shareXaf: number): { yourShareXaf: number; shortXaf: number } => ({ yourShareXaf: Math.max(0, shareXaf), shortXaf: Math.max(0, -shareXaf) });
 
 /**
- * The first finished day no fee covers since the first money received, when more than 7 such days are
- * left in all, wherever the holes are: fees recorded last week do not cover the months before. `covered`
- * holds the periods of the fees that count (not undone). Null when the fees are up to date or nothing
- * was ever received.
+ * `first`: the first finished day no fee covers since the first money received, whatever the size of
+ * the hole, for the days to type. `lateSince`: the same day once more than 7 such days are left in all,
+ * wherever the holes are, for the warning: fees recorded last week do not cover the months before.
+ * `covered` holds the periods of the fees that count (not undone). Both are null when every finished day
+ * is covered or nothing was ever received.
  */
-export function uncoveredSince(covered: readonly Period[], firstMoneyDay: string | null, today: string): string | null {
-  if (!firstMoneyDay) return null;
+export function uncoveredDays(covered: readonly Period[], firstMoneyDay: string | null, today: string): { first: string | null; lateSince: string | null } {
+  if (!firstMoneyDay) return { first: null, lateSince: null };
   let day = firstMoneyDay;
   let first: string | null = null;
   let uncovered = 0;
@@ -81,5 +82,5 @@ export function uncoveredSince(covered: readonly Period[], firstMoneyDay: string
     }
     if (to >= day) day = addDays(to, 1);
   }
-  return uncovered > FEES_LATE_DAYS ? first : null;
+  return { first, lateSince: uncovered > FEES_LATE_DAYS ? first : null };
 }

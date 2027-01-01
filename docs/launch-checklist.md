@@ -170,7 +170,7 @@ main :
 
 #### 08-16 · Les frais MMGate et les retraits du propriétaire ([story](../epics/epic-08-payment/story-08-16-fees-and-withdrawals/))
 
-- [ ] (before: deploy) Tell the owner: on MMGate's dashboard, a withdrawal is recorded here first.
+- [ ] (before: deploy) Tell the owner: on MMGate's dashboard, a withdrawal is recorded here first; and recording MMGate's fees here, each Monday, is the owner's task (« Enregistrer des frais »).
 
 #### 08-17 · Répondre d'une opération douteuse ([story](../epics/epic-08-payment/story-08-17-doubtful-operations/))
 

@@ -25211,11 +25211,17 @@
             "format": "date",
             "description": "Yesterday in Douala: the last day a fee may cover"
           },
+          "firstUncoveredDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The first finished day no fee covers since the first money received: a fee can be recorded back to it"
+          },
           "feesNotRecordedSince": {
             "type": "string",
             "format": "date",
             "nullable": true,
-            "description": "The first finished day no fee covers since the first money received, when more than 7 are left uncovered in all"
+            "description": "That same day when more than 7 finished days are left uncovered in all, to be warned of"
           },
           "items": {
             "description": "Newest first, 30 a page",
@@ -25233,6 +25239,7 @@
           "yourShareXaf",
           "shortXaf",
           "lastOverDay",
+          "firstUncoveredDay",
           "feesNotRecordedSince",
           "items",
           "nextCursor"

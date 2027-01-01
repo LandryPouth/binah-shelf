@@ -122,7 +122,8 @@ export function EntryDetail({
       onGone();
     } else {
       if (outcome.error === "unanswered") lost.current = true;
-      toast.error(outcome.error === "unanswered" ? t("unanswered") : t("failed"));
+      // After a lost answer, « Rien n’a été enregistré » could be false.
+      toast.error(lost.current ? t("unanswered") : t("failed"));
     }
   }
 

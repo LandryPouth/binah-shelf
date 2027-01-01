@@ -110,7 +110,8 @@ export class OwnerEntriesDto {
   @ApiProperty({ description: '« À vous », never below 0: what a withdrawal may take' }) yourShareXaf: number;
   @ApiProperty({ description: 'What is missing when the share would be below 0, else 0' }) shortXaf: number;
   @ApiProperty({ type: String, format: 'date', description: 'Yesterday in Douala: the last day a fee may cover' }) lastOverDay: string;
-  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'The first finished day no fee covers since the first money received, when more than 7 are left uncovered in all' }) feesNotRecordedSince: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'The first finished day no fee covers since the first money received: a fee can be recorded back to it' }) firstUncoveredDay: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'That same day when more than 7 finished days are left uncovered in all, to be warned of' }) feesNotRecordedSince: string | null;
   @ApiProperty({ type: [OwnerEntryDto], description: 'Newest first, 30 a page' }) items: OwnerEntryDto[];
   @ApiProperty({ type: String, nullable: true }) nextCursor: string | null;
 }

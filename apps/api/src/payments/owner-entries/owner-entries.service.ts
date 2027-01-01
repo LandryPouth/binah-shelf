@@ -7,7 +7,7 @@ import { expectedProviderFeeXaf } from '../../orders/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { databaseNow } from '../database-clock.js';
 import { ownerShareXaf } from '../owner-share.js';
-import { daysOverlap, doualaDay, addDays, linesOf, originKindOf, type OwnerFigures, type Period, type Refusal, refusalOf, shareAfter, shownShare, uncoveredSince } from './owner-entry-rule.js';
+import { daysOverlap, doualaDay, addDays, linesOf, originKindOf, type OwnerFigures, type Period, type Refusal, refusalOf, shareAfter, shownShare, uncoveredDays } from './owner-entry-rule.js';
 
 /** The journal's codes. */
 export const PROVIDER_FEE_BOOKED = 'PROVIDER_FEE_BOOKED';
@@ -67,6 +67,7 @@ export type OwnerEntriesPage = {
   shortXaf: number;
   /** Yesterday in Douala: the last day a fee may cover. */
   lastOverDay: string;
+  firstUncoveredDay: string | null;
   feesNotRecordedSince: string | null;
   rows: OwnerEntryView[];
   /** The last row of the page, when older ones exist. */
@@ -125,10 +126,12 @@ export class OwnerEntries {
       const last = page.at(-1);
       const fees = await tx.ownerEntry.findMany({ where: { kind: 'FEE', ...LIVE }, select: { periodFrom: true, periodTo: true } });
       const firstMoney = await firstCollectionAt(tx);
+      const uncovered = uncoveredDays(fees.map(periodOf), firstMoney && doualaDay(firstMoney), today);
       return {
         ...shownShare(shareXaf),
         lastOverDay: addDays(today, -1),
-        feesNotRecordedSince: uncoveredSince(fees.map(periodOf), firstMoney && doualaDay(firstMoney), today),
+        firstUncoveredDay: uncovered.first,
+        feesNotRecordedSince: uncovered.lateSince,
         rows: page.map(view),
         next: rows.length > page.length && last ? { createdAt: last.createdAt, id: last.id } : null,
       };

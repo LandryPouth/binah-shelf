@@ -4949,7 +4949,7 @@
       "daysBackwards": "The last day comes before the first.",
       "daysTooMany": "Choose {max} days at most.",
       "recordFirst": "Record it here before you do it at MMGate.",
-      "feesLate": "MMGate fees have not been recorded since {date}. Do it first: you may have less left.",
+      "feesLate": "Some days have no fees recorded, the first: {date}. Record them first: you may have less left.",
       "cancel": "Cancel",
       "next": "Continue"
     },

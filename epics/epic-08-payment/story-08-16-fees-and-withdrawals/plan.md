@@ -108,11 +108,18 @@ Choices the plan did not make:
 ### Review round 1 (assumption, owner absent, 01/01/2027)
 
 - Fees late: several short holes count together. A day with no fee at MMGate inside a hole is covered by taking it into a neighbouring record; one with no neighbour free keeps counting (a fee of 0 F cannot be recorded).
-- An old hole: the fee form offers the days back to the first uncovered one (`feeDays`), 92 otherwise. No new route, no date field. One record still covers 92 days at most, so a longer hole takes several.
+- An old hole: the fee form offers the days back to the first uncovered one, however short the hole: the list gives it as `firstUncoveredDay`, apart from the 7-day warning (`feesNotRecordedSince`), and `feeDays` takes it; 92 days otherwise. No new route, no date field. One record still covers 92 days at most, so a longer hole takes several.
 - One fee covers 92 days at most on every route (record, preview, comparison), so each recorded fee can be compared. The form says it before asking the API.
 - After a write with no answer, « Retour », closing and dismissing read the list again; a sheet shows its line as that list reads it. A read that fails says so, with « Relire », until one succeeds. The record buttons stay enabled.
 - The undo's journal line keeps `kind` and `reversesId`. The desk's « Journal » names the kind and, as for every internal id, does not show `reversesId`.
 - A lone surrogate in a reason is an invisible character: 400.
+
+### Review round 2 (assumption, owner absent, 01/01/2027)
+
+- A « Plus ancien » answer that arrives after a newer list is dropped, not asked again: the button stays, and a second tap reads from the new end.
+- After a lost answer, every later failure of the same form or sheet says « Pas de réponse… », never « Rien n’a été enregistré ».
+- `SAME_ENTRY_RECENTLY` and `PERIOD_OVERLAP` read the list again under the form.
+- The late-fees sentence names the first uncovered day and no longer says « depuis » (the hole may be in the middle); « Faites-le d’abord » became « Enregistrez-les d’abord », which has something to name.
 
 ## Screens
 
@@ -132,7 +139,7 @@ Choices the plan did not make:
 | `ABOVE_YOUR_SHARE` | Vous pouvez retirer {amount} au plus. Si vous avez déjà retiré plus, remettez la différence chez MMGate. | You can withdraw {amount} at most. If you already withdrew more, put the difference back at MMGate. |
 | `PERIOD_OVERLAP` | Des frais sont déjà enregistrés pour une partie de ces jours. | Fees are already recorded for some of these days. |
 | `PERIOD_NOT_OVER` | Choisissez des jours terminés : hier au plus tard. | Choose days that are over: yesterday at the latest. |
-| Fees late, in the withdrawal form | Les frais MMGate ne sont pas enregistrés depuis le {date}. Faites-le d’abord : il vous reste peut-être moins. | MMGate fees have not been recorded since {date}. Do it first: you may have less left. |
+| Fees late, in the withdrawal form | Des jours sans frais enregistrés, le premier : {date}. Enregistrez-les d’abord : il vous reste peut-être moins. | Some days have no fees recorded, the first: {date}. Record them first: you may have less left. |
 | `SAME_ENTRY_RECENTLY` | Vous avez déjà enregistré {amount} aujourd’hui ou hier. Est-ce une autre opération ? / Oui, une autre | You already recorded {amount} today or yesterday. Is it another one? / Yes, another one |
 | Above the cash | C’est plus que ce qu’il y a chez MMGate d’après notre grand livre : {amount}. | That is more than MMGate holds by our ledger: {amount}. |
 | Row | Frais MMGate · du {from} au {to} / Retrait / Annulé le {date} / Annule la ligne du {date} | MMGate fees · {from} to {to} / Withdrawal / Undone on {date} / Undoes the line of {date} |
@@ -207,3 +214,14 @@ Revert the code: the table and the entries stay, and the ledger stays right. The
 - [x] P3 Three test renames reported by the proof scan: `## Test Exemption`.
 - [x] P3 A fee period over 92 days recorded through the API: its sheet cannot read the comparison.
 - [x] P3 A lone surrogate in a reason is accepted, then the identical resend answers 409.
+
+### Round 2 — PASS (Opus, full diff at 5480c5ad, 01/01/2027)
+
+- [x] P3 `owner-entries.tsx` `older()`: a slow « Plus ancien » answer overwrites fresh figures and can miss the row that moved page. The `version` guard of `reread()` has no test. Fixed: an outdated answer is dropped. Tests « an older page answered after a newer list is dropped… » (seen red first) and « a list read again and answered after a newer write is dropped » (seen red with the guard removed).
+- [x] P3 `entry-form.tsx`, `entry-detail.tsx`: after a lost answer, a later refusal (503, 429) says « Rien n’a été enregistré », which can be false. Fixed on the write, the preview and the undo: « Pas de réponse… » once an answer was lost (tests seen red).
+- [x] P3 `entry-form.tsx`: `SAME_ENTRY_RECENTLY` and `PERIOD_OVERLAP` prove another line exists, and the list is not read again. Fixed: both call `onUnanswered()` (tests seen red).
+- [x] P3 `uncoveredSince`, `feeDays`: an old fee of 7 days or less, undone while the rest is recorded, can no longer be typed from the page. Fixed: `uncoveredDays` returns the first uncovered day apart from the warning, the list gives it as `firstUncoveredDay` and `feeDays` takes it (rule spec, e2e and web tests seen red).
+- [x] P3 « frais non enregistrés depuis le {date} » is loose when the hole is in the middle. Fixed in fr and en (web test seen red).
+- [x] P3 `runbook.md`, step 1: nothing says what to do with a day that has no fee. Added.
+- [x] P3 `## Human to-do`: recording the fees each Monday is the owner’s task and is not listed. Added to the existing line; `docs/launch-checklist.md` regenerated.
+- [x] P3 `## Test Exemption`: the changed expectations of `admin-journal.test.tsx` and `admin-orders.test.tsx` are not listed. Listed.
