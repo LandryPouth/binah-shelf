@@ -80,6 +80,9 @@ model Store {
   carts             Cart[]
   /// The orders placed with it (story 07-01); a commercial record, kept (RESTRICT).
   orders            Order[]
+  /// Its ledger lines and the held payments of its orders (story 08-04).
+  ledgerEntries     LedgerEntry[]
+  escrows           OrderEscrow[]
 
   /// How the shop hands its books over (story 07-03), written by `shops` only: its delivery zones,
   /// its weekly pickup hours (pickup is always at `address`), a note for pickup (≤ 120, CHECK
@@ -1138,8 +1141,16 @@ model Order {
   disputes               Dispute[]
   /// Epic 08: the reader's payment of the order (story 08-01), later its refunds.
   paymentIntents         PaymentIntent[]
+  /// The order's ledger lines and, once its payment is held, its place in the escrow work list (story 08-04).
+  ledgerEntries          LedgerEntry[]
+  escrow                 OrderEscrow?
+  /// The same rows by order and shop together: the database refuses one that names another shop.
+  shopLedgerEntries      LedgerEntry[]         @relation("LedgerEntryShopOfOrder")
+  shopEscrows            OrderEscrow[]         @relation("OrderEscrowShopOfOrder")
 
   @@unique([buyerId, idempotencyKey])
+  /// What the ledger's and the escrow's composite keys point to (story 08-04).
+  @@unique([id, storeId])
   @@index([buyerId, createdAt])
   @@index([storeId, status])
   /// « Les plus demandés » (story 16-03): the orders paid over the last 30 days.
@@ -2267,11 +2278,112 @@ model ProviderOperation {
   dialCode     String?
   /// When the code is no longer shown, on the database's clock.
   dialUntil    DateTime?
+  /// The order's payment it brought in, held since (story 08-04).
+  escrow       OrderEscrow?
 
   @@unique([intentId], map: "ProviderOperation_one_open", where: raw("\"state\" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN')"))
   @@index([intentId, createdAt])
   /// The polling job's read: open operations due, oldest first.
   @@index([nextPollAt], map: "ProviderOperation_due_idx", where: raw("\"nextPollAt\" IS NOT NULL"))
+}
+
+/// The accounts of the ledger (story 08-04), all named from the start: 08-06, 08-07, 08-09 and 08-13
+/// write their lines without changing this enum. PROVIDER_CASH, PROVIDER_FEES and OWNER_WITHDRAWN
+/// are debit accounts, the others credit accounts (`ledger/ledger-lines.ts`).
+enum LedgerAccount {
+  PROVIDER_CASH
+  ESCROW_HELD
+  SUSPENSE
+  SHOP_AVAILABLE
+  PAYOUT_IN_FLIGHT
+  REFUNDS_PENDING
+  PLATFORM_REVENUE
+  PROVIDER_FEES
+  OWNER_WITHDRAWN
+}
+
+/// What a ledger transaction comes from; `originId` is the operation, order, disbursement, refund or
+/// owner's entry it names. Some movements have no kind yet (spec.md of 08-04, « Accounts »): the story
+/// that needs one adds it, as said under « What each entry may write » there.
+enum LedgerOriginKind {
+  COLLECTION
+  ESCROW_RELEASE
+  PAYOUT_QUEUED
+  PAYOUT_SETTLED
+  PAYOUT_RETURNED
+  REFUND_OWED
+  REFUND_SETTLED
+  PROVIDER_FEE
+  OWNER_WITHDRAWAL
+}
+
+/// How a held payment left the escrow (stories 08-13, 08-07).
+enum EscrowClosing {
+  RELEASED
+  REFUNDED
+}
+
+/// One entry of the ledger (story 08-04), with its origin, booked once. Written by `ledger` only and
+/// never changed: the database refuses UPDATE, DELETE and TRUNCATE, and at commit a transaction that
+/// does not have `lineCount` lines (2 or more) summing to 0 (triggers of migration 20261231230000_ledger).
+/// @personal
+model LedgerTransaction {
+  id         String           @id @default(uuid()) @db.Uuid
+  originKind LedgerOriginKind
+  originId   String           @db.Uuid
+  lineCount  Int
+  /// The database's clock, in UTC.
+  createdAt  DateTime         @default(now())
+  entries    LedgerEntry[]
+
+  @@unique([originKind, originId])
+}
+
+/// One line of a ledger transaction: a debit is positive, a credit negative, in whole CFA francs.
+/// CHECKs: an amount other than 0, within 2^53 - 1; the order or the shop its account needs. At
+/// commit, an order's ESCROW_HELD, SUSPENSE and REFUNDS_PENDING never go below 0. No name, no number.
+/// @personal
+model LedgerEntry {
+  id            String            @id @default(uuid()) @db.Uuid
+  transactionId String            @db.Uuid
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  account       LedgerAccount
+  /// Signed. BIGINT: a running amount can pass 32 bits, and this table is never rewritten.
+  amountXaf     BigInt
+  orderId       String?           @db.Uuid
+  order         Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  storeId       String?           @db.Uuid
+  store         Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderOfStore  Order?            @relation("LedgerEntryShopOfOrder", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([transactionId])
+  @@index([account, orderId])
+  @@index([account, storeId])
+}
+
+/// One row per order whose payment is held (story 08-04), written by `payments`: a work list, never a
+/// balance (no amount held is stored). 08-13 and 08-07 write the columns after `heldAt`.
+/// CHECKs: `closedAt` and `closedAs` both or none; `refundedBooksXaf` 0 or more, 0 while no refund is booked.
+/// @personal
+model OrderEscrow {
+  orderId          String            @id @db.Uuid
+  order            Order             @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  storeId          String            @db.Uuid
+  store            Store             @relation(fields: [storeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderOfStore     Order             @relation("OrderEscrowShopOfOrder", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict, onUpdate: Restrict)
+  /// The collection that brought the money.
+  operationId      String            @unique @db.Uuid
+  operation        ProviderOperation @relation(fields: [operationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  heldAt           DateTime
+  refundedBooksXaf Int               @default(0)
+  refundBookedAt   DateTime?
+  closedAt         DateTime?
+  closedAs         EscrowClosing?
+  /// When the owner was told it was not handed over (08-13).
+  lateAlertAt      DateTime?
+
+  /// The work list: the payments still held.
+  @@index([orderId], map: "OrderEscrow_open_idx", where: raw("\"closedAt\" IS NULL"))
 }
 
 enum PayoutNumberStatus {

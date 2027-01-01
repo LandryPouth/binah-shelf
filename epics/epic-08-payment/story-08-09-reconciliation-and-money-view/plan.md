@@ -3,7 +3,7 @@
 ## Implementation Context
 
 Likely files:
-- migration `ReconciliationRun`, `OWNER_WITHDRAWN` account (+ `.down.sql`);
+- migration `ReconciliationRun` (+ `.down.sql`); the `OWNER_WITHDRAWN` account and the `OWNER_WITHDRAWAL` origin exist since 08-04;
 - `apps/api/src/payments/{reconciliation.service,review-queue.service,money.controller}.ts` (+ specs);
 - admin tab `app/[locale]/(admin)/admin/money/*`, fr/en; `apps/api/test/reconciliation.e2e-spec.ts`.
 

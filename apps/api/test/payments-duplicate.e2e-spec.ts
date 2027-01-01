@@ -9,6 +9,7 @@ import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { MmgateProvider, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
+import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'duplicate-e2e-';
@@ -51,6 +52,8 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
   afterAll(async () => {
     const mine = { order: { store: { slug: { startsWith: PREFIX } } } };
     const orders = await prisma.order.findMany({ where: mine.order, select: { id: true } });
+    // The ledger refuses a DELETE: its rows go first, with its triggers off (story 08-04).
+    await forgetLedger(prisma, orders.map((o) => o.id));
     await prisma.providerOperation.deleteMany({ where: { intent: mine } });
     await prisma.paymentIntent.deleteMany({ where: mine });
     await prisma.auditEntry.deleteMany({ where: { subjectType: 'Order', subjectId: { in: orders.map((o) => o.id) } } });
@@ -225,7 +228,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
     it('a 600 for another total is not the same request: no wait, no header (no story changes a total today: a guard)', async () => {
       const order = await pending('new-total');
       await pay(order, DUPLICATE).expect(202);
-      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 + 1820 } });
+      await prisma.order.update({ where: { id: order.id }, data: { deliveryFeeXaf: 500, totalXaf: 14_000 + 500 + 1820 } });
       expect((await current(order).expect(200)).body).toMatchObject({ failure: 'DUPLICATE', duplicate: null });
       const sent = vi.spyOn(provider, 'collect');
       await pay(order, DUPLICATE).expect(202);
@@ -354,7 +357,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const payFrom = (msisdn: string, more: object = {}) => pay(order, msisdn, more).set('x-binah-client-ip', '203.0.113.11').set('x-binah-edge', 'test-only-edge-proof');
       const sent = answering({ ETAT: 600, IDOPER: 'SOMEBODY-ELSE' });
       await payFrom(PAYS).expect(202);
-      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 + 1820 } });
+      await prisma.order.update({ where: { id: order.id }, data: { deliveryFeeXaf: 500, totalXaf: 14_000 + 500 + 1820 } });
       expect((await current(order).expect(200)).body).toMatchObject({ failure: 'DUPLICATE', duplicate: { step: 'CLOSED' } });
       expect((await payFrom(PAYS, { confirmDuplicate: true }).expect(409)).body.error).toMatchObject({ code: 'PAYMENT_DUPLICATE_WAIT', details: { here: true } });
       expect(sent).toHaveBeenCalledTimes(1);
@@ -498,7 +501,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       // The total changes between the read that finds the order and « Payer »'s transaction (no story does that today: a guard).
       const transaction = prisma.$transaction.bind(prisma) as (run: unknown) => Promise<unknown>;
       const change = vi.spyOn(prisma, '$transaction').mockImplementationOnce((async (run: unknown) => {
-        await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 + 1820 } });
+        await prisma.order.update({ where: { id: order.id }, data: { deliveryFeeXaf: 500, totalXaf: 14_000 + 500 + 1820 } });
         return transaction(run);
       }) as never);
       const sent = vi.spyOn(provider, 'collect');
@@ -669,5 +672,11 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect(answers[1]!.text).not.toContain(one.ref);
       expect(both).toHaveBeenCalledTimes(2);
     });
+  });
+
+  // Story 08-04: kept last, so it reads what every test above left.
+  it('the ledger is what the orders and payments of this file say (story 08-04)', async () => {
+    const orders = await prisma.order.findMany({ where: { store: { slug: { startsWith: PREFIX } } }, select: { id: true } });
+    expect((await expectLedger(prisma, orders.map((o) => o.id))).successes).toBeGreaterThan(0);
   });
 });

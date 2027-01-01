@@ -3,7 +3,7 @@
 ## Implementation Context
 
 Likely files:
-- migration `Payout`, `PAYOUT_IN_FLIGHT` account (+ `.down.sql`);
+- migration `Payout` (+ `.down.sql`); the `PAYOUT_IN_FLIGHT` account exists since 08-04;
 - `apps/api/src/payments/{payout-batch.service,payout-sender.service,payouts.controller}.ts` (+ specs);
 - `notifications` template `PAYOUT_SENT` fr/en; `AUDIT_KINDS`; `cron-lock-coverage.spec.ts`;
 - `apps/api/test/payouts.e2e-spec.ts`.

@@ -169,12 +169,12 @@ module.exports = {
     },
     {
       name: 'payments-boundaries',
-      comment: 'Epic 08 (story 08-01) : payments n\'utilise que orders/public (l\'acheteur, le statut et le total d\'une commande, markPaidIn), identity/public, audit/public, prisma (ses tables PaymentIntent et ProviderOperation) et common ; du client Prisma généré, seulement client et enums. Le reste (ledger, disputes, shops, notifications) arrive avec sa story.',
+      comment: 'Epic 08 (story 08-01) : payments n\'utilise que orders/public (l\'acheteur, le statut et le total d\'une commande, markPaidIn), identity/public, audit/public, prisma (ses tables PaymentIntent et ProviderOperation) et common ; du client Prisma généré, seulement client et enums. Depuis la story 08-04 aussi ledger/public (le grand livre), disputes/public (08-13, 08-07) et pricing/public (les parts d\'une libération et d\'un remboursement). Le reste (shops, notifications) arrive avec sa story.',
       severity: 'error',
       from: { path: '^apps/api/src/payments/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(payments/|orders/public/|identity/public/|audit/public/|shops/public/|notifications/public/|phone-verification/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(payments/|orders/public/|identity/public/|audit/public/|shops/public/|notifications/public/|phone-verification/public/|ledger/public/|disputes/public/|pricing/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
@@ -341,6 +341,27 @@ module.exports = {
       severity: 'error',
       from: { path: '^apps/api/src/common/images/' },
       to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(common|generated)/' },
+    },
+    {
+      name: 'ledger-boundaries',
+      comment: 'Story 08-04 : le grand livre est une feuille : prisma et, du client Prisma généré, client et enums seulement. Le journal est écrit par son appelant.',
+      severity: 'error',
+      from: { path: '^apps/api/src/ledger/' },
+      to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(ledger/|prisma/|generated/prisma/(client|enums)\\.ts$)' },
+    },
+    {
+      name: 'ledger-only-from-payments',
+      comment: 'Story 08-04 (règle A5) : seuls payments et admin (la vue « Argent ») utilisent le grand livre ; orders et disputes jamais.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(ledger|payments|admin)/' },
+      to: { path: '^apps/api/src/ledger/' },
+    },
+    {
+      name: 'ledger-public-only',
+      comment: 'Story 08-04 : les autres modules (et les tests) n\'utilisent que ledger/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test|prisma)/', pathNot: '^apps/api/src/ledger/' },
+      to: { path: '^apps/api/src/ledger/', pathNot: '^apps/api/src/ledger/public/' },
     },
     {
       name: 'pricing-boundaries',
