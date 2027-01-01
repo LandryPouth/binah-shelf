@@ -216,6 +216,29 @@ The tick is a `Checkbox`, shown only once a side is chosen, unticked again when 
 - **Only removals made from « Signalement »:** the report names what was wrong and the owner agreed by removing. A removal from « Catalogue » has a free text that no code should interpret.
 - **The fault keeps a ref and a title,** not a foreign key: it is a dated record, readable when the listing is gone.
 
+### The owner's decisions of 01/01/2027
+
+The owner agreed to every recommendation of `order-18-01.md` « Questions for the owner »:
+
+- The rows that have a source count now, though a shop has more of them than a reader: nothing uses the level before 18-02.
+- A deadline that ends at night is judged at 10:00.
+- « Pickup missed » is added by a small story after 18-05.
+- Ratings are signed « Aïcha N. », said before sending (18-04).
+- A hidden comment's stars stay (18-04).
+- The privacy page gains two sentences. No account is asked to accept again while the site is not open: the version is raised once, at opening. So the pinned hash of the legal texts is replaced under version 1.
+
+### Taken while implementing
+
+- **A body sent to a read is refused by a guard** (`NoBodyGuard`), not by `@Body()`: that one puts a required body in the OpenAPI of a `GET`, which the generated client then asks for.
+- **`moreFaults` is a number,** and the page says « Et {n} autres fautes plus anciennes. » / "And {n} older faults." (not in the table of texts).
+- **Texts the table did not give:** the desktop row's link « Voir » / "See"; the empty state's description is the sentence of « Nouveau »; the contents entry is « Ma fiabilité ↗ », as its neighbours.
+- **"1,000 FCFA" in English,** not "1,000 F": the project's rule, held by `client-messages.test.ts`.
+- **The account's three texts are under `myAccount.reliability`:** the account page's client messages are not widened.
+- **The job notes handovers from the latest fact minus one hour** (commits land out of order; `handedOverAt` is always the server's now).
+- **The 30-day pair is looked for since `RELIABILITY_SINCE` only.**
+- **The verified-number comparison needs the shop's number,** which `shopWhatsApp` gives for an approved or suspended shop only.
+- **`listings/public` exports `LISTING_RESTORED`** and a reported copy carries its `storeId`.
+
 ## Security Questions (for the STRICT review)
 
 - Can anyone read, guess or infer another person's faults, by a parameter, an error or a count?

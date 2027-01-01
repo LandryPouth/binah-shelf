@@ -63,6 +63,14 @@ dans le dossier technique.
 | R3 | Le code prouve une confirmation enregistrée, pas l'état du colis ; un litige reste possible après. | §8.3, §8.4 |
 | R4 | **Raisons de remboursement : liste fermée.** Valables : pas reçu (sans code de remise), code saisi sans avoir eu les livres, mauvais livre ou mauvaise édition, état pire que décrit, abîmé ou pages manquantes, livre manquant. **Jamais** : changement d'avis, déjà lu, trouvé moins cher. Preuve proportionnée : rien pour « pas reçu » (le code fait foi) ni pour « livre manquant » ; une photo de la couverture ou de la page ISBN pour « mauvais livre » ; une à trois photos du défaut pour l'état. Fenêtre : 24 h après la remise (alignée sur la libération du séquestre). La boutique répond d'abord ; l'admin tranche en dernier recours. | propriétaire, 14/12/2026 ; stories 09-04, 09-05 |
 
+## Fiabilité
+
+| # | Règle | Source |
+|---|---|---|
+| F1 | Lecteurs et boutiques ont un niveau calculé à partir de faits : **Nouveau, Fiable, Très fiable, À surveiller**, avec la même règle pour les deux. Chacun ne voit que le sien. | epic 18, story 18-01 |
+| F2 | Une commande compte 24 h après la remise, sans litige ouvert ; une seule par lecteur et boutique sur 30 jours glissants, à partir de 1 000 F de livres gardés ; jamais une commande remboursée en entier ni entre deux comptes qui partagent un numéro. | story 18-01 |
+| F3 | Comptent contre : un litige tranché contre soi (1, ou 2 avec fausse déclaration cochée par le propriétaire) ; pour une boutique, une échéance d'acceptation manquée (0,5 ; une échéance de nuit est jugée à 10:00, aucune pendant une suspension) et une annonce retirée comme trompeuse (1). Tout cesse de compter après 12 mois. | story 18-01 ; échéance de nuit : propriétaire, 01/01/2027 |
+
 ## Administration
 
 | # | Règle | Source |
