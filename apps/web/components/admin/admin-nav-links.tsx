@@ -12,9 +12,9 @@ import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
  * The guichet's menu (board Admin-guichet), a list of tabs limited to what exists: « À traiter »
  * (the whole queue), « Boutiques » (story 03-04: the queue on the shops' chip), « Idées » with its
  * unread count (story 10-01), « Traduction », the owner's switch (story 12-05), and « Journal »
- * (story 10-02); Litiges and
- * Versements come with their epics. `inline` sits in the bar from 1101 px, where the nine tabs fit on
- * one line (story 08-12, review P3-1); `strip`, below, is the same links on a row of their own under
+ * (story 10-02); « Argent » (story 08-16) is the owner’s fees
+ * and withdrawals. `inline` sits in the bar from 1101 px, where the ten tabs fit on
+ * one line (story 08-12, review P3-1; measured again by story 08-16); `strip`, below, is the same links on a row of their own under
  * the bar, which scrolls sideways when it must: without it a phone could not move between the desk's
  * pages.
  */

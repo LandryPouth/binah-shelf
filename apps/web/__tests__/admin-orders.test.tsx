@@ -264,7 +264,7 @@ describe("the owner’s handover helpers and tab (story 09-03)", () => {
   it("« Commandes » is a tab of the desk, lit on an order's page", () => {
     const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
     const items = adminNavItems(t, null);
-    expect(items.map((item) => item.label)).toEqual(["À traiter", "Boutiques", "Catalogue", "Idées", "Commandes", "Litiges", "Traduction", "Réglages", "Journal"]);
+    expect(items.map((item) => item.label)).toEqual(["À traiter", "Boutiques", "Catalogue", "Idées", "Commandes", "Litiges", "Argent", "Traduction", "Réglages", "Journal"]);
     expect(currentAdminTab(items, "/fr/admin/orders/BNH-1612-0042", null)).toBe("orders");
     expect(currentAdminTab(items, "/fr/admin/orders", null)).toBe("orders");
     expect(currentAdminTab(items, "/fr/admin", null)).toBe("all");

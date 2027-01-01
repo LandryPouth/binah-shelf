@@ -37,7 +37,7 @@ async function renderDesk(path = "/admin", query = "") {
 const LINKS = ["À traiter", "Boutiques", "Idées", "Traduction"];
 
 // The 1101 px switch itself is CSS: measured in a browser at 390, 901, 918, 1024, 1101 and 1440 px, in French
-// and in English. Story 08-12, review P3-1: the nine tabs do not fit the bar below that.
+// and in English. Story 08-12, review P3-1: the nine tabs do not fit the bar below that (ten with story 08-16’s « Argent »).
 describe("admin desk menu", () => {
   beforeEach(() => pathname.mockReset());
 
@@ -60,6 +60,15 @@ describe("admin desk menu", () => {
     expect(within(strip).getByRole("link", { name: "Boutiques" })).toHaveAttribute("href", "/admin?kind=shops");
     expect(within(strip).getByRole("link", { name: "Idées" })).toHaveAttribute("href", "/admin/ideas");
     expect(within(strip).getByRole("link", { name: "Traduction" })).toHaveAttribute("href", "/admin/translation");
+  });
+
+  it("« Argent » opens the fees and withdrawals, and is the current tab there (story 08-16)", async () => {
+    await renderDesk("/admin/money/entries");
+    for (const name of ["Guichet, rubriques", "Guichet, navigation mobile"]) {
+      const money = within(screen.getByRole("navigation", { name })).getByRole("link", { name: "Argent" });
+      expect(money).toHaveAttribute("href", "/admin/money/entries");
+      expect(money).toHaveAttribute("aria-current", "page");
+    }
   });
 
   it("the strip marks the current page, like the bar's menu", async () => {
