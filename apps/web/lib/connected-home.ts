@@ -1,4 +1,5 @@
 import type { ApiClient, ConnectedHome, ReaderTaste } from "@binah/openapi-client";
+import type { Locale } from "./locale";
 import { fetchWithSession, refusedForTerms } from "./session-client";
 
 /**
@@ -13,9 +14,9 @@ export const TASTES: readonly ReaderTaste[] = ["ROMANS", "SCOLAIRE", "JEUNESSE",
 /** The home as the page reads it, or signed out (the public home then). */
 export type ConnectedHomeRead = { signedOut: false; home: ConnectedHome } | { signedOut: true };
 
-/** `GET /v1/me/home` through a client that speaks for the visitor (`visitorApi()`). Throws when the API fails. */
-export async function readConnectedHome(client: ApiClient): Promise<ConnectedHomeRead> {
-  const { data, response } = await client.GET("/v1/me/home", { cache: "no-store" });
+/** `GET /v1/me/home` in the page's language, through a client that speaks for the visitor (`visitorApi()`). Throws when the API fails. */
+export async function readConnectedHome(client: ApiClient, lang: Locale): Promise<ConnectedHomeRead> {
+  const { data, response } = await client.GET("/v1/me/home", { params: { query: { lang } }, cache: "no-store" });
   if (response.status === 401) return { signedOut: true };
   if (!data) throw new Error(`GET /v1/me/home failed with status ${response.status}`);
   return { signedOut: false, home: data };
