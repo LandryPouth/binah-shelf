@@ -71,6 +71,27 @@ describe('GET /v1/books/:slug', () => {
     expect(res.body.offers[0].listingId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('story 15-16: `joinable` on a French or English title whose author names somebody, and nowhere else', async () => {
+    const prisma = app.get(PrismaService);
+    const made: string[] = [];
+    try {
+      for (const [language, author, joinable] of [
+        ['fr', 'Ferdinand Oyono joinable', true],
+        ['en', 'Ferdinand Oyono joinable', true],
+        ['de', 'Ferdinand Oyono joinable', false],
+        [null, 'Ferdinand Oyono joinable', false],
+        ['fr', 'Collectif', false],
+      ] as const) {
+        const book = await createWork(prisma, { slug: `e2e-joinable-${made.length}`, title: `Titre joignable ${made.length}`, author, language });
+        made.push(book.id);
+        const res = await request(app.getHttpServer()).get(`/v1/books/${book.slug}`).expect(200);
+        expect([language, author, res.body.joinable]).toEqual([language, author, joinable]);
+      }
+    } finally {
+      await prisma.book.deleteMany({ where: { id: { in: made } } });
+    }
+  });
+
   it('404 on unknown slug', async () => {
     const res = await request(app.getHttpServer()).get('/v1/books/nope').expect(404);
     expect(res.body.error).toMatchObject({ code: 'BOOK_NOT_FOUND', message: 'Ce livre est introuvable.' });

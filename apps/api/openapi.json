@@ -9905,6 +9905,112 @@
         ]
       }
     },
+    "/v1/admin/title-links/candidates": {
+      "get": {
+        "operationId": "TitleLinksController_candidates",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "example": "une-vie-de-boy",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleCandidatesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOOK_NOT_FOUND: no book at that address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/title-links": {
+      "post": {
+        "operationId": "TitleLinksController_join",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinTitlesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The two are one book, by the owner’s link; one `TITLE_ALIAS_ADDED` journal line, none when the owner had joined them already"
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOOK_NOT_FOUND: no book at one of the two addresses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TITLES_NOT_LINKABLE, TITLE_ALREADY_JOINED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/editions/{id}/cover": {
       "delete": {
         "operationId": "EditionCoversController_remove",
@@ -12917,6 +13023,10 @@
             "type": "string",
             "example": "les-impatientes"
           },
+          "joinable": {
+            "type": "boolean",
+            "description": "The owner may join its title with another (story 15-16): the printing at `slug` is in French or English and its author names somebody"
+          },
           "title": {
             "type": "string",
             "example": "Les Impatientes"
@@ -13044,6 +13154,7 @@
         },
         "required": [
           "slug",
+          "joinable",
           "title",
           "author",
           "isbn",
@@ -22238,6 +22349,82 @@
           "url",
           "width",
           "height"
+        ]
+      },
+      "TitleCandidateDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "houseboy"
+          },
+          "title": {
+            "type": "string",
+            "example": "Houseboy"
+          },
+          "author": {
+            "type": "string",
+            "example": "Ferdinand Oyono"
+          },
+          "joinedWith": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "The title already joined to it; it cannot be picked"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "joinedWith"
+        ]
+      },
+      "TitleCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Une vie de boy",
+            "description": "The title of the book asked about"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "Its language, ISO 639-1; the list is in the other of fr and en"
+          },
+          "items": {
+            "description": "Every one, by title; empty when the author names nobody or the language is neither fr nor en",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "language",
+          "items"
+        ]
+      },
+      "JoinTitlesDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "une-vie-de-boy"
+          },
+          "otherSlug": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "houseboy"
+          }
+        },
+        "required": [
+          "slug",
+          "otherSlug"
         ]
       },
       "DraftBookDto": {

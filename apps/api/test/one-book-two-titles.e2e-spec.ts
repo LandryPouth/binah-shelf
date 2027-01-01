@@ -368,6 +368,60 @@ describe('one book, two titles (story 15-12)', () => {
     expect(await lateTile()).toBeNull();
   });
 
+  /** Story 15-16: « Réunir avec un autre titre », by an admin. */
+  const join = async (from: Made, other: Made) =>
+    http().post('/v1/admin/title-links').set('Cookie', (await admin()).cookie).send({ slug: from.slug, otherSlug: other.slug }).expect(204);
+
+  it('story 15-16 criterion 3: joined again, the hidden answers show and a request opened again is found once more, one message to each reader', async () => {
+    const { tag, fr, en } = await pair({ linked: false });
+    const douala = await shop('DOUALA');
+    await copy(en, douala.id, 2500);
+    const answering = await world.sellerShop(`rejoin-${tag}`, 'Feuillets', 'DOUALA');
+    await join(fr, en);
+
+    const [plain, answered] = [await ask(fr, 'DOUALA'), await ask(fr, 'DOUALA')];
+    // « Moi aussi », while the request is open.
+    const supporter = await world.reader(`rejoin-too-${letters(4)}`);
+    await http().post(`/v1/requests/${answered.id}/support`).set('Cookie', supporter.cookie).expect(200);
+    await world.answerByCopy(answering, answered.id, { book: { ...en, author: en.author }, priceXaf: 2600, byTitleOnly: false });
+    await found();
+    const readers = [plain.readerId, answered.readerId, supporter.id];
+    const told = async () => {
+      const rows = await prisma.notification.groupBy({ by: ['userId'], where: { userId: { in: readers }, kind: 'REQUEST_FOUND' }, _count: true });
+      return readers.map((id) => rows.find((row) => row.userId === id)?._count ?? 0);
+    };
+    expect((await stored(plain.id)).status).toBe('FOUND');
+    const before = await told();
+
+    await separate(fr.slug);
+    for (const request_ of [plain, answered]) expect((await stored(request_.id)).status).toBe('OPEN');
+    expect((await mine(answered.cookie)).items[0]!.answers).toEqual([]);
+
+    await join(en, fr);
+    expect((await mine(answered.cookie)).items[0]!.answers).toMatchObject([{ priceXaf: 2600 }]);
+    await found();
+    await found();
+
+    for (const request_ of [plain, answered]) expect((await stored(request_.id)).status).toBe('FOUND');
+    expect((await told()).map((count, i) => count - before[i]!)).toEqual([1, 1, 1]);
+  });
+
+  it('story 15-16 criterion 3: a shop that answered again while the titles were apart shows its newer answer', async () => {
+    const { tag, fr, en } = await pair({ linked: false });
+    const answering = await world.sellerShop(`again-${tag}`, 'Feuillets', 'YAOUNDE');
+    await join(fr, en);
+    const asked = await ask(fr, 'YAOUNDE');
+    await world.answerByCopy(answering, asked.id, { book: { ...en, author: en.author }, priceXaf: 2600, byTitleOnly: false });
+    await separate(fr.slug);
+    expect((await mine(asked.cookie)).items[0]!.answers).toEqual([]);
+    await world.answerByCopy(answering, asked.id, { book: { ...fr, author: fr.author }, priceXaf: 3100, byTitleOnly: false });
+
+    await join(fr, en);
+
+    expect((await mine(asked.cookie)).items[0]!.answers).toMatchObject([{ priceXaf: 3100 }]);
+    expect((await mine(asked.cookie)).items[0]!.answers).toHaveLength(1);
+  });
+
   it('criterion 15: with the book’s own copy at the lowest price, the message names no other title', async () => {
     const made = await pair({ linked: false, city: 'DOUALA' });
     await copy(made.fr, (await shop('DOUALA')).id, 2000);

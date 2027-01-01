@@ -530,6 +530,25 @@ describe('the printings of one work (story 15-11)', () => {
       await together(f, listed, false);
     });
 
+    it('story 15-16: only the owner’s link joins titles of another volume or with other numbers', async () => {
+      const [one, two] = await Promise.all([shop('vol-one'), shop('vol-two')]);
+      const owner = (from: Made, other: Made, language: string) =>
+        prisma.$transaction((tx) => createAlias(tx, from.id, { title: other.title, language, source: 'OWNER' }));
+      for (const [french, english] of [['La Saga, tome 1', 'The Saga, volume 2'], ['La Saga, tome 2', 'The Saga'], ['Fahrenheit 451', 'Fahrenheit 452']]) {
+        const tag = letters(6);
+        const f = await fr(`${french} ${TOKEN}${tag}`);
+        const e = await en(`${english} ${TOKEN}${tag}`);
+        await source(f, e);
+        await typed(one, e, f, 'fr');
+        await typed(two, e, f, 'fr');
+        await together(f, e, false, 'a source and two shops');
+        // The owner's word on the other side: the row of the English book.
+        await prisma.bookTitleAlias.deleteMany({ where: { bookId: { in: [e.id] } } });
+        await owner(e, f, 'fr');
+        await together(f, e, true, 'the owner');
+      }
+    });
+
     it('an OWNER title written by hand takes the place of a source’s (15-16 relies on it)', async () => {
       const f = await fr(name('Patron'));
       const sourced = await en(name('Sourced'));

@@ -126,9 +126,9 @@ export async function familyOf(run: Run, bookIds: string[]): Promise<string[]> {
  * "BookTitleAlias" and "BookTitleAliasVoucher" without the migration's pair functions (only the
  * compared title and author come from the database): a link is an alias of one printing that names
  * another printing of the same compared author in the other language; it is sure when the owner
- * gave it, an open source gave it, or two shops typed it, on either side; a removed alias, or
- * volumes that differ, refuse it; each title has one partner at most (the owner's link first, then a
- * source's, then two shops'; then the one sure first).
+ * gave it, an open source gave it, or two shops typed it, on either side; a removed alias refuses it,
+ * and so do volumes that differ unless the owner gave it (story 15-16); each title has one partner at
+ * most (the owner's link first, then a source's, then two shops'; then the one sure first).
  */
 
 /** The volume numbers of a normalised title, sorted (« tome ii » is 2); a first word « vol » is none. */
@@ -193,8 +193,8 @@ export async function recomputedPairs(run: Run, family: string[]): Promise<Array
   const sure: Array<{ keys: [string, string]; rank: number; at: string; variant: number; id: string }> = [];
   for (const [pair, found] of links) {
     const keys = pair.split('|') as [string, string];
-    if (refused.has(pair) || !volumesAgree(titleOf(keys[0]), titleOf(keys[1]))) continue;
     const owner = found.filter((a) => a.source === 'OWNER');
+    if (refused.has(pair) || (!owner.length && !volumesAgree(titleOf(keys[0]), titleOf(keys[1])))) continue;
     const open = found.filter((a) => ['OPEN_LIBRARY', 'WIKIDATA', 'BNF'].includes(a.source));
     const shops = new Map<string, string>();
     for (const [store, when] of found.flatMap((a) => a.vouchers)) if (!shops.has(store) || when < shops.get(store)!) shops.set(store, when);

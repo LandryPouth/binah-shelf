@@ -2192,6 +2192,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/title-links/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TitleLinksController_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/title-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TitleLinksController_join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/editions/{id}/cover": {
         parameters: {
             query?: never;
@@ -2998,6 +3030,8 @@ export interface components {
         BookPageDto: {
             /** @example les-impatientes */
             slug: string;
+            /** @description The owner may join its title with another (story 15-16): the printing at `slug` is in French or English and its author names somebody */
+            joinable: boolean;
             /** @example Les Impatientes */
             title: string;
             /** @example Djaïli Amadou Amal */
@@ -6406,6 +6440,39 @@ export interface components {
             width: number;
             /** @example 2000 */
             height: number;
+        };
+        TitleCandidateDto: {
+            /** @example houseboy */
+            slug: string;
+            /** @example Houseboy */
+            title: string;
+            /** @example Ferdinand Oyono */
+            author: string;
+            /**
+             * @description The title already joined to it; it cannot be picked
+             * @example null
+             */
+            joinedWith: string | null;
+        };
+        TitleCandidatesDto: {
+            /**
+             * @description The title of the book asked about
+             * @example Une vie de boy
+             */
+            title: string;
+            /**
+             * @description Its language, ISO 639-1; the list is in the other of fr and en
+             * @example fr
+             */
+            language: string | null;
+            /** @description Every one, by title; empty when the author names nobody or the language is neither fr nor en */
+            items: components["schemas"]["TitleCandidateDto"][];
+        };
+        JoinTitlesDto: {
+            /** @example une-vie-de-boy */
+            slug: string;
+            /** @example houseboy */
+            otherSlug: string;
         };
         DraftBookDto: {
             title?: string | null;
@@ -15192,6 +15259,94 @@ export interface operations {
             };
             /** @description ALIAS_NOT_FOUND: unknown, or already removed */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TitleLinksController_candidates: {
+        parameters: {
+            query: {
+                slug: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleCandidatesDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description BOOK_NOT_FOUND: no book at that address */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TitleLinksController_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinTitlesDto"];
+            };
+        };
+        responses: {
+            /** @description The two are one book, by the owner’s link; one `TITLE_ALIAS_ADDED` journal line, none when the owner had joined them already */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description BOOK_NOT_FOUND: no book at one of the two addresses */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TITLES_NOT_LINKABLE, TITLE_ALREADY_JOINED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

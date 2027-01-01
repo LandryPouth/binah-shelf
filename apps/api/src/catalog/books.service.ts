@@ -124,6 +124,8 @@ export class BooksService {
       author: head.author,
       rayon: head.rayon,
       language: languageOfThePage(offers, head.language),
+      // « Réunir avec un autre titre » (story 15-16): a French or English title whose author names somebody.
+      joinable: (head.language === 'fr' || head.language === 'en') && head.workAuthor !== null,
       addresses: { fr: inLanguage('fr').slug, en: inLanguage('en').slug },
       summary,
       ...reference(editions.find((e) => e.id === shown)),
