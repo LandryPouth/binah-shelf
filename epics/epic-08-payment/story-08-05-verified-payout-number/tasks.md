@@ -1,6 +1,6 @@
 # Tasks — Story 08-05
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
 
