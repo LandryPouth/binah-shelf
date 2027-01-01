@@ -108,7 +108,8 @@ export function PayoutsPanel({ initialMoney, initialList }: { initialMoney: Mone
             {t("loading")}
           </p>
         ) : list.items.length === 0 ? (
-          <p className="border-t-2 border-ink pt-5 text-[15px] text-muted">{t(`empty.${filter}`)}</p>
+          // Not read, so not known to be empty: the alert above says why.
+          stale ? null : <p className="border-t-2 border-ink pt-5 text-[15px] text-muted">{t(`empty.${filter}`)}</p>
         ) : (
           <PayoutList items={list.items} label={t("list")} onDecide={decide} />
         )}

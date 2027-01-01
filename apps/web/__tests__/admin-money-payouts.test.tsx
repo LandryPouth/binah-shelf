@@ -254,6 +254,15 @@ describe("/admin/money/payouts: the rows", () => {
     expect(screen.getByText("Librairie du Wouri")).toBeInTheDocument();
   });
 
+  it("« Tous » unreadable: the page says it may be old, never that there is no payout", async () => {
+    await show();
+    replies.push("lost", "lost");
+    fireEvent.click(screen.getByRole("radio", { name: "Tous" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("ce qui est affiché date peut-être"));
+    expect(screen.queryByText("Aucun versement pour le moment.")).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+
   it("at 390 px the dialog is a bottom drawer", async () => {
     setViewport(390);
     await show();
