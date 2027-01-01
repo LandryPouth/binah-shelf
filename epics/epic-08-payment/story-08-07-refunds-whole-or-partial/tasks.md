@@ -38,7 +38,6 @@ One e2e file at a time through `binah-heavy`.
 - [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable. With 08-06 the templates are fourteen: set them all or none, or the API refuses to start.
 - [ ] (before: deploy) 08-20 and 08-17 merged before `MONEY_OUT=on`: without the first a failed refund can only be looked at, without the second an unknown one never ends.
 - [ ] (before: deploy) Payment stays closed to readers until 08-20 is live too, not only 08-07 and 08-17 (lines of 08-01 and 08-02): without it a paid order nobody hands over cannot be cancelled nor refunded.
-- [ ] (before: later) Drop the story’s throwaway databases: `binah_s0807_browser`, `binah_s0807_refunds_migration_test`, and every database starting `binah_s0807_test`, `binah_s0807r1_`, `binah_s0807r2_`, `binah_s0807f1_`, `binah_s0807f2_`, `binah_s0807merge_`, `binah_s0807close_`.
 
 ## Test Exemption
 
@@ -74,3 +73,4 @@ Not done:
 - Targeted e2e on `binah_s0807merge_test` (payouts, payout races, desk, refunds, disbursements, escrow, ledger, owner entries, migrations, payments, mark-paid, notifications, disputes, journal, error reporting, conventions, suspension, payout number): 768 of 769. The one failure, `payout-number.e2e` « P2-2: the account deleted while a writer of the shop’s numbers is at work » (the wait for the lock was not seen in time, loaded machine), passed when its file ran alone (56 of 56). API unit tests of payments, ledger, common, notifications, admin, orders, disputes: 1385; 15 web test files, 407; typecheck, lint, `lint:deps`.
 - `ai-flow verify` on the merge commit, fresh database `binah_s0807close_test`: typecheck, test, lint, `lint:deps` green, no scan finding; its warnings: the criteria then unticked, `vitest.config.e2e.ts` changed (the new variables, emptied). Counts read from the logs: web 2522, ui 159, shared 69, translation 173, e2e-bench unit 46. The API tests passed (exit 0); their counts are not kept by the log. web and ui had also passed just before, to warm the cache.
 - No browser check after the merge.
+- Throwaway databases to drop, later: `binah_s0807_browser`, `binah_s0807_refunds_migration_test`, and every database starting `binah_s0807_test`, `binah_s0807r1_`, `binah_s0807r2_`, `binah_s0807f1_`, `binah_s0807f2_`, `binah_s0807merge_`, `binah_s0807close_` (listed here, not in « Human to-do »: a new line there rewrites `docs/launch-checklist.md` and unbinds the verify).
