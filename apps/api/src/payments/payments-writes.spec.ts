@@ -65,6 +65,15 @@ describe('who touches a payment (epic 08 boundaries)', () => {
     expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
 
+  it('only payments writes OwnerEntry, and only to add a row (story 08-16)', () => {
+    const owner = new RegExp(`\\.ownerEntry\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"OwnerEntry"`);
+    expect(owner.test('tx.ownerEntry.create({')).toBe(true);
+    expect(owner.test('tx.ownerEntry.findMany({')).toBe(false);
+    expect(matching(owner)).toEqual(['payments/owner-entries/owner-entries.service.ts']);
+    const service = files.find(({ path }) => path === 'payments/owner-entries/owner-entries.service.ts')!.text;
+    expect(new Set(service.match(/\.ownerEntry\s*\.\s*\w+/g)?.filter((call) => !/find|count|aggregate/.test(call)))).toEqual(new Set(['.ownerEntry.create']));
+  });
+
   it('only normalise reads a raw ETAT', () => {
     expect(matching(RAW_CODE)).toEqual(['payments/provider/normalise.ts']);
   });
