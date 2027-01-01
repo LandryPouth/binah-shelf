@@ -61,6 +61,20 @@ One refund per order at most comes from a dispute (09-04, `SETTLED_FOR_GOOD`), s
 - Late orders sit in « Commandes », not in a new tab: « Argent » is 08-09's.
 - The job is not scheduled in tests, as the payment poll.
 
+What differs from the plan of 31/12, found on the code of 08-04 and 08-05 (01/01/2027):
+
+- **Journal code.** `ORDER_NOT_HANDED_OVER_7D` cannot be written: the database's check `AuditEntry_action_code` takes capitals and `_` only. The code is `ORDER_NOT_HANDED_OVER_SEVEN_DAYS`, with the labels of « Screens »; no migration.
+- `orders/escrow-facts.ts` already existed (08-04): extended. `openOn` (`disputes/public`) and `adminContacts` (`identity/public`) were added. Cron key 17 was free.
+- `OwnerDisputes.decide` and the escalation lock the dispute's row, not the order's: the release reads the open disputes **first**, then the outcomes, so a decision committing between the two is seen by one of them.
+- The scan pages by `(heldAt, orderId)`, 100 at a time; each order is its own transaction, `Order` locked first (08-04's order), then `OrderEscrow`, then the ledger.
+- Release lines all name the order (the two money lines the shop too, our revenue the order alone), for 08-10's statements; a part of 0 F has no line.
+- A mismatch is reported once per run (`ESCROW_MISMATCH`, every order logged). Nothing held and nothing expected: neither released nor reported (08-07 closes such an order).
+- `ESCROW_RELEASE_HOURS` is a whole number from 24 to 720. `ESCROW_RELEASE_ENABLED=false` stops the releases only: the 7-day alert goes on.
+- The admin desk imports `LateOrdersModule`, controller-free, not `PaymentsModule` (rule C3 counts every module the admin space imports as admin).
+- The list is capped at 100 rows, the oldest first, with the total; past it, one more line « Et N autres, plus récentes. » (not in « Screens »).
+- A seller's route follows the parcel page: an order not paid is a 404. A reader gets 403 from the seller's role guard, whatever the ref; the admin's route is a 404 to anyone else, signed out included (story 10-07).
+- Dates that stand alone carry their year (« le 17 déc. 2026. »): the short day ends with a full stop, which doubled the sentence's. « jusqu’au {date} à {time} » keeps the short day.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`.

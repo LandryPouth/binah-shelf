@@ -1,16 +1,23 @@
 import { getTranslations } from "next-intl/server";
+import { LateOrders } from "@/components/admin/orders/late-orders";
 import { OrderSearch } from "@/components/admin/orders/order-search";
 import { eyebrowClass } from "@/components/home/section-head";
 import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
+import { visitorApi } from "@/lib/api";
+import { getLateOrders } from "@/lib/escrow";
 import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * « Commandes » of the desk (story 09-03): the owner opens an order by its ref, to confirm its
- * handover by hand. No data here: the order's page reads it from `@Roles('ADMIN')` (RULES.md).
+ * handover by hand. Story 08-13: under the search, the orders paid 7 days ago and not handed over,
+ * read from `@Roles('ADMIN')` with the visitor's cookies, as the order's page is (RULES.md).
  */
 export default async function AdminOrdersPage() {
   if (await awaitsTerms("admin")) return <TermsPending />;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  const late = await getLateOrders(await visitorApi());
+  if (!late) return null;
   const t = await getTranslations("adminOrders");
   return (
     <section aria-labelledby="admin-orders-title" className="flex flex-col">
@@ -24,6 +31,7 @@ export default async function AdminOrdersPage() {
       <ClientMessages segment="adminOrders">
         <OrderSearch />
       </ClientMessages>
+      <LateOrders list={late} />
     </section>
   );
 }

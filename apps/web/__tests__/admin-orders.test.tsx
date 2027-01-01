@@ -45,6 +45,8 @@ const gets: string[] = [];
 let getReply: { status: number; body?: unknown } = { status: 200, body: READY };
 const client = {
   GET: async (path: string, init: { params: { path: { ref: string } } }) => {
+    // Story 08-13: « Commandes » reads the late orders too; none here.
+    if (path === "/v1/admin/escrow/late") return { data: { total: 0, orders: [] }, error: undefined, response: new Response(null, { status: 200 }) };
     gets.push(`${path} ${init.params.path.ref}`);
     const ok = getReply.status === 200;
     return { data: ok ? getReply.body : undefined, error: ok ? undefined : getReply.body, response: new Response(null, { status: getReply.status }) };

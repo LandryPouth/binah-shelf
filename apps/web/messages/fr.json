@@ -1113,7 +1113,8 @@
       "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques.",
       "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
       "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}.",
-      "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}"
+      "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}",
+      "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}"
     },
     "filters": {
       "label": "Filtrer le guichet",
@@ -2956,6 +2957,13 @@
         "held": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus.",
         "heldLate": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. Ici, vos livres sont réservés jusqu’à {time} : il ne reste pas assez de temps pour attendre puis redemander à ce numéro. Payez avec un autre numéro{network, select, mtn { (MTN seulement)} other {}}, ou commandez de nouveau ces livres après {time}."
       }
+    },
+    "escrow": {
+      "held": "Votre paiement est gardé jusqu’à la remise.",
+      "until": "Votre paiement est gardé jusqu’au {date} à {time}. D’ici là, vous pouvez signaler un souci.",
+      "dispute": "Votre paiement est gardé pendant le litige.",
+      "refund": "Votre paiement est gardé : un remboursement vous est dû.",
+      "released": "Paiement versé au compte de la boutique le {date}."
     }
   },
   "serviceFee": {
@@ -3419,7 +3427,14 @@
       "delivery": "Livraison",
       "pickup": "Retrait",
       "shopFee": "Frais de service à votre charge",
-      "forYou": "Pour vous, après la remise"
+      "forYou": "Pour vous, après la remise",
+      "escrow": {
+        "held": "Gardé par Binah Shelf jusqu’à la remise.",
+        "until": "Disponible à partir du {date} à {time}, sauf litige.",
+        "dispute": "Gardé pendant le litige.",
+        "refund": "Gardé : un remboursement est dû au lecteur.",
+        "released": "Disponible depuis le {date}."
+      }
     },
     "errors": {
       "notPicked": "Cochez chaque livre avant de dire le colis prêt.",
@@ -4434,6 +4449,13 @@
       "notReady": "Cette commande n’est plus prête : rien n’a changé.",
       "missing": "Cette commande est introuvable.",
       "failed": "La remise n’a pas pu être confirmée. Réessayez."
+    },
+    "late": {
+      "title": "Payées, pas encore remises",
+      "lead": "L’argent reste gardé. Rien n’est versé ni remboursé tout seul.",
+      "paid": "Payée le {date} · {amount} gardés",
+      "disputeOpen": "Litige ouvert",
+      "more": "{count, plural, one {Et # autre, plus récente.} other {Et # autres, plus récentes.}}"
     }
   },
   "connectedHome": {

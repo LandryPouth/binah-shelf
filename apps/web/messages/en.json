@@ -1158,6 +1158,13 @@
         "held": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number in {minutes, plural, one {# minute} other {# minutes}} at most.",
         "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}."
       }
+    },
+    "escrow": {
+      "held": "Your payment is held until the handover.",
+      "until": "Your payment is held until {date} at {time}. Until then, you can report a problem.",
+      "dispute": "Your payment is held during the dispute.",
+      "refund": "Your payment is held: a refund is due to you.",
+      "released": "Payment credited to the bookshop on {date}."
     }
   },
   "serviceFee": {
@@ -2592,7 +2599,8 @@
       "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
       "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
       "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}.",
-      "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}"
+      "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}",
+      "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}"
     },
     "filters": {
       "label": "Filter the desk",
@@ -3202,7 +3210,14 @@
       "delivery": "Delivery",
       "pickup": "Pickup",
       "shopFee": "Service fee, your part",
-      "forYou": "Yours, after handover"
+      "forYou": "Yours, after handover",
+      "escrow": {
+        "held": "Held by Binah Shelf until the handover.",
+        "until": "Available from {date} at {time}, unless there is a dispute.",
+        "dispute": "Held during the dispute.",
+        "refund": "Held: a refund is due to the reader.",
+        "released": "Available since {date}."
+      }
     },
     "errors": {
       "notPicked": "Tick every book before marking the parcel ready.",
@@ -4434,6 +4449,13 @@
       "notReady": "This order is no longer ready: nothing changed.",
       "missing": "This order cannot be found.",
       "failed": "The handover could not be confirmed. Try again."
+    },
+    "late": {
+      "title": "Paid, not handed over yet",
+      "lead": "The money stays held. Nothing is paid out or refunded on its own.",
+      "paid": "Paid on {date} · {amount} held",
+      "disputeOpen": "Dispute open",
+      "more": "{count, plural, one {And # more, more recent.} other {And # more, more recent.}}"
     }
   },
   "connectedHome": {

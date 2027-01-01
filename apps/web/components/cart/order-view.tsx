@@ -6,7 +6,9 @@ import { ChevronLeftIcon } from "lucide-react";
 import { CopyLanguage } from "@/components/catalog/copy-language";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
+import { ReaderEscrowLine } from "@/components/orders/escrow-line";
 import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
+import type { OrderEscrow } from "@/lib/escrow";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderStatus } from "@/components/orders/order-status";
 import { OrderTimeline } from "@/components/orders/order-timeline";
@@ -32,8 +34,9 @@ import { holdsMoney } from "@/lib/payments";
  * Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
+ * Story 08-13: under the total, where the money stands (`ReaderEscrowLine`).
  */
-export function OrderView({ order, readerName, disputeEntry = null, payment = null, paymentUnread = false }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; payment?: Payment | null; paymentUnread?: boolean }) {
+export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
@@ -134,6 +137,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
             <ServiceFeeLine fee={order.serviceFeeXaf} />
             <Line label={t("total")} value={format.price(order.totalXaf)} strong />
           </dl>
+          <ReaderEscrowLine escrow={escrow} />
           <Handover order={order} />
         </aside>
       </div>
