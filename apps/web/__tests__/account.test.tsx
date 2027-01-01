@@ -564,3 +564,29 @@ describe("account-client", () => {
     ]);
   });
 });
+
+describe("« Ce que disent les boutiques » (story 18-04)", () => {
+  const withTags = (received: Parameters<typeof AccountView>[0]["received"]) =>
+    renderWithIntl(<AccountView profile={PROFILE} devices={DEVICES} sellLabel={messages.onboarding.entry} notifications={NOTIFICATIONS} received={received} />);
+
+  it("says from how many shops the mentions appear, on the desktop section and the phone's drawer", async () => {
+    setViewport(390);
+    withTags(null);
+    expect(desktop().getByRole("heading", { name: "Ce que disent les boutiques" })).toBeInTheDocument();
+    expect(desktop().getByText("Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez.")).toBeInTheDocument();
+    fireEvent.click(mobile().getByRole("button", { name: /Ce que disent les boutiques/ }));
+    const drawer = await screen.findByRole("dialog", { name: "Ce que disent les boutiques" });
+    expect(within(drawer).getByText("Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez.")).toBeInTheDocument();
+  });
+
+  it("shows each mention with its count from 3 shops", () => {
+    withTags([{ tag: "ON_TIME", count: 3 }, { tag: "COURTEOUS", count: 2 }]);
+    const items = desktop().getAllByRole("listitem").map((item) => item.textContent);
+    expect(items).toEqual(expect.arrayContaining(["À l'heure3", "Courtois2"]));
+  });
+
+  it("no section when it could not be read", () => {
+    withTags(undefined);
+    expect(screen.queryByText("Ce que disent les boutiques")).toBeNull();
+  });
+});

@@ -5,6 +5,9 @@ import type { AbstractIntlMessages } from "next-intl";
  * the server; only what a client component needs is sent down, per segment, so the
  * seller's and the admin's copy never reach an anonymous reader's page.
  */
+/** The refusals of a rating's writes (story 18-04), and « Trop d'essais ». */
+const RATING_ERRORS = ["errors.RATING_WINDOW_CLOSED", "errors.RATING_ALREADY_SENT", "errors.RATING_OWN_SHOP", "errors.RATING_ALREADY_ANSWERED", "errors.RATING_NOT_FOUND", "errors.RATE_LIMITED"] as const;
+
 export const CLIENT_NAMESPACES = {
   /**
    * Every page: the reader bar and its live search (with the books' condition names, and the
@@ -23,9 +26,9 @@ export const CLIENT_NAMESPACES = {
    */
   search: ["book", "search", "nav", "shell", "catalogEditions", "titleAlias"],
   /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01), « Ce qu’on vous envoie » and its WhatsApp code steps (story 11-03). */
-  account: ["myAccount", "auth", "accountEmails", "shell", "language", "notificationPrefs", "phoneCode"],
+  account: ["myAccount", "auth", "accountEmails", "shell", "language", "notificationPrefs", "phoneCode", "ratings.account", "ratings.tags"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels, the other title a card matched: story 15-03). */
-  stores: ["book", "search", "stores", "catalogEditions", "titleAlias"],
+  stores: ["book", "search", "stores", "catalogEditions", "titleAlias", "ratings.store", "ratings.hide", "ratings.tags", "ratings.starsValue", "ratings.failed", ...RATING_ERRORS],
   /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
   help: ["ideas"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
@@ -37,7 +40,7 @@ export const CLIENT_NAMESPACES = {
   /** /cart (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "serviceFee", "states.rateLimited", "errors", "copyLanguage"],
   /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08); the order page's « Frais de service » and its explanation (story 08-03). */
-  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited", "serviceFee", "copyLanguage"],
+  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited", "serviceFee", "copyLanguage", "ratings.reader", "ratings.contact", "ratings.tags", "ratings.starsValue", "ratings.starsLegend", "ratings.tagsLegend", "ratings.sent", "ratings.count", "ratings.failed", ...RATING_ERRORS],
   /** /orders/<ref>/dispute (story 09-04): the form, the thread, its actions and toasts; a refusal's sentence from `errors`. */
   orderDispute: ["disputes", "errors", "copyLanguage"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
@@ -96,6 +99,8 @@ export const CLIENT_NAMESPACES = {
   storefront: ["storefront", "stores", "onboarding.errors", "contactGuard"],
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02); the password field’s « Afficher » (story 08-05). */
   sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation", "auth.fields"],
+  /** /seller/ratings (story 18-04): the rows, « Répondre » and its refusals. */
+  sellerRatings: ["ratings.seller", "ratings.store", "ratings.contact", "ratings.tags", "ratings.starsValue", "ratings.count", "ratings.failed", "shell.close", ...RATING_ERRORS],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */
@@ -104,7 +109,7 @@ export const CLIENT_NAMESPACES = {
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
    * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
-  sellerParcel: ["sellerParcel", "sellerParcels", "disputes", "errors", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline", "copyLanguage"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "disputes", "errors", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline", "copyLanguage", "ratings.shop", "ratings.tags", "ratings.sent", "ratings.failed"],
   /** / signed in (story 11-07): « Vos goûts », its chips, « Plus tard », « Mettre à jour » and its errors. */
   connectedHome: ["connectedHome.tastes"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */

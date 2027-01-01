@@ -19,8 +19,9 @@ import { StoreCover } from "./storefront";
  *
  * `shelf`: the search's first page of the shop's copies; `"empty"` when it has none in stock
  * (« Pas encore de livres en rayon. », board Etats); null when the search could not be read.
+ * `ratings`: « Avis des lecteurs » (story 18-04), under the shelf.
  */
-export function StorePage({ store, cityName, shelf }: { store: PublicStore; cityName: string; shelf: CopyResults | "empty" | null }) {
+export function StorePage({ store, cityName, shelf, ratings }: { store: PublicStore; cityName: string; shelf: CopyResults | "empty" | null; ratings?: React.ReactNode }) {
   const t = useTranslations("stores");
   const format = useFormat();
   const storefront = useTranslations("storefront");
@@ -77,6 +78,8 @@ export function StorePage({ store, cityName, shelf }: { store: PublicStore; city
       ) : (
         <StoreShelf slug={store.slug} name={store.name} initial={shelf} />
       )}
+
+      {ratings}
 
       {about || store.address || store.hours ? (
         <section className="grid gap-9 pt-16 pb-16 desktop:grid-cols-2 desktop:gap-14 desktop:pt-[70px] desktop:pb-[100px]">

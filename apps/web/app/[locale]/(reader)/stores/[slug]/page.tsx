@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { cache } from "react";
+import { StoreRatingsSection } from "@/components/reputation/store-ratings";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { StorePage as StoreView } from "@/components/stores/store-page";
 import { visitorApi } from "@/lib/api";
+import { readStoreRatings } from "@/lib/ratings";
 import { NO_SEARCH_FILTERS, shopCopies } from "@/lib/search";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/locale";
 import { localeAlternates, localeUrl, plainDescription, storeJsonLd } from "@/lib/seo";
+import { getSessionUser } from "@/lib/session";
 import { cityNames, getStore } from "@/lib/shops";
 import { storeHref } from "@/lib/stores";
 
@@ -47,16 +50,30 @@ export default async function StorePage({ params }: Props) {
   const store = await storeOf(slug, localeOf(locale));
   if (!store) notFound();
   // No copies: no search to run. The search down: the page still shows the shop, its shelf says so.
-  const shelf =
-    store.inStock === 0
-      ? "empty"
-      : await shopCopies(null, 1, await visitorApi(), { filters: { ...NO_SEARCH_FILTERS, store: store.slug } }).catch(() => null);
+  // Story 18-04: the ratings are read beside the shelf; unreadable, the page shows without them.
+  const client = await visitorApi();
+  const [shelf, ratings] = await Promise.all([
+    store.inStock === 0 ? ("empty" as const) : shopCopies(null, 1, client, { filters: { ...NO_SEARCH_FILTERS, store: store.slug } }).catch(() => null),
+    readStoreRatings(client, store.slug),
+  ]);
+  // « Masquer » is drawn for an admin, on comments only; the API decides (story 10-07's gate).
+  const user = ratings && ratings.items.length > 0 ? await getSessionUser() : null;
+  const admin = user?.role === "ADMIN" && user.emailVerified;
   const cityName = await cityNames();
   return (
     <ClientMessages segment="stores">
       {/* Structured data: a BookStore with what the page shows (story 14-06). */}
       <JsonLd data={storeJsonLd(store, localeUrl(storeHref(store.slug), localeOf(locale)), cityName(store.city))} />
-      <StoreView store={store} cityName={cityName(store.city)} shelf={shelf} />
+      <StoreView
+        store={store}
+        cityName={cityName(store.city)}
+        shelf={shelf}
+        ratings={
+          ratings ? (
+            <StoreRatingsSection slug={store.slug} storeName={store.name} initial={ratings} admin={admin} now={new Date().toISOString()} />
+          ) : null
+        }
+      />
     </ClientMessages>
   );
 }

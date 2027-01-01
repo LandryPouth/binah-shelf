@@ -2428,7 +2428,8 @@
       "notifications": "Notifications",
       "security": "Data & security",
       "orders": "My orders ↗",
-      "shelf": "My shelf ↗"
+      "shelf": "My shelf ↗",
+      "ratings": "Shop ratings"
     },
     "groups": {
       "profile": "Profile",
@@ -3416,7 +3417,12 @@
     "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying.",
     "OWNER_NAME_CHANGED": "The account’s name changed. Read the file again before approving.",
     "PRICING_STALE": "The rates have just changed. Here are the current ones: check before saving.",
-    "PRICING_UNCHANGED": "These are already the current rates."
+    "PRICING_UNCHANGED": "These are already the current rates.",
+    "RATING_WINDOW_CLOSED": "The time to leave a rating is over.",
+    "RATING_ALREADY_SENT": "Your rating has already been sent.",
+    "RATING_OWN_SHOP": "This is your shop: you cannot rate it.",
+    "RATING_ALREADY_ANSWERED": "You have already replied to this rating.",
+    "RATING_NOT_FOUND": "This rating is no longer available."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -4232,7 +4238,8 @@
       "SECOND_FACTOR_FAILED": "Wrong verification code",
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
       "SECOND_FACTOR_RESET": "Second factor reset",
-      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf"
+      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf",
+      "RATING_HIDDEN": "Comment hidden"
     },
     "actors": {
       "you": "You",
@@ -5180,7 +5187,8 @@
             "a": "Data: cart, kept books, name and number of the person receiving, address, order history.",
             "b": "Why: to prepare and hand over your orders.",
             "c": "Basis: your consent.",
-            "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet."
+            "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet.",
+            "e": "If you rate a bookshop, your rating becomes public once published, signed with your first name and the initial of your last name, like “Aïcha N.”. What a bookshop says about you is seen by you only, mixed with what other shops say."
           }
         },
         "shops": {
@@ -5419,6 +5427,75 @@
       "lastPaid": "Last payout: {amount}, on {date}.",
       "lastFailed": "The payout of {date} did not go through. {amount} is available again.",
       "lastPart": "{paid} sent on {date}. The remaining {amount} is available again."
+    }
+  },
+  "ratings": {
+    "starsValue": "{n} out of 5",
+    "starsLegend": "Your rating",
+    "tagsLegend": "What went well",
+    "tags": {
+      "WELL_PACKED": "Well packed",
+      "ON_TIME": "On time",
+      "AS_DESCRIBED": "As described",
+      "COURTEOUS": "Polite"
+    },
+    "failed": "Sending failed. Try again.",
+    "sent": "Rating sent.",
+    "count": "{count} / {max}",
+    "reader": {
+      "title": "Your rating of {shop}",
+      "sentence": "The shop sees nothing until it has rated you, or until {date}. Your rating will be public, signed “{name}”.",
+      "comment": "Comment, if you like",
+      "commentHint": "500 characters at most, no phone number or link.",
+      "send": "Send my rating",
+      "final": "A rating cannot be changed once sent.",
+      "noStar": "Choose a rating.",
+      "waiting": "Public as soon as the shop has rated you, by {date} at the latest.",
+      "published": "Published on {date}.",
+      "hidden": "Binah Shelf has hidden your comment. Your rating still counts."
+    },
+    "shop": {
+      "title": "Your rating of {name}",
+      "sentence": "Only the reader will see these, mixed with those of other shops. Your shop's name is not shown.",
+      "send": "Send",
+      "none": "Choose at least one."
+    },
+    "store": {
+      "title": "Readers' ratings",
+      "summary": "{mean, number, ::.0} out of 5 · {count, plural, one {# reader} other {# readers}}",
+      "underThree": "Stars appear from 3 readers.",
+      "none": "No ratings yet. They come from readers who received their books.",
+      "deleted": "Deleted account",
+      "refund": "Refund granted",
+      "answer": "{shop}'s reply",
+      "more": "See more ratings"
+    },
+    "seller": {
+      "storefrontLine": "See your readers' ratings",
+      "title": "Your readers' ratings",
+      "none": "No published ratings yet.",
+      "reply": "Reply",
+      "replyHint": "Your reply will be public. You can reply only once.",
+      "replyLabel": "Your reply",
+      "replyDone": "Reply published."
+    },
+    "account": {
+      "title": "What shops say",
+      "none": "Your mentions appear from 3 shops. Only you can see them."
+    },
+    "hide": {
+      "button": "Hide",
+      "title": "Hide this comment?",
+      "reason": "Reason, kept in the journal",
+      "effect": "The text and the reply disappear. The stars stay.",
+      "secondFactor": "Open the desk with your code first.",
+      "desk": "Open the desk"
+    },
+    "contact": {
+      "phone": "Remove the phone number: this text will be public.",
+      "link": "Remove the link: this text will be public.",
+      "email": "Remove the email address: this text will be public.",
+      "html": "Write plain text, without tags."
     }
   }
 }

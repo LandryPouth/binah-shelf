@@ -802,7 +802,8 @@
       "notifications": "Notifications",
       "security": "Données & sécurité",
       "orders": "Mes commandes ↗",
-      "shelf": "Mon étagère ↗"
+      "shelf": "Mon étagère ↗",
+      "ratings": "Avis des boutiques"
     },
     "groups": {
       "profile": "Profil",
@@ -3321,7 +3322,12 @@
     "SERVICE_FEE_CHANGED": "Les frais de service ont changé : ils sont maintenant de {serviceFeeXaf, number} F. Vérifiez le total avant de payer.",
     "OWNER_NAME_CHANGED": "Le nom du compte a changé. Relisez le dossier avant de valider.",
     "PRICING_STALE": "Les taux viennent de changer. Voici ceux de maintenant : vérifiez avant d’enregistrer.",
-    "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui."
+    "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui.",
+    "RATING_WINDOW_CLOSED": "Le délai pour donner un avis est passé.",
+    "RATING_ALREADY_SENT": "Votre avis est déjà envoyé.",
+    "RATING_OWN_SHOP": "C'est votre boutique : vous ne pouvez pas la noter.",
+    "RATING_ALREADY_ANSWERED": "Vous avez déjà répondu à cet avis.",
+    "RATING_NOT_FOUND": "Cet avis n'est plus disponible."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -4232,7 +4238,8 @@
       "SECOND_FACTOR_FAILED": "Code de vérification faux",
       "SECOND_FACTOR_RECOVERY_USED": "Code de secours utilisé",
       "SECOND_FACTOR_RESET": "Double vérification réinitialisée",
-      "DISPUTE_DECIDED": "Litige tranché par Binah Shelf"
+      "DISPUTE_DECIDED": "Litige tranché par Binah Shelf",
+      "RATING_HIDDEN": "Commentaire masqué"
     },
     "actors": {
       "you": "Vous",
@@ -5180,7 +5187,8 @@
             "a": "Données : panier, livres gardés, nom et numéro de la personne qui reçoit, adresse, historique des commandes.",
             "b": "Pourquoi : préparer et remettre vos commandes.",
             "c": "Base : votre accord.",
-            "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée."
+            "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée.",
+            "e": "Si vous notez une boutique, votre avis devient public une fois publié, signé de votre prénom et de l’initiale de votre nom, comme « Aïcha N. ». Les mentions qu’une boutique donne sur vous ne sont vues que de vous, mêlées à celles d’autres boutiques."
           }
         },
         "shops": {
@@ -5419,6 +5427,75 @@
       "lastPaid": "Dernier versement : {amount}, le {date}.",
       "lastFailed": "Le versement du {date} n’est pas passé. {amount} sont de nouveau disponibles.",
       "lastPart": "{paid} envoyés le {date}. Les {amount} restants sont de nouveau disponibles."
+    }
+  },
+  "ratings": {
+    "starsValue": "{n} sur 5",
+    "starsLegend": "Votre note",
+    "tagsLegend": "Ce qui s'est bien passé",
+    "tags": {
+      "WELL_PACKED": "Bien emballé",
+      "ON_TIME": "À l'heure",
+      "AS_DESCRIBED": "Conforme à l'annonce",
+      "COURTEOUS": "Courtois"
+    },
+    "failed": "L'envoi n'a pas abouti. Réessayez.",
+    "sent": "Avis envoyé.",
+    "count": "{count} / {max}",
+    "reader": {
+      "title": "Votre avis sur {shop}",
+      "sentence": "La boutique ne verra rien avant d'avoir donné le sien, ou avant le {date}. Votre avis sera public, signé « {name} ».",
+      "comment": "Commentaire, si vous voulez",
+      "commentHint": "500 caractères au plus, sans numéro ni lien.",
+      "send": "Envoyer mon avis",
+      "final": "Un avis envoyé ne se modifie plus.",
+      "noStar": "Choisissez une note.",
+      "waiting": "Public dès que la boutique aura donné son avis, au plus tard le {date}.",
+      "published": "Publié le {date}.",
+      "hidden": "Votre commentaire a été masqué par Binah Shelf. Votre note compte toujours."
+    },
+    "shop": {
+      "title": "Votre avis sur {name}",
+      "sentence": "Seul le lecteur verra ces mentions, mélangées à celles d'autres boutiques. Le nom de votre boutique n'apparaît pas.",
+      "send": "Envoyer",
+      "none": "Choisissez au moins une mention."
+    },
+    "store": {
+      "title": "Avis des lecteurs",
+      "summary": "{mean, number, ::.0} sur 5 · {count, plural, one {# lecteur} other {# lecteurs}}",
+      "underThree": "Les étoiles s'affichent à partir de 3 lecteurs.",
+      "none": "Pas encore d'avis. Ils viennent des lecteurs qui ont reçu leurs livres.",
+      "deleted": "Compte supprimé",
+      "refund": "Remboursement accordé",
+      "answer": "Réponse de {shop}",
+      "more": "Voir plus d'avis"
+    },
+    "seller": {
+      "storefrontLine": "Voir les avis de vos lecteurs",
+      "title": "Les avis de vos lecteurs",
+      "none": "Aucun avis publié pour l'instant.",
+      "reply": "Répondre",
+      "replyHint": "Votre réponse sera publique. Vous ne pouvez répondre qu'une fois.",
+      "replyLabel": "Votre réponse",
+      "replyDone": "Réponse publiée."
+    },
+    "account": {
+      "title": "Ce que disent les boutiques",
+      "none": "Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez."
+    },
+    "hide": {
+      "button": "Masquer",
+      "title": "Masquer ce commentaire ?",
+      "reason": "Raison, gardée au journal",
+      "effect": "Le texte et la réponse disparaissent. Les étoiles restent.",
+      "secondFactor": "Ouvrez d'abord le guichet avec votre code.",
+      "desk": "Ouvrir le guichet"
+    },
+    "contact": {
+      "phone": "Retirez le numéro de téléphone : ce texte sera public.",
+      "link": "Retirez le lien : ce texte sera public.",
+      "email": "Retirez l'adresse e-mail : ce texte sera public.",
+      "html": "Écrivez en texte simple, sans balises."
     }
   }
 }

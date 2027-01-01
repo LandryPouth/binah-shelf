@@ -7,6 +7,7 @@ import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { memberSinceOf } from "@/lib/format";
 import { readMyNotifications } from "@/lib/notifications-server";
+import { readReceivedTags } from "@/lib/ratings";
 import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { requireSession } from "@/lib/session";
@@ -25,11 +26,13 @@ export default async function AccountPage() {
   if (access.user.termsAccepted === false) return <TermsPending />;
 
   const client = await visitorApi();
-  const [me, sessions, notifications] = await Promise.all([
+  const [me, sessions, notifications, received] = await Promise.all([
     client.GET("/v1/me", { cache: "no-store" }),
     client.GET("/v1/me/sessions", { cache: "no-store" }),
     // « Ce qu'on vous envoie » (story 11-03): unreadable, its own error state.
     readMyNotifications(client),
+    // « Ce que disent les boutiques » (story 18-04): unreadable, no section.
+    readReceivedTags(client),
   ]);
   // Signed out between the guard and the data (revoked, expired), or a token that does
   // not name its session yet (sessions 401): the browser renews or signs in.
@@ -78,6 +81,7 @@ export default async function AccountPage() {
         sellLabel={seller ? account("sellerSpace") : onboarding("entry")}
         sellHref={seller ? routes.seller : routes.sellOnboarding}
         notifications={notifications}
+        received={received}
       />
     </ClientMessages>
   );

@@ -63,6 +63,13 @@ dans le dossier technique.
 | R3 | Le code prouve une confirmation enregistrée, pas l'état du colis ; un litige reste possible après. | §8.3, §8.4 |
 | R4 | **Raisons de remboursement : liste fermée.** Valables : pas reçu (sans code de remise), code saisi sans avoir eu les livres, mauvais livre ou mauvaise édition, état pire que décrit, abîmé ou pages manquantes, livre manquant. **Jamais** : changement d'avis, déjà lu, trouvé moins cher. Preuve proportionnée : rien pour « pas reçu » (le code fait foi) ni pour « livre manquant » ; une photo de la couverture ou de la page ISBN pour « mauvais livre » ; une à trois photos du défaut pour l'état. Fenêtre : 24 h après la remise (alignée sur la libération du séquestre). La boutique répond d'abord ; l'admin tranche en dernier recours. | propriétaire, 14/12/2026 ; stories 09-04, 09-05 |
 
+## Avis
+
+| # | Règle | Source |
+|---|---|---|
+| V1 | **Avis à l'aveugle après une remise.** Chaque côté a 7 jours ; un avis est public quand les deux ont noté, ou à la fin de la fenêtre ; une fois envoyé il ne change plus. Le lecteur note la boutique (1 à 5 étoiles, mentions, commentaire signé « Aïcha N. ») ; la boutique ne donne que des mentions, vues du seul lecteur à partir de 3 boutiques. | story 18-04 ; propriétaire, 01/01/2027 |
+| V2 | Les étoiles et les mentions d'une boutique s'affichent à partir de 3 lecteurs ; seul le dernier avis de chaque lecteur compte ; moyenne (somme des étoiles + 20) / (lecteurs + 5). La boutique répond une fois à un commentaire ; le propriétaire peut masquer un commentaire, les étoiles restent. | story 18-04 ; propriétaire, 01/01/2027 |
+
 ## Administration
 
 | # | Règle | Source |

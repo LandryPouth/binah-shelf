@@ -13,6 +13,7 @@ import {
   formatPriceRange,
   formatTime,
   formatWeekdayDate,
+  formatWeekdayInSentence,
   languageName,
   priceDigits,
 } from "@binah/shared";
@@ -71,6 +72,8 @@ export function formatFor(locale: string) {
     /** The time `at` reads in Douala, minutes always written: `fr` « 11 h 05 », `en` « 11:05 ». */
     clockAt: (at: string | number | Date) => shown(() => formatClockAt(locale, at)),
     weekdayDate: (at: string | number | Date) => shown(() => formatWeekdayDate(locale, at)),
+    /** `fr` « vendredi 27 novembre »: the weekday and day inside a sentence (story 18-04's « avant le … »). */
+    weekdayInSentence: (at: string | number | Date) => shown(() => formatWeekdayInSentence(locale, at)),
     clockRange: (from: number, to: number) => formatClockRange(locale, from, to),
     languageName: (code: string) => languageName(locale, code),
     /** A chosen copy named in a list, a button or a message (story 15-15): « Deep Work (anglais) », the language only when not the page's. */

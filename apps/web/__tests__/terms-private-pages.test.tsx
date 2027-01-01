@@ -60,6 +60,7 @@ const sellerPages = [
   ["/seller/books/new", () => import("@/app/[locale]/(seller)/seller/books/new/page")],
   ["/seller/books/<id>", () => import("@/app/[locale]/(seller)/seller/books/[id]/page")],
   ["/seller/money", () => import("@/app/[locale]/(seller)/seller/money/page")],
+  ["/seller/ratings", () => import("@/app/[locale]/(seller)/seller/ratings/page")],
   ["/seller/orders", () => import("@/app/[locale]/(seller)/seller/orders/page")],
   ["/seller/orders/<ref>", () => import("@/app/[locale]/(seller)/seller/orders/[ref]/page")],
   ["/seller/requests", () => import("@/app/[locale]/(seller)/seller/requests/page")],

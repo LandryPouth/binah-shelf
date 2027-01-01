@@ -35,8 +35,9 @@ import { holdsMoney } from "@/lib/payments";
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
  * Story 08-13: under the total, where the money stands (`ReaderEscrowLine`).
+ * `children`: « Votre avis sur <boutique> » (story 18-04), shown under the header.
  */
-export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean }) {
+export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, children }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; children?: React.ReactNode }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
@@ -93,6 +94,8 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
           ) : null}
         </div>
       </header>
+
+      {children}
 
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <div className="grid min-w-0 gap-8">
