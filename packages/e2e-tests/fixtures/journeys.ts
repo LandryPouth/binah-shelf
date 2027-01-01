@@ -50,7 +50,8 @@ export async function placePickupOrder(page: Page, locale: Locale, onPage: (page
   expect(emptied.ok()).toBe(true);
 
   await page.goto(`/${locale}/search?q=${encodeURIComponent(BOOK.title)}`);
-  await page.getByRole("link", { name: new RegExp(BOOK.title) }).first().click();
+  // In the results: a computer's bar says the query too, in the name of the link that opens the search panel.
+  await page.getByRole("main").getByRole("link", { name: new RegExp(BOOK.title) }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/books/${BOOK.slug}`));
   await onPage(page);
 
