@@ -138,3 +138,13 @@ The volume rule's exemption, in the database: `apps/api/test/migrations/one-book
 - [x] P3-5. `title-links.e2e-spec.ts`: `aliasesOf` sorted by date only, which ties within one transaction.
 - [x] P3-6. After a join or a removal the keyboard's focus was lost.
 - [x] P3-7. No test held the author rule alone.
+
+### Round 2 — PASS
+
+- [x] P3-1. `otherOwnerLinks`: an old owner link can still take the place back in two rare cases. A line in the spec's « Known limits »; no code, no migration.
+- [~] P3-2. A NUL character in an address gives 500 on both new routes, and already on the public `/v1/books/a%00b`: app-wide and older than this story. No code here.
+- [x] P3-3. The picked button was disabled as the confirmation closed, so a refused or failed join left the focus on the page's top.
+- [x] P3-4. The removal controller's comment says « separated until the owner joins them again ».
+- [x] P3-5. The browser check was ticked while criterion 9 was open.
+- [x] P3-6. After the last title's removal the focus could land on an empty group: the page's title takes it.
+- [x] P3-7. By hand, the address of a printing in another or no language counts as its title: said in the spec.

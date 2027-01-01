@@ -369,6 +369,56 @@ describe("« Réunir avec un autre titre » (story 15-16)", () => {
     await waitFor(() => expect(group()).toHaveFocus());
   });
 
+  it("a refused or failed join in the window: the focus stays in the list, never lost on the page's top", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({ matches: true, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList;
+    try {
+      for (const [status, code, sentence] of [
+        [500, "INTERNAL", "Les titres n’ont pas pu être réunis. Réessayez."],
+        [409, "TITLE_ALREADY_JOINED", "Ces deux titres ne peuvent pas être réunis."],
+      ] as const) {
+        let answer!: (res: Response) => void;
+        fetchMock.mockReset().mockResolvedValueOnce(list()).mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve))).mockResolvedValue(list());
+        toast.error.mockReset();
+        titles();
+        const { user, panel } = await open();
+        const pick = await within(panel).findByRole("button", { name: "Houseboy" });
+        await user.click(pick);
+        await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Réunir" }));
+        // Still answering: the picked button keeps the focus, and a second press asks nothing.
+        await waitFor(() => expect(pick, sentence).toHaveFocus());
+        expect(pick).toHaveAttribute("aria-disabled", "true");
+        await user.keyboard("{Enter}");
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        answer(refused(status, code));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(sentence));
+        await waitFor(() => expect(panel.contains(document.activeElement), sentence).toBe(true));
+        cleanup();
+      }
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it("the last title removed and nothing to join: the focus goes to the page's title, never an empty block", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const page = (shown: BookPage["otherTitles"]) =>
+      withIntl(
+        <>
+          <h1 tabIndex={-1}>Houseboy</h1>
+          <BookTitles titles={shown} admin join={null} />
+        </>,
+      );
+    const removing = render(page([line]));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Retirer ce titre" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Retirer ce titre" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    removing.rerender(page([]));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, hidden: true })).toHaveFocus());
+  });
+
   it("criterion 8: removing a pair says that only the owner can join the two titles again, in both languages", async () => {
     for (const [locale, button, sentence] of [
       ["fr", "Retirer ce titre", "« Houseboy » redeviendra un livre à part, avec ses propres exemplaires. Vous seul pourrez réunir ces deux titres."],

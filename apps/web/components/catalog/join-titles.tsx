@@ -103,8 +103,10 @@ export function JoinTitles({ slug, author, onPageRead }: { slug: string; author:
                   variant="bare"
                   type="button"
                   className="flex min-h-12 w-full flex-col items-start justify-center gap-0.5 rounded-sm py-2.5 text-left break-words hover:text-accent-strong disabled:cursor-default disabled:text-muted"
-                  disabled={busy || item.joinedWith !== null}
-                  onClick={() => setPicked(item)}
+                  disabled={item.joinedWith !== null}
+                  // Never `disabled` while busy: the focus comes back to this button as the confirmation closes.
+                  aria-disabled={busy || undefined}
+                  onClick={() => !busy && setPicked(item)}
                 >
                   <span className="font-serif text-[20px] leading-tight">{item.title}</span>
                   {item.joinedWith !== null ? <span className="text-[12.5px]">{t("joinedWith", { title: item.joinedWith })}</span> : null}

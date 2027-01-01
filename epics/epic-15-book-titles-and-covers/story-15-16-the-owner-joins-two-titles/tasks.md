@@ -21,7 +21,7 @@ Right after 15-12. In order; tests first, seen failing; then the named files onl
 ## Validation
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
-- [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
+- [ ] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do

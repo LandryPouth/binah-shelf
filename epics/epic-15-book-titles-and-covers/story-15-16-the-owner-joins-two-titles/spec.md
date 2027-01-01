@@ -88,6 +88,8 @@ Already written into the rules and criteria above.
 
 - An author written differently in the two languages (« Léon Tolstoï » / « Leo Tolstoy ») is not in the list: two books, for the owner too.
 - A book whose language is not known is neither listed nor offered the button until its language is corrected.
+- By hand (the route, or the button on such a page), the address of a German or no-language printing is accepted when its title has a French or English printing: it counts as that title.
+- Two rare cases where an old link of the owner's can take the place back: between two joins and an author correction, a printing was deleted, or renamed alone. The owner removes the title again.
 
 ## Out of Scope
 
