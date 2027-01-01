@@ -2,49 +2,245 @@
 
 ## Implementation Context
 
-Likely files:
-- migration `Payout` (+ `.down.sql`); the `PAYOUT_IN_FLIGHT` account exists since 08-04;
-- `apps/api/src/payments/{payout-batch.service,payout-sender.service,payouts.controller}.ts` (+ specs);
-- `notifications` template `PAYOUT_SENT` fr/en; `AUDIT_KINDS`; `cron-lock-coverage.spec.ts`;
-- `apps/api/test/payouts.e2e-spec.ts`.
+Files, API (`apps/api`):
+- new `src/payments/payouts/{payout-rule,payout-batch.service,payout-hook,payout-notices,next-payout.service,next-payout.controller,next-payout.dto}.ts` (+ specs for the rule);
+- `src/payments/payout-number.ts`: the query of `payoutNumberReady` moves, unchanged, into one private function with a `lock` flag; new `payableNumberNow(db, storeId)`, the same query without the two locks. **One text of the rule, two callers**;
+- `src/payments/disbursements/disbursements.service.ts` (08-14's file): new `roomXaf(db)`, reads only;
+- `src/payments/{payments.module,payments-writes.spec}.ts`, `public/index.ts` (the batch, for the e2e);
+- `src/notifications/notifications.service.ts` (two kinds), `src/common/phone-messages/{whatsapp-message-sender,meta-constants}.ts` + spec;
+- `src/common/cron-lock.ts` (`PAYOUT_BATCH: 19`), `common/config/env.ts`, `.env.example`, `vitest.config.e2e.ts`;
+- `src/admin/journal-kinds.ts`, `packages/shared/src/audit.ts`;
+- `prisma/schema.prisma`, two migrations, two rollbacks;
+- `docs/legal/registre-des-traitements.md` (« Numéro de versement » gains `Payout`), `docs/deployment.md`, `docs/ops/runbook.md`;
+- `test/payouts.e2e-spec.ts`, `test/payouts-races.e2e-spec.ts`, `test/migrations/payouts.e2e-spec.ts`, `test/fixtures/ledger-world.ts`; OpenAPI regenerated.
 
-Search anchors: `disburse`, `modem_liquidity`, `capaciteMaxUneOperation`, `CronLock`, `ledger.post`.
+Web (`apps/web`): `app/[locale]/(seller)/seller/money/page.tsx`, new `components/seller/money/next-payout.tsx`, `lib/seller-money-server.ts`, `messages/{fr,en}.json`.
+
+Search anchors: `payoutNumberReady`, `Disbursements.queue`, `DisbursementHooks.register`, `balanceOf`, `databaseNow`, `withCronLock`, `ownApprovedOrSuspendedShop`, `PAYOUT_NUMBER_CHANGING` (every place a notification kind is declared).
 
 Execution mode: `STRICT`. Scout pre-step: no.
 
-Avoid: any payout route taking an amount or number from a request body.
+Avoid: a route that queues; `retryOf` (this story never uses it); a lock in `maySend`; a provider call; a stored balance; a second writing of « which number is payable »; a write in `PayoutNumber`.
 
-Validation focus:
-- operation row before each call; no resend of an unknown;
-- reversal on failure keeps the ledger balanced.
+## Model
+
+```prisma
+enum PayoutStatus { QUEUED HELD UNKNOWN PAID FAILED }
+
+/// One sum for one shop and one day (story 08-06). Written by `payments` only.
+/// @personal
+model Payout {
+  id              String       @id @db.Uuid        // chosen by the batch: the disbursement's originId
+  storeId         String       @db.Uuid            // Restrict
+  day             DateTime     @db.Date            // in Douala
+  amountXaf       Int
+  payoutNumberId  String       @db.Uuid            // Restrict; the digits are in 08-05's row and 08-14's
+  disbursementId  String       @unique @db.Uuid    // Restrict; the origin of its three ledger entries
+  status          PayoutStatus @default(QUEUED)
+  reason          String?      // 08-14's code, when HELD or FAILED
+  paidXaf         Int          @default(0)          // written at the end only
+  numberClearedAt DateTime?    // 08-19: the owner says a refused number is good
+  createdAt       DateTime     @default(now())
+  endedAt         DateTime?
+  @@unique([storeId, day])
+  @@unique([storeId], map: "Payout_one_unfinished", where: raw("\"status\" IN ('QUEUED', 'HELD', 'UNKNOWN')"))
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
+}
+```
+
+Migrations, each after the last merged one (set the timestamp again just before the merge):
+1. `20270101100000_payouts`: the table, `SET lock_timeout = '5s'` first. CHECKs: amount 500 to 500 000; `reason` set exactly when `HELD` or `FAILED`; `endedAt` set exactly when `PAID` or `FAILED`; `PAID` ⇒ `paidXaf = amountXaf`; `FAILED` ⇒ `0 ≤ paidXaf < amountXaf`; else `paidXaf = 0`; `numberClearedAt` only on `FAILED` / `BAD_NUMBER`. One `BEFORE UPDATE` trigger, `Payout_frozen`: shop, day, amount, number, disbursement and `createdAt` never move; a final row changes `numberClearedAt` only. `search_path` ends with `pg_temp`, as 08-04's functions.
+2. `20270101100100_payout_notifications`: `ALTER TYPE "NotificationKind" ADD VALUE IF NOT EXISTS` `PAYOUT_SENT`, `PAYOUT_NUMBER_REFUSED` (apart: a value cannot be used in the transaction that adds it).
+
+`500 000` is also `DISBURSEMENT_MAX_XAF` (08-14): a unit test holds the two equal.
+
+### States
+
+| From | To | When | Ledger |
+|---|---|---|---|
+| — | `QUEUED` | the batch | `PAYOUT_QUEUED` |
+| `QUEUED`, `HELD`, `UNKNOWN` | `HELD` / `UNKNOWN` | hook `held` | — |
+| `HELD` | `QUEUED` | 08-19, « Relancer » | — |
+| `UNKNOWN`, `HELD` | any of the lines below | 08-17's answer, through the same hook | as the line |
+| `QUEUED`, `HELD`, `UNKNOWN` | `PAID` | hook `paid` | `PAYOUT_SETTLED` |
+| `QUEUED`, `HELD`, `UNKNOWN` | `FAILED` | hook `failed`, also from 08-19's « Annuler » | `PAYOUT_SETTLED` if a part was paid, `PAYOUT_RETURNED` |
+
+`HELD` → `PAID` is real: an answer that comes late. So the hook accepts any unfinished state. On a final row it throws.
+
+## The batch's transaction
+
+`payoutNumberReady` (the shop's advisory lock, then `Store` `FOR SHARE`) → `Store` `FOR NO KEY UPDATE` → reads → `queue()` → `Payout` → ledger → commit, where the database checks that the shop does not go below 0.
+
+- The second lock **raises** the first from SHARE to NO KEY UPDATE. Two batches of one shop cannot both hold SHARE and both raise: the advisory lock lets one in at a time. A suspension already waiting does not block the raise (Postgres skips the queue for a transaction that already holds the row). Both are in the races' tests.
+- `queue()` must answer `queued`. `already` cannot happen with a new id: throw.
+- `P2002` on `(storeId, day)` or on `Payout_one_unfinished`: another batch was first. Rolled back, disbursement included; not an error.
+- `roomXaf` is read without the gate's lock. A refund queued in the same instant may use the same room: the 10 % kept covers it, and 08-14's own limit, under the gate's lock, is the one that counts.
+
+`roomXaf(db)` = the limit read at start, less Σ `DISBURSE` operations not `CANCELLED` of the last 24 h, less Σ over the disbursements `QUEUED` or `IN_PROGRESS` of (amount − its operations not `CANCELLED`, whatever their age). It counts both kinds. Not `HELD` nor `UNKNOWN`: nothing of them leaves by itself, and once the owner sends one again it is `QUEUED` and counted. The 90 % is the batch's, in `payout-rule.ts`, rounded down.
+
+### At the same time
+
+| Meets | What it locks | Result |
+|---|---|---|
+| A second batch, same shop | advisory lock | It waits, then finds today's payout |
+| A number typed, confirmed, cancelled, blocked (08-05) | advisory lock, `PayoutNumber` | Before: the batch reads the new state. After: `maySend` says no, `HELD` |
+| Suspension | `Store` `FOR UPDATE` | Before: null, nothing. After: `maySend` says no |
+| Account deletion | advisory lock, `User`, … | Same order: one waits |
+| Release (08-13) | order, escrow, ledger (key share on `Store`) | No conflict with NO KEY UPDATE. Its money is read if committed, else paid the next day |
+| Settlement, checkout | `Store` `FOR SHARE` after the order or the copies | The batch waits for them, or they for it. The batch holds nothing they want but that row |
+| The shop's own writes (« Accepter », stock, settings) | `Store` `FOR SHARE` (settings: `FOR NO KEY UPDATE`) first | The same. The batch takes no order, no copy |
+| First refund (08-07) | order, `Store` `FOR SHARE`, refund, ledger | The same. Before the release a refund takes held money, never `SHOP_AVAILABLE` |
+| 08-14's job, T1 | gate, disbursement, then `maySend` (no lock) | The row is not committed yet: not seen |
+| 08-14's job, T3 | disbursement, hook: `Payout`, ledger (key share on `Store`) | No cycle: the batch never waits for an existing disbursement |
+| Two hooks of one payout | disbursement | 08-14 calls them one after the other |
+
+The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` → ledger → outbox row → journal. It does not lock `Store` and does not write `PayoutNumber`.
+
+### What a crash leaves
+
+| Crash | Left | Next |
+|---|---|---|
+| Between two shops | those committed | the next pass takes the others |
+| Before a shop's commit | nothing: no disbursement, no payout, no entry | the next pass |
+| After it, before the send | all four rows | 08-14's job sends |
+| During the send | 08-14's table | never sent twice |
+| In the hook, before T3's commit | nothing of the end; the operation keeps its answer | 08-14 calls the hook again |
+| After T3's commit | all of it | the WhatsApp row leaves with the minute's sweep |
+| API down from 10:00 to 11:50 | nothing | the next day; the shop reads the new date |
+
+## The shop's view
+
+`next-payout.service.ts` reads, without a lock, `balanceOf`, the last rows of `Payout`, `payableNumberNow`, the gate. The order of the states is one pure function (`payout-rule.ts`), tested as a table. Any shown number comes from `maskedNumber`. `/seller/money` is a placeholder today: this story replaces it with its component alone. If 08-10 merged first, the component goes on its page.
+
+## Messages
+
+- `PAYOUT_SENT` and `PAYOUT_NUMBER_REFUSED` are outbox rows written by the hook (`notify(tx, …)`). `settled` cannot return an after-commit call: the sweep sends them within about a minute.
+- They go to the number the shop's owner said yes for (its account's), under the switch « Suivi de commande sur WhatsApp », never to the payout number: after a theft, the right owner then reads where the money went.
+- Parameters are read again at send time from the payout's id: amount paid, masked number, « en 1 envoi » / « en 3 envois » (operations `SUCCEEDED`).
 
 ## Decisions
 
-- One payout per day per shop (decision 6): fewer fees, fewer 311s.
-- Debts netted by the balance itself (decision 5), no separate debt table.
+« Assumption (owner absent, 01/01/2027) » unless said.
+
+- **Split**: 08-06 pays; 08-19 is the owner's desk. Together about 2 200 lines without tests, above the 1 500 of one careful review. Here about 1 250. Each is useful alone.
+- **One payout per shop per day, 500 000 F at most.** The other way, several rows the same day, gives one shop more than half of the day's 1 000 000 F and breaks « one per day » (decision 6, rule A9).
+- **A failed payout is not retried; the next batch pays it.** The old spec queued the same `Payout` again. Its money is already available and may have left with the next batch: 08-04 had to write a whole rule against paying twice. Without this door the danger does not exist. Cost: a day at most. « Relancer » stays for a held payout (08-19).
+- **A refused number is read from the last payout, not written on `PayoutNumber`.** The old spec marked it `NEEDS_OWNER`: 08-05 has no such move for an active number, and the hook would write it without the shop's lock first.
+- **One unfinished payout blocks the next ones.** A shop never has two sums in the air. Prudent side.
+- **10 % of the day's limit kept for refunds.** Otherwise one refund after a full batch stops everything until the owner restarts it.
+- **The balance guard before the batch goes.** 08-14 reads the balance before it sends and stops everyone on a 307. A second check here could disagree with it.
+- **`PAYOUT_MIN_XAF` and `PAYOUT_HOUR` are constants.** They are the owner's decision 6, not a setting. `PAYOUT_BATCH_ENABLED` stays, for the rollback.
+- **« Versements suspendus » as a switch of its own goes.** Two doors exist: suspend the shop (10-03), block its number (08-05).
+- **« Until the owner decides » for a suspended shop = reinstate it.** The money waits. Paying a shop that stays suspended is not built: question for the owner in tasks.md.
+- From 08-14: the others stay `QUEUED` on a stop, not `HELD`; the parts of 14 000 F are 5 000, 4 999, 4 001; a 600 waits 15 min.
+- 500 F exactly is paid (decision 6: minimum 500), against the old « ≤ 500 ».
 - 09-06's payout half is absorbed here.
+
+## Two stories at once (08-07)
+
+08-06 and 08-07 can be coded at the same time; either merges first. Neither calls the other.
+
+| File | Both | The second to merge |
+|---|---|---|
+| `schema.prisma`, migrations | add their models | keeps both; sets its timestamps again, after the other's |
+| `payments.module.ts`, `public/index.ts`, `payments-writes.spec.ts` | add | keeps both lists; two `hooks.register`, one per kind |
+| `notifications.service.ts`, `whatsapp-message-sender.ts`, `meta-constants.ts` and its spec | add kinds and templates | keeps both |
+| `cron-lock.ts` | 19 here, 20 there | keeps both |
+| `journal-kinds.ts`, `shared/audit.ts`, `messages/*.json`, `env.ts`, register, runbook | add | keeps both |
+| `test/fixtures/ledger-world.ts` | **meet**: the line « cash », the list of accounts, the origins | cash = successes − payouts confirmed − refunds sent; adds its term |
+| OpenAPI file and client | generated | generates again, never merged by hand |
+
+`roomXaf` already counts both kinds: nothing to do there.
+
+## Screens
+
+390 px and 1440 px, `/fr` and `/en`. Amounts in tabular figures, by `format.price`.
+
+| State | fr | en |
+|---|---|---|
+| Title | Prochain versement | Next payout |
+| `PLANNED`, figure | {amount} | {amount} |
+| `PLANNED`, line | {day} à 10 h, sur le {number}. | {day} at 10:00, to {number}. |
+| more than 500 000 F | Le reste part le jour suivant : 500 000 F au plus par jour. | The rest leaves the next day: 500,000 F a day at most. |
+| `SENDING` | {amount} en cours d’envoi vers le {number}. | {amount} on its way to {number}. |
+| `CHECKING` | {amount} en cours de vérification. Votre argent est suivi, rien n’est perdu. | {amount} being checked. Your money is tracked, nothing is lost. |
+| `BELOW_MIN` | {amount} disponibles. Un versement part à partir de 500 F. | {amount} available. A payout leaves from 500 F. |
+| `OWING` | À rembourser : {amount}, déduits de vos prochaines ventes. | To pay back: {amount}, taken from your next sales. |
+| `NO_NUMBER` | {amount} disponibles. Ajoutez votre numéro de versement pour les recevoir. | {amount} available. Add your payout number to receive it. |
+| button | Ajouter un numéro | Add a number |
+| `NUMBER_LATER` | {amount} disponibles. Votre numéro pourra être payé à partir du {date} à {time}. | {amount} available. Your number can be paid from {date} at {time}. |
+| `NUMBER_REFUSED` | {amount} disponibles. L’opérateur a refusé le {number} : vérifiez-le ou changez-le. | {amount} available. The operator refused {number}: check it or change it. |
+| button | Voir mon numéro | See my number |
+| `SUSPENDED` | {amount} gardés. Les versements reprennent quand votre boutique est réactivée. | {amount} kept. Payouts start again when your shop is reinstated. |
+| `PAUSED` | {amount} disponibles. Les versements sont en pause ; votre argent reste à vous. | {amount} available. Payouts are paused; your money stays yours. |
+| `last`, paid | Dernier versement : {amount}, le {date}. | Last payout: {amount}, on {date}. |
+| `last`, failed | Le versement du {date} n’est pas passé. {amount} sont de nouveau disponibles. | The payout of {date} did not go through. {amount} is available again. |
+| `last`, failed with a part | {paid} envoyés le {date}. Les {amount} restants sont de nouveau disponibles. | {paid} sent on {date}. The remaining {amount} is available again. |
+| could not be read | Impossible de lire votre prochain versement. Réessayez. | Your next payout could not be read. Try again. |
+| WhatsApp `payout_sent` | Versement envoyé : {1} vers {2}, {3}. | Payout sent: {1} to {2}, {3}. |
+| {3} | en 1 envoi / en {n} envois | in 1 transfer / in {n} transfers |
+| WhatsApp `payout_number_refused` | L’opérateur a refusé votre numéro de versement {1}. Votre argent reste disponible. Vérifiez votre numéro : {2} | The operator refused your payout number {1}. Your money stays available. Check your number: {2} |
+| Journal `PAYOUT_SENT` | Versement envoyé à la boutique | Payout sent to the shop |
+| `PAYOUT_FAILED` | Versement refusé, argent rendu à la boutique | Payout refused, money back to the shop |
+| `PAYOUT_HELD` | Versement en attente d’une décision | Payout waiting for a decision |
+
+`{day}`: « Demain », « Aujourd’hui » (before 10:00), else the date. Journal lines are kind `payments`, on the shop, with the payout's id, the amounts and the reason; never a number.
 
 ## Security Questions (for the STRICT review)
 
-- Can a payout be triggered with a chosen amount or number by anyone?
-- Can an unknown operation be resent and pay twice?
+- Can one shop's money leave twice: two batches, a failed payout and the next day's, a late answer after a cancel?
+- Can money leave to a number the shop no longer has, or to a suspended shop?
+- Can anyone start a payout, or choose its amount or its number?
+- Can the hook book something else than what MMGate confirmed?
+- Can a whole number reach the API's answer, a log, the journal or a message?
 
 ## Test Plan
 
-Unit: splitting, batch selection, error routing. e2e: batch, min, 311 split, 305/307 hold, failure reversal, debt netting, concurrency, roles.
+- **Unit:** amount and room (P5, P6, P9 to P11), the states of the shop's view (every pair, for the order), the next 10:00 (23:59 and 00:01 in Douala).
+- **e2e:** criteria 1 to 13, 15, 18, 20. The batch is called with a clock offset, as 08-14's `tick(clock)`. Releases are posted by the test through the ledger, not by 08-13. The −3 000 F of P7 is a `REFUND_OWED` posted by the test on a second order of the same shop.
+- **Races (14), each with a transaction held open:** two batches; suspension before and after the first lock, with a third session sharing the shop's row; number cancelled; account deleted; a settlement; `cancel` of 08-14 against T1.
+- **Migration (17):** plain SQL on a scratch database; the rollback through `psql -f`.
+- **Break on purpose, and see a test fail:** `payoutNumberReady` called second; the day's unique index dropped; `Payout_one_unfinished` dropped; the balance read before the shop's lock; `PAYOUT_RETURNED` for the whole amount after a part paid; `maySend` always yes; the origin set to the payout's id; the room without the other kind, then with the held ones; `unpaidXaf` used in place of `paidXaf`; the number compared by its digits only.
+- **Web:** each state, both languages. Browser (`cdt`): pay, hand over, release, run the batch, read « Mon argent ».
+
+## Read again as an attacker (01/01/2027)
+
+| Tried | Found | Now |
+|---|---|---|
+| Two payouts of one shop | A failed one retried while its money left with the next batch | No retry at all; one unfinished per shop in the database |
+| Full batch, then yesterday's sends still inside 24 h | The gate would stop every day | The room, and passes until 11:50 |
+| The gate stopped for 3 days | One more payout queued each day, all leaving at the restart | Nothing queued while stopped; one unfinished per shop |
+| Same digits, another row (number changed, then back) | A change still waiting its 72 h could be paid | `maySend` compares the row **and** the digits |
+| Shop suspended, then the batch | Null from `payoutNumberReady` | Criterion 12 |
+| Late « paid » on a held payout | The hook refused it and looped | Any unfinished state is accepted |
+| Dispute opened after the release | Refused after 24 h (09-04); released at 24 h 05 | Criterion 13; with the trust option: 08-15 |
+| A failed payout the owner later says was paid (story « doubtful operations ») | Its money may have left again with the next batch | That story debits the shop: it owes, and its next payouts pay it back. `Payout` keeps `FAILED` |
+| A shop owner asks another shop's figure | No parameter in the route | Criterion 18 |
+
+## Cross-review (01/01/2027)
+
+- The room no longer counts held and unknown payouts: two of them stopped every shop for weeks (P11, criterion 9).
+- An unknown payout is answered in 08-17, not 08-09.
+- The money of a shop with no owner had no way out: 08-18 now records the payment by hand.
+- 08-17 and 08-19 are both needed before real money.
+- Locks checked in the code: advisory `payout-number`, then `Store`, then inserts. Right, unchanged.
 
 ## Acceptance Traceability
 
-(filled by the implementer)
+(one line per criterion, filled by the implementer)
 
 ## Commands
 
 ```
 pnpm run typecheck
 pnpm run lint
+pnpm run lint:deps
 pnpm run test
 ```
 
 ## Rollback
 
-Revert; stop the batch first (`PAYOUT_BATCH_ENABLED=false`); never delete payout rows.
+- **Stop first:** `PAYOUT_BATCH_ENABLED=false`, restart. Wait until no `SHOP` disbursement is unfinished.
+- **Code only:** then revert. Without its hook, 08-14 neither queues nor sends a `SHOP` disbursement: one left unfinished would stay there, and an answer already on its way would fail at its end.
+- **Table:** `prisma/rollbacks/20270101100000_payouts.down.sql`, one `DO` block: locks the table, refuses if it has one row, else drops the trigger, the function, the table and the type, and removes its `_prisma_migrations` row. The notification values stay: Postgres cannot drop an enum value.
