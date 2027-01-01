@@ -154,6 +154,10 @@ main :
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
 - [ ] (before: deploy) The legal terms say the commission is « 10 % au lancement »: decide whether they stay true once you change it in « Réglages » (changing the terms asks every account to accept again).
 
+#### 08-13 · La libération du séquestre ([story](../epics/epic-08-payment/story-08-13-escrow-release/))
+
+- [ ] (before: deploy) Check that the production `ADMIN` account has a confirmed address: without one, the email for orders not handed over after 7 days reaches nobody (the list in « Commandes » still shows them).
+
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
 - [ ] (before: deploy) Set `HANDOVER_CODE_SECRET` (random, 32+ bytes) in each environment's API variables; never rotate it while orders are ready (live codes change).

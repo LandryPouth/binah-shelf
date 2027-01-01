@@ -17,7 +17,7 @@ Tests first in each step.
 - [x] 4. AC 8; then `adminContacts`, the alert, the email in both languages, the admin's route
 - [x] 5. AC 11; then the two escrow routes; `heavy pnpm run generate:api`
 - [x] 6. Web: the reader's line, the shop's line, the desk's sentence and list; every text of « Screens »
-- [ ] 7. The mutations of the Test Plan, noted in Result
+- [x] 7. The mutations of the Test Plan, noted in Result
 - [x] 8. Docs: `docs/deployment.md` and `.env.example` (two variables); `docs/product/business-rules.md` A8 names 08-04 and 08-13
 
 One e2e file at a time through `binah-heavy`.
@@ -28,6 +28,50 @@ One e2e file at a time through `binah-heavy`.
 
 ## Human to-do
 
+- [ ] (before: deploy) Check that the production `ADMIN` account has a confirmed address: without one, the email for orders not handed over after 7 days reaches nobody (the list in « Commandes » still shows them).
+
 ## Result
 
+The money held for an order is released 24 h (and 5 min, on the database's clock) after the handover, once, unless a dispute is open, a refund is owed and not booked, or the amount held is not the expected one. The job (`EscrowRelease`, every 10 min, cron key 17) also marks the orders paid 7 days ago and not handed over, writes their journal line and emails each confirmed admin once. The reader, the shop and the guichet say where the money stands. No migration, no payout.
+
+Proven on 01/01/2027, targeted only (no full suite, no `verify`): see « Runs » below; one proof per criterion in plan.md « Acceptance Traceability ».
+
+Mutations: each rule broken on purpose, one at a time, and seen red, then restored.
+
+| Rule broken | Test that turned red |
+|---|---|
+| 5 min margin at 0 | AC 1, AC 5 (24 h 00), AC 6 |
+| open dispute ignored | AC 3, AC 5, AC 6 |
+| refund owed ignored | AC 4 (not booked), disputes read before their refunds |
+| disputes read after their outcomes | the disputes are read before their refunds |
+| no mismatch check | AC 10 |
+| write not conditional | an escrow closed by another writer is not released |
+| order not locked | AC 2 (two jobs at once), AC 5 (release first) |
+| first page only | AC 9 |
+| one failure stops the run | AC 10 (one order failing) |
+| late order told again | AC 8 |
+| late after 6 days | AC 8 |
+| admin with unconfirmed address emailed | AC 8 |
+| buyer not checked; shop not checked | AC 11 |
+| seller route without its role | AC 11: green at first (the shop check also answers 403), the test now expects the role's `FORBIDDEN` |
+| admin route without its role | AC 11 |
+| 24 h floor lowered | `escrow-rule.spec.ts`, `payments.boot.spec.ts` |
+| refunded books ignored in the split | `escrow-parts.spec.ts` |
+
+Changed in tests that were not this story's: `ledger-world.ts` (08-04's fixture) gained the refund and release terms; `admin-orders.test.tsx`'s API mock answers the late-orders read of « Commandes »; `templates.spec.ts`'s list of email parameters gained `count` and `refs`.
+
+Browser check (criterion 13), 01/01/2027, `binah-heavy binah-serve` and `cdt` on the private database `binah_s0813_browser` (demo seed), simulated provider: seven orders paid through the API, handed over and aged by SQL. The scheduled job of the served API ran at 06:20: one order released (held 19 250, shop 17 500, revenue 1 750), two marked late, one email to the demo admin.
+
+- Seen, `/fr` and `/en`: the reader's five states and the shop's five, under the total and under « Pour vous »; the desk's sentence; the list in « Commandes » (dispute open on one row, oldest first).
+- 390 and 1440 px: each state at one width or the other, in both; no horizontal overflow on any page opened (`scrollWidth - clientWidth` = 0). Pictures were looked at for a sample of them, not all.
+- Not seen in the browser: the page with an escrow that cannot be read, and the list past 100 rows (web tests).
+
+Left open:
+
+- No full suite, no `verify`, no review, no evidence.
+- 08-07: an order whose books are all refunded with nothing left held stays open here (neither released nor reported) until 08-07 closes it.
+- With `ESCROW_RELEASE_HOURS` above 24, the reader's « D’ici là, vous pouvez signaler un souci » says more than 09-04's 24 h window allows.
+
 ### Rollback Notes
+
+No migration. Reverting the code leaves the money held still held and the money released still released; the ledger stays right. To stop releases without a revert: `ESCROW_RELEASE_ENABLED=false`, restart (the 7-day alert goes on). A revert keeps the two journal codes of lines already written, which the journal then shows as their raw code.

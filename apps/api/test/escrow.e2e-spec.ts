@@ -812,8 +812,9 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     notFound(await buyerReads(o, stranger.cookie).expect(404));
     notFound(await buyerReads(o, o.owner.cookie).expect(404));
     notFound(await shopReads(o, otherShop.owner.cookie).expect(404));
-    // A reader is not a seller: the refusal of every seller route, whatever the ref.
-    await shopReads(o, o.reader.cookie).expect(403);
+    // A reader is not a seller: the refusal of every seller route, whatever the ref. The role's own
+    // code: without the role, the shop check would answer 403 SHOP_NOT_APPROVED.
+    expect((await shopReads(o, o.reader.cookie).expect(403)).body.error.code).toBe('FORBIDDEN');
     await http().get(`/v1/orders/${o.ref}/escrow`).expect(401);
     await http().get(`/v1/seller/orders/${o.ref}/escrow`).expect(401);
     notFound(await http().get('/v1/orders/BNH-0000-0000/escrow').set('Cookie', o.reader.cookie).expect(404));

@@ -114,19 +114,23 @@ Unit: `escrow-parts`, `escrow-rule` (table: status, time just before and just af
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
-10.
-11.
-12.
-13.
+Names after `::` are the start of the test's title.
+
+1. `apps/api/test/escrow.e2e-spec.ts`::AC 1 (three tests: 24 h 04 / 24 h 05 and L5; L6 to L8; never handed over); `apps/api/src/payments/escrow-parts.spec.ts`, `escrow-rule.spec.ts`.
+2. `apps/api/test/escrow.e2e-spec.ts`::AC 2 (two jobs in the database at once; two instances; the answer lost after the commit).
+3. `apps/api/test/escrow.e2e-spec.ts`::AC 3 (open, answered, escalated, then settled; a dispute opened before the handover).
+4. `apps/api/test/escrow.e2e-spec.ts`::AC 4 (not booked, at any run; L11 and L13 once booked); `::the disputes are read before their refunds`.
+5. `apps/api/test/escrow.e2e-spec.ts`::AC 5 (at 24 h 00 exactly; the opening first; the release first).
+6. `apps/api/test/escrow.e2e-spec.ts`::AC 6 (API clock ahead and behind; a dispute accepted by a late API still finds its money).
+7. `apps/api/test/escrow.e2e-spec.ts`::AC 7.
+8. `apps/api/test/escrow.e2e-spec.ts`::AC 8 (the alert, once, and the list; a failed email; releases switched off); `apps/web/__tests__/admin-late-orders.test.tsx`.
+9. `apps/api/test/escrow.e2e-spec.ts`::AC 9.
+10. `apps/api/test/escrow.e2e-spec.ts`::AC 10 (held more and less than expected; one order failing).
+11. `apps/api/test/escrow.e2e-spec.ts`::AC 11 (three tests); `apps/api/src/roles-coverage.spec.ts`.
+12. `apps/api/test/escrow.e2e-spec.ts`: `expectLedger` after each test, on its orders (`apps/api/test/fixtures/ledger-world.ts`).
+13. `apps/web/__tests__/order-escrow.test.tsx`, `admin-late-orders.test.tsx`; the browser check in `tasks.md` « Result ».
+
+Edge: `ESCROW_RELEASE_HOURS` below 24 stops the API: `apps/api/src/payments/payments.boot.spec.ts`, `escrow-rule.spec.ts`.
 
 ## Commands
 
