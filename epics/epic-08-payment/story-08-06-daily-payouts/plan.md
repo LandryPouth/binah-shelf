@@ -324,3 +324,10 @@ pnpm run test
 - [x] P3 a replacement number awaiting the admin reads `NUMBER_REFUSED` — fix: a line for the other in-progress states.
 - [x] P3 `payout-batch.service.ts` `pass` — the gate is read once per pass — fix: read again per shop.
 - [x] P3 `docs/ops/backups.md` step 7 — name the 10:00 batch and `PAYOUT_BATCH_ENABLED=false`.
+
+### Round 3 — FAIL (independent, Opus 5.6, 01/01/2027; no double payment, no wrong number)
+
+- [ ] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:95-97,135-141` — an overdue shop that wants its whole amount ends every pass: with a lowered limit (500 000 F) and one 5 000 F refund a day, nobody is paid from day 2 on; same at the default limit with 405 000 F of refunds a day — fix (orchestrator's rule, the owner accepted payment in several parts on 31/12): before 11:00 an overdue shop without full room still ends the pass, so that yesterday's sends leave the window; from the 11:00 pass it takes the room that is left if that is at least the minimum (500 F), and the pass goes on with the next shops. Tests over 7 simulated days with a daily refund: limits 500 000, 100 000 and the default.
+- [ ] P3 `spec.md:29` still says « the next shop is tried » without this rule.
+- [ ] P3 `PAYOUT_BATCH_WAITING` is lost when the 11:50 pass does not run — fix: also said by the next pass that runs, once a day.
+- [ ] P3 `docs/ops/backups.md` step 7 — name the story that records a payout by hand (08-18, `SHOP_PAID_BY_HAND`).
