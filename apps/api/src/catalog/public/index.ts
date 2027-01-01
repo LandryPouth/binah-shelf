@@ -35,7 +35,8 @@ export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-co
 export { ListingCopyDto } from '../catalog-copies.dto.js';
 export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';
 export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
-export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions, vouchPublished } from '../title-aliases/title-aliases.js';
+export { claimedTitles, linkTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleCandidates, titleSuggestions, vouchPublished } from '../title-aliases/title-aliases.js';
+export { JoinTitlesDto, TitleCandidatesDto, TitleCandidatesQueryDto } from '../title-aliases/title-alias.dto.js';
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
 export { IsbnFactsService, type FactsCorrection, type FactsReportRow, type IsbnLookup } from '../isbn-facts/isbn-facts.service.js';

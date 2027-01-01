@@ -38,7 +38,7 @@ export const ADMIN_REFUSALS: ReadonlySet<number> = new Set([401, 403, 404]);
 type ApiErrorBody = { error?: { code?: string } };
 
 /** The API's error code of an answer, read from a copy (the caller may still read the body). */
-async function errorCodeOf(res: Response): Promise<string | undefined> {
+export async function errorCodeOf(res: Response): Promise<string | undefined> {
   // Inside the chain: an answer that cannot be copied or read has no code.
   const body = (await Promise.resolve()
     .then(() => res.clone().json())

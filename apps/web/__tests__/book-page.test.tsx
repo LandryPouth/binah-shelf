@@ -1,5 +1,5 @@
 import type { BookPage as BookPageData } from "@binah/openapi-client";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
@@ -129,6 +129,7 @@ const book: BookPageData = {
   maxPriceXaf: 7500,
   sameRayon: [],
   otherTitles: [],
+  joinable: false,
 };
 
 /** `listing`: the address's `?listing=` (null: none). */
@@ -1274,7 +1275,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
       await renderPage({ ...book, otherTitles: [{ ...titles[0]!, separates: true }] });
       await userEvent.setup().click(screen.getByRole("button", { name: "Retirer ce titre" }));
-      expect(screen.getByRole("alertdialog")).toHaveTextContent("« Houseboy » redeviendra un livre à part, avec ses propres exemplaires. Ces deux titres ne seront plus réunis.");
+      expect(screen.getByRole("alertdialog")).toHaveTextContent("« Houseboy » redeviendra un livre à part, avec ses propres exemplaires. Vous seul pourrez réunir ces deux titres.");
     });
 
     it("an admin past the second factor's 12 hours is told to open the guichet, never « Titre retiré » (story 10-07, review 1)", async () => {
@@ -1287,6 +1288,23 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await userEvent.setup().click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Retirer ce titre" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."));
       expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("story 15-16: the page gives an admin « Réunir avec un autre titre » on a book that can be joined, never a reader", async () => {
+      const button = { name: "Réunir avec un autre titre" };
+      await renderPage({ ...book, joinable: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole("button", button)).toBeNull();
+      cleanup();
+
+      getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
+      await renderPage({ ...book, joinable: true });
+      expect(await screen.findByRole("button", button)).toBeInTheDocument();
+      cleanup();
+
+      await renderPage({ ...book, joinable: false });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole("button", button)).toBeNull();
     });
 
     it("no other title: no list", async () => {

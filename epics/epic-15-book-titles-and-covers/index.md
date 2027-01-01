@@ -165,7 +165,7 @@ Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (
   - « Retirer ce titre » separates the two books again, for good until s16. Copies, carts and orders never change; a request that only the other title answered opens again.
 - **s16 — The owner joins two titles** · `STRICT` · right after s12
   - « Réunir avec un autre titre » on the book page, as admin: the other title is picked among the author's books, never typed. Sure alone, ranked before every other link, journaled; lifts an earlier removal.
-  - No migration: s12 brings the source `OWNER` and its rank.
+  - s12 brings the source `OWNER` and its rank; one migration replaces the pair function, so that the owner's link does not ask volumes or numbers to agree. Done (01/01/2027).
 - **s14 — A book once on the home and the shelves** · `STANDARD` · after s12
   - The home, the idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language): one card per work, with the page's price and shops. « Demandes »: the tab of the books the shop has had also takes the other title's requests. Sitemap: canonical addresses only. The cover follows the language of the title shown, in the search and at the top of the page too.
   - A shop's own page keeps one card per copy.
@@ -186,7 +186,8 @@ Migrations, all additive:
 - s11 adds `Book.workAuthor`, `workKey`, `workId`, `workRayon`, `WorkStockSummary`, `WorkOfferSummary` and their triggers;
 - s13 adds none;
 - s12 adds the source `OWNER` (a migration of its own), then functions, triggers and one index, no column; it queues the catalogue's editions once for s5's lookup;
-- s14 and s16 add none;
+- s14 adds none;
+- s16 adds no column: `20270101000100_owner_link_any_volume` replaces one function;
 - s15 adds `OrderItem.language`;
 - s4 adds none.
 

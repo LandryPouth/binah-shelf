@@ -127,6 +127,9 @@ export type OtherTitle = components['schemas']['OtherTitleDto'];
 export type TitleSuggestion = components['schemas']['TitleSuggestionDto'];
 /** A book's other title on its page (story 15-03), with the linked book's slug while on sale. */
 export type BookPageTitle = components['schemas']['BookPageTitleDto'];
+/** Story 15-16: the books the owner can join to a title, by the same author in the other language. */
+export type TitleCandidates = components['schemas']['TitleCandidatesDto'];
+export type TitleCandidate = components['schemas']['TitleCandidateDto'];
 /** The other title a search matched (story 15-03). */
 export type MatchedAlias = components['schemas']['MatchedAliasDto'];
 export type MyListingState = components['schemas']['MyListingState'];
