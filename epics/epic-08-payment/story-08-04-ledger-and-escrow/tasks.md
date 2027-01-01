@@ -24,7 +24,7 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/ledger src/payments src/
 
 ## Validation
 
-- [ ] `generate:api` leaves no diff (no route changed)
+- [x] `generate:api` leaves no diff (no route changed)
 - [ ] Commands green via `heavy` (one verify at close)
 
 ## Human to-do
@@ -81,6 +81,13 @@ The closed list (31/12/2026, plan.md « Decisions »; spec.md « What each entry
 - Seen red, one change of the SQL at a time (26, the text of `87fbec57` included: 10 tests red): the whole list, each kind's line, the two reverses, the refusal of an unknown value, the release's origin, the refund bound and its lock, and again each older guard whose test changed shape.
 - The migration was changed in place: `binah_s0804f3_m_test` and `_m_g2` hold the text before; `binah_s0804a_fin_test` and `binah_s0804a_fin_g2_test` hold this one.
 - Still left open: no full suite, no `verify`, no evidence. What the database does not check is listed in spec.md, each case with the story that must prove it.
+
+Review round 4 fixed (01/01/2027, plan.md « Review findings »; all 3 findings), tests, notes and one schema comment only:
+- The walk over every kind, account and side and the guard tests now run on a database with every migration; old orders and the rollback stay at this story's version. All 14 acceptance criteria ticked in spec.md.
+- Tried with a temporary later migration, then removed: a new kind and a new account added as spec.md now says, 40 of 40 and 19 of 19; a function that loses the refund bound and the payout guard, 4 of 40 red.
+- The orders' web test keeps its clock in the orders' year (cherry-picked from `fix/orders-test-clock`: it failed once 2027 began).
+- `develop` had not moved (ea08bf1e). Targeted: both ledger e2e files 67 of 67, unit `src/ledger src/payments` 258 of 258, `orders.test.tsx` 22 of 22; `typecheck`, `lint`, `CI=true lint:deps` (1962 modules), launch checklist `--check`; `generate:api` leaves no diff.
+- Private databases `binah_s0804c_close_test`, `_close_g2_test`, `binah_s0804c_expkind_test`, `_expcareless_test`, `_expaccount_test`: the three « exp » ones hold a temporary migration, recreate before any use.
 
 ### Rollback Notes
 
