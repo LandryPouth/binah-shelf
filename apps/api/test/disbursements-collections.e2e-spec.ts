@@ -1,6 +1,7 @@
 import { PaymentPoller } from '../src/payments/public/index.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { disbursementWorld, MINUTE } from './fixtures/disbursement-world.js';
+import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'disbursement-e2e-';
@@ -26,6 +27,8 @@ describe('collections and payouts at the same time (story 08-14)', () => {
     await world.clear();
     const mine = { order: { store: { slug: { startsWith: PREFIX } } } };
     const orders = await world.prisma.order.findMany({ where: mine.order, select: { id: true } });
+    // The ledger refuses a DELETE: its rows go first, with its triggers off (story 08-04).
+    await forgetLedger(world.prisma, orders.map((order) => order.id));
     await world.prisma.providerOperation.deleteMany({ where: { intent: mine } });
     await world.prisma.paymentIntent.deleteMany({ where: mine });
     await world.prisma.auditEntry.deleteMany({ where: { subjectType: 'Order', subjectId: { in: orders.map((order) => order.id) } } });
@@ -118,5 +121,11 @@ describe('collections and payouts at the same time (story 08-14)', () => {
     await tick();
     expect((await row(refund.id)).status).toBe('UNKNOWN');
     expect(await world.gate()).toMatchObject({ stopped: true, stopCode: 'UNKNOWN_ANSWER' });
+  });
+
+  // Story 08-04: kept last, so it reads what every test above left.
+  it('the payouts change nothing in the ledger of the orders of this file', async () => {
+    const orders = await world.prisma.order.findMany({ where: { store: { slug: { startsWith: PREFIX } } }, select: { id: true } });
+    expect((await expectLedger(world.prisma, orders.map((order) => order.id))).successes).toBeGreaterThan(0);
   });
 });
