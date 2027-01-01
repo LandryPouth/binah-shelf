@@ -231,8 +231,9 @@ describe('titles from open data (story 15-05)', () => {
 
   /** One run over every edition due (the database may hold others': all are taken). */
   const run = (now = new Date()) => job.runOnce(now, 10_000);
+  // Titles written in one transaction share their date: the title then decides, Z to A (the order the lists below are written in).
   const aliasesOf = (bookId: string) =>
-    prisma.bookTitleAlias.findMany({ where: { bookId }, orderBy: { createdAt: 'asc' }, select: { title: true, language: true, kind: true, source: true, sourceRef: true, linkedBookId: true, removedAt: true } });
+    prisma.bookTitleAlias.findMany({ where: { bookId }, orderBy: [{ createdAt: 'asc' }, { title: 'desc' }], select: { title: true, language: true, kind: true, source: true, sourceRef: true, linkedBookId: true, removedAt: true } });
   const stateOf = (editionId: string) => prisma.bookEdition.findUniqueOrThrow({ where: { id: editionId }, select: { titleLinksStatus: true, titleLinksCheckedAt: true } });
 
   it('1. a sure Open Library link: « Houseboy » published at once, found on /fr with the line, the edition FOUND and never asked again', async () => {

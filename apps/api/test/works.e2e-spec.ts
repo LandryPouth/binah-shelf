@@ -1041,6 +1041,24 @@ describe('the printings of one work (story 15-11)', () => {
       }
     });
 
+    it('story 15-16: the join takes the key of a third book’s corrected author before it takes the owner’s earlier link away', async () => {
+      const [a, b, admin] = [await shop('join-third-fr'), await shop('join-third-en'), await account('join-third-admin', 'ADMIN')];
+      const pair = await paired(a, b);
+      const third = await printing({ title: `Third ${TOKEN} ${letters()}`, author: pair.author, language: 'en' });
+      // The owner joins the French title to a third one, whose author is then corrected: that pair ends.
+      expect((await remove(admin, (await aliasOn(pair.fr.id)).id)).status).toBe(204);
+      expect((await join(admin, await slugOf(pair.fr.id), await slugOf(third.id))).status).toBe(204);
+      await prisma.book.update({ where: { id: third.id }, data: { author: `Beti ${TOKEN} ${letters()}` } });
+      const [slug, otherSlug] = [await slugOf(pair.fr.id), await slugOf(pair.en.id)];
+
+      // Waiting for that author's key, the join has written no title yet.
+      const joined = await whileWorkKeyHeld(third.id, () => join(admin, slug, otherSlug), aliasFree(third.id));
+
+      expect([joined.bookRowFree, joined.answer.status]).toEqual([true, 204]);
+      expect(await prisma.bookTitleAlias.count({ where: { bookId: third.id, source: 'OWNER' } })).toBe(0);
+      await right([pair.fr.id, pair.en.id, third.id]);
+    });
+
     it('story 15-16: a join that loses a deadlock runs again: 204, one journal line', async () => {
       const [a, b, admin] = [await shop('join-lost-fr'), await shop('join-lost-en'), await account('join-lost-admin', 'ADMIN')];
       const pair = await paired(a, b);

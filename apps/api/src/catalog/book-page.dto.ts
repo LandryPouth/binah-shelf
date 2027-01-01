@@ -122,7 +122,7 @@ export class BookPageTitleDto extends BookTitleAliasDto {
 
 export class BookPageDto {
   @ApiProperty({ example: 'les-impatientes' }) slug: string;
-  @ApiProperty({ description: 'The owner may join its title with another (story 15-16): the printing at `slug` is in French or English and its author names somebody' }) joinable: boolean;
+  @ApiProperty({ description: 'The owner may join its title with another (story 15-16): a printing of the title at `slug` is in French or English and its author names somebody' }) joinable: boolean;
   @ApiProperty({ example: 'Les Impatientes' }) title: string;
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
   @ApiProperty({ type: String, nullable: true, description: "The edition's ISBN-13, 13 digits", example: '9782708701231' }) isbn: string | null;

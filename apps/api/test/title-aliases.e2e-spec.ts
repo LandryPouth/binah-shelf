@@ -819,6 +819,55 @@ describe('a book found by its title in another language (story 15-03)', () => {
       }
     });
 
+    it.each(['the third book’s author', 'the third book’s author, to « Collectif »', 'the kept title and the third’s'] as const)(
+      'criterion 2: an earlier link of the owner’s goes, %s corrected since: corrected back, the newest word keeps the place',
+      async (corrected) => {
+        const who = await owner();
+        const { tag, author, fr, en } = await titles();
+        const third = await onSale(`${tag}-third`, `Boy ${tag}`, 'en', author);
+        await join(fr.slug, third.slug, who.cookie).expect(204);
+        const renamed = corrected === 'the kept title and the third’s';
+        const wrong = renamed
+          ? [
+              { id: fr.id, data: { title: `Une vie de garçon ${tag}` }, back: { title: fr.title } },
+              { id: third.id, data: { title: `Boyhood ${tag}` }, back: { title: third.title } },
+            ]
+          : [{ id: third.id, data: { author: corrected === 'the third book’s author' ? `Mongo Beti ${tag}` : 'Collectif' }, back: { author } }];
+        for (const [i, one] of wrong.entries()) {
+          await prisma.book.update({ where: { id: one.id }, data: one.data });
+          // The kept title corrected alone: its own row still names the third, so the two stay one book.
+          if (renamed && i === 0) expect((await join(fr.slug, en.slug, who.cookie).expect(409)).body.error.code).toBe('TITLE_ALREADY_JOINED');
+        }
+
+        await join(fr.slug, en.slug, who.cookie).expect(204);
+        for (const one of wrong) await prisma.book.update({ where: { id: one.id }, data: one.back });
+
+        const read = await page(fr.slug);
+        expect([read.title, read.otherTitles.filter((t) => t.separates).map((t) => t.title)], corrected).toEqual([fr.title, [en.title]]);
+        expect(await results(author), corrected).toBe(2);
+        expect((await rows(author)).filter((row) => row.bookId === third.id || row.linkedBookId === third.id), corrected).toEqual([]);
+        expect((await journal(who.id)).at(-1)!.after, corrected).toMatchObject({ earlierLinksRemoved: [expect.any(String), expect.any(String)] });
+      },
+    );
+
+    it('a third book’s link to a title that still exists is that title’s: joining the corrected one leaves it', async () => {
+      const who = await owner();
+      const { tag, author, fr, en } = await titles();
+      // A second printing keeps the title once the joined one is corrected.
+      const again = await onSale(`${tag}-fr2`, fr.title, 'fr', author);
+      const third = await onSale(`${tag}-third`, `Boy ${tag}`, 'en', author);
+      await join(third.slug, fr.slug, who.cookie).expect(204);
+      // The third book's row is the older of the two, so its pair is the one that stays after the correction.
+      await prisma.bookTitleAlias.updateMany({ where: { bookId: fr.id }, data: { createdAt: new Date(Date.now() + 60_000) } });
+      await prisma.book.update({ where: { id: fr.id }, data: { title: `Une vie de garçon ${tag}` } });
+      const partners = async (slug: string) => (await page(slug)).otherTitles.filter((t) => t.separates).map((t) => t.title);
+      expect(await partners(again.slug)).toEqual([third.title]);
+
+      await join(fr.slug, en.slug, who.cookie).expect(204);
+
+      expect([await partners(again.slug), await partners(fr.slug)]).toEqual([[third.title], [en.title]]);
+    });
+
     it('criterion 3: removed, then joined again, whoever gave the first link; every printing’s removal is lifted', async () => {
       const who = await owner();
       for (const first of ['source', 'owner', 'shops'] as const) {
@@ -867,6 +916,8 @@ describe('a book found by its title in another language (story 15-03)', () => {
       const before = await rows(author);
       const refused: Array<[string, Made, Made, string]> = [
         ['another author', fr, other, 'TITLES_NOT_LINKABLE'],
+        // The author's rule comes before the partner's: a title that has one is still « not linkable » with another author's.
+        ['another author, the French title joined already', taken, other, 'TITLES_NOT_LINKABLE'],
         ['an author written otherwise', fr, initials, 'TITLES_NOT_LINKABLE'],
         ['« Collectif »', nobodyFr, nobodyEn, 'TITLES_NOT_LINKABLE'],
         ['two French titles', fr, school, 'TITLES_NOT_LINKABLE'],
@@ -1010,6 +1061,29 @@ describe('a book found by its title in another language (story 15-03)', () => {
       const unknown = await onSale(`${tag}-unknown`, `Sans langue ${tag}`, null as unknown as string, `Ferdinand Oyono ${tag}`);
       for (const made of [alone, nobody, german, unknown]) {
         expect((await candidates(made.slug, who.cookie).expect(200)).body.items, made.title).toEqual([]);
+      }
+    });
+
+    it('a French title whose oldest printing has no language, or a German one: the button, the list and the join from its page', async () => {
+      const who = await owner();
+      for (const oldest of [null, 'de']) {
+        const tag = letters();
+        const author = `Ferdinand Oyono ${tag}`;
+        const title = `Une vie de boy ${tag}`;
+        const first = await onSale(`${tag}-old`, title, oldest as string, author);
+        await onSale(`${tag}-fr`, title, 'fr', author);
+        const en = await onSale(`${tag}-en`, `Houseboy ${tag}`, 'en', author);
+
+        // No English printing: the English page is the oldest printing's.
+        const read = (await http().get(`/v1/books/${first.slug}`).set('Accept-Language', 'en').expect(200)).body;
+        expect([read.slug, read.joinable], `${oldest}`).toEqual([first.slug, true]);
+        expect((await candidates(first.slug, who.cookie).expect(200)).body, `${oldest}`).toEqual({
+          title,
+          language: 'fr',
+          items: [{ slug: en.slug, title: en.title, author, joinedWith: null }],
+        });
+        await join(first.slug, en.slug, who.cookie).expect(204);
+        expect(await results(author), `${oldest}`).toBe(1);
       }
     });
 

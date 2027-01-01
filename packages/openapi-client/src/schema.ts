@@ -3030,7 +3030,7 @@ export interface components {
         BookPageDto: {
             /** @example les-impatientes */
             slug: string;
-            /** @description The owner may join its title with another (story 15-16): the printing at `slug` is in French or English and its author names somebody */
+            /** @description The owner may join its title with another (story 15-16): a printing of the title at `slug` is in French or English and its author names somebody */
             joinable: boolean;
             /** @example Les Impatientes */
             title: string;
