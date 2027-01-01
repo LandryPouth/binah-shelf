@@ -77,16 +77,16 @@ relance, celui qui a arrêté tout le monde repart le premier.
 
 | Code | Ce qui s'est passé | Quoi faire |
 |---|---|---|
-| `MONEY_OUT_STOPPED_CEILING` | plafond MMGate atteint (305) | demander à MMGate de le relever. Si l'arrêt revient après une relance avec le même `disbursementId`, ce versement dépasse le plafond : **annuler ce versement-là** (story 08-06), puis relancer ; sinon il arrête tout à chaque relance |
-| `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | avant de recharger, enregistrer les frais en retard et vérifier qu'aucun retrait ne dépasse « à vous » (la recharge elle-même n'a pas encore de ligne au grand livre, story 08-18). Puis recharger le compte MMGate d'au moins le montant du versement nommé et relancer ; sinon annuler ce versement (story 08-06) |
+| `MONEY_OUT_STOPPED_CEILING` | plafond MMGate atteint (305) | demander à MMGate de le relever. Si l'arrêt revient après une relance avec le même `disbursementId`, ce versement dépasse le plafond : **annuler ce versement-là** (story 08-19), puis relancer ; sinon il arrête tout à chaque relance |
+| `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | avant de recharger, enregistrer les frais en retard et vérifier qu'aucun retrait ne dépasse « à vous » (la recharge elle-même n'a pas encore de ligne au grand livre, story 08-18). Puis recharger le compte MMGate d'au moins le montant du versement nommé et relancer ; sinon annuler ce versement (story 08-19) |
 | `MONEY_OUT_STOPPED_AUTH` | jeton refusé, ou la lecture du solde a répondu 500 ou 501 (problème partenaire chez MMGate) | vérifier `MMGATE_API_TOKEN` chez l'hébergeur ; s'il est bon, voir avec MMGate avant de relancer |
 | `MONEY_OUT_STOPPED_IDENTIFICATION` | MMGate ne reconnaît pas le partenaire ou le compte | voir avec MMGate |
 | `MONEY_OUT_STOPPED_UNKNOWN_ANSWER` | on ne sait pas si un envoi est parti | lire chez MMGate, puis l'inscrire (story 08-17) |
-| `MONEY_OUT_STOPPED_DAILY_LIMIT` | plafond de 24 h du site atteint | vérifier les demandes ; relever `MONEY_OUT_DAILY_MAX_XAF` seulement si elles sont justes. Une relance avant que les 24 h soient passées arrête de nouveau, tant que le même versement attend : relancer quand elles sont passées, ou annuler ce versement |
+| `MONEY_OUT_STOPPED_DAILY_LIMIT` | plafond de 24 h du site atteint | vérifier les demandes ; relever `MONEY_OUT_DAILY_MAX_XAF` seulement si elles sont justes. La variable ne remonte que jusqu’à 1 000 000 F (au-dessus, l’API ne démarre pas) ; au-delà, c’est `DAILY_MAX_XAF` qui change dans le code, sur décision du propriétaire. Une relance avant que les 24 h soient passées arrête de nouveau, tant que le même versement attend : relancer quand elles sont passées, ou annuler ce versement |
 | `MONEY_OUT_STOPPED_MISMATCH`, `DISBURSEMENT_MISMATCH` | MMGate a répondu un autre montant ou un autre numéro que demandé. L'envoi est suivi, puis reste « inconnu » même si MMGate le dit réussi : rien n'est compté payé, aucun morceau ni nouvel essai de ce versement ne part, même après une relance | lire l'opération chez MMGate et comparer avec la demande ; ne relancer (pour les autres) qu'une fois l'écart compris ; inscrire le résultat (story 08-09) |
 | `MONEY_OUT_STOPPED_RESTORE` | la base a été restaurée : l'arrêt a été posé à la main | [backups.md](backups.md), « Restaurer à la main », étape 7, avant de relancer |
 | `MONEY_OUT_STOPPED_GATE_MISSING` | la ligne `MoneyOutGate` manque : tout est arrêté | la base a été modifiée à la main : comprendre avant de la recréer |
-| `DISBURSEMENT_HELD` | un versement attend une décision ; les autres continuent | le relancer ou l'annuler (story 08-06). Retenu pour `ABOVE_DAILY_LIMIT` (dit dans la ligne de log Render `Disbursement <id>: DISBURSEMENT_HELD (ABOVE_DAILY_LIMIT)`) : il dépasse à lui seul le plafond de 24 h ; relancé tel quel, il est retenu de nouveau (l'annuler, ou relever `MONEY_OUT_DAILY_MAX_XAF` si le montant est juste). Retenu pour `NOT_SENT` : après une réponse restée douteuse, rien ne repart seul, même une fois une partie payée ; lire chez MMGate, puis le relancer (le reste part une fois) ou l'annuler |
+| `DISBURSEMENT_HELD` | un versement attend une décision ; les autres continuent | le relancer ou l'annuler (story 08-19). Retenu pour `ABOVE_DAILY_LIMIT` (dit dans la ligne de log Render `Disbursement <id>: DISBURSEMENT_HELD (ABOVE_DAILY_LIMIT)`) : il dépasse à lui seul le plafond de 24 h ; relancé tel quel, il est retenu de nouveau (l'annuler, ou, si le montant est juste, relever `MONEY_OUT_DAILY_MAX_XAF`, jamais au-dessus de 1 000 000 F : au-delà, `DAILY_MAX_XAF` change dans le code, sur décision du propriétaire). Retenu pour `NOT_SENT` : après une réponse restée douteuse, rien ne repart seul, même une fois une partie payée ; lire chez MMGate, puis le relancer (le reste part une fois) ou l'annuler |
 | `DISBURSEMENT_UNKNOWN` | un envoi dont on ne connaît pas le résultat | lire chez MMGate (story 08-17), ne jamais le renvoyer |
 | `DISBURSEMENT_LATE` | en file depuis plus de 2 h | MMGate répond-il ? la tâche 18 tourne-t-elle ? `MONEY_OUT` est-il à `on` ? |
 | `DISBURSEMENT_MORE_WAITING` | plus de 100 versements à signaler d'un coup : les plus anciens sont nommés, les autres au passage suivant | chercher la cause commune (arrêt, MMGate muet) |
@@ -100,7 +100,7 @@ could not be set aside`) retient tous ceux qui le suivent, signalés `DISBURSEME
 base, tout repart ensuite de soi.
 
 La relance est manuelle (`restart`, avec un motif, journalisé) : le bouton arrive avec la story
-08-06. Elle ne lève que l'arrêt qu'on a sous les yeux : si une autre cause est arrivée entre-temps
+08-19. Elle ne lève que l'arrêt qu'on a sous les yeux : si une autre cause est arrivée entre-temps
 (un deuxième clic, une page ancienne), elle est refusée et il faut relire. Chaque cause d'arrêt est
 au journal, et « inconnu » ou « autre montant ou numéro » remplacent à l'écran une cause bénigne ;
 « autre montant ou numéro » remplace aussi « inconnu ».
@@ -132,6 +132,35 @@ que la commande dit (comparer ses écritures à son total).
 La même alerte peut porter sur un remboursement déjà inscrit qui attend (`DAILY_LIMIT` ou
 `ORANGE_NUMBER`) et dont l'envoi échoue à chaque essai : il reste dû et signalé, il est retenté en
 premier chaque minute, et il ne retient plus les plus récents tant que son dernier essai a échoué.
+
+## Un versement à une boutique
+
+Les versements de 10 h (story 08-06) : un par boutique et par jour. Ce qui arrive est au journal
+(`PAYOUT_SENT`, `PAYOUT_FAILED`, `PAYOUT_HELD`, avec `payoutId`), sans numéro.
+
+| Ce qu'on voit | Ce qui s'est passé | Quoi faire |
+|---|---|---|
+| `PAYOUT_HELD`, `cause` `ORIGIN_REFUSED` | la boutique a été suspendue, son numéro changé ou bloqué, ou son compte supprimé après la mise en file : rien n'est parti, l'argent reste « en cours » | rétablir la cause puis relancer, ou annuler (story 08-19) : annulé, l'argent redevient disponible et repart au lot suivant. Une relance doit remettre `Payout.status` à `QUEUED` dans la même transaction |
+| `PAYOUT_HELD`, autre `cause` | celle du versement retenu, table ci-dessus | idem |
+| `PAYOUT_FAILED`, `cause` `BAD_NUMBER` | l'opérateur refuse le numéro (310) : plus rien ne lui est envoyé, la boutique est prévenue | la boutique change son numéro ; si le numéro est bon, le guichet pose `numberClearedAt` (story 08-19) |
+| `PAYOUT_FAILED`, `cause` `REFUSED` | envoi refusé (403) : l'argent est redevenu disponible | rien : le lot suivant paie. Répété sur une boutique, voir avec MMGate |
+| Sentry `PAYOUT_BATCH_FAILED` (tag `storeId`) | la mise en file d'une boutique a échoué, sans rien laisser | la pile dans Sentry ; le passage suivant (10 min) la reprend, jusqu'à 11 h 50, puis le lendemain |
+| Sentry `PAYOUT_BATCH_WAITING` (tag `storeId`) | le versement de cette boutique n'a pas tenu dans le plafond du jour (dit une fois par jour, au passage de 11 h 50, ou au passage suivant si celui-là n'a pas tourné ; un redémarrage peut le redire) | une fois : rien, elle garde son tour le lendemain. Répété : le plafond est trop bas pour les versements et remboursements du jour ; relever `MONEY_OUT_DAILY_MAX_XAF` (et le plafond chez MMGate). La variable ne remonte que jusqu’à 1 000 000 F (au-dessus, l’API ne démarre pas) ; au-delà, c’est `DAILY_MAX_XAF` qui change dans le code, sur décision du propriétaire. D’autres boutiques peuvent attendre derrière celle-ci sans alerte à leur nom : chercher dans la base celles qui ont 500 F ou plus disponibles et aucune ligne `Payout` du jour |
+| Sentry `PAYOUT_BATCH_LIMIT_TOO_LOW` | `MONEY_OUT_DAILY_MAX_XAF` est sous 556 F : aucun versement ne peut être mis en file, les boutiques lisent « en pause » | relever la variable et redémarrer l'API ; pour ne plus rien verser, `PAYOUT_BATCH_ENABLED=false` |
+
+Une boutique qui n'est pas payée et n'a aucune de ces lignes : solde sous 500 F, pas de numéro
+payable, boutique suspendue, versement précédent non terminé, plafond du jour atteint (10 % gardés
+pour les remboursements), envoi arrêté ou `PAYOUT_BATCH_ENABLED=false`. L'ordre est celui de
+l'attente depuis le dernier versement, réussi ou non (jamais payée : depuis son premier numéro).
+Quand le versement d'une boutique ne tient pas dans le plafond alors que son argent était déjà dû la
+veille, le passage s'arrête là tant que les envois de la veille n'ont pas quitté les 24 h : la place
+qui se libère est la sienne. Si attendre n'apporte plus rien ce jour-là, elle prend ce qui reste
+(la moitié au moins de ce qu'elle aurait seule) et les suivantes passent ; le reste part un autre jour.
+Un jour sans aucun versement peut donc arriver quand le plafond est plein chaque jour ; deux de
+suite, c’est rare (vu seulement avec des versements échoués ou retenus, ou un envoi arrêté) :
+regarder alors l’envoi arrêté, les versements échoués ou retenus, puis `PAYOUT_BATCH_WAITING`.
+Un versement ne dépasse pas 500 000 F, ni 90 % de `MONEY_OUT_DAILY_MAX_XAF` :
+le reste part un jour suivant.
 
 ## WhatsApp
 

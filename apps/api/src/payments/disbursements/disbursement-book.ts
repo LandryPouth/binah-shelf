@@ -66,7 +66,7 @@ const after = (time: Date, ms: number) => new Date(time.getTime() + ms);
 
 /**
  * The day's sum, as one SQL value: what was asked of the provider in the 24 h before `now`, cancelled
- * pieces apart. SQL, so that `roomLeft` reads it in the same statement as what still waits.
+ * pieces apart. `Disbursements.usedXaf` counts the same.
  */
 export const askedInADaySql = (now: Date) =>
   Prisma.sql`(SELECT COALESCE(sum("amountXaf"), 0) FROM "ProviderOperation" WHERE "kind" = 'DISBURSE' AND "state" <> 'CANCELLED' AND "createdAt" > ${after(now, -DAY_MS)})`;

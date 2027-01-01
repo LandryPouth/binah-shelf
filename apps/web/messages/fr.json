@@ -306,11 +306,6 @@
       "label": "À venir",
       "title": "Vos colis",
       "description": "Ici : les commandes à préparer et à remettre."
-    },
-    "sellerMoney": {
-      "label": "À venir",
-      "title": "Votre argent",
-      "description": "Ici : vos ventes et vos versements."
     }
   },
   "overlay": {
@@ -4239,6 +4234,9 @@
       "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",
       "PAYOUT_NUMBER_CANCELLED": "Changement de numéro annulé",
       "PAYOUT_NUMBER_BLOCKED": "Numéro de versement bloqué",
+      "PAYOUT_SENT": "Versement envoyé à la boutique",
+      "PAYOUT_FAILED": "Versement refusé, argent rendu à la boutique",
+      "PAYOUT_HELD": "Versement en attente d’une décision",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
@@ -4317,6 +4315,8 @@
       "refusedIsbn": "ISBN refusé",
       "handedOverAt": "Remis le",
       "amountXaf": "Montant (F)",
+      "payoutId": "Versement",
+      "paidXaf": "Montant envoyé (F)",
       "yourShareXaf": "À vous (F)",
       "kind": "Opération",
       "operator": "Opérateur",
@@ -4411,6 +4411,16 @@
       },
       "cause": {
         "cancelled": "Refusé, annulé par le payeur, ou pas validé à temps",
+        "ORIGIN_REFUSED": "La boutique ne peut plus être payée sur ce numéro",
+        "IDENTIFICATION": "Identification refusée par le fournisseur",
+        "INVALID_REQUEST": "Demande refusée par le fournisseur",
+        "TRIES_EXHAUSTED": "Trop de refus en 24 h",
+        "NOT_SENT": "Reste non envoyé",
+        "ABOVE_DAILY_LIMIT": "Au-dessus de la limite d’un jour",
+        "UNKNOWN": "Réponse inconnue : peut-être envoyé",
+        "REFUSED": "Refusé par l’opérateur",
+        "BAD_NUMBER": "Numéro refusé par l’opérateur",
+        "CANCELLED": "Annulé",
         "duplicate": "Doublon probable",
         "not_sent": "Demande non envoyée à l’opérateur",
         "bad_number": "Numéro non reconnu",
@@ -5402,5 +5412,44 @@
     "unknown": "Langue non précisée",
     "notGiven": "non précisée",
     "summary": "{count, plural, one {Langue : {languages}} other {Langues : {languages}}}"
+  },
+  "sellerMoney": {
+    "title": "Votre argent",
+    "failed": "Impossible de lire votre prochain versement. Réessayez.",
+    "forbidden": {
+      "label": "Votre argent",
+      "title": "Cette page est réservée aux libraires.",
+      "description": "Elle montre les versements d’une boutique, à son libraire seulement."
+    },
+    "notApproved": {
+      "label": "Votre argent",
+      "title": "Votre boutique n’est pas encore validée",
+      "description": "Vos versements apparaîtront ici dès que Binah Shelf aura validé votre boutique.",
+      "action": "Voir ma demande"
+    },
+    "next": {
+      "title": "Prochain versement",
+      "planned": "{day, select, today {Aujourd’hui} tomorrow {Demain} other {Le {date}}} à 10 h, sur le {number}.",
+      "more": "Le reste part les jours suivants : {max} au plus par jour.",
+      "busy": "Les jours chargés, tout ou partie peut attendre les jours suivants.",
+      "sending": "{amount} en cours d’envoi vers le {number}.",
+      "waiting": "Votre versement de {amount} vers le {number} attend : les versements sont en pause. Votre argent reste à vous.",
+      "plannedNow": "Aujourd’hui avant 12 h, sinon demain à 10 h, sur le {number}.",
+      "checking": "Votre versement de {amount} est en cours de vérification. Votre argent est suivi, rien n’est perdu.",
+      "belowMin": "{amount} disponibles. Un versement part à partir de 500 F.",
+      "owing": "À rembourser : {amount}, déduits de vos prochaines ventes.",
+      "noNumber": "{amount} disponibles. Ajoutez votre numéro de versement pour les recevoir.",
+      "addNumber": "Ajouter un numéro",
+      "numberLater": "{amount} disponibles. Votre numéro pourra être payé à partir du {date} à {time}.",
+      "numberRefused": "{amount} disponibles. L’opérateur a refusé le {number} : vérifiez-le ou changez-le.",
+      "numberPending": "{amount} disponibles. Votre numéro {number} attend encore sa confirmation.",
+      "sent": "Dont {amount} déjà envoyés.",
+      "seeNumber": "Voir mon numéro",
+      "suspended": "{amount} gardés. Les versements reprennent quand votre boutique est réactivée.",
+      "paused": "{amount} disponibles. Les versements sont en pause ; votre argent reste à vous.",
+      "lastPaid": "Dernier versement : {amount}, le {date}.",
+      "lastFailed": "Le versement du {date} n’est pas passé. {amount} sont de nouveau disponibles.",
+      "lastPart": "{paid} envoyés le {date}. Les {amount} restants sont de nouveau disponibles."
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -9,6 +9,7 @@ import { disputeOrderById, type EscrowFacts, lockEscrowFacts, lockOrderShop } fr
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { databaseNow } from '../database-clock.js';
 import { Disbursements } from '../disbursements/disbursements.service.js';
+import { MONEY_OUT_CONFIG, type MoneyOutConfig } from '../disbursements/money-out.config.js';
 import { DISPUTE_CAUSE, type HeldRefund, heldRefund, type Payer, payerOperator, refundConfig, RefundRefused, SET_ASIDE_CAUSE, waitingReason } from './refund-rule.js';
 
 type NewRefund = {
@@ -43,6 +44,7 @@ export class Refunds {
     private readonly audit: AuditService,
     private readonly ledger: Ledger,
     private readonly disbursements: Disbursements,
+    @Inject(MONEY_OUT_CONFIG) private readonly money: MoneyOutConfig,
   ) {}
 
   get toOrange(): boolean {
@@ -164,7 +166,7 @@ export class Refunds {
         ...(asking ? { OR: [{ createdAt: { lt: asking.createdAt } }, { createdAt: asking.createdAt, id: { lt: asking.id } }] } : {}),
       },
     });
-    return older > 0 ? 0 : this.disbursements.roomLeft(tx);
+    return older > 0 ? 0 : this.disbursements.roomXaf(tx, await databaseNow(tx), this.money.dailyMaxXaf);
   }
 
   /** The order first, then its shop, shared, never stronger: a shop's own writes take them the other way. */

@@ -27,6 +27,8 @@ model Store {
   ownerNameAtApproval String?
   /// Its payout numbers, one active (story 08-05): read and written by `payments` only.
   payoutNumbers  PayoutNumber[]
+  /// Its 10:00 payouts (story 08-06): read and written by `payments` only.
+  payouts        Payout[]
   workOffers     WorkOfferSummary[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
@@ -1559,6 +1561,10 @@ enum NotificationKind {
   DISPUTE_DECIDED
   /// Story 08-05: to a shop's current payout number, that a new one takes over in 72 h.
   PAYOUT_NUMBER_CHANGING
+  /// Story 08-06: money left for the shop, to its owner's account number.
+  PAYOUT_SENT
+  /// Story 08-06: the operator refused the shop's payout number, to its owner's account number.
+  PAYOUT_NUMBER_REFUSED
   /// A refund of theirs was sent to the number that paid (story 08-07).
   REFUND_SENT
 }
@@ -2360,6 +2366,8 @@ model Disbursement {
   updatedAt   DateTime            @updatedAt
   settledAt   DateTime?
   operations  ProviderOperation[]
+  /// The payout it pays, when of kind SHOP (story 08-06).
+  payout      Payout?
   /// The refund it sends (story 08-07), when its kind is REFUND.
   refund      Refund?
 
@@ -2383,6 +2391,50 @@ model MoneyOutGate {
   /// When what lasts was last reported; null: report it at the next run.
   alertedAt DateTime?
   updatedAt DateTime  @updatedAt
+}
+
+/// Where a shop's payout stands (story 08-06). HELD and UNKNOWN: its disbursement waits for a hand.
+/// PAID and FAILED are final: a failed one's money is back and the next day's batch pays it anew.
+enum PayoutStatus {
+  QUEUED
+  HELD
+  UNKNOWN
+  PAID
+  FAILED
+}
+
+/// One sum for one shop and one day (story 08-06). Written only by `payments`
+/// (payments-writes.spec.ts). Money record: shop, day, amount, number and disbursement never change,
+/// and a final one is not reopened (a trigger). The number's digits are in 08-05's row and 08-14's.
+/// @personal
+model Payout {
+  /// Chosen by the batch: the disbursement's `originId`.
+  id              String       @id @db.Uuid
+  storeId         String       @db.Uuid
+  store           Store        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The day in Douala.
+  day             DateTime     @db.Date
+  /// Whole CFA francs, 500 to 500 000 (CHECK Payout_amount_range).
+  amountXaf       Int
+  payoutNumberId  String       @db.Uuid
+  payoutNumber    PayoutNumber @relation(fields: [payoutNumberId], references: [id], onDelete: Restrict)
+  /// The origin of its three ledger entries.
+  disbursementId  String       @unique @db.Uuid
+  disbursement    Disbursement @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
+  status          PayoutStatus @default(QUEUED)
+  /// 08-14's code, when HELD or FAILED.
+  reason          String?
+  /// What was confirmed as paid, written at the end only.
+  paidXaf         Int          @default(0)
+  /// 08-19: the owner says a refused number is good.
+  numberClearedAt DateTime?
+  createdAt       DateTime     @default(now())
+  endedAt         DateTime?
+
+  @@unique([storeId, day])
+  @@unique([storeId], map: "Payout_one_unfinished", where: raw("\"status\" IN ('QUEUED', 'HELD', 'UNKNOWN')"))
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
 }
 
 /// The accounts of the ledger (story 08-04), all named from the start: 08-06, 08-07, 08-09 and 08-13
@@ -2541,6 +2593,7 @@ model PayoutNumber {
   decisionReason    String?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
+  payouts           Payout[]
 
   @@unique([storeId], map: "PayoutNumber_one_active", where: raw("\"status\" = 'ACTIVE'"))
   @@unique([storeId], map: "PayoutNumber_one_in_progress", where: raw("\"status\" IN ('CODE_SENT', 'HOLDER_PENDING', 'AWAITING_SHOP', 'NEEDS_OWNER', 'SCHEDULED')"))

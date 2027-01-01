@@ -4,9 +4,57 @@ import type { PrismaService } from '../../src/prisma/prisma.service.js';
 /*
  * The ledger as the e2e files check and clean it (story 08-04). `expectLedger` works the balances out
  * again from the orders and the payments alone: it imports nothing from `ledger`, `payments` nor
- * `pricing`, so a mistake there is not repeated here. 08-13, 08-06 and 08-07 each add their term:
- * 08-07's is an order's `Refund` rows (what left « held » or « set aside », what was sent).
+ * `pricing`, so a mistake there is not repeated here. 08-13, 08-06 and 08-07 each added their term:
+ * 08-06's is the payouts below; 08-07's is an order's `Refund` rows (what left « held » or « set
+ * aside », what was sent).
  */
+
+const PAYOUT_KINDS = ['PAYOUT_QUEUED', 'PAYOUT_SETTLED', 'PAYOUT_RETURNED'] as const;
+
+/**
+ * The payouts of these shops (story 08-06) and what the ledger says of them, worked out from the
+ * payouts, their disbursements and MMGate's confirmed parts: one « queued » each, then « settled » and
+ * « returned » as 08-14 ended it, all under the disbursement's id. Pass every order of a shop that was
+ * paid: a payout takes the shop's money whatever order it came from.
+ */
+async function payoutTerm(prisma: PrismaService, storeIds: string[]) {
+  const payouts = await prisma.payout.findMany({ where: { storeId: { in: storeIds } }, include: { disbursement: { include: { operations: true } } } });
+  // Any payout entry touching these shops, whatever it names: a wrong origin shows.
+  const transactions = await prisma.ledgerTransaction.findMany({
+    where: { originKind: { in: [...PAYOUT_KINDS] }, OR: [{ originId: { in: payouts.map((p) => p.disbursementId) } }, { entries: { some: { storeId: { in: storeIds } } } }] },
+    include: { entries: true },
+  });
+  const expected: string[] = [];
+  const settled = new Map<string, number>();
+  const queued = new Map<string, number>();
+  const returned = new Map<string, number>();
+  const inFlight = new Map<string, number>();
+  const add = (map: Map<string, number>, key: string, value: number) => map.set(key, (map.get(key) ?? 0) + value);
+  for (const payout of payouts) {
+    const { disbursement, storeId, amountXaf } = payout;
+    expect(disbursement, `payout ${payout.id} is a shop’s disbursement of its amount`).toMatchObject({ kind: 'SHOP', originId: payout.id, amountXaf });
+    const confirmed = disbursement.operations.reduce((sum, o) => sum + (o.state === 'SUCCEEDED' ? o.amountXaf! : 0), 0);
+    const ended = payout.status === 'PAID' || payout.status === 'FAILED';
+    if (ended) expect(disbursement.status, `payout ${payout.id} says what 08-14 said`).toBe(payout.status === 'PAID' ? 'SUCCEEDED' : 'FAILED');
+    else expect(['QUEUED', 'IN_PROGRESS', 'HELD', 'UNKNOWN'], `payout ${payout.id} is not ended`).toContain(disbursement.status);
+    expect(payout.paidXaf, `payout ${payout.id} paid what was confirmed`).toBe(ended ? confirmed : 0);
+    const line = (kind: string, ...lines: string[]) => expected.push(`${kind} ${disbursement.id} ${lines.sort().join(' ')}`);
+    line('PAYOUT_QUEUED', `SHOP_AVAILABLE:${amountXaf}:${storeId}`, `PAYOUT_IN_FLIGHT:${-amountXaf}:${storeId}`);
+    add(queued, storeId, amountXaf);
+    if (!ended) add(inFlight, storeId, amountXaf);
+    if (ended && confirmed > 0) {
+      line('PAYOUT_SETTLED', `PAYOUT_IN_FLIGHT:${confirmed}:${storeId}`, `PROVIDER_CASH:${-confirmed}:-`);
+      add(settled, storeId, confirmed);
+    }
+    if (ended && amountXaf - confirmed > 0) {
+      line('PAYOUT_RETURNED', `PAYOUT_IN_FLIGHT:${amountXaf - confirmed}:${storeId}`, `SHOP_AVAILABLE:${-(amountXaf - confirmed)}:${storeId}`);
+      add(returned, storeId, amountXaf - confirmed);
+    }
+  }
+  const booked = transactions.map((t) => `${t.originKind} ${t.originId} ${t.entries.map((e) => `${e.account}:${e.amountXaf}:${e.storeId ?? '-'}`).sort().join(' ')}`);
+  expect(booked.sort(), 'the payouts’ entries').toEqual(expected.sort());
+  return { transactions, settled, queued, returned, inFlight };
+}
 
 /** A fee's part going with `refunded` F of `books` F, half up, in integers: this file's own (08-13). */
 const partOf = (fee: number, refunded: number, books: number) => (books === 0 ? 0 : Math.floor((2 * fee * refunded + books) / (2 * books)));
@@ -110,7 +158,8 @@ export async function expectLedger(prisma: PrismaService, orderIds: string[]): P
     expect(origins ?? [], `${label} has its origin`).toContain(transaction.originId);
   }
 
-  const lines = transactions.flatMap((t) => t.entries.map((e) => ({ origin: t.originId, account: e.account as string, amount: Number(e.amountXaf), orderId: e.orderId, storeId: e.storeId })));
+  const payouts = await payoutTerm(prisma, [...new Set(orders.map((o) => o.storeId))]);
+  const lines = [...transactions, ...payouts.transactions].flatMap((t) => t.entries.map((e) => ({ origin: t.originId, account: e.account as string, amount: Number(e.amountXaf), orderId: e.orderId, storeId: e.storeId })));
   const sum = (keep: (line: (typeof lines)[number]) => boolean) => lines.filter(keep).reduce((total, line) => total + line.amount, 0);
 
   // Every success has exactly one, for the amount asked.
@@ -128,7 +177,8 @@ export async function expectLedger(prisma: PrismaService, orderIds: string[]): P
   }
 
   // The balances, worked out again.
-  expect(sum((l) => l.account === 'PROVIDER_CASH'), 'cash = every success less every refund sent').toBe(successes.reduce((total, s) => total + s.intent.amountXaf, 0) - sentXaf);
+  const total = (map: Map<string, number>) => [...map.values()].reduce((a, b) => a + b, 0);
+  expect(sum((l) => l.account === 'PROVIDER_CASH'), 'cash = every success less the payouts confirmed and the refunds sent').toBe(successes.reduce((sum, s) => sum + s.intent.amountXaf, 0) - total(payouts.settled) - sentXaf);
   for (const order of orders) {
     const paid = successes.filter((s) => s.intent.orderId === order.id && s.orderOutcome === 'PAID');
     const other = successes.filter((s) => s.intent.orderId === order.id && s.orderOutcome !== 'PAID');
@@ -145,12 +195,13 @@ export async function expectLedger(prisma: PrismaService, orderIds: string[]): P
     const share = released
       .filter((o) => o.storeId === storeId)
       .reduce((total, o) => total + o.booksXaf - refunds.get(o.id)!.books + o.deliveryFeeXaf - (o.shopFeeXaf - refunds.get(o.id)!.shop), 0);
-    expect(0 - sum((l) => l.account === 'SHOP_AVAILABLE' && l.storeId === storeId), `available to shop ${storeId}`).toBe(share);
+    expect(0 - sum((l) => l.account === 'SHOP_AVAILABLE' && l.storeId === storeId), `available to shop ${storeId}`).toBe(share - (payouts.queued.get(storeId) ?? 0) + (payouts.returned.get(storeId) ?? 0));
+    expect(0 - sum((l) => l.account === 'PAYOUT_IN_FLIGHT' && l.storeId === storeId), `in flight to shop ${storeId}`).toBe(payouts.inFlight.get(storeId) ?? 0);
   }
   expect(0 - sum((l) => l.account === 'PLATFORM_REVENUE'), 'revenue = the fees of released orders').toBe(
     released.reduce((total, o) => total + o.buyerFeeXaf - refunds.get(o.id)!.buyer + o.shopFeeXaf - refunds.get(o.id)!.shop, 0),
   );
-  expect(lines.filter((l) => !['PROVIDER_CASH', 'ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PLATFORM_REVENUE', 'REFUNDS_PENDING'].includes(l.account)), 'no other account yet').toEqual([]);
+  expect(lines.filter((l) => !['PROVIDER_CASH', 'ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', 'PLATFORM_REVENUE', 'REFUNDS_PENDING'].includes(l.account)), 'no other account yet').toEqual([]);
 
   // A work-list row exactly when a payment is held.
   const paidOrders = successes.filter((s) => s.orderOutcome === 'PAID');

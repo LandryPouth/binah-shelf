@@ -92,6 +92,17 @@ describe('who touches a payment (epic 08 boundaries)', () => {
     expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
 
+  it('only payments writes Payout (story 08-06)', () => {
+    const payouts = new RegExp(`\\.payout\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"Payout"`);
+    expect(payouts.test('tx.payout.create({')).toBe(true);
+    expect(payouts.test('UPDATE "Payout" SET')).toBe(true);
+    expect(payouts.test('tx.payout.findMany({')).toBe(false);
+    expect(payouts.test('UPDATE "PayoutNumber" SET')).toBe(false);
+    const writers = matching(payouts);
+    expect(writers.length).toBeGreaterThan(0);
+    expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
+  });
+
   it('only payments writes OwnerEntry, and only to add a row (story 08-16)', () => {
     const owner = new RegExp(`\\.ownerEntry\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"OwnerEntry"`);
     expect(owner.test('tx.ownerEntry.create({')).toBe(true);

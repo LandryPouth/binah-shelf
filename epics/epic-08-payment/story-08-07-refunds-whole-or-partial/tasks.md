@@ -35,7 +35,7 @@ One e2e file at a time through `binah-heavy`.
 ## Human to-do
 
 - [ ] (before: deploy) MMGate question 15: can another SIM pay an Orange code? If no, set `REFUND_TO_ORANGE=on`. Until then each Orange refund waits for you.
-- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable.
+- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable. With 08-06 the templates are fourteen: set them all or none, or the API refuses to start.
 - [ ] (before: deploy) 08-20 and 08-17 merged before `MONEY_OUT=on`: without the first a failed refund can only be looked at, without the second an unknown one never ends.
 - [ ] (before: deploy) Payment stays closed to readers until 08-20 is live too, not only 08-07 and 08-17 (lines of 08-01 and 08-02): without it a paid order nobody hands over cannot be cancelled nor refunded.
 

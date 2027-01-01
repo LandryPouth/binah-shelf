@@ -50,7 +50,7 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   variable obligatoire manque ou est mal formée, et les nomme toutes d'un coup (jamais leur
   valeur). Les modules gardent leurs propres contrôles (colonne « Rôle » : celui qui la lit).
   Il nomme aussi les variables qui dépendent d'une autre : `DEEPL_API_KEY` quand
-  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les douze modèles WhatsApp,
+  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les quatorze modèles WhatsApp,
   la paire Google, la paire Facebook). Il refuse `PAYMENT_PROVIDER=simulated` : la production
   paie toujours par MMGate, avec `MMGATE_API_TOKEN` (story 08-01), et lit les titulaires avec
   `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD` (story 08-05).
@@ -96,18 +96,20 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `WHATSAPP_ACCESS_TOKEN` | API | oui | oui | vous | codes and messages printed in the API terminal | Permanent token of a Meta system user. |
 | `WHATSAPP_PHONE_NUMBER_ID` | API | oui | — | vous | — | The WhatsApp Business number id. |
 | `WHATSAPP_TEMPLATE_NAME` | API | oui | — | vous | — | Approved authentication template of the phone codes. |
-| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
-| `WHATSAPP_TEMPLATE_REFUND_SENT` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all twelve or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_PAYOUT_SENT` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_REFUSED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
+| `WHATSAPP_TEMPLATE_REFUND_SENT` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all fourteen or none. |
 | `WHATSAPP_APP_SECRET` | API | oui | oui | vous | — | Meta app secret: the signature key of the WhatsApp webhook. |
 | `WHATSAPP_VERIFY_TOKEN` | API | oui | oui | vous | — | Verify token of the WhatsApp webhook, the same in the Meta app. |
 | `PHONE_CODE_PEPPER` | API | oui | oui | vous | a fixed development pepper | Pepper of the phone-code hashes, 32+ characters. Rotating it voids the codes in flight. |
@@ -163,6 +165,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `MMGATE_BASE_URL` | API | — | — | vous | https://www.mmgate.org/mmgweb | MMGate's base, if MMGate moves it (an https URL). |
 | `MONEY_OUT` | API | — | — | vous | on with the simulated provider in development and tests, off in every other case | on or off: whether payouts and refunds may leave. on in production needs SENTRY_DSN. |
 | `MONEY_OUT_DAILY_MAX_XAF` | API | — | — | vous | 1000000 | Francs that may leave in 24 h, all kinds together; above, everything stops. 1000000 at most, else the API does not start. |
+| `PAYOUT_BATCH_ENABLED` | API | — | — | vous | true | true or false: false queues no new 10:00 payout (story 08-06); what is already queued still leaves. |
 | `REFUND_TO_ORANGE` | API | — | — | vous | off | on or off: whether a refund to an Orange number leaves by itself (story 08-07). off: it waits for the owner, until MMGate says another SIM may pay an Orange code. |
 | `TRANSLATION_DAILY_CHARACTERS` | API | — | — | vous | 200000 | Billed characters a day for the app. |
 | `TRANSLATION_SHOP_DAILY_CHARACTERS` | API | — | — | vous | 20000 | Billed characters a day for one shop. |
@@ -473,11 +476,15 @@ propriétaire, après les essais en argent réel ; il faut alors `SENTRY_DSN`, e
 `docs/ops/alerts.md`. `MONEY_OUT_DAILY_MAX_XAF` : au plus le plafond de l'utilisateur « binah-api », jamais plus de
 1 000 000 ni 0 (l'API refuse de démarrer ; pour ne plus rien envoyer, `MONEY_OUT=off`).
 
+Le lot de 10 h (story 08-06) met en file les versements des boutiques ; `PAYOUT_BATCH_ENABLED=false`
+l'arrête sans toucher à ce qui est déjà en file. Avant `MONEY_OUT=on` en production, le guichet des
+versements (story 08-19) doit être là : sans lui, un versement retenu ne se relance ni ne s'annule.
+
 Les remboursements (story 08-07) n'ont pas d'interrupteur pour naître : la tâche 20 les inscrit chaque
 minute, `MONEY_OUT=off` les garde seulement de partir. `REFUND_TO_ORANGE` reste `off` tant que MMGate
 n'a pas répondu à sa question 15. Avant `MONEY_OUT=on`, les stories 08-20 (remboursements à la main)
 et 08-17 (envois douteux) sont fusionnées, et le modèle WhatsApp `refund_sent` est approuvé par Meta
-(fr et en) : sa variable `WHATSAPP_TEMPLATE_REFUND_SENT` va avec les onze autres, ou aucune.
+(fr et en) : sa variable `WHATSAPP_TEMPLATE_REFUND_SENT` va avec les treize autres, ou aucune.
 
 Avant la migration `20261231230000_ledger` (story 08-04, le grand livre) : le paiement est
 fermé. La première requête répond `0` : elle compte les encaissements déjà réussis, que le grand

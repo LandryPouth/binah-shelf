@@ -1,0 +1,108 @@
+{
+  "generatedAt": "2027-01-01T19:03:53.168Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-06-daily-payouts",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2027-01-01T19:03:53.169Z",
+    "git": {
+      "commit": "b4c70ac5728c2ef9c3c70f51f4511dff47e1d63d",
+      "shortCommit": "b4c70ac",
+      "branch": "story-08-06-daily-payouts",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "917985af789e3f4a846346f6fcdf0d93a6628d04"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-06-daily-payouts",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "b90daa947b85bcb648dd46a3d1d750baf8458123",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "token",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20270101100000_payouts/migration.sql",
+      "apps/api/prisma/migrations/20270101100100_payout_notifications/migration.sql",
+      "apps/api/prisma/rollbacks/20270101100000_payouts.down.sql",
+      "apps/api/prisma/rollbacks/20270101100100_payout_notifications.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/payments/disbursements/disbursements.service.ts",
+      "apps/api/src/payments/payments-writes.spec.ts",
+      "apps/api/src/payments/payments.module.ts",
+      "apps/api/src/payments/payout-number.ts",
+      "apps/api/src/payments/payouts/next-payout.controller.ts",
+      "apps/api/src/payments/payouts/next-payout.dto.ts",
+      "apps/api/src/payments/payouts/next-payout.service.ts",
+      "apps/api/src/payments/payouts/payout-batch.config.ts",
+      "apps/api/src/payments/payouts/payout-batch.service.ts",
+      "apps/api/src/payments/payouts/payout-hook.ts",
+      "apps/api/src/payments/payouts/payout-notices.ts",
+      "apps/api/src/payments/payouts/payout-rule.spec.ts",
+      "apps/api/src/payments/payouts/payout-rule.ts",
+      "apps/api/src/payments/public/index.ts",
+      "apps/api/test/migrations/payouts.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20270101100000_payouts/migration.sql, apps/api/prisma/migrations/20270101100100_payout_notifications/migration.sql, apps/api/prisma/rollbacks/20270101100000_payouts.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-08-payment/story-08-06-daily-payouts/spec.md",
+    "epics/epic-08-payment/story-08-06-daily-payouts/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Plan.md « Rollback »: `PAYOUT_BATCH_ENABLED=false`, wait for no unfinished `SHOP` disbursement, revert the code; right before the reverted code starts, `prisma/rollbacks/20270101100100_payout_notifications.down.sql` (a notification row of the two new kinds would make the outbox sweep fail), then `20270101100000_payouts.down.sql` (refuses if a payout row exists). The enum labels stay.",
+  "remainingRisks": []
+}

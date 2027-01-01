@@ -17,9 +17,12 @@ import {
   Disbursements,
   EscrowRelease,
   MmgateProvider,
+  MONEY_OUT_CONFIG,
+  type MoneyOutConfig,
   PAYMENT_PROVIDER,
   PaymentPoller,
   type PaymentProvider,
+  PayoutBatch,
   Refunds,
   RefundSweeps,
 } from '../src/payments/public/index.js';
@@ -142,9 +145,9 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     return { id: store.id, owner };
   }
 
-  /** One order of its own reader at its own shop, awaiting payment: one copy per price, plus 1 000 F of delivery. */
-  async function order(label: string, { prices = [13_000], delivery = 1_000 }: { prices?: number[]; delivery?: number } = {}) {
-    const at = await shop(label);
+  /** One order of its own reader, at its own shop or at `sameShop`, awaiting payment: one copy per price, plus 1 000 F of delivery. */
+  async function order(label: string, { prices = [13_000], delivery = 1_000, sameShop }: { prices?: number[]; delivery?: number; sameShop?: { id: string; owner: Awaited<ReturnType<typeof shop>>['owner'] } } = {}) {
+    const at = sameShop ?? (await shop(label));
     const reader = await world.reader(label);
     for (const [i, price] of prices.entries()) {
       const copy = await world.copy(at.id, 1, price, `Livre ${i + 1}`);
@@ -535,10 +538,14 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     expect(await disbursementsOf(o)).toHaveLength(1);
   });
 
+  /** What is left of the day's limit, as a refund reads it. */
+  const room = async () => {
+    const disbursements = app.get(Disbursements);
+    return disbursements.roomXaf(prisma, await dbNow(), disbursements.dailyMaxXaf);
+  };
+
   /** Payouts asked today until `left` remains of the day's limit; `gone`: as once a day has passed. */
   async function dayLeaving(left: number) {
-    const disbursements = app.get(Disbursements);
-    const room = () => prisma.$transaction((tx) => disbursements.roomLeft(tx));
     const ids: string[] = [];
     for (let rest = (await room()) - left; rest > 0; rest -= 500_000) {
       const amountXaf = Math.min(rest, 500_000);
@@ -641,7 +648,7 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     await sweeps.sweep();
     expect(await onlyRefund(newer)).toMatchObject({ status: 'QUEUED', reason: null });
     expect(await onlyRefund(stuck)).toMatchObject(waitsForRoom);
-    expect(await prisma.$transaction((tx) => disbursements.roomLeft(tx))).toBeGreaterThanOrEqual(0);
+    expect(await room()).toBeGreaterThanOrEqual(0);
 
     broken.mockRestore();
     await sweeps.sweep();
@@ -954,5 +961,143 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     expect(await numberOf(o), 'sent 29 days ago').toBe(o.msisdn);
     await poller.poll(() => new Date(Date.now() + 31 * DAY));
     expect(await numberOf(o)).toMatch(/^\*{7}/);
+  });
+
+  // The two stories together: payouts (08-06) and refunds (08-07) share the ledger and the day's limit.
+  describe('with the 10:00 payouts (story 08-06)', () => {
+    const stores: string[] = [];
+    const storeIds = () => ({ in: stores });
+
+    afterAll(async () => {
+      const payouts = await prisma.payout.findMany({ where: { storeId: storeIds() }, select: { id: true, disbursementId: true } });
+      const disbursementIds = payouts.map((payout) => payout.disbursementId);
+      await prisma.notification.deleteMany({ where: { refType: 'Payout', refId: { in: payouts.map((payout) => payout.id) } } });
+      await prisma.payout.deleteMany({ where: { storeId: storeIds() } });
+      await prisma.providerOperation.deleteMany({ where: { disbursementId: { in: disbursementIds } } });
+      await prisma.disbursement.deleteMany({ where: { id: { in: disbursementIds } } });
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER USER');
+        await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
+        const ids = (await tx.ledgerTransaction.findMany({ where: { originId: { in: disbursementIds } }, select: { id: true } })).map((t) => t.id);
+        await tx.ledgerEntry.deleteMany({ where: { transactionId: { in: ids } } });
+        await tx.ledgerTransaction.deleteMany({ where: { id: { in: ids } } });
+        await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" ENABLE TRIGGER USER');
+        await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" ENABLE TRIGGER USER');
+      });
+      await prisma.payoutNumber.deleteMany({ where: { storeId: storeIds() } });
+      await prisma.auditEntry.deleteMany({ where: { subjectType: 'Store', subjectId: storeIds() } });
+    });
+
+    /** The shop of `o` gets a confirmed number: the batch may pay it. Answers the number. */
+    async function payable(o: Order) {
+      numbers += 1;
+      const msisdn = `67${String((Date.now() + numbers * 89) % 1_000_000).padStart(6, '0')}0`;
+      const confirmedAt = new Date(Date.now() - HOUR);
+      await prisma.payoutNumber.create({
+        data: { storeId: o.storeId, operator: 'MTN', msisdn, status: 'ACTIVE', change: false, codeVerifiedAt: confirmedAt, holderCheckedAt: confirmedAt, confirmedByShopAt: confirmedAt, confirmedAt, activeFrom: confirmedAt },
+      });
+      stores.push(o.storeId);
+      return msisdn;
+    }
+    /** One pass of the batch at that hour in Douala (UTC+1), `days` after the database's today. */
+    const pass = async (days: number, time = '10:00') => {
+      const today = new Date((await dbNow()).getTime() + HOUR).toISOString().slice(0, 10);
+      await app.get(PayoutBatch).pass(() => new Date(Date.parse(`${today}T${time}:00+01:00`) + days * DAY));
+    };
+    const releaseNow = async (o: Order) => {
+      await handOver(o, 30 * HOUR);
+      await release.releaseDue();
+    };
+    const payoutsOf = async (o: Order) => (await prisma.payout.findMany({ where: { storeId: o.storeId }, orderBy: { day: 'asc' } })).map((p) => [p.amountXaf, p.status]);
+    const sentTo = (msisdn: string) => sent.mock.calls.filter(([asked]) => asked.msisdn === msisdn).map(([asked]) => asked.amountXaf);
+    /** As once a day has passed: nothing asked so far counts in the 24 h any more. */
+    const aDayPasses = async () => prisma.providerOperation.updateMany({ where: { kind: 'DISBURSE' }, data: { createdAt: new Date((await dbNow()).getTime() - 2 * DAY) } });
+
+    // Nothing left over from the tests above waits to leave, nor counts in the day's limit.
+    beforeEach(async () => {
+      await send(30);
+      await aDayPasses();
+    });
+
+    it('refunds while the shop’s payout is queued: the payout is not touched, what the reader got back never reaches the shop, and the next payout is what is left', async () => {
+      const first = await paid('both-first');
+      const sameShop = { id: first.storeId, owner: first.owner };
+      const partial = await paid('both-partial', { prices: THREE, sameShop });
+      const whole = await paid('both-whole', { sameShop });
+      const msisdn = await payable(first);
+      await releaseNow(first);
+      await pass(0);
+      expect(await payoutsOf(first)).toEqual([[14_000, 'QUEUED']]);
+
+      await agreed(partial, [partial.itemIds[0]!]);
+      await decided(whole);
+      // Already released into that payout: the shop would owe it (08-15), nothing is refunded here.
+      await refundOutcome(first);
+      expect(await sweeps.sweep()).toBe(2);
+      expect(await refundsOf(first)).toEqual([]);
+      expect([await available(first), await balanceOf(prisma, 'PAYOUT_IN_FLIGHT', { storeId: first.storeId })]).toEqual([0, 14_000]);
+      await send(20);
+      expect(await payoutsOf(first)).toEqual([[14_000, 'PAID']]);
+      expect(await onlyRefund(partial)).toMatchObject({ status: 'PAID', amountXaf: 4_520 });
+      expect(await onlyRefund(whole)).toMatchObject({ status: 'PAID', amountXaf: 15_690 });
+
+      // The partial one released pays the rest, the whole one nothing: one payout, of the rest alone.
+      await releaseNow(partial);
+      await releaseNow(whole);
+      expect(await available(first)).toBe(10_000);
+      await pass(1);
+      await send(20);
+      expect(await payoutsOf(first)).toEqual([[14_000, 'PAID'], [10_000, 'PAID']]);
+      expect(sentTo(msisdn)).toEqual([14_000, 10_000]);
+      expect([await available(first), await balanceOf(prisma, 'PAYOUT_IN_FLIGHT', { storeId: first.storeId })]).toEqual([0, 0]);
+    });
+
+    it('a refund above the batch’s 10 % waits, takes the room that frees before the next pass, and the batch counts it: neither stops the money or starves the other', async () => {
+      const money = app.get<MoneyOutConfig>(MONEY_OUT_CONFIG);
+      const dailyMaxXaf = money.dailyMaxXaf;
+      // 20 000 F a day: the batch may fill 18 000 F, 2 000 F are kept for refunds.
+      money.dailyMaxXaf = 20_000;
+      try {
+        const one = await paid('limit-one');
+        const two = await paid('limit-two');
+        const refunded = await paid('limit-refunded');
+        await payable(one);
+        await payable(two);
+        await releaseNow(one);
+        await releaseNow(two);
+        await pass(0);
+        await send(3);
+        expect([await payoutsOf(one), await payoutsOf(two)]).toEqual([[[14_000, 'PAID']], []]);
+
+        await decided(refunded);
+        await sweeps.sweep();
+        await pass(0, '10:10');
+        await send(3);
+        expect(await onlyRefund(refunded)).toMatchObject({ status: 'WAITING_OWNER', reason: 'DAILY_LIMIT' });
+        expect(await payoutsOf(two)).toEqual([]);
+        expect(await app.get(Disbursements).gate()).toMatchObject({ stopped: false });
+
+        // The refunds' job runs every minute: it takes the room before the batch's next pass.
+        await aDayPasses();
+        await sweeps.sweep();
+        expect(await onlyRefund(refunded)).toMatchObject({ status: 'QUEUED', reason: null });
+        await pass(2);
+        // 18 000 F less the refund queued: the shop takes what is left, not nothing, and never more.
+        expect(await payoutsOf(two)).toEqual([[2_310, 'QUEUED']]);
+        await send(6);
+        expect(await onlyRefund(refunded)).toMatchObject({ status: 'PAID', paidXaf: 15_690 });
+        expect(await payoutsOf(two)).toEqual([[2_310, 'PAID']]);
+        expect(await app.get(Disbursements).gate()).toMatchObject({ stopped: false });
+
+        await aDayPasses();
+        await pass(3);
+        await send(6);
+        expect(await payoutsOf(two)).toEqual([[2_310, 'PAID'], [11_690, 'PAID']]);
+        expect(await app.get(Disbursements).gate()).toMatchObject({ stopped: false });
+        await aDayPasses();
+      } finally {
+        money.dailyMaxXaf = dailyMaxXaf;
+      }
+    });
   });
 });

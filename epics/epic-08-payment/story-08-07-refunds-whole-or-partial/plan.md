@@ -168,6 +168,15 @@ Then one transaction per case (spec, 1 to 9). For money set aside, step 3 reads 
 
 The table of 08-06's plan.md is the one to follow: it lists every shared file. Here: cron key 20, hook of kind `REFUND`, its term of `expectLedger` (cash = successes − payouts confirmed − refunds sent; `REFUNDS_PENDING` = Σ (amount − paid) of the refunds). The second to merge keeps both sides, sets its timestamps again after the other's, and generates OpenAPI again. Neither calls the other.
 
+### Merged with 08-06 (01/01/2027)
+
+- One reading of the day's room: `Disbursements.roomXaf` (payouts at 90 % of the limit, refunds at the whole of it); `roomLeft`, the same SQL, is gone.
+- WhatsApp templates: eleven, then `payout_sent` and `payout_number_refused` (08-06) and `refund_sent`: fourteen, set all or none.
+- `expectLedger`: cash = successes − payouts confirmed − refunds sent.
+- A waiting refund is not counted by the batch. It is tried every minute and the batch every ten: room that frees in the last seconds before a pass can go to a payout first. Left as the two plans say.
+- A shop that owes after a release has no path here (08-15); the deduction from the next payout is the balance's own (`payouts.e2e` criterion 6). A refund before the release makes the release, then the payout, smaller.
+- Proved together: `refunds.e2e` « with the 10:00 payouts ».
+
 ## Screens
 
 | Where, state | fr | en |
@@ -271,8 +280,10 @@ pnpm run test
 ## Rollback
 
 - **Stop first:** there is no switch for the job itself: `MONEY_OUT=off` stops the sending, refunds go on being booked. Then wait until no `REFUND` disbursement is unfinished.
-- **Code only:** revert. 08-13 goes on holding each order whose refund is owed and not booked: nothing is paid to the wrong person.
-- **Tables:** `prisma/rollbacks/20270101110000_refunds.down.sql`, one `DO` block: refuses if `Refund` has one row, else drops both tables, triggers, functions and types, and removes the `_prisma_migrations` row. The notification value stays.
+- **Code only:** revert. 08-13 goes on holding each order whose refund is owed and not booked: nothing is paid to the wrong person. 08-06's payouts go on: a queued or sent refund still counts in the day's room.
+- **Down migrations, in this order:**
+  1. `prisma/rollbacks/20270101110100_refund_notifications.down.sql`, right before the reverted code starts: removes the `REFUND_SENT` messages (the reverted code does not know them) and its `_prisma_migrations` row. The enum label stays.
+  2. `prisma/rollbacks/20270101110000_refunds.down.sql`, once the reverted code is up, one `DO` block: refuses if `Refund` has one row (correct forward then), else drops both tables, triggers, functions and types, and removes the `_prisma_migrations` row.
 
 ## Review findings
 
@@ -295,3 +306,7 @@ pnpm run test
 - [x] P3 `refunds.service.ts` `room()` — a refund whose sending keeps throwing blocks all newer ones — fix: one that just threw no longer counts as older until it is tried again; e2e; say the case in the runbook. Done: `refunds.e2e-spec.ts` « the day’s limit: a refund whose sending keeps throwing holds no newer one… »; Decisions; runbook.
 - [x] P3 `fr.json:4842`, `en.json:4842` (`disputes.refund.later`) and the comments in `reader-dispute.tsx:33`, `lib/disputes.ts:96` — out of date. Done, with the same comment at `shop-dispute.tsx:161` (no test: text and comments).
 - [~] P3 `docs/launch-checklist.md:148` cites `ORDER.md`: line of 08-06, fixed there.
+
+### Round 3 — PASS (orchestrator's check of the last fixes)
+
+The round 2 fixes (18523a43, 44b3a9a4) were read line by line by the orchestrator and accepted; the round 2 reviewer asked for no third full round.

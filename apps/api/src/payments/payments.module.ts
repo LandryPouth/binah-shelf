@@ -30,6 +30,12 @@ import { PayoutNumberOwnerModule } from './payout-number-owner.module.js';
 import { SellerEscrowController } from './seller-escrow.controller.js';
 import { SellerPayoutNumberController } from './payout-numbers.controller.js';
 import { PayoutNumbers } from './payout-numbers.service.js';
+import { SellerPayoutsController } from './payouts/next-payout.controller.js';
+import { NextPayout } from './payouts/next-payout.service.js';
+import { PAYOUT_BATCH_CONFIG, payoutBatchConfig } from './payouts/payout-batch.config.js';
+import { PayoutBatch } from './payouts/payout-batch.service.js';
+import { PayoutHook } from './payouts/payout-hook.js';
+import { PayoutNotices } from './payouts/payout-notices.js';
 import { createHolderNames, HOLDER_NAMES } from './provider/holder-names.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provider.js';
 import { createPaymentProvider } from './provider/provider.config.js';
@@ -52,7 +58,8 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
  * way, unknown or received is not cancelled by its reader (`OrderCancelGuards`).
  * The money going out (story 08-14, `disbursements/`): payouts and refunds leave through
  * `DisbursementJob` alone; 08-06 and 08-07 register their `DisbursementHooks` here. `MONEY_OUT` is
- * read once at start, as the provider is.
+ * read once at start, as the provider is. The shops' 10:00 payouts (story 08-06, `payouts/`) queue
+ * through those doors and are the hook of kind `SHOP`.
  *
  * It owns the shops' payout numbers too (story 08-05, `PayoutNumber`): « Versements » of the seller,
  * the holder's name check, the notices, and what a deleted owner leaves (`forgetPayoutNumbers`);
@@ -66,7 +73,7 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
  */
 @Module({
   imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, RefundViewsModule],
-  controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, OrderRefundsController, SellerOrderRefundsController],
+  controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController, OrderRefundsController, SellerOrderRefundsController],
   providers: [
     PaymentsService,
     PayingNumberLimit,
@@ -90,6 +97,11 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
     PayoutHolderChecks,
     PayoutNumberNotices,
     { provide: HOLDER_NAMES, useFactory: (provider: PaymentProvider) => createHolderNames(provider.name), inject: [PAYMENT_PROVIDER] },
+    PayoutHook,
+    PayoutBatch,
+    { provide: PAYOUT_BATCH_CONFIG, useFactory: () => payoutBatchConfig() },
+    PayoutNotices,
+    NextPayout,
   ],
 })
 export class PaymentsModule implements OnModuleInit {
@@ -99,10 +111,12 @@ export class PaymentsModule implements OnModuleInit {
     private readonly ownerPayoutNumbers: OwnerPayoutNumbers,
     private readonly payoutNotices: PayoutNumberNotices,
     private readonly disbursementHooks: DisbursementHooks,
+    private readonly payoutHook: PayoutHook,
     private readonly refundHook: RefundHook,
   ) {}
 
   onModuleInit(): void {
+    this.disbursementHooks.register('SHOP', this.payoutHook);
     this.disbursementHooks.register('REFUND', this.refundHook);
     this.hooks.register((tx, userId) => forgetPayer(tx, userId));
     this.hooks.registerLock((tx, userId) => lockPayoutNumbers(tx, userId));

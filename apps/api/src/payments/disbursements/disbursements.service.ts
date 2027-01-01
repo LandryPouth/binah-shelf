@@ -6,7 +6,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import type { DisbursementKind, PaymentOperator } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { databaseNow } from '../database-clock.js';
-import { askedInADaySql, lockGate, MONEY_OUT_GATE_ID } from './disbursement-book.js';
+import { lockGate, MONEY_OUT_GATE_ID } from './disbursement-book.js';
 import { DisbursementHooks } from './disbursement-hooks.js';
 import { DISBURSEMENT_MAX_XAF, paidOf } from './disbursement-rule.js';
 import { MONEY_OUT_CONFIG, type MoneyOutConfig } from './money-out.config.js';
@@ -51,23 +51,6 @@ export class Disbursements {
   /** The whole day's limit (08-14): a single amount above it never fits in any day. */
   get dailyMaxXaf(): number {
     return this.money.dailyMaxXaf;
-  }
-
-  /**
-   * What may still be queued under the day's limit (story 08-07): the limit, less what was asked in the
-   * last 24 h and what is queued or under way and not asked yet. Above it the job stops the gate for
-   * everyone: a caller who can wait queues only what fits. Reads only, takes no lock: two callers at
-   * once see the same room.
-   */
-  async roomLeft(tx: Prisma.TransactionClient): Promise<number> {
-    const now = await databaseNow(tx);
-    // One statement, one snapshot: read in two, a piece the job commits between them would count in neither.
-    const [row] = await tx.$queryRaw<{ taken: bigint }[]>`
-      SELECT (${askedInADaySql(now)} + (
-        SELECT COALESCE(sum(d."amountXaf" - (SELECT COALESCE(sum(o."amountXaf"), 0) FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED')), 0)
-        FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS')
-      ))::bigint AS "taken"`;
-    return this.money.dailyMaxXaf - Number(row?.taken);
   }
 
   /**
@@ -135,6 +118,36 @@ export class Disbursements {
     const row = await tx.disbursement.findUnique({ where: { id: disbursementId }, select: { kind: true, originId: true, amountXaf: true, status: true, operations: { select: { state: true, amountXaf: true } } } });
     if (!row) throw new DisbursementRefused('NOT_FOUND');
     return row;
+  }
+
+  /**
+   * What may still be queued within `limitXaf` at `now`, for the 10:00 batch (story 08-06, 90 % of the
+   * day's limit) and for a refund (08-07, the whole limit): the limit, less what was asked from MMGate
+   * in the last 24 h, less what is queued or being sent and not asked yet, payouts and refunds alike.
+   * Above the day's limit the job stops the gate for everyone: a caller who can wait queues only what
+   * fits. A held or unknown one is not taken off: none of it leaves by itself.
+   * One statement, so one snapshot: a send committed meanwhile is counted as waiting or as asked,
+   * never as neither. Reads only, no lock: the day's limit that counts is the job's, under the gate's.
+   */
+  async roomXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date, limitXaf: number): Promise<number> {
+    const { payoutsXaf, otherXaf } = await this.usedXaf(db, now);
+    return limitXaf - payoutsXaf - otherXaf;
+  }
+
+  /** What `roomXaf` takes off at `now` (an instant to come: what will still count then), the shops' payouts apart from the rest. */
+  async usedXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date): Promise<{ payoutsXaf: number; otherXaf: number }> {
+    const since = new Date(now.getTime() - 24 * 3_600_000);
+    const [row] = await db.$queryRaw<{ payoutsXaf: bigint; otherXaf: bigint }[]>`
+      SELECT COALESCE(SUM(used."xaf") FILTER (WHERE used."kind" = 'SHOP'), 0)::bigint AS "payoutsXaf",
+             COALESCE(SUM(used."xaf") FILTER (WHERE used."kind" IS DISTINCT FROM 'SHOP'), 0)::bigint AS "otherXaf"
+      FROM (
+        SELECT d."kind", o."amountXaf" AS "xaf" FROM "ProviderOperation" o LEFT JOIN "Disbursement" d ON d."id" = o."disbursementId"
+          WHERE o."kind" = 'DISBURSE' AND o."state" <> 'CANCELLED' AND o."createdAt" > ${since}
+        UNION ALL
+        SELECT d."kind", d."amountXaf" - COALESCE((SELECT SUM(o."amountXaf") FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED'), 0)
+          FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS')
+      ) used`;
+    return { payoutsXaf: Number(row!.payoutsXaf), otherXaf: Number(row!.otherXaf) };
   }
 
   /**
