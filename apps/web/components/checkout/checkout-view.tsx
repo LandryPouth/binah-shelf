@@ -415,7 +415,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       </div>
 
       {!paused && mode ? (
-        <GlassBar className="inset-x-3.5 bottom-[calc(96px+env(safe-area-inset-bottom))] rounded-dialog pb-3 desktop:hidden">
+        <GlassBar className="inset-x-3.5 bottom-[calc(var(--tab-bar)+10px)] rounded-dialog pb-3 desktop:hidden">
           <span className="flex-1">
             <span className="block text-xs text-muted">{t("totalShort")}</span>
             <b className="font-serif text-2xl font-normal">{format.price(total)}</b>

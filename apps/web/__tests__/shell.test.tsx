@@ -1,5 +1,5 @@
 import { setViewport } from "@binah/ui/test/viewport";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
@@ -43,9 +43,11 @@ describe("reader shell", () => {
   it("mobile shows tab bar with aria-current", async () => {
     await renderReader("/");
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(tabs).toHaveClass("fixed", "bottom-[calc(1rem+env(safe-area-inset-bottom))]", "rounded-full");
+    expect(tabs).toHaveClass("fixed", "bottom-0", "inset-x-0");
+    // The places to go; the shelf and the cart are in the top bar (owner, 01/01/2027).
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Accueil", "Chercher", "Libraires", "Moi"]);
     expect(within(tabs).getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["Chercher", "Libraires", "Panier", "Moi"]) {
+    for (const name of ["Chercher", "Libraires", "Moi"]) {
       expect(within(tabs).getByRole("link", { name })).not.toHaveAttribute("aria-current");
     }
   });
@@ -57,11 +59,11 @@ describe("reader shell", () => {
     expect(within(tabs).getByRole("link", { name: "Chercher" })).toHaveAttribute("aria-current", "true");
     const main = screen.getByRole("navigation", { name: "Principale" });
     expect(within(main).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "true");
-    // The bar underlines the current item only; the tab bar's signet marks its own.
+    // The bar underlines the current item only; the tab bar stands its own book up.
     expect(within(main).getByText("Livres")).toHaveClass("bg-[length:100%_1px]");
     expect(within(main).getByText("Libraires")).toHaveClass("bg-[length:0_1px]");
     expect(main.querySelectorAll("[data-signet]")).toHaveLength(0);
-    expect(tabs.querySelectorAll("[data-signet]")).toHaveLength(1);
+    expect(tabs.querySelectorAll("[data-on]")).toHaveLength(1);
   });
 
   it("on the search page itself the item says page", async () => {
@@ -72,10 +74,14 @@ describe("reader shell", () => {
     expect(within(tabs).getByRole("link", { name: "Chercher" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("the shelf and help pages sit under « Moi », which is not their own page", async () => {
+  it("the help page sits under « Moi », which is not its own page; the shelf under no tab: the top bar marks it", async () => {
+    const view = await renderReader("/help");
+    expect(within(screen.getByRole("navigation", { name: "Navigation mobile" })).getByRole("link", { name: "Moi" })).toHaveAttribute("aria-current", "true");
+    view.unmount();
     await renderReader("/shelf");
     const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(within(tabs).getByRole("link", { name: "Moi" })).toHaveAttribute("aria-current", "true");
+    expect(tabs.querySelectorAll("[aria-current]")).toHaveLength(0);
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Mon étagère" })).toHaveAttribute("aria-current", "page");
   });
 
   it.each([
@@ -90,18 +96,40 @@ describe("reader shell", () => {
     for (const other of others) expect(within(header).getByRole("link", { name: other })).not.toHaveAttribute("aria-current");
   });
 
-  it("one cart link per width: the tab bar's on a phone, the bar's capsule on a computer", async () => {
+  it("one cart link, in the top bar, on a phone as on a computer", async () => {
     await renderReader("/");
-    const header = screen.getByRole("banner");
-    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
     const carts = [...document.querySelectorAll<HTMLAnchorElement>('a[href="/cart"]')];
-    // jsdom applies no CSS: read the classes (`hidden` up to `desktop:`, `desktop:hidden` from it).
-    const onPhone = carts.filter((a) => !a.closest(".hidden"));
-    const onComputer = carts.filter((a) => !a.closest(".desktop\\:hidden"));
-    expect(onPhone).toHaveLength(1);
-    expect(tabs.contains(onPhone[0]!)).toBe(true);
-    expect(onComputer).toHaveLength(1);
-    expect(header.contains(onComputer[0]!)).toBe(true);
+    expect(carts).toHaveLength(1);
+    expect(screen.getByRole("banner").contains(carts[0]!)).toBe(true);
+    // jsdom applies no CSS: nothing around it hides it at either width.
+    expect(carts[0]!.closest(".hidden, .desktop\\:hidden, .max-desktop\\:hidden")).toBeNull();
+  });
+
+  describe("far down a page, the current tab is the way back up", () => {
+    const far = () => document.documentElement.setAttribute("data-away", "");
+    const tabs = (name = "Navigation mobile") => screen.getByRole("navigation", { name });
+
+    // `BarsState` takes the attribute back when the shell unmounts.
+    it("« Haut », named « Haut de page », on a reader page", async () => {
+      await renderReader("/stores");
+      await act(async () => far());
+      expect(within(tabs()).getByRole("button", { name: "Haut de page" })).toHaveTextContent("Haut");
+      expect(within(tabs()).queryByRole("link", { name: "Libraires" })).toBeNull();
+    });
+
+    it("not on the search's results, which have their own way up beside their filters", async () => {
+      await renderReader("/search", READER, "q=oyono");
+      await act(async () => far());
+      expect(within(tabs()).queryByRole("button")).toBeNull();
+      expect(within(tabs()).getByRole("link", { name: "Chercher" })).toBeInTheDocument();
+    });
+
+    it("in the seller space too", async () => {
+      pathname.mockReturnValue("/seller/orders");
+      renderWithIntl(<SellerShell>page</SellerShell>);
+      await act(async () => far());
+      expect(within(tabs("Espace vendeur, navigation mobile")).getByRole("button", { name: "Haut de page" })).toHaveTextContent("Haut");
+    });
   });
 
   it("a skip link jumps over the navigation to the page", async () => {
@@ -121,9 +149,9 @@ describe("reader shell", () => {
 
   it("an empty bag shows no count pill and says so", async () => {
     await renderReader("/");
-    expect(screen.getByRole("link", { name: "Mon panier, vide" })).toHaveAttribute("href", "/cart");
-    const tabs = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(within(tabs).getByRole("link", { name: "Panier" }).querySelector("[data-count]")).toBeNull();
+    const bag = screen.getByRole("link", { name: "Mon panier, vide" });
+    expect(bag).toHaveAttribute("href", "/cart");
+    expect(bag.querySelector("[data-count]")).toBeNull();
   });
 
   it("the footer writes the name in full, with the slogan and its sub-line", async () => {

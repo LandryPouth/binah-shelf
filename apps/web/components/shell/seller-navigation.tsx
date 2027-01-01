@@ -71,6 +71,7 @@ export function SellerTabBar({ parcels = 0, requests: read = 0 }: NavProps) {
   return (
     <TabBar
       linkAs={Link}
+      top={{ word: t("top"), label: t("toTop") }}
       label={t("mobile")}
       active={activeSellerTab(pathname)}
       currentPath={currentPathOf(pathname)}

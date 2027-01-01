@@ -78,7 +78,7 @@ export function ReaderShell({
       <BarsState />
       <BackToTop label={shell("backToTop")} />
       <ShellNotices emailUnconfirmed={user !== null && emailUnconfirmed} />
-      <ReaderTabBar user={user} cartCount={cartCount} />
+      <ReaderTabBar user={user} />
     </>
   );
 }
@@ -91,10 +91,10 @@ const currentYear = () => new Date().getFullYear();
 
 /**
  * While the footer is held, the page's end is the screen's end: on a phone the last row needs
- * room above the tab bar (82 px) and the pill over it (to 144 px), or they cover it.
+ * room above the tab bar and the pill over it (60 px more), or they cover it.
  */
 export const heldRoom =
-  "[body:has([data-footer-held])_&]:pb-[calc(160px+env(safe-area-inset-bottom))] desktop:[body:has([data-footer-held])_&]:pb-24";
+  "[body:has([data-footer-held])_&]:pb-[calc(var(--tab-bar)+76px)] desktop:[body:has([data-footer-held])_&]:pb-24";
 
 /**
  * A page with a full-width band under the nav (the search's results, story 06-02): the band
@@ -107,10 +107,10 @@ export const bandRoom = {
   page: "desktop:[&:has([data-slot=search-band])]:pt-0",
 } as const;
 
-/** The public home's hero (hero.tsx) starts right under the bar and runs edge to edge: same clip, no top gutter. */
+/** The public home: its hero starts right under the bar, its last block ends at the footer, both edge to edge. Same clip, no gutter. */
 export const heroRoom = {
   column: "[&:has([data-slot=home-hero])]:overflow-x-clip",
-  page: "[&:has([data-slot=home-hero])]:pt-0",
+  page: "[&:has([data-slot=home-hero])]:py-0",
 } as const;
 
 /**

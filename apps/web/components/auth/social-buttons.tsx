@@ -59,7 +59,7 @@ export function SocialButtons({ providers, next }: { providers: SocialProvider[]
           );
         })}
       </div>
-      <p className="mt-[18px] mb-1 flex items-center gap-3 text-[12.5px] text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      <p className="mt-[18px] mb-1 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
         {t("social.or")}
       </p>
     </div>
