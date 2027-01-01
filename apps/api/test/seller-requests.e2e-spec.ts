@@ -7,6 +7,7 @@ import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js'
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 const PREFIX = 'seller-req-';
 
@@ -183,6 +184,39 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     const popular = await rows(page.owner.cookie, 'popular');
     expect(popular.items[0]).toMatchObject({ id: school, readers: 2 });
     await tab(page.owner.cookie, 'everything').expect(400);
+  });
+
+  it('story 15-14, criterion 13: a request for the other title of a book the shop published is among its books, counted, with the green dot', async () => {
+    const pairs = pairWorld(`${PREFIX}pair-`, () => prisma);
+    const reader = await world.reader('pair');
+    const admin = await world.reader('pair-admin');
+    const had = await world.sellerShop('pair-had', 'Houseboy et Cie', 'DOUALA');
+    const other = await world.sellerShop('pair-other', 'Ailleurs', 'DOUALA');
+    const tag = randomUUID().slice(0, 8);
+    const fr = await pairs.printing(`Une vie de boy ${tag}`, `Ferdinand Oyono ${tag}`, 'fr', { cover: false });
+    const en = await pairs.printing(`Houseboy ${tag}`, `Ferdinand Oyono ${tag}`, 'en', { cover: false });
+    // Published once, withdrawn since: still a book the shop has had.
+    const copy = await pairs.copy(en, had.shop.id, 2500);
+    await prisma.listing.update({ where: { id: copy.id }, data: { status: 'WITHDRAWN' } });
+    const aliasId = await pairs.join(fr, en);
+    const id = await ask(reader.cookie, { title: fr.title, bookSlug: fr.slug, city: 'DOUALA' });
+    try {
+      const mine = await rows(had.owner.cookie, 'mine-shelves');
+      expect(mine.items.map((row) => [row.id, row.onMyShelves])).toEqual([[id, true]]);
+      expect(mine.counts.mineShelves).toBe(1);
+      expect((await rows(had.owner.cookie)).items.find((row) => row.id === id)!.onMyShelves).toBe(true);
+      const theirs = await rows(other.owner.cookie, 'mine-shelves');
+      expect(theirs.items).toEqual([]);
+      expect(theirs.counts.mineShelves).toBe(0);
+      // « Retirer ce titre »: two books again.
+      await pairs.separate(aliasId, admin.id);
+      const after = await rows(had.owner.cookie, 'mine-shelves');
+      expect(after.items).toEqual([]);
+      expect(after.counts.mineShelves).toBe(0);
+    } finally {
+      await prisma.bookRequest.deleteMany({ where: { id } });
+      await pairs.cleanUp();
+    }
   });
 
   it('condition must be accepted: a copy the request refuses answers nothing, and is published alone (review 11-09)', async () => {

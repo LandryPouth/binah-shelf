@@ -7,7 +7,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import type { City } from '../generated/prisma/enums.js';
 import type { AfterCommit, DraftForRequest, PublishedForRequest, RequestForDraft } from '../listings/public/index.js';
-import { everListedBy } from '../listings/public/index.js';
+import { everListedAmong } from '../listings/public/index.js';
 import { NotificationsService } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
@@ -55,10 +55,10 @@ const visibleTo = (city: Prisma.BookRequestWhereInput['city'], now: Date) =>
   }) satisfies Prisma.BookRequestWhereInput;
 
 /** Each tab's filter over the visible requests (story 11-05). */
-function tabFilter(tab: SellerTab, storeId: string): Prisma.BookRequestWhereInput {
+function tabFilter(tab: SellerTab, storeId: string, listed: string[]): Prisma.BookRequestWhereInput {
   switch (tab) {
     case 'mine-shelves':
-      return { book: everListedBy(storeId) };
+      return { bookId: { in: listed } };
     case 'school':
       return { school: true };
     case 'answered':
@@ -89,10 +89,13 @@ export class SellerRequestsService {
   async list(ownerId: string, tab: SellerTab = 'popular', now = new Date()): Promise<{ items: SellerRequestDto[]; counts: SellerRequestCountsDto; city: City }> {
     const shop = await ownApprovedShop(this.prisma, ownerId);
     const visible = visibleTo(shop.city, now);
-    const count = (filter: SellerTab) => this.prisma.bookRequest.count({ where: { ...visible, ...tabFilter(filter, shop.id) } });
+    // Of the books the city asks for, those the shop has had, under either title (story 15-14).
+    const asked = await this.prisma.bookRequest.findMany({ where: { ...visible, bookId: { not: null } }, distinct: ['bookId'], select: { bookId: true } });
+    const listed = await everListedAmong(this.prisma, shop.id, asked.map((row) => row.bookId!));
+    const count = (filter: SellerTab) => this.prisma.bookRequest.count({ where: { ...visible, ...tabFilter(filter, shop.id, listed) } });
     const [rows, popular, mineShelves, school, answered] = await Promise.all([
       this.prisma.bookRequest.findMany({
-        where: { ...visible, ...tabFilter(tab, shop.id) },
+        where: { ...visible, ...tabFilter(tab, shop.id, listed) },
         orderBy: [{ supportCount: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
         take: LIST_MAX,
         select: {
@@ -131,9 +134,7 @@ export class SellerRequestsService {
       count('answered'),
     ]);
     const ids = rows.map((row) => row.id);
-    const shelved = new Set(
-      ids.length ? (await this.prisma.bookRequest.findMany({ where: { id: { in: ids }, book: everListedBy(shop.id) }, select: { id: true } })).map((row) => row.id) : [],
-    );
+    const shelved = new Set(listed);
     const reported = await this.audit.recordedBy(ownerId, REQUEST_REPORTED, 'BookRequest', ids);
     const bookIds = [...new Set(rows.flatMap((row) => (row.book ? [row.book.id] : [])))];
     const offerPrices = new Map(
@@ -156,7 +157,7 @@ export class SellerRequestsService {
         acceptedCondition: row.acceptedCondition,
         school: row.school,
         found: row.status === 'FOUND',
-        onMyShelves: shelved.has(row.id),
+        onMyShelves: row.book !== null && shelved.has(row.book.id),
         suggestedPriceXaf: suggestedPrice(
           row.book ? (offerPrices.get(row.book.id) ?? []) : [],
         ),
