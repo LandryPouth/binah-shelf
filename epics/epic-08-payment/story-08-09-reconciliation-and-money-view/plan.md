@@ -88,7 +88,7 @@ Kept 400 days: the night's job deletes older ones, never the last.
 
 The ledger refuses a *write* outside READ COMMITTED; a read-only snapshot does not touch its triggers.
 
-« Told » is decided in step 4, from the last run that was told: same verdict, difference and counts, under 7 days → nobody.
+« Told » is decided in step 4, from the last run that was told: same verdict, difference and counts (for a silence, same reason and holes), under 7 days → nobody.
 
 ### At the same time
 
@@ -128,11 +128,11 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - `ProviderOperation` of a payout carries `disbursementId` and `amountXaf`, as 08-14 merged it: P, Fo and list 3 read those.
 - `ledger-reads.ts` compares nothing: list 2 reads the entries by pages of 1 000, and list 1 and 3 ask it which origins are booked and what left the cash. `owedByShops` and `payments/owner-share.ts` are written as 08-16 writes them, to merge without a second rule.
 - Before 08-16 merged, M covered every successful operation for ever; see « Taken at the merge of 08-16 ».
-- The owner's own money added on MMGate cannot be recorded yet (08-18); a withdrawal can (08-16). An amount not recorded reads `DRIFT`, which is honest: the email says it may be that, « Argent » and the runbook too, and it is said again only every 7 nights while unchanged. No verdict was added for it: a surplus of the owner's and a payment we never knew look the same.
+- The owner's own money added on MMGate cannot be recorded yet (08-18); a withdrawal can (08-16). An amount not recorded reads `DRIFT`, which is honest: the email says it may be that, « Argent » and the runbook too, and it is said again as any difference (« Taken after review round 2 »). No verdict was added for it: a surplus of the owner's and a payment we never knew look the same.
 - The simulated provider: the job does nothing (`skipped`), and a run made anyway tells nobody. Its balance is 0.
 - Money still moving: read again three times, a minute apart at night, 2 s apart when the owner waits.
 - `SOLDE` that no whole number holds exactly, or an answer that is no balance, reads `NOT_A_BALANCE`.
-- A night told: same verdict, difference and counts as the last told night less than 7 days before, with no fine night between, is not said again. With no `DRIFT` on either night (holes in the entries only), the counts alone are compared: the explained difference moves with every sale and would mean an email every night. A silent night is said after the 08:00 try, then every 7 days while no night answers; silent nights and differences do not reset one another. A silent night with holes in the entries is told with them.
+- A night told: same verdict, difference and counts (a silence: same reason and holes) as the last told night less than 7 days before, with no fine night between, is not said again. With no `DRIFT` on either night (holes in the entries only), the counts alone are compared: the explained difference moves with every sale and would mean an email every night. A silent night is said after the 08:00 try, then every 7 days while no night answers; silent nights and differences do not reset one another. A silent night with holes in the entries is told with them.
 - A trouble is journaled when told (actor: the system). A silent MMGate is emailed and reported (`RECONCILIATION_NO_ANSWER`), not journaled: no difference was found.
 - « One a minute » by hand: an advisory lock held across the comparison, then the age of the last `BY_HAND` row. 429 `RECONCILIATION_TOO_SOON` with `details.retryAt`.
 - « Opérations à vérifier » counts collections only, `REQUIRES_REVIEW` or `UNKNOWN` for over 1 h, without Orange codes nobody dialed (08-17 sets them apart). Payouts and refunds held or unknown are the other count.
@@ -154,6 +154,14 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - Each payout or refund under way adds its own fee to M (same rate): MMGate may have taken both.
 - 1 F of rounding for each live fee (orchestrator's decision), on both sides of the difference: within it the verdict is `MATCH`, and it widens the other ranges by as much. It grows with the number of fees recorded (52 F after a year of weekly entries).
 - One « Argent » tab, to `/admin/money`; its page links to « Frais et retraits » (`/admin/money/entries`).
+
+### Taken after review round 2 (01/01/2027)
+
+- A balance read that throws anything but `ProviderUnreachable` gives a `FAILED` run, `NOT_A_BALANCE`: no fifth reason, no schema change. The error is reported as `PROVIDER_ERROR`, as the other unexpected provider errors, not as a `RECONCILIATION_` code (it would alert at every hourly try).
+- A silence whose reason changes is told at once: a refused token is the owner's to fix.
+- A failed night keeps the last night's verdict and the last answer before it (`answeredNight`, `silentSince`): « À traiter » says the gap and a true date. A comparison by hand made since changes neither.
+- An old comparison by hand was already left out by the API once a night is newer (`money-view.service.ts`): a test now holds it. With no night at all, the one by hand is shown: nothing is newer.
+- **Not done: the range rule for « the same difference » (round 2, P2).** « Overlap of `[−d − (Fo + M), −d + Fi]` with the last told night » hides new losses the raw difference told, far beyond that night's margin: (a) told with 1 800 F of fees not recorded, fees then recorded, 1 000 F more lost, margin 1 F: silent; (b) told with 15 690 F under way in, 10 000 F more lost next night, margin 471 F: silent; (c) with a fee recorded, −2 000 then −2 001 touch, so the finding's own test fails. The raw difference stays until this is decided. Proposed: the same trouble only while the told night's lower bound `−d − (Fo + M)` is inside tonight's range. Then a new loss stays silent only within tonight's margin.
 
 ## Screens
 
@@ -178,7 +186,7 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 | Totals | Gardé pour des commandes / Mis de côté / Disponible pour les boutiques / Dû par des boutiques / En route vers des boutiques / Remboursements à envoyer / Nos frais de service gagnés / Frais MMGate enregistrés / Retiré / À vous | Held for orders / Set aside / Available to shops / Owed by shops / On its way to shops / Refunds to send / Our service fees earned / MMGate fees recorded / Withdrawn / Yours |
 | Counts | {count} envoi(s) en attente d’une décision · {count} opération(s) à vérifier · {count} paiement(s) arrivé(s) trop tard ce mois-ci | {count} sending(s) waiting for a decision · {count} operation(s) to check · {count} payment(s) arrived too late this month |
 | Shops | Par boutique / Gardé / Disponible / En route / Doit {amount} / Voir la suite / Aucune boutique n’a encore d’argent ici. | By shop / Held / Available / On its way / Owes {amount} / See more / No shop has money here yet. |
-| « À traiter » | L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart. · Frais MMGate à enregistrer : environ {amount}. · MMGate ne répond plus depuis {date}. | MMGate’s money and the ledger do not say the same: a gap of {amount}. · MMGate fees to record: about {amount}. · MMGate has not answered since {date}. |
+| « À traiter » | L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart. · Frais MMGate à enregistrer : environ {amount}. · MMGate ne répond plus depuis le {date}. | MMGate’s money and the ledger do not say the same: a gap of {amount}. · MMGate fees to record: about {amount}. · MMGate has not answered since {date}. |
 | Email, subject | Argent : un écart de {amount} à comprendre | Money: a gap of {amount} to explain |
 | Email, body | Chez MMGate : {solde}. Dans le grand livre : {cash}. {gaps} Rien n’a été changé. Ouvrez « Argent » dans le guichet. | At MMGate: {solde}. In the ledger: {cash}. {gaps} Nothing was changed. Open « Money » in the desk. |
 | Email, gaps only / no answer | Argent : des écritures à comprendre / Argent : MMGate n’a pas répondu cette nuit | Money: entries to explain / Money: MMGate did not answer last night |
@@ -268,12 +276,12 @@ Merge list for 08-16:
 
 ### Round 2 — FAIL (independent, Opus 5.6, 01/01/2027; no real loss passes the verdict, round 1 all fixed)
 
-- [ ] P2 `reconciliation-rule.ts:56-61` — one unchanged loss emails the owner almost every night with sales (15 emails in 21 nights), because the raw difference moves with the fees not recorded yet; a second loss drowns in it — fix: compare the unexplained range `[−d − (Fo + M), −d + Fi]` with the one of the last TOLD night (never the last night, so a slow growth is still told): overlap = same trouble, said again after 7 nights. AC 2's e2e records the fee first, then −2 000 and −2 001 are two troubles. Tests: constant loss with a sale a day = one email in 7 nights; a second loss beyond the margin = told the next night; a loss growing a little each night = told once it leaves the told range.
-- [ ] P3 `reconciliation.service.ts:100` — a `balance()` error other than unreachable writes no row, so no 08:00 email and nothing in « À traiter » if no night ever succeeded — fix: store it as a failure.
-- [ ] P3 `deskMoney` — a known `DRIFT` leaves « À traiter » when the next night is `FAILED` — fix: show the last verdict too.
-- [ ] P3 `reconciliation.service.ts:197` — a change of failure reason (`UNREACHABLE` then `REFUSED`) is not told for 7 days — fix: told at once.
-- [ ] P3 `money-view.tsx:94` — an old comparison by hand always shows — fix: only when newer than the night.
-- [ ] P3 « MMGate ne répond plus depuis … » uses a later comparison by hand — fix: a date that is true for the failed night.
-- [ ] P3 four mutations survive `reconciliation.e2e-spec.ts` (`reconciliation-facts.ts:68`; `reconciliation.service.ts:187`, `:193`, `:197`) — fix: one test each.
-- [ ] P3 `schema.prisma:2565` comment omits `REFUSED`.
-- [ ] P3 `fr.json` `brief.moneySilent`, `brief.moneyStopped` — « depuis le … ».
+- [ ] P2 `reconciliation-rule.ts:56-61` — one unchanged loss emails the owner almost every night with sales (15 emails in 21 nights), because the raw difference moves with the fees not recorded yet; a second loss drowns in it — fix: compare the unexplained range `[−d − (Fo + M), −d + Fi]` with the one of the last TOLD night (never the last night, so a slow growth is still told): overlap = same trouble, said again after 7 nights. AC 2's e2e records the fee first, then −2 000 and −2 001 are two troubles. Tests: constant loss with a sale a day = one email in 7 nights; a second loss beyond the margin = told the next night; a loss growing a little each night = told once it leaves the told range. Not done: the fix as written hides new losses (Decisions, « Taken after review round 2 »); waits for a decision.
+- [x] P3 `reconciliation.service.ts:100` — a `balance()` error other than unreachable writes no row, so no 08:00 email and nothing in « À traiter » if no night ever succeeded — fix: store it as a failure. Fixed. Test: `reconciliation.e2e-spec.ts`::stores a balance read that throws anything else as a failed night, said at 08:00.
+- [x] P3 `deskMoney` — a known `DRIFT` leaves « À traiter » when the next night is `FAILED` — fix: show the last verdict too. Fixed (`answeredNight`). Tests: `admin-money.test.tsx`::keeps saying the last night’s gap while MMGate is silent; `money-view.e2e-spec.ts`::keeps, beside a failed night, the last verdict and the last answer before it.
+- [x] P3 `reconciliation.service.ts:197` — a change of failure reason (`UNREACHABLE` then `REFUSED`) is not told for 7 days — fix: told at once. Fixed. Test: `reconciliation.e2e-spec.ts`::says a silence at once when its reason changes.
+- [x] P3 `money-view.tsx:94` — an old comparison by hand always shows — fix: only when newer than the night. Already so: the API sends `byHand` only when newer than the night; no code change, a test holds it. Test: `money-view.e2e-spec.ts`::compares once a minute (`byHand` null after a newer night).
+- [x] P3 « MMGate ne répond plus depuis … » uses a later comparison by hand — fix: a date that is true for the failed night. Fixed (`silentSince`). Tests: the two of the `deskMoney` line.
+- [x] P3 four mutations survive `reconciliation.e2e-spec.ts` (`reconciliation-facts.ts:68`; `reconciliation.service.ts:187`, `:193`, `:197`) — fix: one test each. Fixed. Tests in `reconciliation.e2e-spec.ts`, each seen failing on its mutation: ::adds no fee for a payout under way past 48 hours (`facts:68`); ::does not say a difference again because a silent night came between (`:187`); ::says a silence again once MMGate has answered in between (`:193`); ::tells a silent night’s holes again only when they change (`:197`).
+- [x] P3 `schema.prisma:2565` comment omits `REFUSED`. Fixed (a comment: no migration change).
+- [x] P3 `fr.json` `brief.moneySilent`, `brief.moneyStopped` — « depuis le … ». Fixed, the five phrases. Test: `admin-money.test.tsx`::says … and links to « Argent » (each ends « depuis le »).
