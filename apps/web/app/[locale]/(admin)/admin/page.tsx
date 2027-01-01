@@ -7,6 +7,7 @@ import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { getOwnerDisputeCount } from "@/lib/admin-disputes";
+import { getOwnerPayoutNumbers } from "@/lib/admin-payouts";
 import { visitorApi } from "@/lib/api";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
@@ -40,6 +41,8 @@ export default async function AdminPage() {
   const reportCount = reported.kind === "ready" ? reported.list.total : 0;
   // Story 09-05: « N litiges à trancher », linked to « Litiges ».
   const disputeCount = (await getOwnerDisputeCount(client)) ?? 0;
+  // Story 08-05: the payout numbers a shop could not confirm alone.
+  const payouts = await getOwnerPayoutNumbers(client);
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormat();
@@ -64,6 +67,7 @@ export default async function AdminPage() {
         {callbacks.length ? <p className="mt-4 text-muted">{t("brief.callbacks", { count: callbacks.length })}</p> : null}
         {sheets.length ? <p className="mt-1 text-muted">{t("brief.sheets", { count: sheets.length })}</p> : null}
         {reportCount ? <p className="mt-1 text-muted">{t("brief.reports", { count: reportCount })}</p> : null}
+        {payouts.length ? <p className="mt-1 text-muted">{t("brief.payouts", { count: payouts.length })}</p> : null}
         {disputeCount ? (
           <p className="mt-1 text-muted">
             <Link href={routes.adminDisputes} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
@@ -73,7 +77,7 @@ export default async function AdminPage() {
         ) : null}
       </div>
       <ClientMessages segment="admin">
-        <Desk shops={shops} callbacks={callbacks} sheets={sheets} reports={reports} reportCount={reportCount} now={now.toISOString()} cityNames={cities} />
+        <Desk shops={shops} callbacks={callbacks} sheets={sheets} reports={reports} reportCount={reportCount} payouts={payouts} now={now.toISOString()} cityNames={cities} />
         {/* Story 10-03: under the queue of « Boutiques », every approved or suspended shop (read by itself on `?kind=shops`). */}
         <AllShops cityNames={cities} />
       </ClientMessages>

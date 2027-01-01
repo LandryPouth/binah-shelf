@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
-import { bookJoined, inStockOffersOf, isWork, sameWork } from '../catalog/public/index.js';
+import { bookJoined, inStockOffersOf, isPrintingOfWork, isWork, sameWork } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -11,6 +11,7 @@ import { everListedBy } from '../listings/public/index.js';
 import { NotificationsService } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
+import { answersOfAnotherBook } from './answers-of-book.js';
 import {
   type AcceptedCondition,
   ANSWER_WORDS,
@@ -109,11 +110,13 @@ export class SellerRequestsService {
           answers: {
             where: { storeId: shop.id },
             select: {
+              id: true,
+              bookId: true,
               priceXaf: true,
               condition: true,
               availability: true,
               copyId: true,
-              copy: { select: { priceXaf: true } },
+              copy: { select: { priceXaf: true, bookId: true } },
               createdAt: true,
               book: {
                 select: { id: true, slug: true, title: true, author: true },
@@ -137,8 +140,10 @@ export class SellerRequestsService {
       await Promise.all(bookIds.map(async (bookId) => [bookId, (await inStockOffersOf(this.prisma, bookId)).map((offer) => offer.priceXaf)] as const)),
     );
     await this.prisma.requestVisit.upsert({ where: { storeId: shop.id }, create: { storeId: shop.id, seenAt: now }, update: { seenAt: now } });
+    // Story 15-12: an answer that used a title separated since is not of the book asked for.
+    const other = await answersOfAnotherBook(this.prisma, rows.map((row) => ({ bookId: row.book?.id ?? null, answers: row.answers })));
     const items = rows.map((row): SellerRequestDto => {
-      const mine = row.answers[0] ?? null;
+      const mine = row.answers.find((answer) => !other.has(answer.id)) ?? null;
       const book = row.book ?? mine?.book ?? null;
       return {
         id: row.id,
@@ -278,7 +283,8 @@ export class SellerRequestsService {
    * The request a studio draft answers, as its shop sees it (story 11-09 review): « Pour la demande
    * « … » », its accepted condition, and whether the draft as it is would be published alone (the
    * same rules as `answerWithCopy`: the title and author compared as the catalogue groups printings,
-   * `isWork`, and the book the publish would join, `bookJoined`, against the book the request names;
+   * `isWork`, or its other title, `isPrintingOfWork` (story 15-12), and the book the publish would
+   * join, `bookJoined`, against the book the request names;
    * the condition against what its reader accepts). Null
    * once the shop may no longer answer it (`visibleTo`).
    */
@@ -300,7 +306,7 @@ export class SellerRequestsService {
       const { title, author, fromEditionId, isbn, publisher, publishedYear, pages, language } = draft;
       const joined = author ? await bookJoined(tx, { title, author, isbn, publisher, publishedYear, pages, language }, fromEditionId) : null;
       if (
-        !(await isWork(tx, request.bookId, title, author)) ||
+        !((await isWork(tx, request.bookId, title, author)) || (await isPrintingOfWork(tx, request.bookId, title, author))) ||
         (joined && (joined.bookId === null ? !joined.grouped : joined.bookId !== request.bookId && !(await sameWork(tx, request.bookId, joined.bookId))))
       )
         mismatch = 'BOOK';

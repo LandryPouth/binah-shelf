@@ -40,6 +40,7 @@ const page: BookPage = {
       coverIncluded: false,
       tableOfContentsUrl: null,
       language: "fr",
+      title: null,
       description: null,
       handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
     },

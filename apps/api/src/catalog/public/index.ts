@@ -26,7 +26,7 @@ export { readSearchQuery } from '../search-query.js';
 export { bookJoined, type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
 // Story 15-11: the printings of one work. A write of a "Book" locks its works first; a request is
 // answered by any printing, and the studio compares as the publish groups.
-export { isWork, lockWorks, sameWork } from '../works.js';
+export { isPrintingOfWork, isWork, lockWorks, sameWork, worksOfBooks } from '../works.js';
 export { BookFieldsDto } from '../book-fields.dto.js';
 export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../price-range.js';
 export { COPY_PICTURE_URL, hasStock } from '../in-stock-copies.js';
@@ -35,7 +35,7 @@ export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-co
 export { ListingCopyDto } from '../catalog-copies.dto.js';
 export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';
 export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
-export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions } from '../title-aliases/title-aliases.js';
+export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions, vouchPublished } from '../title-aliases/title-aliases.js';
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
 export { IsbnFactsService, type FactsCorrection, type FactsReportRow, type IsbnLookup } from '../isbn-facts/isbn-facts.service.js';

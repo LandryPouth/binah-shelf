@@ -92,7 +92,12 @@ export function ApplicationDetail({
   function settle(outcome: DeskOutcome, success: string) {
     if (outcome.ok) toast.success(success);
     else if (outcome.error === "notPending") toast.info(t("errors.notPending"));
-    else toast.error(t(`errors.${outcome.error}`));
+    else if (outcome.error === "ownerNameChanged") {
+      // The file shown is out of date: read again, the admin decides on what it says now.
+      toast.info(t("errors.ownerNameChanged"));
+      retry();
+      router.refresh();
+    } else toast.error(t(`errors.${outcome.error}`));
     if (outcome.ok || outcome.error === "notPending" || outcome.error === "ownerGone") onDecided();
   }
 
@@ -234,7 +239,7 @@ export function ApplicationDetail({
         }
         cancelLabel={t("decide.confirmApprove.cancel")}
         confirmLabel={t("decide.approve")}
-        onConfirm={() => decide(() => approveShop(shop.id, fetch, reason), t("decide.approved", { name: shop.name }))}
+        onConfirm={() => decide(() => approveShop(shop.id, fetch, reason, detail?.owner.name), t("decide.approved", { name: shop.name }))}
       />
     </>
   );

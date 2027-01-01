@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdminShop } from "@binah/openapi-client";
+import type { AdminShop, PayablePayoutNumber } from "@binah/openapi-client";
 import { SHOP_SUSPENSION_RULES } from "@binah/shared";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
@@ -14,8 +14,9 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
+import { blockPayoutNumber, fetchPayableNumbers, PAYOUT_REASON_MAX, payoutReasonFits } from "@/lib/admin-payouts";
 import { fetchAdminShops, reinstateShop, type ShopListFilter, suspendShop, suspensionReasonFits } from "@/lib/admin-shops";
-import { useFormat } from "@/lib/format";
+import { unbroken, useFormat } from "@/lib/format";
 import { deskFilter } from "../desk";
 import { actionClass, kindClass } from "../desk-row";
 
@@ -29,13 +30,15 @@ const SEARCH_DELAY_MS = 250;
 
 type Load = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; items: AdminShop[]; nextCursor: string | null };
 type Asking = { shop: AdminShop; action: "suspend" | "reinstate" };
+type Blocking = { shop: AdminShop; number: PayablePayoutNumber };
 
 /**
  * « Toutes les boutiques » under the queue of `/admin?kind=shops` (story 10-03): a search, the
  * chips « Validées · Suspendues » (none chosen: both), one row per shop with « Suspendre » or
  * « Réactiver ». Each asks for a reason in an AlertOverlay (a bottom drawer on a phone, a centred
- * dialog on desktop); the outcome is a toast and the list read again. Everything comes from
- * `@Roles('ADMIN')` routes with the admin's cookies.
+ * dialog on desktop); the outcome is a toast and the list read again. Under a shop's row, its
+ * payout numbers paid or about to be (story 08-05), each with « Bloquer le numéro », which asks a
+ * reason too. Everything comes from `@Roles('ADMIN')` routes with the admin's cookies.
  */
 export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
   const t = useTranslations("adminDesk.shops");
@@ -45,6 +48,8 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [more, setMore] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
+  const [blocking, setBlocking] = useState<Blocking | null>(null);
+  const [payable, setPayable] = useState<PayablePayoutNumber[]>([]);
   const searchId = useId();
   // Each read of the list (a new filter, a page more) takes the next number; an answer whose number
   // is no longer the latest is dropped, so a slow older answer never replaces a newer one (review 10-03 P3).
@@ -60,6 +65,7 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
     const asked = ++latest.current;
     setMore(false);
     setLoad({ kind: "loading" });
+    setPayable([]);
     const outcome = await fetchAdminShops(next);
     if (asked !== latest.current) return;
     // The gate refused (story 10-07): a refresh brings the code screen or the 404 back in place of the guichet.
@@ -70,6 +76,24 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
   useEffect(() => {
     if (shown) void read(filter);
   }, [shown, filter, read]);
+
+  // The numbers of the shops listed, read once the list is there (and again with each new one).
+  const items = load.kind === "ready" ? load.items : null;
+  const unread = t("payout.errors.read");
+  useEffect(() => {
+    if (!items?.length) return;
+    let live = true;
+    void fetchPayableNumbers(items.map((shop) => shop.id)).then((outcome) => {
+      if (!live) return;
+      if (outcome.ok) setPayable(outcome.items);
+      else if (outcome.error === "refused") refreshRef.current();
+      // Never silent: a row without a number would read as « nothing to block ».
+      else toast.error(unread);
+    });
+    return () => {
+      live = false;
+    };
+  }, [items, unread]);
 
   // The search is read after a short pause in typing, not at each key.
   useEffect(() => {
@@ -149,7 +173,14 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
           <>
             <ul className="border-t-2 border-ink">
               {load.items.map((shop) => (
-                <ShopRow key={shop.id} shop={shop} cityNames={cityNames} onAsk={(action) => setAsking({ shop, action })} />
+                <ShopRow
+                  key={shop.id}
+                  shop={shop}
+                  cityNames={cityNames}
+                  numbers={payable.filter((number) => number.storeId === shop.id)}
+                  onAsk={(action) => setAsking({ shop, action })}
+                  onBlock={(number) => setBlocking({ shop, number })}
+                />
               ))}
             </ul>
             {load.nextCursor ? (
@@ -171,11 +202,34 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
           }}
         />
       ) : null}
+      {blocking ? (
+        <BlockOverlay
+          key={blocking.number.id}
+          blocking={blocking}
+          onClose={() => setBlocking(null)}
+          onDone={() => {
+            setBlocking(null);
+            void read(filter);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
 
-function ShopRow({ shop, cityNames, onAsk }: { shop: AdminShop; cityNames: Record<string, string>; onAsk: (action: Asking["action"]) => void }) {
+function ShopRow({
+  shop,
+  cityNames,
+  numbers,
+  onAsk,
+  onBlock,
+}: {
+  shop: AdminShop;
+  cityNames: Record<string, string>;
+  numbers: PayablePayoutNumber[];
+  onAsk: (action: Asking["action"]) => void;
+  onBlock: (number: PayablePayoutNumber) => void;
+}) {
   const t = useTranslations("adminDesk.shops.row");
   const format = useFormat();
   const suspended = shop.status === "SUSPENDED";
@@ -203,7 +257,97 @@ function ShopRow({ shop, cityNames, onAsk }: { shop: AdminShop; cityNames: Recor
           {suspended ? t("reinstate") : t("suspend")}
         </Button>
       </span>
+      {numbers.map((number) => (
+        <PayoutLine key={number.id} shop={shop.name} suspended={suspended} number={number} onBlock={() => onBlock(number)} />
+      ))}
     </li>
+  );
+}
+
+/** A payout number of the shop, paid or about to be (masked), and « Bloquer le numéro ». A suspended shop is paid nothing. */
+function PayoutLine({ shop, suspended, number, onBlock }: { shop: string; suspended: boolean; number: PayablePayoutNumber; onBlock: () => void }) {
+  const t = useTranslations("adminDesk.shops.payout");
+  const payouts = useTranslations("adminDesk.payouts");
+  const format = useFormat();
+  const values = { operator: payouts(`operators.${number.operator}`), number: unbroken(number.phoneMasked) };
+  return (
+    <span className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 wide:col-span-4" data-payout-number={number.id}>
+      <span className="min-w-0 text-[13.5px] break-words text-ink-2">
+        {number.status === "ACTIVE" ? (suspended ? t("suspended", values) : t("active", values)) : t("scheduled", { ...values, date: format.date(number.activeFrom) })}
+        {number.holderName ? ` · ${number.holderName}` : null}
+      </span>
+      <Button type="button" variant="outline" className={actionClass} aria-label={t("blockNamed", { number: number.phoneMasked, shop })} onClick={onBlock}>
+        {t("block")}
+      </Button>
+    </span>
+  );
+}
+
+/** « Bloquer ce numéro ? »: what it does, the reason (10 to 500 characters, the shop reads it), then the block. */
+function BlockOverlay({ blocking, onClose, onDone }: { blocking: Blocking; onClose: () => void; onDone: () => void }) {
+  const t = useTranslations("adminDesk.shops");
+  const payouts = useTranslations("adminDesk.payouts");
+  const router = useRouter();
+  const { shop, number } = blocking;
+  const [reason, setReason] = useState("");
+  const [short, setShort] = useState(false);
+  const [open, setOpen] = useState(true);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
+
+  async function send() {
+    const outcome = await blockPayoutNumber(number.id, reason);
+    if (outcome.ok) toast.success(t("payout.blockedToast", { shop: shop.name }));
+    else if (outcome.error === "refused") router.refresh();
+    else toast[outcome.error === "moved" ? "info" : "error"](t(`payout.errors.${outcome.error}`));
+    onDone();
+  }
+
+  return (
+    <AlertOverlay
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) onClose();
+      }}
+      title={t("payout.title")}
+      description={t("payout.description", { number: unbroken(number.phoneMasked) })}
+      cancelLabel={t("cancel")}
+      confirmLabel={t("payout.confirm")}
+      destructive
+      onConfirm={() => {
+        if (!payoutReasonFits(reason)) {
+          setShort(true);
+          field.current?.focus();
+          return false;
+        }
+        void send();
+        return true;
+      }}
+    >
+      <Label htmlFor={`${id}-reason`} className="text-[13px] font-normal text-ink-2">
+        {t("reason")}
+      </Label>
+      <Textarea
+        ref={field}
+        id={`${id}-reason`}
+        value={reason}
+        maxLength={PAYOUT_REASON_MAX}
+        rows={3}
+        aria-invalid={short || undefined}
+        aria-describedby={short ? `${id}-short` : undefined}
+        onChange={(event) => {
+          setReason(event.target.value);
+          setShort(false);
+        }}
+        className="mt-2 min-h-24 rounded-field border-line bg-surface px-3.5 py-3 text-[15px] text-ink"
+      />
+      {short ? (
+        <p id={`${id}-short`} role="alert" className="mt-1.5 text-[13px] text-danger">
+          {payouts("reasonShort")}
+        </p>
+      ) : null}
+    </AlertOverlay>
   );
 }
 

@@ -128,7 +128,11 @@ main :
 
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 
-- [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login).
+- [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login): the API refuses to start in production without them.
+- [ ] (before: deploy) Get MMGate v1's exact paths and answers for `INSERIDENTITE` / `VERIFIDENTITE` and our partner code, then fill `MMGATE_IDENTITY_CONTRACT` (`payments/provider/holder-names.ts`): until then no holder is read, so no shop number is ever verified and nobody can be paid. Then check the masking again against those real paths (AC4: `holder-names.spec.ts`, `holder-names.sentry.spec.ts`): today it is proven for the route shape of the study only, and the password travels in the URL.
+- [ ] (before: deploy) Submit the Meta template `payout_number_changing` (params: shop, date, link) and set `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING`: the WhatsApp variables are all-or-none, so the API with WhatsApp configured refuses to start without it.
+- [ ] (before: deploy) The payout emails say « Répondez à cet email » / « Reply to this email »: the address of `EMAIL_FROM` needs a mailbox somebody reads (or forwards), else a shop's « ce n'est pas moi » is lost.
+- [ ] (before: deploy) Legal review of the new processing: the shop's payout number, the holder's name and the owner's name recorded at the shop's approval (register and processors updated; the public privacy page was not changed).
 
 #### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
 
@@ -347,6 +351,11 @@ main :
 - [ ] (before: deploy) 15-11: deploy at a quiet hour. Its migration is applied by the usual `prisma migrate deploy`; while it runs, every write of a copy, a shop or a book waits, and so does every read of `Book` (search, book pages): about 12 s for 20 000 printings (measured by the final review).
   It is one transaction. If a transaction still crosses it (a publish that had written its book before its copy, one that had only read a book and then locks its copy, or a shop suspension under way), Postgres may cancel the migration: nothing is applied, run it again, that is `prisma migrate resolve --rolled-back 20261230120000_one_book_one_result`, then deploy. The rollback script is cancelled more easily (a write that holds its shop and then locks its copy): nothing is applied, run it again.
 
+#### 15-12 · Un livre, deux titres, un seul résultat ([story](../epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/))
+
+- [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
+- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass, except that reads of `BookRequest` and `BookTitleAliasVoucher`, searches included, wait for the two updates of `20261231213100_title_vouchers_and_found_books`). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231213100_title_vouchers_and_found_books` or `20261231213200_one_book_two_titles`), then deploy again.
+
 #### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
 
 - [ ] (before: deploy) Nothing of its own: no migration, no environment variable. 15-11's deploy note still applies.
@@ -408,6 +417,12 @@ main :
 #### 08-02 · Payer avec Orange Money ([story](../epics/epic-08-payment/story-08-02-orange-and-duplicates/))
 
 - [ ] (before: later) Drop the story’s throwaway databases `binah_s0802_test` and `binah_s0802_browser`.
+
+#### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
+
+- [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
+- [ ] (later) Compare « Versements » at 390 and 1440 px with board Vendeur-reglages(-mobile) (AC7): no test proves the match, and the spec’s 72 h rules already differ from the board.
+- [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 
@@ -511,6 +526,11 @@ main :
 #### 15-10 · Scanner le code-barres ([story](../epics/epic-15-book-titles-and-covers/story-15-10-scan-the-barcode/))
 
 - [ ] (later) Try « Scanner » once on a real Android phone (Chrome) on a book's back, before telling the shops about it: the check above used a mocked detector and camera.
+
+#### 15-12 · Un livre, deux titres, un seul résultat ([story](../epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/))
+
+- [ ] (after: deploy) Once, when the new API serves, on the production database: a draft the previous code published during the deploy, after the migration, has no vote for its title. `UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c JOIN "Listing" l ON l."id" = c."listingId" WHERE c."aliasId" = v."aliasId" AND c."storeId" = v."storeId" AND v."publishedAt" IS NULL AND l."publishedAt" IS NOT NULL;` (run again if it is cancelled by a deadlock).
+- [ ] (after: deploy) Once, beside the line above: a request the previous code found during the deploy records no printing, so removing a link could open it again. `UPDATE "BookRequest" SET "foundBookIds" = ARRAY["bookId"] WHERE "status" = 'FOUND' AND "bookId" IS NOT NULL AND cardinality("foundBookIds") = 0;` Trade-off: a request found in that window only through the other title then stays found.
 
 #### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
 

@@ -48,5 +48,20 @@
     "subject": "Un complément pour {shop}",
     "line": "L’équipe Binah Shelf a besoin d’un complément pour valider {shop} : « {note} » Modifiez votre demande, puis envoyez-la à nouveau.",
     "button": "Modifier ma demande"
+  },
+  "payoutNumberSet": {
+    "subject": "Votre numéro de versement est enregistré",
+    "line": "Les versements de {shop} iront désormais au numéro {number}. Ce n’est pas vous ? Répondez à cet email.",
+    "button": "Voir mes versements"
+  },
+  "payoutNumberChanging": {
+    "subject": "Votre numéro de versement va changer",
+    "line": "Le numéro de versement de {shop} va changer le {date} : le numéro {number} recevra alors vos versements. Ce n’est pas vous ? Annulez le changement, puis répondez à cet email.",
+    "button": "Voir ou annuler"
+  },
+  "payoutNumberBlocked": {
+    "subject": "Votre numéro de versement est bloqué",
+    "line": "Binah Shelf a bloqué le numéro de versement {number} de {shop} : rien n’y sera versé pour cette boutique. Ouvrez vos versements pour lire la raison. Une question ? Répondez à cet email.",
+    "button": "Voir mes versements"
   }
 }

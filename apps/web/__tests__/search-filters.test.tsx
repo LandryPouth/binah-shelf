@@ -66,7 +66,7 @@ const item = (n: number) => ({
   photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 3000,
-  matchedAlias: null,
+  matchedAlias: null, titleLanguage: null,
   languages: ["fr"],
 });
 

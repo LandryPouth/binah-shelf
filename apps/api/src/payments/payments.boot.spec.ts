@@ -1,6 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PaymentsModule } from './payments.module.js';
+import { HOLDER_NAMES } from './provider/holder-names.js';
 import { PAYMENT_PROVIDER } from './provider/payment-provider.js';
 
 /**
@@ -39,5 +40,32 @@ describe('the payment provider is read when the API starts (story 08-01)', () =>
     expect((await build()).get(PAYMENT_PROVIDER)).toMatchObject({ name: 'mmgate' });
     env({ NODE_ENV: 'development' });
     expect((await build()).get(PAYMENT_PROVIDER)).toMatchObject({ name: 'simulated' });
+  });
+});
+
+/** Story 08-05, criterion 5: the holder check's provider is built at start too, after the payment one. */
+describe('the holder check is read when the API starts (story 08-05)', () => {
+  const names = ['NODE_ENV', 'PAYMENT_PROVIDER', 'MMGATE_API_TOKEN', 'MMGATE_V1_USER', 'MMGATE_V1_PASSWORD'] as const;
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const restore = (values: Partial<Record<(typeof names)[number], string>>) => {
+    for (const name of names) {
+      const value = values[name];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  };
+  afterEach(() => restore(saved));
+
+  const providers = (Reflect.getMetadata('providers', PaymentsModule) as Provider[]).filter((p) => typeof p === 'object' && (p.provide === PAYMENT_PROVIDER || p.provide === HOLDER_NAMES));
+  const build = () => Test.createTestingModule({ providers }).compile();
+
+  it('production with mmgate and no v1 account refuses to build, naming both variables', async () => {
+    restore({ NODE_ENV: 'production', MMGATE_API_TOKEN: 'test-only-token' });
+    await expect(build()).rejects.toThrow(/MMGATE_V1_USER.*MMGATE_V1_PASSWORD/);
+  });
+
+  it('with the two, it builds', async () => {
+    restore({ NODE_ENV: 'production', MMGATE_API_TOKEN: 'test-only-token', MMGATE_V1_USER: 'test-only-user', MMGATE_V1_PASSWORD: 'test-only-password' });
+    expect((await build()).get(HOLDER_NAMES)).toBeDefined();
   });
 });

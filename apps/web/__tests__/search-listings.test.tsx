@@ -43,7 +43,7 @@ const item = (n: number): BookCard => ({
   photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 1000 + n,
-  matchedAlias: null,
+  matchedAlias: null, titleLanguage: null,
   languages: ["fr"],
 });
 const page = (number: number, total: number, size = 24): SearchResults => ({
@@ -76,6 +76,13 @@ describe("a card of a book in several languages (story 15-11)", () => {
     const line = first!.querySelector("[data-slot=book-languages]")!;
     expect(line).toHaveTextContent("Langues : Français, anglais");
     expect(line.querySelector(".sr-only")).toHaveTextContent("Langues :");
+    expect(second!.querySelector("[data-slot=book-languages]")).toBeNull();
+  });
+
+  it("story 15-12: one language that is not the title's is said; the title's own is not", () => {
+    renderGrid({ ...page(1, 2), items: [{ ...item(1), titleLanguage: "fr", languages: ["en"] }, { ...item(2), titleLanguage: "fr", languages: ["fr"] }] });
+    const [first, second] = cards();
+    expect(first!.querySelector("[data-slot=book-languages]")).toHaveTextContent("Langues : Anglais");
     expect(second!.querySelector("[data-slot=book-languages]")).toBeNull();
   });
 });

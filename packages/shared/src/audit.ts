@@ -52,6 +52,12 @@ export const AUDIT_KINDS = {
   // The money going out stopped for everyone, and restarted by the owner (story 08-14).
   MONEY_OUT_STOPPED: "payments",
   MONEY_OUT_RESTARTED: "payments",
+  // A shop's payout number: first set, a change confirmed, the admin's decision, a change cancelled.
+  PAYOUT_NUMBER_SET: "payments",
+  PAYOUT_NUMBER_CHANGED: "payments",
+  PAYOUT_NUMBER_DECIDED: "payments",
+  PAYOUT_NUMBER_CANCELLED: "payments",
+  PAYOUT_NUMBER_BLOCKED: "payments",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   REQUEST_REPORTED: "moderation",

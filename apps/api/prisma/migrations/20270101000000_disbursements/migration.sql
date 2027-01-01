@@ -1,7 +1,7 @@
 -- Story 08-14: the money going out (epic 08). A Disbursement is one sum owed to one number; each call
 -- to MMGate's `disburse` is a ProviderOperation of kind DISBURSE; MoneyOutGate is the one row that
 -- says whether money may leave. New tables, and `ProviderOperation` gets a second kind of parent:
--- `prisma/rollbacks/20261231220000_disbursements.down.sql` undoes it while no disbursement exists.
+-- `prisma/rollbacks/20270101000000_disbursements.down.sql` undoes it while no disbursement exists.
 SET lock_timeout = '5s';
 
 -- CreateEnum

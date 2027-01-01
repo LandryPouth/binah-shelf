@@ -14,3 +14,12 @@ export { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from '../
 // For the e2e of story 08-01 only (review 2): the real adapter over a fake network, and the clock « Payer » reads.
 export { databaseNow } from '../database-clock.js';
 export { MmgateProvider } from '../provider/mmgate.provider.js';
+// Story 08-05. For 08-06: the number a shop may be paid on now, or null (« pay nothing »).
+export { payoutNumberReady, type ReadyPayoutNumber } from '../payout-number.js';
+// For the admin desk: the numbers waiting for its decision, and their DTOs.
+export { PayoutNumberOwnerModule } from '../payout-number-owner.module.js';
+export { OwnerPayoutNumbers } from '../owner-payout-numbers.service.js';
+export { BlockPayoutNumberDto, DecidedPayoutNumberDto, DecidePayoutNumberDto, OwnerPayoutNumberDto, OwnerPayoutNumberListDto, PayablePayoutNumberListDto, PayablePayoutNumbersQueryDto } from '../payout-number.dto.js';
+// For the e2e of story 08-05 only: the holder's name port and the job that asks it again.
+export { HOLDER_NAMES, type HolderNames } from '../provider/holder-names.js';
+export { PayoutHolderChecks } from '../payout-holder-checks.service.js';

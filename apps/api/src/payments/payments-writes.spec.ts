@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
  * `payments` only; money is sent (`disburse`) by the disbursement job only (story 08-14); a raw MMGate code
  * (`ETAT`, `ETATO`) is read by `normalise` only (gap G8); the token's variable by the provider's
  * configuration only (gap G13); an order is paid only by `orders` itself, its dev script and the
- * payment's settlement (rule A4: no controller reaches `markPaid`).
+ * payment's settlement (rule A4: no controller reaches `markPaid`). And story 08-05's `PayoutNumber`,
+ * where money goes, is written by `payments` only.
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WRITE = 'create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany';
@@ -58,6 +59,14 @@ describe('who touches a payment (epic 08 boundaries)', () => {
 
   it('only the disbursement job sends money', () => {
     expect(matching(DISBURSE)).toEqual(['payments/disbursements/disbursement-job.service.ts']);
+  });
+
+  it('only payments writes PayoutNumber (story 08-05)', () => {
+    const payout = new RegExp(`\\.payoutNumber\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"PayoutNumber"`);
+    expect(payout.test('tx.payoutNumber.updateMany({')).toBe(true);
+    const writers = matching(payout);
+    expect(writers.length).toBeGreaterThan(0);
+    expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
 
   it('only normalise reads a raw ETAT', () => {

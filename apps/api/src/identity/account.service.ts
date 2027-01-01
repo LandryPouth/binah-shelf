@@ -1,14 +1,16 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, type OnModuleInit } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import { ThrottlerException } from '@nestjs/throttler';
 import { ApiError } from '../common/errors/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountEmails, credentialsChangeTime } from './account-emails.service.js';
 import { afterCredentialsChange, AuthService, type SignedIn } from './auth.service.js';
+import { sessionIdOf } from './identity.config.js';
 import type { UserLocale } from './locale.js';
 import { LoginFailures } from './login-failures.js';
 import type { AccountDto, DeviceSessionDto } from './me.dto.js';
 import { AccountDeletionHooks } from './public/account-deletion-hooks.js';
+import { IdentityProof } from './public/identity-proof.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
 import { TERMS_VERSION } from './terms.js';
@@ -43,7 +45,7 @@ const signedOut = () =>
  * an id a request names.
  */
 @Injectable()
-export class AccountService {
+export class AccountService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordHasher,
@@ -52,7 +54,15 @@ export class AccountService {
     private readonly failures: LoginFailures,
     private readonly emails: AccountEmails,
     private readonly deletionHooks: AccountDeletionHooks,
+    private readonly identityProof: IdentityProof,
   ) {}
+
+  /** Other modules ask the same proof of their own sensitive writes (`IdentityProof`, story 08-05). */
+  onModuleInit(): void {
+    this.identityProof.use(async (user, claims, current, clientIp) => {
+      await this.proveIdentity(user, sessionIdOf(claims), current, clientIp);
+    });
+  }
 
   async profile(userId: string): Promise<AccountDto> {
     const user = await this.prisma.user.findFirst({
@@ -271,6 +281,8 @@ export class AccountService {
     const { email, locale } = await this.proveIdentity(user, sid, current, clientIp);
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
+      // Other modules' locks that come before any row (the payout numbers', story 08-05).
+      await this.deletionHooks.lock(tx, user.id);
       const { count } = await tx.user.updateMany({
         where: { id: user.id, deletedAt: null },
         data: {

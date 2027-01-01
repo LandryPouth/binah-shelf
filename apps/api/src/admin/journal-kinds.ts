@@ -46,6 +46,12 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   // Story 08-14: everything that pays out stopped, and restarted by the owner.
   MONEY_OUT_STOPPED: 'payments',
   MONEY_OUT_RESTARTED: 'payments',
+  // Story 08-05: a shop's payout number, masked in every line.
+  PAYOUT_NUMBER_SET: 'payments',
+  PAYOUT_NUMBER_CHANGED: 'payments',
+  PAYOUT_NUMBER_DECIDED: 'payments',
+  PAYOUT_NUMBER_CANCELLED: 'payments',
+  PAYOUT_NUMBER_BLOCKED: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

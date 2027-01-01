@@ -48,6 +48,7 @@ export default defineConfig({
       REPORT_ACCOUNT_LIMIT: '1000',
       DISPUTE_ACCOUNT_LIMIT: '1000',
       PAYMENT_ACCOUNT_LIMIT: '1000',
+      PAYOUT_NUMBER_ACCOUNT_LIMIT: '1000',
       PAYMENT_NUMBER_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
@@ -67,6 +68,8 @@ export default defineConfig({
       // The money going out as its defaults say (story 08-14), whatever apps/api/.env holds.
       MONEY_OUT: '',
       MONEY_OUT_DAILY_MAX_XAF: '',
+      MMGATE_V1_USER: '',
+      MMGATE_V1_PASSWORD: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',
@@ -87,6 +90,7 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_DISPUTE_OPENED: '',
       WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: '',
       WHATSAPP_TEMPLATE_DISPUTE_DECIDED: '',
+      WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',
@@ -106,8 +110,9 @@ export default defineConfig({
     },
     // Two groups of files at the same time, each on its own database and one file at a time inside
     // a group (test/worker-database.ts). Two: each verify leaves cores for a second one.
-    // The `test` script runs search.e2e-spec.ts after them, alone: its p95 (CI) needs a quiet
-    // machine, and went over its 100 ms beside a second group.
+    // The `test` script runs search.e2e-spec.ts then works-speed.e2e-spec.ts after them, each alone:
+    // their timings (the search's p95 in CI, the writes' 200 ms) need a quiet machine, and went over
+    // beside a second group.
     maxWorkers: 2,
     // Real database and scrypt hashing: 5 s is too short when two stories run their
     // suites at once (02-02 beside 06-01 on 29/11, load ~24). Assertions are unchanged.

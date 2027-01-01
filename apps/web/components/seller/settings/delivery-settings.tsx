@@ -6,7 +6,7 @@ import { DELIVERY_RULES, WEEKDAYS } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { useFormat } from "@/lib/format";
 import { eyebrowClass } from "@/components/home/section-head";
@@ -23,6 +23,10 @@ export type DeliverySettingsProps = {
   /** « Page 237 · Brice Mballa, propriétaire » */
   eyebrow: string;
   cityNames: Record<string, string>;
+  /** « Versements » (story 08-05), when the shop's payout number could be read. */
+  payout?: ReactNode;
+  /** The section `?tab=` names: the notices' links open « Versements ». */
+  tab?: "delivery" | "pickup" | "payout";
 };
 
 /** The API's own rules of these settings (`validation.*`): each sentence names the setting it refuses. */
@@ -35,7 +39,7 @@ const SECTION_TITLE = "font-serif text-[clamp(26px,2.6vw,34px)] leading-tight fo
  * delay, when one comes to fetch a book, and an exceptional closure. Each block opens its editor
  * in the one Overlay; each save replaces that block on the API, which decides.
  */
-export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: DeliverySettingsProps) {
+export function DeliverySettings({ delivery: initial, eyebrow, cityNames, payout, tab = "delivery" }: DeliverySettingsProps) {
   const t = useTranslations("sellerSettings");
   const receive = useTranslations("book.receive");
   const tAll = useTranslations();
@@ -97,7 +101,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
       {/* Desktop: the sections in a side column (board's 220 px), the content beside. Written under the
           Tabs' own attribute selectors (`data-horizontal:flex-col`, `group-data-horizontal/tabs:h-8`),
           which a bare `desktop:` class does not beat. */}
-      <Tabs defaultValue="delivery" orientation="horizontal" className="gap-6 desktop:gap-12 desktop:data-horizontal:flex-row">
+      <Tabs defaultValue={tab === "payout" && !payout ? "delivery" : tab} orientation="horizontal" className="gap-6 desktop:gap-12 desktop:data-horizontal:flex-row">
         <TabsList
           aria-label={t("sections")}
           variant="line"
@@ -109,6 +113,11 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
           <TabsTrigger value="pickup" className="desktop:justify-start">
             {t("tabs.pickup")}
           </TabsTrigger>
+          {payout ? (
+            <TabsTrigger value="payout" className="desktop:justify-start">
+              {t("tabs.payout")}
+            </TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent value="delivery" className="min-w-0 flex-1">
@@ -201,6 +210,12 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
             </Button>
           </section>
         </TabsContent>
+
+        {payout ? (
+          <TabsContent value="payout" className="min-w-0 flex-1">
+            {payout}
+          </TabsContent>
+        ) : null}
       </Tabs>
 
       <ZoneEditor

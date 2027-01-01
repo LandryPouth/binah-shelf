@@ -41,7 +41,7 @@ const card = (slug: string, over: Partial<BookCard> = {}): BookCard => ({
   photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 3000,
-  matchedAlias: null,
+  matchedAlias: null, titleLanguage: null,
   languages: ["fr"],
   ...over,
 });

@@ -292,13 +292,13 @@ function Offers({ book, mixed, marked, hearts, choice }: { book: BookPageData; m
   const tFilters = useTranslations("search.filters");
   const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
   const languageName = useLanguageName();
-  // Story 15-11: with copies in several languages, each row says its own.
+  // Story 15-11: with copies in several languages, each row says its own; 15-12: so does a copy under the book's other title.
   const languageOf = (offer: BookPageData["offers"][number]) =>
-    mixed ? (offer.language ? languageName(offer.language) : t("offers.languageUnknown")) : null;
+    mixed || offer.title ? (offer.language ? languageName(offer.language) : t("offers.languageUnknown")) : null;
   // The copy as a button's name says it: its language too, or two of one shop at one price read the same.
   const named = (offer: BookPageData["offers"][number]) => {
     const condition = t(`conditions.${offer.condition}`);
-    const language = languageOf(offer);
+    const language = [offer.title, languageOf(offer)].filter(Boolean).join(", ");
     return {
       shop: offer.store.name,
       condition: language ? t("offers.conditionAndLanguage", { condition, language }) : condition,
@@ -349,7 +349,7 @@ function Offers({ book, mixed, marked, hearts, choice }: { book: BookPageData; m
                       userId={hearts.userId}
                       kept={hearts.kept.has(offer.listingId)}
                       inCart={hearts.inCart.has(offer.listingId)}
-                      copy={{ title: book.title, language: offer.language, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
+                      copy={{ title: offer.title ?? book.title, language: offer.language, seller: { name: offer.store.name, city: tFilters(`cities.${offer.store.city}`) } }}
                       label={t("offers.addToCart", named(offer))}
                     />
                   </ClientMessages>
@@ -401,6 +401,12 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
   const tFilters = useTranslations("search.filters");
   const price = format.priceRange(book.minPriceXaf!, book.maxPriceXaf ?? book.minPriceXaf!);
   const only = book.offers.length === 1 ? book.offers[0]! : null;
+  const languageName = useLanguageName();
+  // Story 15-12: every copy spoken of is under the book's other title: the bar says that title and its language.
+  const [first] = book.offers;
+  const other = first?.title && book.offers.every((offer) => offer.title === first.title && offer.language === first.language) ? first : null;
+  const titled = (offer: BookPageData["offers"][number]) =>
+    tBook.rich("offers.otherTitle", { title: offer.title!, language: offer.language ? languageName(offer.language) : t("languageUnknown"), i: (chunks) => <i>{chunks}</i> });
   return (
     <GlassBar
       floating
@@ -411,7 +417,13 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
+        {other ? (
+          <span data-slot="bar-title" className="truncate text-xs text-ink-2">
+            {titled(other)}
+          </span>
+        ) : (
+          <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
+        )}
         <span className="whitespace-nowrap font-mono text-lg text-ink">{price}</span>
       </span>
       {only ? (
@@ -423,8 +435,14 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
             userId={hearts.userId}
             kept={hearts.kept.has(only.listingId)}
             inCart={hearts.inCart.has(only.listingId)}
-            copy={{ title: book.title, language: only.language, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
-            label={tBook("offers.addToCart", { shop: only.store.name, condition: tBook(`conditions.${only.condition}`), price: format.price(only.priceXaf) })}
+            copy={{ title: only.title ?? book.title, language: only.language, seller: { name: only.store.name, city: tFilters(`cities.${only.store.city}`) } }}
+            label={tBook("offers.addToCart", {
+              shop: only.store.name,
+              condition: only.title
+                ? tBook("offers.conditionAndLanguage", { condition: tBook(`conditions.${only.condition}`), language: only.title })
+                : tBook(`conditions.${only.condition}`),
+              price: format.price(only.priceXaf),
+            })}
             className="h-11 px-5 text-[14.5px]"
           />
         </ClientMessages>

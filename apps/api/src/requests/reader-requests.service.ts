@@ -5,10 +5,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { RequestPhotos } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { answersOfAnotherBook } from './answers-of-book.js';
 import { decodeRequestCursor, encodeRequestCursor } from './request-cursor.js';
-import { expiryOf, foundShownSince, offerFits, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
+import { expiryOf, foundFacts, foundShownSince, offerFits, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
 import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDto, RequestSupportDto, RequestTab, SupportedRequestDto } from './requests.dto.js';
-import { foundFacts } from './request-sweeps.service.js';
 
 /** The most requests « Mes demandes » lists (newest first). */
 const MINE_MAX = 100;
@@ -41,12 +41,16 @@ const ANSWERS_SELECT = {
   where: { store: { status: 'APPROVED' } },
   orderBy: { createdAt: 'asc' },
   select: {
+    id: true,
     priceXaf: true,
     condition: true,
     availability: true,
     copyId: true,
     createdAt: true,
     store: { select: { name: true } },
+    // What says whether the answer is still of the request's book (story 15-12, `answers-of-book.ts`); never answered.
+    bookId: true,
+    copy: { select: { bookId: true } },
   },
 } satisfies Prisma.BookRequest$answersArgs;
 
@@ -124,7 +128,8 @@ export class ReaderRequestsService {
   async mine(userId: string, now = new Date()): Promise<{ items: MyRequestDto[]; ownOpenIds: string[]; supported: SupportedRequestDto[]; supportedIds: string[] }> {
     const [rows, open, supports] = await Promise.all([
       this.prisma.bookRequest.findMany({ where: { userId, hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: MINE_MAX, select: MINE_SELECT }),
-      this.prisma.bookRequest.findMany({ where: { userId, ...live(now) }, take: OPEN_MAX, select: { id: true } }),
+      // All of them: a request opened again after two titles were separated (story 15-12) can make them more than `OPEN_MAX`.
+      this.prisma.bookRequest.findMany({ where: { userId, ...live(now) }, select: { id: true } }),
       this.prisma.requestSupport.findMany({
         where: { userId, request: { hiddenAt: null } },
         orderBy: { createdAt: 'desc' },
@@ -136,13 +141,17 @@ export class ReaderRequestsService {
       request.status === 'OPEN' && request.expiresAt > now;
     // Story 11-09: the copies the shops answered with, as they are now (sold out, withdrawn), read through the catalog.
     // Read for the requests the reader supports too (review 11-09): a « moi aussi » sees the book the shops put on sale.
-    const all = [...rows, ...supports.map((support) => support.request)];
+    const found = [...rows, ...supports.map((support) => support.request)];
+    // Story 15-12: the answers that used a title separated since are not of the book asked for.
+    const other = await answersOfAnotherBook(this.prisma, found.map((row) => ({ bookId: row.book?.id ?? null, answers: row.answers })));
+    const ofTheBook = <R extends MineRow>(row: R): R => (other.size === 0 ? row : { ...row, answers: row.answers.filter((answer) => !other.has(answer.id)) });
+    const all = found.map(ofTheBook);
     const copyIds = [...new Set(all.flatMap((row) => row.answers.flatMap((answer) => (answer.copyId ? [answer.copyId] : []))))];
     const [copies, offers] = await Promise.all([this.copies.copies(copyIds).then((list) => new Map(list.map((copy) => [copy.listingId, copy]))), this.liveOffers(all)]);
     return {
-      items: rows.map((row) => mineView(row, copies, offers)),
+      items: rows.map((row) => mineView(ofTheBook(row), copies, offers)),
       ownOpenIds: open.map((request) => request.id),
-      supported: supports.map((support) => supportedView(support.request, copies, offers)),
+      supported: supports.map((support) => supportedView(ofTheBook(support.request), copies, offers)),
       supportedIds: supports.filter((support) => isLive(support.request)).map((support) => support.request.id),
     };
   }

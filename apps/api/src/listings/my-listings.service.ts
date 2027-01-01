@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CoverCandidates } from './covers/cover-candidates.service.js';
 import { copyPictures, coverCount } from './covers/edition-covers.service.js';
-import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, lockWorks, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
+import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, lockWorks, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange, vouchPublished } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -204,6 +204,7 @@ export class MyListingsService {
       const toc = changed.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
       checkPictures(true, changed.photos.length - toc, cover, pictureCount(changed.photos.length, cover), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: changed.publishedAt ?? new Date() } });
+      await vouchPublished(tx, id, changed.bookId);
     }
     return discarded;
   }
@@ -287,6 +288,9 @@ export class MyListingsService {
   async withdraw(user: SessionUser, id: string): Promise<MyListingDto> {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
       if (current.status !== 'PUBLISHED') throw notWithdrawable();
+      // Its work's key before anything is written (story 15-12): releasing its title may end a pair, and
+      // a sold-out copy leaving changes no summary that would have taken it.
+      await lockWorks(tx, [current.bookId]);
       await tx.listing.update({ where: { id }, data: { status: 'WITHDRAWN' } });
       // A withdrawn copy no longer vouches for its other-language title (story 15-03).
       await releaseClaims(tx, id);
@@ -309,6 +313,8 @@ export class MyListingsService {
       const toc = current.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
       checkPictures(true, current.photos.length - toc, cover, pictureCount(current.photos.length, cover), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
+      // Story 15-12: the title typed on the draft now has its shop's vote.
+      await vouchPublished(tx, id, current.bookId);
       return [];
     });
     this.covers.afterPublishOf(id);

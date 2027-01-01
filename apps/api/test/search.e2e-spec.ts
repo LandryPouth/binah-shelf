@@ -6,8 +6,9 @@ import { configureApp } from '../src/app.setup.js';
 import { buildOpenApiDocument } from '../src/openapi/document.js';
 import type { SearchFilters, SearchSort } from '../src/catalog/search-filters.js';
 import { decodeCursor, readSearchQuery } from '../src/catalog/search-query.js';
-import { SearchService } from '../src/catalog/search.service.js';
+import { SearchService, wordMatches, wordMatchesFew } from '../src/catalog/search.service.js';
 import { SellerEditionsService } from '../src/catalog/seller-editions.service.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
 import { createWork } from './fixtures/works.js';
@@ -124,7 +125,7 @@ describe('GET /v1/search', () => {
     const res = await search('La Pirogue Des Deux Rives');
     const mine = res.items.filter((i) => i.slug === book.slug);
     expect(mine).toEqual([
-      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, languages: ['fr'], matchedAlias: null },
+      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, languages: ['fr'], titleLanguage: 'fr', matchedAlias: null },
     ]);
     expect(res.items.map((i) => i.slug)).toEqual([book.slug, other.slug]);
     expect(res.items[1]).toMatchObject({ shopsCount: 1, minPriceXaf: 4200 });
@@ -169,6 +170,36 @@ describe('GET /v1/search', () => {
     // « boi » is 3 letters: no fuzzy match, so « boy » is not found by it.
     const res = await search('boi');
     expect(res.items.map((i) => i.title)).not.toContain('Une vie de boy');
+  });
+
+  it('the « why » line’s word rule answers as the search’s own, whatever the word (story 15-12)', async () => {
+    // One, two, three and many letters (both sides of each bound), the LIKE wildcards and escape, accents.
+    const words = [
+      'a', 'bo', 'é', '%', '_', 'a%', '_o', 'boy', 'b_y', 'oyono', 'oy%no', 'oy_no', 'beyala', 'aabbcc', 'négres', 'medaille',
+      'r%c_t\\x', 'harmattan', 'abcdefghijklmnopqrstuvwxyzabcd', 'abcdefghijklmnopqrstuvwxyzabcde',
+    ];
+    for (const word of words) {
+      const letters = Array.from(word);
+      const edits = new Set([word]);
+      for (let i = 0; i <= letters.length; i++) {
+        const [head, tail] = [letters.slice(0, i).join(''), letters.slice(i).join('')];
+        edits.add(`${head}q${tail}`); // a letter too many
+        if (i === letters.length) continue;
+        edits.add(`${head}q${letters.slice(i + 1).join('')}`); // a wrong letter
+        edits.add(head + letters.slice(i + 1).join('')); // a missing letter
+        edits.add(`q${head}${letters.slice(i + 1).join('')}q`); // two edits
+        if (i < letters.length - 1) edits.add(head + letters[i + 1]! + letters[i]! + letters.slice(i + 2).join('')); // swapped
+      }
+      const texts = [...edits].flatMap((edit) => [edit, `${edit} fin`, `un ${edit}`, `l'${edit}`, `saint-${edit}`, `x${edit}x`, edit.toUpperCase()]);
+      texts.push('', 'rien du tout', 'negres', 'nègres', 'a100c et d', '\\', word.replace(/[%_]/g, 'z'));
+      const rows = await prisma.$queryRaw<Array<{ text: string; search: boolean; why: boolean }>>(Prisma.sql`
+        SELECT t."text", ${wordMatches(word, Prisma.sql`t."text"`)} AS "search", ${wordMatchesFew(word, Prisma.sql`t."text"`)} AS "why"
+        FROM unnest(${texts}::text[]) AS t("text")`);
+      expect(rows).toHaveLength(texts.length);
+      expect(rows.filter((row) => row.search !== row.why), word).toEqual([]);
+      // Both answers are met for each word: the comparison says something.
+      expect(new Set(rows.map((row) => row.why)), word).toEqual(new Set([true, false]));
+    }
   });
 
   it('a 1-2 character query matches word starts only', async () => {
@@ -288,7 +319,7 @@ describe('GET /v1/search', () => {
           ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
         ],
       });
-      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, languages: ['fr'], matchedAlias: null };
+      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, languages: ['fr'], titleLanguage: 'fr', matchedAlias: null };
 
       // Either edition's ISBN, every order: one item, counting both editions' copies, no « other editions » split.
       for (const q of ['978-2-7087-0999-9', '9782708708886'])
@@ -487,6 +518,23 @@ describe('GET /v1/search', () => {
       JOIN "Book" b ON b."id" = a."bookId" AND b."slug" LIKE ${`${PREFIX}perf-%`}
       JOIN "Listing" l ON l."bookId" = a."bookId"
       WHERE a."source" = 'SELLER'`;
+    // Story 15-12: 400 pairs — the book after each open-source alias takes that alias's title, the same
+    // author and the other language, so those two printings are one work under two titles.
+    const paired: string[] = [];
+    for (let i = 0; i < fullBooks.length; i += 50) {
+      const [fr, other] = [fullBooks[i]!, fullBooks[(i + 1) % fullBooks.length]!];
+      const { author } = await prisma.book.findUniqueOrThrow({ where: { id: fr.id }, select: { author: true } });
+      const title = aliasTitles[i / 5]!;
+      const language = fr.language === 'fr' ? 'en' : 'fr';
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT public.binah_lock_works(ARRAY[${other.id}::uuid], ${title}::text, ${author}::text)`;
+        await tx.book.update({ where: { id: other.id }, data: { title, author, language } });
+      });
+      if (language === 'en') paired.push(title);
+    }
+    expect(await prisma.$queryRaw`
+      SELECT count(*)::int AS "pairs" FROM (SELECT "workId" FROM "Book" WHERE "slug" LIKE ${`${PREFIX}perf-%`}
+        GROUP BY "workId" HAVING count(DISTINCT "workKey") > 1) w`).toEqual([{ pairs: 400 }]);
     await prisma.$executeRaw`ANALYZE "BookTitleAlias"`;
     await prisma.$executeRaw`ANALYZE "BookTitleAliasClaim"`;
     await prisma.$executeRaw`ANALYZE "Book"`;
@@ -553,6 +601,8 @@ describe('GET /v1/search', () => {
       filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
       // Story 15-11: the broad « de » in one language, the works' copies filtered per copy.
       wordsInLanguage: await p95(['de'], 'search', { filters: { language: 'en' } }),
+      // Story 15-12: the English title of a pair, on a French page: the card says why it was found.
+      pairedTitle: await p95(paired.slice(0, 3)),
     };
     // No words: every book of a rayon or a city, the broadest searches there are, read from the stock summary (story 05-06).
     const noWords = {
@@ -800,6 +850,27 @@ describe('GET /v1/search', () => {
           });
       }
       await prisma.store.update({ where: { id: moved.id }, data: { city: 'LIMBE' } });
+      // Story 15-12: three pairs, a French and an English title joined by an open source: in two
+      // cities, one with its English copy only, one with the two copies in one shop.
+      for (const [n, pair] of ['alpha', 'beta', 'gamma'].entries()) {
+        const sides = [
+          { side: 'fr', title: `Pareil jumeau ${pair}`, rayon: RAYONS[n]! },
+          { side: 'en', title: `Pareil twin ${pair}`, rayon: RAYONS[n + 1]! },
+        ];
+        const made = [];
+        for (const { side, title, rayon } of sides)
+          made.push(await createWork(prisma, { slug: `${PREFIX}same-pair-${pair}-${side}-bis`, title, author: 'Auteur Pareil', rayon, language: side }));
+        const [fr, en] = made as [(typeof made)[number], (typeof made)[number]];
+        await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: `Pareil twin ${pair}`, language: 'en', source: 'OPEN_LIBRARY', sourceRef: '/books/OL1M' } });
+        const works = await prisma.$queryRaw<Array<{ workId: string }>>`SELECT DISTINCT "workId" FROM "Book" WHERE "id" IN (${fr.id}::uuid, ${en.id}::uuid)`;
+        expect(works, pair).toHaveLength(1);
+        const copies = [
+          { book: fr, store: shops[n]!, priceXaf: 1200 + n * 500, condition: CONDITIONS[n]!, quantity: n === 1 ? 0 : 1 },
+          { book: en, store: shops[n === 2 ? n : n + 1]!, priceXaf: 1100 + n * 500, condition: CONDITIONS[n + 2]!, quantity: 1 },
+        ];
+        for (const { book, store: of, ...copy } of copies)
+          await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: of.id, createdAt: new Date(Date.UTC(2026, 10, 2 + n)), ...copy } });
+      }
       await prisma.$executeRaw`ANALYZE "Listing"`;
     });
 
@@ -1126,7 +1197,7 @@ describe('GET /v1/search', () => {
       expect(all.items.find((i) => i.slug === `${PREFIX}zephyrin-un`)).toMatchObject({ shopsCount: 2, minPriceXaf: 1500 });
       const fresh = await find({ q: 'zephyrin filtre', condition: 'NEW' });
       expect(fresh.items).toEqual([
-        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, languages: ['fr'], matchedAlias: null },
+        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, languages: ['fr'], titleLanguage: 'fr', matchedAlias: null },
       ]);
       expect(fresh).toMatchObject({ total: 1, shops: 1 });
       // The condition facet counts books: the novel has a copy in four conditions, the school book in two;

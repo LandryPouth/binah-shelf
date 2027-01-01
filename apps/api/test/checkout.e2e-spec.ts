@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { createAlias } from '../src/catalog/title-aliases/title-aliases.js';
 import { StockHolds } from '../src/inventory/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -140,6 +141,40 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     expect(row).toMatchObject({ mode: 'SELLER_DELIVERY', recipientPhoneVerified: false });
     expect(row).not.toHaveProperty('carrier');
     expect(row.termsAcceptedAt).toBeInstanceOf(Date);
+  });
+
+  it('story 15-12 (criterion 10): the « Houseboy » copy added from the page « Une vie de boy » is the one in the cart, the order, the stock and the parcel, under its title', async () => {
+    const shop = await page237();
+    const owner = await world.reader('two-titles-owner');
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'SELLER', emailVerifiedAt: new Date() } });
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id } });
+    const author = `Ferdinand Témoin ${randomUUID().slice(0, 8).replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!)}`;
+    const printing = async (title: string, language: string, isbn: string, priceXaf: number) => {
+      const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author, language }, { isbn });
+      const listing = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf, condition: 'VERY_GOOD', quantity: 2 } });
+      return { id: book.id, slug: book.slug, listingId: listing.id };
+    };
+    const en = await printing('Houseboy commandé', 'en', '9782379351174', 3000);
+    const fr = await printing('Une vie de boy commandée', 'fr', '9782379351181', 6000);
+    await prisma.$transaction((tx) => createAlias(tx, fr.id, { title: 'Houseboy commandé', language: 'en', source: 'OPEN_LIBRARY', sourceRef: '/books/OL1M' }));
+
+    const page = (await http().get(`/v1/books/${fr.slug}`).set('Accept-Language', 'fr').expect(200)).body as { offers: Array<{ listingId: string; title: string | null }> };
+    const picked = page.offers.find((offer) => offer.title === 'Houseboy commandé')!;
+    expect(picked.listingId).toBe(en.listingId);
+    const reader = await readerWithCart('two-titles', [[picked.listingId, 1]]);
+    const cart = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body as { items: unknown[] };
+    expect(cart.items).toHaveLength(1);
+    expect(JSON.stringify(cart.items)).toContain('Houseboy commandé');
+    expect(JSON.stringify(cart.items)).not.toContain('Une vie de boy commandée');
+
+    const ref = (await world.orderPickup(reader.cookie).expect(201)).body.ref as string;
+    const order = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true, items: true } });
+    expect(order.items).toMatchObject([{ listingId: en.listingId, title: 'Houseboy commandé', unitPriceXaf: 3000, isbn: '9782379351174' }]);
+    expect((await app.get(OrderPayments).markPaid(order.id)).ok).toBe(true);
+    const stock = await prisma.listing.findMany({ where: { id: { in: [fr.listingId, en.listingId] } }, select: { id: true, quantity: true } });
+    expect(Object.fromEntries(stock.map((row) => [row.id, row.quantity]))).toEqual({ [fr.listingId]: 2, [en.listingId]: 1 });
+    const parcel = (await http().get(`/v1/seller/orders/${ref}`).set('Cookie', owner.cookie).expect(200)).body as { items: Array<{ title: string; unitPriceXaf: number }> };
+    expect(parcel.items).toMatchObject([{ title: 'Houseboy commandé', unitPriceXaf: 3000 }]);
   });
 
   it('story 15-11 (criterion 8): the French copy added from the grouped page is the one in the cart, the order, the stock and the shop’s parcel', async () => {

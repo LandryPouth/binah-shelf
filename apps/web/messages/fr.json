@@ -38,6 +38,8 @@
       "shopWords": "Le mot de la boutique",
       "edition": "Édition",
       "language": "Langue",
+      "titleRow": "Titre",
+      "otherTitle": "<i>{title}</i> · {language}",
       "languageUnknown": "Langue non précisée",
       "languageChoice": {
         "name": "Langue des exemplaires",
@@ -1020,7 +1022,8 @@
       },
       "payouts": {
         "title": "Versements.",
-        "lead": "Le numéro Mobile Money qui reçoit vos ventes se réglera depuis votre espace libraire dès qu’il arrive. Rien à faire pour l’instant."
+        "lead": "Une fois votre boutique validée, indiquez dans Réglages › Versements le numéro Mobile Money qui recevra vos ventes.",
+        "label": "Après validation"
       }
     },
     "verification": {
@@ -1109,14 +1112,16 @@
       "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
       "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques.",
       "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
-      "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}."
+      "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}.",
+      "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}"
     },
     "filters": {
       "label": "Filtrer le guichet",
       "all": "Tout · {count}",
       "shops": "Boutiques · {count}",
       "sheets": "Fiches · {count}",
-      "reports": "Signalements · {count}"
+      "reports": "Signalements · {count}",
+      "payouts": "Versements · {count}"
     },
     "empty": {
       "label": "Guichet à jour",
@@ -1136,6 +1141,11 @@
         "label": "Aucun signalement",
         "title": "Aucun exemplaire n’a été signalé.",
         "description": "Les exemplaires signalés par les lecteurs apparaîtront ici, un par ligne."
+      },
+      "payouts": {
+        "label": "Versements",
+        "title": "Aucun numéro à vérifier",
+        "description": "Les numéros de versement qu’une boutique ne peut pas confirmer seule arrivent ici."
       }
     },
     "wait": {
@@ -1264,7 +1274,8 @@
       "closed": "Ce rappel est déjà traité.",
       "sameAsOtherBook": "Ce titre et cet auteur sont déjà un autre livre du catalogue : corrigez-les autrement.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
-      "failed": "L’action n’a pas abouti. Réessayez."
+      "failed": "L’action n’a pas abouti. Réessayez.",
+      "ownerNameChanged": "Le nom du compte a changé : relisez le dossier avant de valider."
     },
     "sheets": {
       "kind": "Fiche à corriger",
@@ -1364,6 +1375,23 @@
         "notFound": "Cette boutique est introuvable : la liste est relue.",
         "signedOut": "Votre session a expiré : reconnectez-vous.",
         "failed": "La demande n’a pas abouti. Réessayez."
+      },
+      "payout": {
+        "active": "Numéro payé : {operator} · {number}",
+        "suspended": "Numéro non payé tant que la boutique est suspendue : {operator} · {number}",
+        "scheduled": "Numéro prévu le {date} : {operator} · {number}",
+        "holder": "{name}",
+        "block": "Bloquer le numéro",
+        "blockNamed": "Bloquer le numéro {number} de {shop}",
+        "title": "Bloquer ce numéro ?",
+        "description": "Rien ne sera versé au {number} pour cette boutique. La boutique est prévenue et lit la raison. Elle ne sera payée à nouveau sur ce numéro qu’après un nouveau code et votre confirmation. Un autre numéro de la boutique, payé ou prévu, le reste.",
+        "confirm": "Bloquer",
+        "blockedToast": "Le numéro de {shop} est bloqué.",
+        "errors": {
+          "moved": "Ce numéro a changé entre-temps.",
+          "failed": "Le numéro n’a pas été bloqué. Réessayez.",
+          "read": "Les numéros de versement n’ont pas pu être lus. Rechargez la page."
+        }
       }
     },
     "reports": {
@@ -1398,6 +1426,56 @@
         "signedOut": "Votre session a expiré : reconnectez-vous.",
         "failed": "L’action n’a pas abouti. Réessayez."
       }
+    },
+    "payouts": {
+      "kind": "Versement",
+      "owner": "Compte : {name}",
+      "ownerDeleted": "Compte supprimé",
+      "holder": "Titulaire lu chez l’opérateur : {name}",
+      "reasons": {
+        "SHOP_REJECTED": "La boutique ne reconnaît pas ce titulaire",
+        "NAME_MISMATCH": "Le titulaire diffère du nom à la validation",
+        "REFUSED_BEFORE": "Numéro déjà refusé ou bloqué",
+        "FLAGGED_BEFORE": "Numéro déjà mis en attente pour cette boutique",
+        "NAME_CHANGED": "Nom du compte changé depuis la validation",
+        "NAME_UNRECORDED": "Aucun nom de référence pour le titulaire"
+      },
+      "operators": {
+        "MTN": "MTN",
+        "ORANGE": "Orange"
+      },
+      "replaces": "Remplacerait {number}, 72 h après la confirmation",
+      "first": "Premier numéro de la boutique",
+      "call": "Appeler",
+      "callNamed": "Appeler le {phone}",
+      "confirm": "Confirmer",
+      "refuse": "Refuser",
+      "confirmNamed": "Confirmer le numéro de {shop}",
+      "refuseNamed": "Refuser le numéro de {shop}",
+      "confirmTitle": "Confirmer le numéro de {shop} ?",
+      "refuseTitle": "Refuser le numéro de {shop} ?",
+      "confirmFirst": "La boutique pourra être payée sur ce numéro tout de suite.",
+      "confirmChange": "Ce numéro sera payé dans 72 h. L’ancien est prévenu sur WhatsApp, sauf s’il a répondu « STOP » : en cas de doute, appelez la boutique.",
+      "refuseDescription": "La boutique ne sera jamais payée sur ce numéro sans une nouvelle décision. Elle lit le motif.",
+      "reason": "Motif (lu par la boutique en cas de refus)",
+      "reasonShort": "Écrivez le motif en 10 caractères au moins.",
+      "cancel": "Annuler",
+      "confirmedToast": "Numéro de {shop} confirmé.",
+      "refusedToast": "Numéro de {shop} refusé.",
+      "errors": {
+        "refused": "Votre accès au guichet a expiré : rechargez la page.",
+        "alreadyDecided": "Ce numéro a déjà été décidé.",
+        "moved": "La boutique a changé ce numéro entre-temps.",
+        "ownShop": "C’est votre boutique : un autre administrateur doit décider.",
+        "notApproved": "La boutique n’est plus validée : son numéro ne peut pas être confirmé.",
+        "invalid": "Le motif n’est pas valable.",
+        "failed": "La décision n’a pas été enregistrée. Réessayez."
+      },
+      "approved": "Nom à la validation de la boutique : {name}",
+      "approvedNone": "Aucun nom relevé à la validation de la boutique",
+      "nameChanged": "Le nom du compte a changé depuis la validation",
+      "replacesNone": "Payé 72 h après la confirmation : aucun numéro n’est payé aujourd’hui",
+      "confirmChangeNoOld": "Ce numéro sera payé dans 72 h."
     }
   },
   "adminCatalogue": {
@@ -2324,7 +2402,8 @@
     "sections": "Sections",
     "tabs": {
       "delivery": "Livraison",
-      "pickup": "Retrait & horaires"
+      "pickup": "Retrait & horaires",
+      "payout": "Versements"
     },
     "notApproved": {
       "label": "Réglages",
@@ -2422,6 +2501,86 @@
         "signedOut": "Votre session a expiré : reconnectez-vous.",
         "failed": "L’enregistrement n’a pas abouti. Réessayez."
       }
+    },
+    "payout": {
+      "title": "Où recevoir votre argent",
+      "hint": "Le numéro Mobile Money où Binah Shelf vous verse ce qui vous revient. Un code prouve qu’il est à vous, puis son titulaire est vérifié auprès de l’opérateur.",
+      "operators": {
+        "MTN": "MTN MoMo",
+        "ORANGE": "Orange Money"
+      },
+      "checkedOn": "Nom vérifié auprès de l’opérateur le {date}",
+      "change": "Changer",
+      "field": "Numéro Mobile Money (MTN ou Orange)",
+      "placeholder": "6 XX XX XX XX",
+      "send": "Recevoir le code sur WhatsApp",
+      "keep": "Garder ce numéro",
+      "code": {
+        "sent": "Saisissez le code envoyé sur WhatsApp au {number}.",
+        "label": "Code à 6 chiffres",
+        "resend": "Renvoyer le code",
+        "other": "Changer de numéro"
+      },
+      "holder": {
+        "question": "Titulaire : {name} — c’est bien vous ?",
+        "number": "Numéro : {number}",
+        "yes": "Oui, c’est mon compte",
+        "no": "Non"
+      },
+      "checking": {
+        "title": "Vérification du titulaire en cours",
+        "description": "L’opérateur ne répond pas encore pour le {number}. Nous réessayons chaque heure : revenez un peu plus tard."
+      },
+      "review": {
+        "title": "Binah Shelf vérifie ce numéro",
+        "description": "Le {number} ne sera utilisé qu’après la vérification par notre équipe."
+      },
+      "scheduled": {
+        "title": "Nouveau numéro actif le {date}",
+        "description": "{operator} · {number}. D’ici là, vos versements vont toujours à l’ancien numéro.",
+        "cancel": "Annuler le changement",
+        "noneMeanwhile": "{operator} · {number}. D’ici là, aucun numéro n’est payé.",
+        "notApproved": "{operator} · {number}. Rien n’est versé tant que votre boutique n’est pas approuvée."
+      },
+      "refused": "Le numéro {number} a été refusé : {reason}",
+      "oldStillPaid": "En attendant, vos versements vont toujours au {number}.",
+      "drop": "Abandonner ce numéro",
+      "saved": "Numéro de versement enregistré.",
+      "changeAsk": {
+        "title": "Changer de numéro ?",
+        "description": "Pour protéger votre argent, on demande votre mot de passe et on envoie un code à 6 chiffres sur WhatsApp au nouveau numéro. L’ancien reste payé pendant 72 h après votre confirmation. Il est prévenu sur WhatsApp, sauf s’il a répondu « STOP », et vous recevez un email.",
+        "confirm": "Saisir un nouveau numéro"
+      },
+      "cancelAsk": {
+        "title": "Annuler le changement ?",
+        "description": "Vos versements continueront d’aller au {number}.",
+        "back": "Revenir",
+        "none": "Aucun numéro ne sera payé tant que vous n’en aurez pas saisi un autre.",
+        "notApproved": "Rien n’est versé tant que votre boutique n’est pas approuvée."
+      },
+      "password": {
+        "label": "Mot de passe actuel",
+        "why": "Demandé pour tout nouveau numéro : personne ne peut le changer à votre place avec votre seule session ouverte.",
+        "wrong": "Mot de passe actuel incorrect.",
+        "social": "Pour saisir un numéro, il faut vous être connecté avec {providers} depuis moins de 10 minutes.",
+        "again": "Me reconnecter avec {provider}"
+      },
+      "readOnly": "Tant que votre boutique n’est pas approuvée, rien ne lui est versé et vous ne pouvez rien modifier ici : vous pouvez seulement annuler un numéro en attente.",
+      "pendingNumber": "Numéro en attente : {number}",
+      "closed": {
+        "description": "Binah Shelf ne peut pas encore vérifier le titulaire auprès de l’opérateur. Le {number} est enregistré : il sera vérifié dès que ce sera possible."
+      },
+      "notice": {
+        "set": "Le numéro de versement {number} a été enregistré le {date}.",
+        "change": "Le numéro de versement {number} a été confirmé le {date} : il est payé à partir du {activeFrom}.",
+        "changeNotApproved": "Le numéro de versement {number} a été confirmé le {date}. Rien n’est versé tant que votre boutique n’est pas approuvée.",
+        "notYou": "Ce n’est pas vous ?",
+        "contact": "Contactez-nous",
+        "see": "Voir mes versements",
+        "blocked": "Le numéro de versement {number} a été bloqué le {date} : rien n’y sera versé pour cette boutique.",
+        "question": "Une question ?"
+      },
+      "blocked": "Binah Shelf a bloqué le numéro {number} : rien n’y sera versé pour cette boutique. Raison : {reason}"
     }
   },
   "cart": {
@@ -3071,6 +3230,15 @@
     "OWN_APPLICATION": "Votre propre demande : un autre admin doit la traiter.",
     "OWN_ORDER": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
     "OWN_REQUEST": "C’est votre propre demande : elle compte déjà pour vous.",
+    "OWN_SHOP": "C’est votre boutique : un autre administrateur doit décider.",
+    "PAYOUT_NUMBER_ALREADY_ACTIVE": "Ce numéro est déjà actif. Saisissez-en un autre pour le changer.",
+    "PAYOUT_NUMBER_ALREADY_DECIDED": "Ce numéro a déjà été décidé.",
+    "PAYOUT_NUMBER_CHANGE_PENDING": "Un changement est déjà prévu. Annulez-le avant d’en saisir un autre.",
+    "PAYOUT_NUMBER_EXPIRED": "Cette vérification a expiré. Saisissez à nouveau le numéro.",
+    "PAYOUT_NUMBER_NOT_FOUND": "Ce numéro est introuvable.",
+    "PAYOUT_NUMBER_OPERATOR_UNKNOWN": "Ce numéro n’est ni MTN ni Orange. Entrez votre numéro Mobile Money.",
+    "PAYOUT_NUMBER_STALE": "Ce numéro n’en est plus à cette étape. Rechargez la page.",
+    "PAYOUT_NUMBER_UNCHANGED": "C’est déjà votre numéro de versement.",
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
     "PAYMENT_NOT_FOUND": "Aucun paiement pour cette commande.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
@@ -3165,6 +3333,7 @@
     "TERMS_REQUIRED": "Cochez la case pour accepter les conditions d’utilisation.",
     "TERMS_VERSION_CHANGED": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version.",
     "SERVICE_FEE_CHANGED": "Les frais de service ont changé : ils sont maintenant de {serviceFeeXaf, number} F. Vérifiez le total avant de payer.",
+    "OWNER_NAME_CHANGED": "Le nom du compte a changé. Relisez le dossier avant de valider.",
     "PRICING_STALE": "Les taux viennent de changer. Voici ceux de maintenant : vérifiez avant d’enregistrer.",
     "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui."
   },
@@ -3403,6 +3572,7 @@
     "remove": "Retirer ce titre",
     "removeTitle": "Retirer « {title} » ?",
     "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
+    "separatesDescription": "« {title} » redeviendra un livre à part, avec ses propres exemplaires. Ces deux titres ne seront plus réunis.",
     "cancel": "Annuler",
     "removed": "Titre retiré.",
     "failed": "Le titre n’a pas pu être retiré. Réessayez.",
@@ -4023,6 +4193,11 @@
       "PAYMENT_DUPLICATE_CONFIRMED": "Nouvelle demande confirmée par le lecteur",
       "MONEY_OUT_STOPPED": "Envois d’argent arrêtés",
       "MONEY_OUT_RESTARTED": "Envois d’argent relancés",
+      "PAYOUT_NUMBER_SET": "Numéro de versement enregistré",
+      "PAYOUT_NUMBER_CHANGED": "Changement de numéro de versement",
+      "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",
+      "PAYOUT_NUMBER_CANCELLED": "Changement de numéro annulé",
+      "PAYOUT_NUMBER_BLOCKED": "Numéro de versement bloqué",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
@@ -4098,6 +4273,8 @@
       "operator": "Opérateur",
       "cause": "Cause",
       "orderOutcome": "Commande",
+      "activeFrom": "Actif à partir du",
+      "outcome": "Décision",
       "commissionRateBps": "Commission Binah Shelf",
       "providerFeeBps": "Frais du prestataire de paiement",
       "buyerShareBps": "Part payée par le lecteur"
@@ -4115,7 +4292,9 @@
         "FOUND": "Trouvée",
         "READY_FOR_HANDOVER": "Prêt à remettre",
         "HANDED_OVER": "Remis",
-        "NONE": "Aucune"
+        "NONE": "Aucune",
+        "ACTIVE": "Actif",
+        "SCHEDULED": "Prévu"
       },
       "enabled": {
         "true": "Oui",
@@ -4196,6 +4375,10 @@
         "CANCELLED": "Commande annulée",
         "SHOP_SUSPENDED": "Boutique suspendue",
         "NOT_FOUND": "Commande introuvable"
+      },
+      "outcome": {
+        "CONFIRMED": "Confirmé",
+        "REFUSED": "Refusé"
       }
     },
     "older": "Plus ancien",

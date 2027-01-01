@@ -85,6 +85,8 @@ export class OfferDto {
   @ApiProperty({ type: OfferHandoverDto }) handover: OfferHandoverDto;
   @ApiProperty({ type: String, nullable: true, example: 'fr', description: "The language (ISO 639-1) of the copy's printing (story 15-11); null: not given" })
   language: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Houseboy', description: "The title of the copy's printing when it is the book's other title (story 15-12); null: the page's title" })
+  title: string | null;
   @ApiPropertyOptional({
     type: EditionLabelDto,
     description: "Only when the offers are of more than one edition: this copy's edition, to label it",
@@ -115,6 +117,7 @@ export class BookAddressesDto {
 /** A title of the book in another language (story 15-03). */
 export class BookPageTitleDto extends BookTitleAliasDto {
   @ApiProperty({ description: 'Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it' }) fullWeight: boolean;
+  @ApiProperty({ description: 'The other title of the book itself (story 15-12): removing it makes it a book of its own again' }) separates: boolean;
 }
 
 export class BookPageDto {

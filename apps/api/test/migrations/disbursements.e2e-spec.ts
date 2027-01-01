@@ -5,14 +5,14 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261231220000_disbursements (story 08-14, criteria 3, 19 and 20): the rows of before are
+ * Migration 20270101000000_disbursements (story 08-14, criteria 3, 19 and 20): the rows of before are
  * unchanged; in plain SQL the database refuses every way of sending more than a disbursement's total,
  * or of changing what was asked; the rollback, run by a plain `psql -f`, refuses while one
  * disbursement exists and else removes everything. On a scratch database of its own
  * (`<test db>_disbursements_migration_test`), emptied by its schema and built by replaying every
  * migration before this one.
  */
-const MIGRATION = '20261231220000_disbursements';
+const MIGRATION = '20270101000000_disbursements';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const ROLLBACK = `${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`;
