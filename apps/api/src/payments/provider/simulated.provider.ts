@@ -16,6 +16,13 @@ import { type CollectRequest, type MoneyRequest, type PaymentProvider, ProviderU
  * - …5: the amount to type is not the one asked: no usable code;
  * - any other digit: 402 six times before 400, the time to read the code;
  * - …3, …6, …9 as above (…6 confirmed: a code to dial, then paid).
+ *
+ * A payout (`disburse`, story 08-14), by the last digit too:
+ * - …1: above 5 000 F, 311 with that capacity, else paid; …2: 311 without a capacity;
+ * - …3: inserted, then refused (403); …4: inserted, awaiting for ever;
+ * - …5: 305; …6: 600, whatever is sent; …7: 307; …8: 310; …9: the call times out;
+ * - any other digit (…0 the documented one): inserted (300), awaiting (402), paid (400).
+ * A payout inserted less than 10 min ago with the same number and amount: 600, as MMGate does.
  */
 type Script = 'pays' | 'refused' | 'dialed' | 'ignored';
 
@@ -24,6 +31,17 @@ const STATUS_STEPS: Record<Script, readonly number[]> = {
   refused: [402, 403],
   dialed: [402, 402, 402, 402, 402, 402, 400],
   ignored: [402],
+};
+
+/** How long MMGate refuses (600) the same number and amount. */
+const DUPLICATE_WINDOW_MS = 10 * 60_000;
+/** The payouts refused whatever else: nothing is inserted. */
+const PAYOUT_REFUSALS: Readonly<Record<string, object>> = {
+  '2': { ETAT: 311 },
+  '5': { ETAT: 305 },
+  '6': { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE', requiresConfirmDuplicate: true },
+  '7': { ETAT: 307 },
+  '8': { ETAT: 310 },
 };
 
 /** A made-up code, the shape the study expects. */
@@ -48,6 +66,8 @@ function orangeFields(amountXaf: number, usable: boolean) {
 export class SimulatedProvider implements PaymentProvider {
   readonly name = 'simulated' as const;
   private readonly steps = new Map<string, number>();
+  /** When each number and amount had a payout inserted. */
+  private readonly paidOut = new Map<string, number>();
 
   async collect(request: CollectRequest): Promise<ProviderAnswer> {
     const last = request.msisdn.at(-1);
@@ -62,9 +82,19 @@ export class SimulatedProvider implements PaymentProvider {
   }
 
   async disburse(request: MoneyRequest): Promise<ProviderAnswer> {
-    const idoper = `SIM-pays-${randomUUID()}`;
+    const last = request.msisdn.at(-1) ?? '';
+    const asked = `${request.msisdn}:${request.amountXaf}`;
+    const before = this.paidOut.get(asked);
+    if (before !== undefined && Date.now() - before < DUPLICATE_WINDOW_MS) return normalise('disburse', PAYOUT_REFUSALS['6']);
+    if (last === '9') throw new ProviderUnreachable('timeout');
+    if (last === '1' && request.amountXaf > 5_000) return normalise('disburse', { ETAT: 311, capaciteMaxUneOperation: 5_000 });
+    const refusal = PAYOUT_REFUSALS[last];
+    if (refusal) return normalise('disburse', refusal);
+    const script: Script = last === '3' ? 'refused' : last === '4' ? 'ignored' : 'pays';
+    const idoper = `SIM-${script}-${randomUUID()}`;
     this.steps.set(idoper, 0);
-    return normalise('disburse', { IDOPER: idoper, ETAT: 300, MONT: request.amountXaf, partner_ref: request.partnerRef, api: 'v2' });
+    this.paidOut.set(asked, Date.now());
+    return normalise('disburse', { IDOPER: idoper, ETAT: 300, MONT: request.amountXaf, partner_ref: request.partnerRef, api: 'v2' }, undefined, request);
   }
 
   async status(idoper: string): Promise<ProviderAnswer> {

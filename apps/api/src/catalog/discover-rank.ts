@@ -20,7 +20,8 @@ export type DiscoverBadge = 'MUCH_ASKED' | 'NEW' | 'MANY_SHOPS';
 
 /** A book in stock and its signals: counts only, never who bought. */
 export type DiscoverRow = {
-  bookId: string;
+  /** The work (story 15-14): the id of its oldest printing. */
+  workId: string;
   slug: string;
   rayon: Rayon;
   /** Distinct buyers of paid orders over the window. */

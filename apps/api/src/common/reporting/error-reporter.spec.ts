@@ -11,6 +11,7 @@ import {
 vi.mock('@sentry/node', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/node')>()),
   captureException: vi.fn(() => 'event-id'),
+  flush: vi.fn(async () => true),
 }));
 
 const captureException = vi.mocked(Sentry.captureException);
@@ -71,6 +72,32 @@ describe('SentryErrorReporter', () => {
     });
   });
 
+  it('a money report is its own thing for Sentry: type, code and the row, else the operation; no other report is regrouped', () => {
+    const reporter = new SentryErrorReporter();
+    reporter.capture(new TypeError('x'), { source: 'payment', errorCode: 'DISBURSEMENT_HELD', operationId: 'op-1', disbursementId: 'd-1' });
+    reporter.capture(new TypeError('x'), { source: 'payment', errorCode: 'PAYMENT_SENDING_STALE', operationId: 'op-1' });
+    reporter.capture(new TypeError('x'), { source: 'payment', errorCode: 'MONEY_OUT_STOPPED_AUTH' });
+    reporter.capture(new TypeError('x'), { source: 'cron', job: 18 });
+    expect(captureException.mock.calls.map(([, hint]) => (hint as { fingerprint?: string[] }).fingerprint)).toEqual([
+      ['TypeError', 'DISBURSEMENT_HELD', 'd-1'],
+      ['TypeError', 'PAYMENT_SENDING_STALE', 'op-1'],
+      ['TypeError', 'MONEY_OUT_STOPPED_AUTH', ''],
+      undefined,
+    ]);
+    expect(captureException.mock.calls[0]?.[1]).toMatchObject({ tags: { disbursementId: 'd-1' } });
+  });
+
+  it('flush waits for Sentry no longer than asked, and answers false when it could not', async () => {
+    const flush = vi.mocked(Sentry.flush);
+    const reporter = new SentryErrorReporter();
+    expect(await reporter.flush(2_000)).toBe(true);
+    expect(flush).toHaveBeenLastCalledWith(2_000);
+    flush.mockResolvedValueOnce(false);
+    expect(await reporter.flush(2_000)).toBe(false);
+    flush.mockRejectedValueOnce(new Error('transport down'));
+    expect(await reporter.flush(2_000)).toBe(false);
+  });
+
   it('a send failure is swallowed and never logged as an error', () => {
     captureException.mockImplementation(() => {
       throw new Error('transport down');
@@ -80,6 +107,108 @@ describe('SentryErrorReporter', () => {
       new SentryErrorReporter().capture(new Error('boom'), { source: 'http' }),
     ).not.toThrow();
     expect(errorLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('SentryErrorReporter: the same failure is sent once in 15 min (story 08-14, review round 4)', () => {
+  const MINUTE = 60_000;
+  let time = 0;
+  const reporterAt = () => new SentryErrorReporter(() => time);
+  beforeEach(() => {
+    time = 1_000;
+    captureException.mockReset();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const sent = () => captureException.mock.calls.length;
+  const failedStep = { source: 'payment', errorCode: 'DISBURSEMENT_JOB_FAILED', step: 'masking' } as const;
+  /** Thrown where `frames` say, as a library's error is: one top frame for all its callers. */
+  const thrown = (frames: string[], code = 'P2010') => Object.assign(new Error('refused'), { name: 'PrismaClientKnownRequestError', code, stack: ['PrismaClientKnownRequestError: refused', ...frames.map((frame) => `    at ${frame}`)].join('\n') });
+  const LIBRARY = 'handle (/app/node_modules/@prisma/client/runtime/client.js:1:1)';
+
+  it('again at once, and 1 ms short of 15 min: held back and logged; at 15 min: sent', () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const reporter = reporterAt();
+    const error = thrown([LIBRARY]);
+    reporter.capture(error, failedStep);
+    reporter.capture(error, failedStep);
+    time += 15 * MINUTE - 1;
+    reporter.capture(error, failedStep);
+    expect(sent()).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/not sent.*P2010.*DISBURSEMENT_JOB_FAILED.*masking/);
+    time += 1;
+    reporter.capture(error, failedStep);
+    expect(sent()).toBe(2);
+  });
+
+  it('another type, library code, place, step, job, source or row is another failure', () => {
+    const reporter = reporterAt();
+    const here = 'save (/app/src/payments/a.ts:1:1)';
+    const error = thrown([LIBRARY, here]);
+    const reports: [unknown, Parameters<SentryErrorReporter['capture']>[1]][] = [
+      [error, failedStep],
+      [new TypeError('x'), failedStep],
+      [thrown([LIBRARY, here], 'P1001'), failedStep],
+      [thrown([LIBRARY, 'read (/app/src/payments/b.ts:1:1)']), failedStep],
+      [error, { ...failedStep, step: 'reminders' }],
+      [error, { source: 'cron', job: 18 }],
+      [error, { source: 'cron', job: 15 }],
+      [error, { source: 'http', errorCode: 'INTERNAL' }],
+      [error, { ...failedStep, disbursementId: 'd-1' }],
+      [error, { ...failedStep, disbursementId: 'd-2' }],
+      [error, { ...failedStep, operationId: 'op-1' }],
+    ];
+    for (const [what, context] of [...reports, ...reports]) reporter.capture(what, context);
+    expect(sent()).toBe(reports.length);
+  });
+
+  it('two routes that fail in the same place are two failures; one route again is the same', () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const reporter = reporterAt();
+    const error = thrown([LIBRARY]);
+    const failing = (route: string, requestId: string) => reporter.capture(error, { source: 'http', errorCode: 'INTERNAL', status: 500, requestId, route });
+    failing('/v1/stores/:slug', 'r-1');
+    failing('/v1/books/:id', 'r-2');
+    failing('/v1/stores/:slug', 'r-3');
+    failing('/v1/books/:id', 'r-4');
+    expect(sent()).toBe(2);
+  });
+
+  it('a money alert is never held back: each with its own timer, or said once of an operation', () => {
+    const reporter = reporterAt();
+    const codes = [
+      ...['CEILING', 'BALANCE', 'AUTH', 'IDENTIFICATION', 'UNKNOWN_ANSWER', 'DAILY_LIMIT', 'MISMATCH', 'RESTORE', 'GATE_MISSING'].map((code) => `MONEY_OUT_STOPPED_${code}`),
+      ...['HELD', 'UNKNOWN', 'LATE', 'MISMATCH', 'MORE_WAITING'].map((code) => `DISBURSEMENT_${code}`),
+      ...['ANSWER_LOST', 'IDOPER_TAKEN', 'SENDING_STALE', 'REQUIRES_REVIEW'].map((code) => `PAYMENT_${code}`),
+    ];
+    const error = thrown([LIBRARY]);
+    for (const errorCode of [...codes, ...codes]) reporter.capture(error, { source: 'payment', errorCode, disbursementId: 'd-1' });
+    expect(sent()).toBe(codes.length * 2);
+  });
+
+  it('a failure that repeats is held back, the failed polls of one payment included', () => {
+    const reporter = reporterAt();
+    const codes = ['DISBURSEMENT_JOB_FAILED', 'DISBURSEMENT_HOOK_FAILED', 'DISBURSEMENT_SEND_FAILED', 'DISBURSEMENT_END_FAILED', 'PAYMENT_POLL_FAILED', 'PROVIDER_ERROR', 'PROVIDER_UNKNOWN'];
+    const error = thrown([LIBRARY]);
+    for (let run = 0; run < 40; run++) for (const errorCode of codes) reporter.capture(error, { source: 'payment', errorCode, operationId: 'op-1' });
+    expect(sent()).toBe(codes.length);
+  });
+
+  it('1 000 failures remembered at most: past it, the oldest may be sent once more', () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const reporter = reporterAt();
+    const report = (row: number) => reporter.capture(new Error('x'), { source: 'payment', errorCode: 'DISBURSEMENT_END_FAILED', disbursementId: `d-${row}` });
+    for (let row = 0; row <= 1_000; row++) report(row);
+    report(1);
+    expect(sent()).toBe(1_001);
+    report(0);
+    expect(sent()).toBe(1_002);
+  });
+
+  it('a job’s step is in the fingerprint and a tag', () => {
+    reporterAt().capture(new TypeError('x'), failedStep);
+    expect(captureException.mock.calls[0]?.[1]).toMatchObject({ fingerprint: ['TypeError', 'DISBURSEMENT_JOB_FAILED', '', 'masking'], tags: { step: 'masking' } });
   });
 });
 

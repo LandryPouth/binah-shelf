@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T10:32:52.543Z",
+  "story": "epics/epic-08-payment/story-08-14-money-going-out",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "deep"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T10:32:32.559Z",
+    "git": {
+      "commit": "5b7eaf716eb1095428b192966adf378a2480a9e3",
+      "shortCommit": "5b7eaf7",
+      "branch": "story-08-14-money-going-out",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "4b5d50bdc313a3fda6d901155e3e7a9072340349"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

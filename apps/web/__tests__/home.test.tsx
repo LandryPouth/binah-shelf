@@ -8,10 +8,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 
-const getHome = vi.fn<() => Promise<HomeData>>();
+const getHome = vi.fn<(lang: string) => Promise<HomeData>>();
 vi.mock("@/lib/home", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/home")>()),
-  getHome: () => getHome(),
+  getHome: (lang: string) => getHome(lang),
 }));
 vi.mock("@/lib/api", () => ({ api: {} }));
 const refresh = vi.fn();
@@ -157,6 +157,14 @@ describe("/ (public home)", () => {
     expect(screen.getByText("Votre argent arrive par Mobile Money après chaque remise.")).toBeInTheDocument();
     const sellerBlock = screen.getByRole("heading", { name: "Ouvrez votre boutique en une après-midi." }).closest("section")!;
     expect(within(sellerBlock).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
+  });
+
+  it("story 15-14, criteria 1 and 11: the home is asked in the page's language", async () => {
+    getHome.mockResolvedValue(home());
+    await act(async () => render(<NextIntlClientProvider locale="en" messages={english}><HomePage lang="en" /></NextIntlClientProvider>));
+    expect(getHome).toHaveBeenLastCalledWith("en");
+    await renderHome();
+    expect(getHome).toHaveBeenLastCalledWith("fr");
   });
 
   it("in English, no French word is left on the home (criterion 1, review 12-01 round 2)", async () => {

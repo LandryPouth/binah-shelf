@@ -15,8 +15,9 @@ import {
 import type { HomeBookDto, HomeDto, HomeStoreDto } from './home.dto.js';
 import { inStockCopyDetails, type InStockCopy, shopsInStock } from './in-stock-copies.js';
 import { type BookCardRow, bookCards } from './book-cards.js';
-import type { SearchItemDto } from './search.dto.js';
-import { allowedPhotoUrl, copyPicture, stoppedByTimeout, toCard } from './search.service.js';
+import { workHead } from './works.js';
+import type { PageLanguage, SearchItemDto } from './search.dto.js';
+import { allowedPhotoUrl, copyPicture, stoppedByTimeout, toSearchCard } from './search.service.js';
 
 /** Seconds the home's answer is reused, in this process and by every cache on the way. */
 export const HOME_MAX_AGE_S = 60;
@@ -107,24 +108,26 @@ export class HomeService {
   /** Overridable by a test, to see a stopped home answer cleanly. */
   statementTimeoutMs = HOME_STATEMENT_TIMEOUT_MS;
 
-  private memo: { day: string; until: number; value: Promise<HomeDto> } | null = null;
+  /** One answer per page language: two at most, the route validates it. */
+  private memos = new Map<PageLanguage, { day: string; until: number; value: Promise<HomeDto> }>();
 
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The home as the route serves it: computed at most once per 60 s in this process (the
-   * same answer for everyone), so a burst of visitors costs the database one read. A failed
+   * The home as the route serves it: computed at most once per 60 s and language in this
+   * process (the same answer for everyone of a language), so a burst of visitors costs the database one read. A failed
    * read is not kept: the next call tries again. Kept for its Douala day only: the day's
    * rotation changes at midnight there, never 60 s later.
    */
-  cached(now: number = Date.now()): Promise<HomeDto> {
+  cached(now: number = Date.now(), lang: PageLanguage = 'fr'): Promise<HomeDto> {
     const day = doualaDay(new Date(now));
-    if (this.memo && now < this.memo.until && this.memo.day === day) return this.memo.value;
-    const value = this.home(new Date(now));
+    const kept = this.memos.get(lang);
+    if (kept && now < kept.until && kept.day === day) return kept.value;
+    const value = this.home(new Date(now), lang);
     const memo = { day, until: now + HOME_MAX_AGE_S * 1000, value };
-    this.memo = memo;
+    this.memos.set(lang, memo);
     value.catch(() => {
-      if (this.memo === memo) this.memo = null;
+      if (this.memos.get(lang) === memo) this.memos.delete(lang);
     });
     return value;
   }
@@ -134,7 +137,7 @@ export class HomeService {
    * (the human's choice of 30/11/2026): ordered within their priority by a hash of (day, id),
    * so the same all day, cacheable, and another the next day. The arrivals stay by date.
    */
-  async home(now: Date = new Date()): Promise<HomeDto> {
+  async home(now: Date = new Date(), lang: PageLanguage = 'fr'): Promise<HomeDto> {
     const day = doualaDay(now);
     let latest: BookCardRow[];
     let shelf: ShelfRow[];
@@ -145,8 +148,8 @@ export class HomeService {
       [, latest, shelf, examples, stores] = await this.prisma.$transaction([
         this.prisma
           .$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
-        this.latestPerBook(),
-        this.shelfCandidates(day),
+        this.latestPerBook(lang),
+        this.shelfCandidates(day, lang),
         this.usedExamples(),
         this.storesOfTheDay(day),
       ]);
@@ -169,7 +172,7 @@ export class HomeService {
       shelf: pickShelf(shelf),
       arrivals: {
         thisWeek,
-        items: (thisWeek ? week : latest).map(toCard),
+        items: (thisWeek ? week : latest).map((row) => toSearchCard(row, lang)),
       },
       example: example ? toItem(example) : null,
       stores,
@@ -177,30 +180,35 @@ export class HomeService {
   }
 
   /** The books in stock as cards (story 04-10), dated by their newest copy, the newest first (at most 12). */
-  private latestPerBook() {
-    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`TRUE`, ARRIVALS_MAX));
+  private latestPerBook(lang: PageLanguage) {
+    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`TRUE`, ARRIVALS_MAX, lang));
   }
 
   /**
-   * The shelf's candidates, in the day's order: each book in stock once, shown by one of its
-   * copies (one with a photo first, then the day's turn); each shop's books ranked (titles in
-   * several shops, then with a photo, then the day's turn) so its 2 first come before any
-   * other row of it; then the same priorities across shops. Bounded: 24 rows.
+   * The shelf's candidates, in the day's order: each book in stock once (the work, all its
+   * printings: story 15-14), shown by one of its copies (one with a photo first, then the day's
+   * turn); each shop's books ranked (books in several shops, then with a photo, then the day's
+   * turn) so its 2 first come before any other row of it; then the same priorities across shops.
+   * The order is the same in both languages: only the title and address read last, of the kept
+   * rows, follow `lang`. Bounded: 24 rows.
    */
-  private shelfCandidates(day: string) {
+  private shelfCandidates(day: string, lang: PageLanguage) {
+    const order = (prefix: 'p' | 'k') =>
+      Prisma.raw(`(${prefix}."inShop" <= ${SHELF_PER_SHOP}) DESC, ${prefix}."manyShops" DESC, (${prefix}."photoUrl" IS NOT NULL) DESC, ${prefix}."turn"`);
     return this.prisma.$queryRaw<ShelfRow[]>(Prisma.sql`
       WITH stock AS (${inStockCopyDetails()}),
+      copies AS MATERIALIZED (SELECT c.*, b."workId" FROM stock c JOIN "Book" b ON b."id" = c."bookId"),
       titles AS (
-        SELECT "bookId", COUNT(DISTINCT "storeSlug") > 1 AS "manyShops" FROM stock GROUP BY "bookId"
+        SELECT "workId", COUNT(DISTINCT "storeSlug") > 1 AS "manyShops" FROM copies GROUP BY "workId"
       ),
       shown AS (
-        SELECT DISTINCT ON (c."bookId") c."bookId", c."storeSlug", c."photoUrl"
-        FROM stock c
-        ORDER BY c."bookId", (c."photoUrl" IS NOT NULL) DESC, md5(${day}::text || c."listingId"::text)
+        SELECT DISTINCT ON (c."workId") c."workId", c."storeSlug", c."photoUrl"
+        FROM copies c
+        ORDER BY c."workId", (c."photoUrl" IS NOT NULL) DESC, md5(${day}::text || c."listingId"::text)
       ),
       ranked AS (
-        SELECT s.*, t."manyShops", md5(${day}::text || s."bookId"::text) AS "turn"
-        FROM shown s JOIN titles t ON t."bookId" = s."bookId"
+        SELECT s.*, t."manyShops", md5(${day}::text || s."workId"::text) AS "turn"
+        FROM shown s JOIN titles t ON t."workId" = s."workId"
       ),
       placed AS (
         SELECT r.*, ROW_NUMBER() OVER (
@@ -208,12 +216,12 @@ export class HomeService {
           ORDER BY r."manyShops" DESC, (r."photoUrl" IS NOT NULL) DESC, r."turn"
         )::int AS "inShop"
         FROM ranked r
-      )
-      SELECT b."slug" AS "bookSlug", b."title", b."author", p."storeSlug", p."photoUrl", p."manyShops", p."inShop"
-      FROM placed p
-      JOIN "Book" b ON b."id" = p."bookId"
-      ORDER BY (p."inShop" <= ${SHELF_PER_SHOP}) DESC, p."manyShops" DESC, (p."photoUrl" IS NOT NULL) DESC, p."turn"
-      LIMIT ${SHELF_CANDIDATES}`);
+      ),
+      kept AS (SELECT p.* FROM placed p ORDER BY ${order('p')} LIMIT ${SHELF_CANDIDATES})
+      SELECT b."slug" AS "bookSlug", b."title", b."author", k."storeSlug", k."photoUrl", k."manyShops", k."inShop"
+      FROM kept k
+      CROSS JOIN LATERAL (${workHead(Prisma.sql`k."workId"`, [lang])}) b
+      ORDER BY ${order('k')}`);
   }
 
   /** A few used copies in stock, those with the seller's photo first, then the newest. */

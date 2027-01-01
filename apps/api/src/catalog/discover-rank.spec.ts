@@ -5,7 +5,7 @@ const NOW = new Date('2026-12-13T12:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
 
 const row = (over: Partial<DiscoverRow> & Pick<DiscoverRow, 'slug'>): DiscoverRow => ({
-  bookId: `id-${over.slug}`,
+  workId: `id-${over.slug}`,
   rayon: 'ROMANS',
   buyers: 0,
   shopsCount: 1,

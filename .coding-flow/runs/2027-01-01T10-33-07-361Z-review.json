@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T10:33:07.361Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-14-a-book-once-on-the-shelves",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "quick",
+    "security": "quick",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T10:33:04.091Z",
+    "git": {
+      "commit": "5798c233fa79b7b74f789b8be81500782313641b",
+      "shortCommit": "5798c23",
+      "branch": "story-15-14-a-book-once-on-the-shelves",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "ff61b55ae67ab0496a6880c7d54a997fbcb279af"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

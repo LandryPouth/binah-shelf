@@ -4,6 +4,11 @@ import { AccountDeletionHooks, AccountDeletionHooksModule, IdentityProofModule }
 import { LedgerModule } from '../ledger/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
+import { DisbursementBook } from './disbursements/disbursement-book.js';
+import { DisbursementHooks } from './disbursements/disbursement-hooks.js';
+import { DisbursementJob } from './disbursements/disbursement-job.service.js';
+import { Disbursements } from './disbursements/disbursements.service.js';
+import { MONEY_OUT_CONFIG, moneyOutConfig } from './disbursements/money-out.config.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
 import { forgetPayoutNumbers, lockPayoutNumbers } from './forget-payout-numbers.js';
 import { OperationBook } from './operation-book.js';
@@ -33,6 +38,9 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * The provider is read once at start: a wrong or missing variable stops the API, naming it.
  * It registers what a deleted account keeps (`forgetPayer`), and that an order whose payment is under
  * way, unknown or received is not cancelled by its reader (`OrderCancelGuards`).
+ * The money going out (story 08-14, `disbursements/`): payouts and refunds leave through
+ * `DisbursementJob` alone; 08-06 and 08-07 register their `DisbursementHooks` here. `MONEY_OUT` is
+ * read once at start, as the provider is.
  *
  * It owns the shops' payout numbers too (story 08-05, `PayoutNumber`): « Versements » of the seller,
  * the holder's name check, the notices, and what a deleted owner leaves (`forgetPayoutNumbers`);
@@ -47,7 +55,12 @@ import { createPaymentProvider } from './provider/provider.config.js';
     OperationBook,
     PaymentSettlement,
     PaymentPoller,
+    DisbursementHooks,
+    Disbursements,
+    DisbursementBook,
+    DisbursementJob,
     { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() },
+    { provide: MONEY_OUT_CONFIG, useFactory: (provider: PaymentProvider) => moneyOutConfig(provider.name), inject: [PAYMENT_PROVIDER] },
     PayoutNumbers,
     PayoutCancelLimit,
     PayoutHolderChecks,

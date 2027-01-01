@@ -16,8 +16,9 @@ le code et la pile suffisent à trouver la ligne.
 ## Pic d'erreurs
 
 1. Les moniteurs UptimeRobot : la base répond-elle (`?deep=1`) ? Sinon, « API ou base en panne ».
-2. Sentry : une seule *issue* ou plusieurs ? Une seule, née avec la dernière `release` : retour en
-   arrière.
+2. Sentry : une seule *issue* ou plusieurs ? L'API n'envoie la même panne qu'une fois par quart
+   d'heure : le nombre d'événements d'une *issue* ne dit pas combien de fois elle s'est produite (chaque
+   fois est dans les journaux Render). Une *issue* née avec la dernière `release` : retour en arrière.
 3. Les pages de statut de Render, Vercel, Neon et Meta.
 
 ## Tâche planifiée
@@ -40,12 +41,58 @@ Le tag `job` donne la tâche :
 | 12 | purge des vues de livres |
 | 13 | récupération des couvertures |
 | 14 | relance des litiges |
+| 18 | envoi de l'argent (versements et remboursements) |
 
 1. La pile dans Sentry et les lignes `cron-…` de même `requestId` dans Render.
 2. La base répond-elle (`?deep=1`) ? Une coupure fait échouer plusieurs tâches à la fois.
 3. Est-ce répété à l'exécution suivante ? Une tâche reprend d'elle-même à son prochain passage ;
    si elle échoue encore, vérifier ce qu'elle laisse en retard (commandes non expirées, stock
    réservé, messages non partis).
+
+## L'argent ne sort plus
+
+Alerte Sentry `source:payment`, `errorCode` en `MONEY_OUT_STOPPED_…` ou `DISBURSEMENT_…`, redite une
+fois par jour tant que rien ne change. Ne rien relancer avant d'avoir compris : un envoi parti deux
+fois ne se reprend pas. Ne jamais refaire un envoi à la main chez MMGate sans avoir lu son état.
+
+Le versement en cause est nommé par le tag `disbursementId` de l'alerte, et par `disbursementId`
+dans la ligne du « Journal » quand c'est un envoi qui a arrêté tout le monde (un arrêt venu de la
+lecture du solde n'en nomme aucun). Les versements partent du plus ancien au plus récent : après une
+relance, celui qui a arrêté tout le monde repart le premier.
+
+| Code | Ce qui s'est passé | Quoi faire |
+|---|---|---|
+| `MONEY_OUT_STOPPED_CEILING` | plafond MMGate atteint (305) | demander à MMGate de le relever. Si l'arrêt revient après une relance avec le même `disbursementId`, ce versement dépasse le plafond : **annuler ce versement-là** (story 08-06), puis relancer ; sinon il arrête tout à chaque relance |
+| `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | recharger le compte MMGate d'au moins le montant du versement nommé, puis relancer ; sinon annuler ce versement (story 08-06) |
+| `MONEY_OUT_STOPPED_AUTH` | jeton refusé, ou la lecture du solde a répondu 500 ou 501 (problème partenaire chez MMGate) | vérifier `MMGATE_API_TOKEN` chez l'hébergeur ; s'il est bon, voir avec MMGate avant de relancer |
+| `MONEY_OUT_STOPPED_IDENTIFICATION` | MMGate ne reconnaît pas le partenaire ou le compte | voir avec MMGate |
+| `MONEY_OUT_STOPPED_UNKNOWN_ANSWER` | on ne sait pas si un envoi est parti | lire chez MMGate, puis l'inscrire (story 08-17) |
+| `MONEY_OUT_STOPPED_DAILY_LIMIT` | plafond de 24 h du site atteint | vérifier les demandes ; relever `MONEY_OUT_DAILY_MAX_XAF` seulement si elles sont justes. Une relance avant que les 24 h soient passées arrête de nouveau, tant que le même versement attend : relancer quand elles sont passées, ou annuler ce versement |
+| `MONEY_OUT_STOPPED_MISMATCH`, `DISBURSEMENT_MISMATCH` | MMGate a répondu un autre montant ou un autre numéro que demandé. L'envoi est suivi, puis reste « inconnu » même si MMGate le dit réussi : rien n'est compté payé, aucun morceau ni nouvel essai de ce versement ne part, même après une relance | lire l'opération chez MMGate et comparer avec la demande ; ne relancer (pour les autres) qu'une fois l'écart compris ; inscrire le résultat (story 08-09) |
+| `MONEY_OUT_STOPPED_RESTORE` | la base a été restaurée : l'arrêt a été posé à la main | [backups.md](backups.md), « Restaurer à la main », étape 7, avant de relancer |
+| `MONEY_OUT_STOPPED_GATE_MISSING` | la ligne `MoneyOutGate` manque : tout est arrêté | la base a été modifiée à la main : comprendre avant de la recréer |
+| `DISBURSEMENT_HELD` | un versement attend une décision ; les autres continuent | le relancer ou l'annuler (story 08-06). Retenu pour `ABOVE_DAILY_LIMIT` (dit dans la ligne de log Render `Disbursement <id>: DISBURSEMENT_HELD (ABOVE_DAILY_LIMIT)`) : il dépasse à lui seul le plafond de 24 h ; relancé tel quel, il est retenu de nouveau (l'annuler, ou relever `MONEY_OUT_DAILY_MAX_XAF` si le montant est juste). Retenu pour `NOT_SENT` : après une réponse restée douteuse, rien ne repart seul, même une fois une partie payée ; lire chez MMGate, puis le relancer (le reste part une fois) ou l'annuler |
+| `DISBURSEMENT_UNKNOWN` | un envoi dont on ne connaît pas le résultat | lire chez MMGate (story 08-17), ne jamais le renvoyer |
+| `DISBURSEMENT_LATE` | en file depuis plus de 2 h | MMGate répond-il ? la tâche 18 tourne-t-elle ? `MONEY_OUT` est-il à `on` ? |
+| `DISBURSEMENT_MORE_WAITING` | plus de 100 versements à signaler d'un coup : les plus anciens sont nommés, les autres au passage suivant | chercher la cause commune (arrêt, MMGate muet) |
+| `PAYMENT_ANSWER_LOST` | la réponse de MMGate n'a pas pu être écrite : plus rien ne part, puis tout s'arrête | noter le `providerRef` (`IDOPER-…`), lire chez MMGate |
+| `PAYMENT_IDOPER_TAKEN` | MMGate a rendu un numéro d'opération déjà suivi : on ne sait pas si l'envoi est parti | lire chez MMGate, ne jamais renvoyer |
+| `DISBURSEMENT_HOOK_FAILED` | la suite d'un versement n'a pas pu s'écrire | la pile dans Sentry ; reprise seule toutes les 5 min, rien n'est renvoyé |
+| `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` | une étape de la tâche 18 a échoué (souvent la base) ; l'étape est dans le tag `step` | la pile dans Sentry ; la tâche reprend seule, rien n'est renvoyé. La même panne n'est renvoyée à Sentry qu'au bout d'un quart d'heure : chaque fois est dans les journaux Render |
+
+Un versement que la base refuse à la fois d'envoyer et de mettre de côté (Render : `Disbursement <id>:
+could not be set aside`) retient tous ceux qui le suivent, signalés `DISBURSEMENT_LATE` : réparer la
+base, tout repart ensuite de soi.
+
+La relance est manuelle (`restart`, avec un motif, journalisé) : le bouton arrive avec la story
+08-06. Elle ne lève que l'arrêt qu'on a sous les yeux : si une autre cause est arrivée entre-temps
+(un deuxième clic, une page ancienne), elle est refusée et il faut relire. Chaque cause d'arrêt est
+au journal, et « inconnu » ou « autre montant ou numéro » remplacent à l'écran une cause bénigne ;
+« autre montant ou numéro » remplace aussi « inconnu ».
+
+Pour ne plus rien envoyer tout de suite : retirer `MONEY_OUT` et redémarrer l'API ; les envois déjà
+partis restent suivis. Une ligne `PAYMENT_ANSWER_LOST` porte le numéro d'opération
+(`providerRef`, `IDOPER-…`) : le noter avant que les journaux ne tournent.
 
 ## WhatsApp
 
