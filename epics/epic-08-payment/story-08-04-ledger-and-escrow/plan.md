@@ -75,7 +75,7 @@ Lock order, unchanged by this story, new locks last:
 The money going out (08-06, 08-07, through 08-14's doors `queue`, `resume`, `cancel`; its job goes disbursement → the hook's rows → ledger):
 
 - a payout, retry included: `Store` (`FOR NO KEY UPDATE`) → `queue()` → the payout row → ledger. No order, no copy;
-- a first refund: `Order` → `Store` → the refund row → `queue()` → ledger;
+- a first refund: `Order` → `Store` (**`FOR SHARE` only**: « Accepter » holds the shop shared and waits for the order, a stronger lock would deadlock; corrected on 01/01/2027, see ../second-wave.md) → the refund row → `queue()` → ledger;
 - a refund retry, `resume`, `cancel`: the disbursement door first, then `Order`.
 
 | Meets | What it locks | Result |
