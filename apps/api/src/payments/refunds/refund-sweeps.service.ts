@@ -17,7 +17,8 @@ const ALERT_AGAIN_MS = 24 * 3_600_000;
 
 /**
  * Every minute (story 08-07): sends those that waited for `REFUND_TO_ORANGE` or for room under the
- * day's limit (first, so that new ones do not take their room), starts the refunds due, and tells the owner of the ones waiting or failed. The work lists are read without lock, by id, page
+ * day's limit (first and oldest first: none newer takes the room of one still waiting for it), starts
+ * the refunds due, and tells the owner of the ones waiting or failed. The work lists are read without lock, by id, page
  * by page; each case has its own transaction, and one that fails is reported and does not stop the rest.
  */
 @Injectable()

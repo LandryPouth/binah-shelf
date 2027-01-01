@@ -535,6 +535,77 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     expect(await disbursementsOf(o)).toHaveLength(1);
   });
 
+  /** Payouts asked today until `left` remains of the day's limit; `gone`: as once a day has passed. */
+  async function dayLeaving(left: number) {
+    const disbursements = app.get(Disbursements);
+    const room = () => prisma.$transaction((tx) => disbursements.roomLeft(tx));
+    const ids: string[] = [];
+    for (let rest = (await room()) - left; rest > 0; rest -= 500_000) {
+      const amountXaf = Math.min(rest, 500_000);
+      const row = await prisma.disbursement.create({ data: { kind: 'SHOP', originId: randomUUID(), operator: 'MTN', msisdn: '671731400', amountXaf, status: 'SUCCEEDED', settledAt: new Date(), nextStepAt: new Date(), triesFrom: new Date() } });
+      await prisma.providerOperation.create({ data: { disbursementId: row.id, kind: 'DISBURSE', state: 'SUCCEEDED', amountXaf, idoper: `SIM-day-${randomUUID()}`, settledAt: new Date() } });
+      ids.push(row.id);
+    }
+    expect(await room()).toBe(left);
+    return {
+      async gone() {
+        await prisma.providerOperation.deleteMany({ where: { disbursementId: { in: ids } } });
+        await prisma.disbursement.deleteMany({ where: { id: { in: ids } } });
+      },
+    };
+  }
+  const waitsForRoom = { status: 'WAITING_OWNER', reason: 'DAILY_LIMIT', disbursementId: null };
+
+  it('the day’s limit: the refund that has waited longest goes first; no newer one passes it, day after day', async () => {
+    const big = await paid('fair-big', { prices: [150_000] });
+    const small = await paid('fair-small');
+    const later = await paid('fair-later');
+    await decided(big);
+
+    const first = await dayLeaving(100_000);
+    await sweeps.sweep();
+    expect(await onlyRefund(big)).toMatchObject(waitsForRoom);
+    // It would fit what is left of the day: it still waits behind the older one.
+    await decided(small);
+    await sweeps.sweep();
+    await sweeps.sweep();
+    expect(await onlyRefund(small)).toMatchObject(waitsForRoom);
+    await send(3);
+    expect(sent).not.toHaveBeenCalled();
+    await first.gone();
+
+    const second = await dayLeaving(100_000);
+    await decided(later);
+    await sweeps.sweep();
+    for (const o of [big, small, later]) expect(await onlyRefund(o)).toMatchObject(waitsForRoom);
+    await second.gone();
+
+    await sweeps.sweep();
+    for (const o of [big, small, later]) expect(await onlyRefund(o)).toMatchObject({ status: 'QUEUED', reason: null });
+    await send(20);
+    for (const o of [big, small, later]) expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+  });
+
+  it('the day’s limit: a refund above the whole of it holds no other', async () => {
+    const big = await paid('whole-big', { prices: [150_000] });
+    const small = await paid('whole-small');
+    await decided(big);
+    const day = await dayLeaving(100_000);
+    vi.spyOn(app.get(Disbursements), 'dailyMaxXaf', 'get').mockReturnValue(100_000);
+    await sweeps.sweep();
+    await decided(small);
+    await sweeps.sweep();
+    expect(await onlyRefund(big)).toMatchObject(waitsForRoom);
+    expect(await onlyRefund(small)).toMatchObject({ status: 'QUEUED', reason: null });
+    vi.restoreAllMocks();
+    await day.gone();
+    sent = vi.spyOn(provider, 'disburse') as never;
+    (provider as unknown as { paidOut: Map<string, number> }).paidOut.clear();
+    await sweeps.sweep();
+    await send(20);
+    for (const o of [big, small]) expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+  });
+
   it('criterion 9: an order already released gets no refund and no entry', async () => {
     const o = await paid('ac9-released');
     await handOver(o, 30 * HOUR);
@@ -654,6 +725,70 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     await send();
     expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
   }, 30_000);
+
+  /** Holds the transaction that writes this journal line of this order until told to go on. */
+  function heldAt(action: string, orderId: string) {
+    const inside = gate();
+    const go = gate();
+    const real = audit.record.bind(audit);
+    const spy = vi.spyOn(audit, 'record').mockImplementation(async (tx, line) => {
+      if (line.action === action && line.subjectId === orderId) {
+        inside.open();
+        await go.promise;
+      }
+      return real(tx, line);
+    });
+    return { inside: inside.promise, go: go.open, restore: () => spy.mockRestore() };
+  }
+
+  it('criterion 10: a checkout at the same shop neither waits for a refund being written nor deadlocks with it', async () => {
+    const o = await paid('ac10-checkout');
+    await decided(o);
+    const writing = heldAt('REFUND_CREATED', o.id);
+    const refund = refunds.fromDispute(o.id);
+    await writing.inside;
+    const other = await world.reader('ac10-other');
+    const copy = await world.copy(o.storeId, 1, 3_000, 'Autre');
+    await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', other.cookie).send({ quantity: 1 }).expect(200);
+    const checkout = world.orderPickup(other.cookie).then((res) => res.status);
+    expect(await settlesNow(checkout)).toBe(true);
+    expect(await checkout).toBe(201);
+    writing.go();
+    expect(await refund).toBe(true);
+    writing.restore();
+    await send();
+  });
+
+  it('criterion 10: the job and the release wait for the hook of one order, then each does its part', async () => {
+    const o = await paid('ac10-hook', { prices: THREE });
+    await agreed(o, [o.itemIds[0]!]);
+    await sweeps.sweep();
+    await handOver(o, 30 * HOUR);
+    // A second payment, set aside: the job has not run on it yet.
+    await paidAgain(o);
+    const held = heldAt('REFUND_SENT', o.id);
+    const sending = send(8);
+    await held.inside;
+    const job = sweeps.sweep();
+    const releasing = release.releaseDue();
+    expect(await settlesNow(job)).toBe(false);
+    expect(await settlesNow(releasing)).toBe(false);
+    held.go();
+    await sending;
+    await job;
+    await releasing;
+    held.restore();
+    await release.releaseDue();
+    await send();
+    expect((await refundsOf(o)).map(({ cause, status, amountXaf, paidXaf }) => [cause, status, amountXaf - paidXaf])).toEqual([
+      ['DISPUTE_AGREED', 'PAID', 0],
+      ['DOUBLE_PAYMENT', 'PAID', 0],
+    ]);
+    expect([await balance(o, 'ESCROW_HELD'), await balance(o, 'SUSPENSE'), await balance(o, 'REFUNDS_PENDING')]).toEqual([0, 0, 0]);
+    expect(await escrowOf(o)).toMatchObject({ closedAs: 'RELEASED' });
+    // Criterion 7's tampered order is reported at every run: this one never is.
+    expect(reports('REFUND_FAILED_TO_START').map(([, context]) => context.orderId)).not.toContain(o.id);
+  });
 
   it('criterion 12: « settled » for another disbursement or another amount throws and writes nothing', async () => {
     const o = await paid('ac12');

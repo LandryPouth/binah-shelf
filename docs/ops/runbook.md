@@ -122,7 +122,7 @@ la main dans la base.
 | `WAITING_OWNER:ORANGE_NUMBER` | le numéro qui a payé est Orange et `REFUND_TO_ORANGE` est `off` ; à `on`, il part à la minute suivante |
 | `WAITING_OWNER:NUMBER_UNKNOWN` | le numéro gardé n'est peut-être pas celui qui a payé (un essai plus récent), ou il est masqué |
 | `WAITING_OWNER:ABOVE_MAX` | plus de 500 000 F, le maximum d'un envoi |
-| `WAITING_OWNER:DAILY_LIMIT` | plus que ce qui reste sous le plafond de 24 h (`MONEY_OUT_DAILY_MAX_XAF`) : rien n'est arrêté, il est retenté chaque minute et part seul dès qu'il y a la place ; plus grand que le plafond lui-même, il n'y aura jamais la place |
+| `WAITING_OWNER:DAILY_LIMIT` | plus que ce qui reste sous le plafond de 24 h (`MONEY_OUT_DAILY_MAX_XAF`) : rien n'est arrêté, il est retenté chaque minute et part seul dès qu'il y a la place ; le plus ancien d'abord : tant qu'il attend, aucun plus récent ne part (ils disent aussi `DAILY_LIMIT`) ; plus grand que le plafond lui-même, il n'y aura jamais la place, et il ne retient personne |
 | `FAILED:…` | l'opérateur a refusé l'envoi ; une partie a pu partir (`paidXaf`) |
 
 `REFUND_FAILED_TO_START` (tags `orderId`, `operationId`) : un remboursement dû n'a pas pu être inscrit ;

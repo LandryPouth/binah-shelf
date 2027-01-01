@@ -48,6 +48,11 @@ export class Disbursements {
     @Inject(MONEY_OUT_CONFIG) private readonly money: MoneyOutConfig,
   ) {}
 
+  /** The whole day's limit (08-14): a single amount above it never fits in any day. */
+  get dailyMaxXaf(): number {
+    return this.money.dailyMaxXaf;
+  }
+
   /**
    * What may still be queued under the day's limit (story 08-07): the limit, less what was asked in the
    * last 24 h and what is queued or under way and not asked yet. Above it the job stops the gate for

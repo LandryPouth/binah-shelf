@@ -118,7 +118,7 @@ export class Refunds {
       const refund = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
       if (refund.status !== 'WAITING_OWNER' || (refund.reason !== 'DAILY_LIMIT' && !(refund.reason === 'ORANGE_NUMBER' && this.toOrange))) return false;
       const payer = await this.payer(tx, refund.operationId);
-      const reason = waitingReason(payer, refund.amountXaf, this.toOrange, await this.disbursements.roomLeft(tx));
+      const reason = waitingReason(payer, refund.amountXaf, this.toOrange, await this.room(tx, refund));
       if (reason) {
         // A new reason is told at once; the same one once a day, as before.
         if (reason !== refund.reason) await tx.refund.update({ where: { id: refundId }, data: { reason, alertedAt: null } });
@@ -130,7 +130,25 @@ export class Refunds {
     });
   }
 
-  /** The order first, then its shop, shared: the one order of locks (ORDER.md). */
+  /**
+   * The day's room a refund may take: none while an older one waits for room and could fit in an empty
+   * day, or smaller newer ones would pass it for ever. One above the whole limit holds nobody.
+   * `asking`: the refund that already waits; none for a new one, younger than all.
+   */
+  private async room(tx: Prisma.TransactionClient, asking?: { id: string; createdAt: Date }): Promise<number> {
+    const older = await tx.refund.count({
+      where: {
+        status: 'WAITING_OWNER',
+        reason: 'DAILY_LIMIT',
+        amountXaf: { lte: this.disbursements.dailyMaxXaf },
+        // The order of `sendWaiting`: the date, then the id.
+        ...(asking ? { OR: [{ createdAt: { lt: asking.createdAt } }, { createdAt: asking.createdAt, id: { lt: asking.id } }] } : {}),
+      },
+    });
+    return older > 0 ? 0 : this.disbursements.roomLeft(tx);
+  }
+
+  /** The order first, then its shop, shared, never stronger: a shop's own writes take them the other way. */
   private async locked(tx: Prisma.TransactionClient, orderId: string): Promise<EscrowFacts | null> {
     const order = await lockEscrowFacts(tx, orderId);
     if (order) await lockOrderShop(tx, orderId);
@@ -141,7 +159,7 @@ export class Refunds {
     const id = randomUUID();
     const { amountXaf, booksXaf, whole, items } = refund;
     const payer = await this.payer(tx, operationId);
-    const reason = waitingReason(payer, amountXaf, this.toOrange, await this.disbursements.roomLeft(tx));
+    const reason = waitingReason(payer, amountXaf, this.toOrange, await this.room(tx));
     // The refund is booked even when it cannot leave: the shop's money is not frozen with it.
     const disbursementId = reason ? null : await this.queue(tx, id, payer, amountXaf);
     await tx.refund.create({

@@ -38,6 +38,10 @@ One e2e file at a time through `binah-heavy`.
 - [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable.
 - [ ] (before: deploy) 08-20 and 08-17 merged before `MONEY_OUT=on`: without the first a failed refund can only be looked at, without the second an unknown one never ends.
 
+## Test Exemption
+
+- `apps/web/__tests__/disputes.test.tsx`, « decided by Binah Shelf (story 09-05): … »: no test removed. It is renamed and one assertion replaced: « Tout remboursement décidé est dû au lecteur. » is no longer said, the page says where the refund stands (« Le remboursement part dans les minutes qui viennent. »), and the title says so. Every other check is kept.
+
 ## Result
 
 Built (01/01/2027): the `REFUNDS` job (cron key 20), the refund transaction, the hook of kind `REFUND`, two migrations and their rollbacks, three read routes, the message, the journal codes, the screens' texts, docs. Decisions and assumptions: plan.md, « While building ».
