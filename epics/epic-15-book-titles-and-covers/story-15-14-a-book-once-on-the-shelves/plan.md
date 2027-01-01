@@ -135,6 +135,15 @@ The measure is written first and run on the starting commit, so both sides are m
 - Assumption (unconfirmed): a book may be in two lists of one page (« Les plus demandés » and its rayon), as today.
 - Assumption (unconfirmed): the larger of 10 ms and 10 % as the limit on each new line, and 300 ms for the sitemap page until its start is measured.
 
+### While building (01/01/2027)
+
+- « Du même rayon » leaves the page's book out by its printings' slugs only, not also by `workId`: every card's slug is one of those printings', so the second filter would never act (criterion 4, tested with a rail kept from before the join).
+- `everListedBy` is replaced by `everListedAmong(db, storeId, bookIds)`: the same question, asked over the visible requests' books.
+- `inStockCopyRows` had no caller left: removed.
+- The candidate pool's `excludedBookIds` keeps its name; it now holds work ids.
+- The web's `getHome(lang, client)` and `getDiscover(lang, client)` take the language first: a forgotten language does not compile.
+- Two assertions moved beyond « Tests that will move »: `connected-home.e2e-spec.ts`'s pool test reads the author key from `workAuthor` first (the planned key), and two expected cards of `home.e2e-spec.ts` now carry `languages` and `titleLanguage`.
+
 ## Targets
 
 ### API
@@ -192,22 +201,22 @@ binah-heavy ai-flow verify --story    # once, at the end
 
 ## Acceptance Traceability
 
-| # | Criterion | Proof (to write) |
+| # | Criterion | Proof |
 |---|---|---|
-| 1 | arrivals | `apps/api/test/home.e2e-spec.ts`, `apps/web/__tests__/home.test.tsx` |
-| 2 | the top shelf | `apps/api/test/home.e2e-spec.ts` |
-| 3 | the idle search's shelves | `apps/api/test/discover.e2e-spec.ts` |
-| 4 | « Du même rayon » | `apps/api/test/books.e2e-spec.ts` |
-| 5 | « Pour vous » and what the reader has | `apps/api/test/connected-home.e2e-spec.ts`, `apps/api/src/home/picks.rules.spec.ts` |
-| 6 | the held week | `apps/api/test/connected-home.e2e-spec.ts`, `apps/api/src/home/picks.rules.spec.ts` |
-| 7 | the cover of the title | `apps/api/test/search.e2e-spec.ts`, `books.e2e-spec.ts`, `home.e2e-spec.ts`, `discover.e2e-spec.ts`, `connected-home.e2e-spec.ts` |
-| 8 | only the other language in stock | `apps/api/test/home.e2e-spec.ts`, `apps/web/__tests__/connected-home.test.tsx`, `home.test.tsx` |
-| 9 | the sitemap | `apps/api/test/sitemap.e2e-spec.ts`, `apps/web/__tests__/sitemap.test.ts` |
-| 10 | every card equals the search and the page | `apps/api/test/search.e2e-spec.ts` (equivalence suite) |
-| 11 | one cache per language, joined and separated | `apps/api/test/home.e2e-spec.ts`, `discover.e2e-spec.ts`, `books.e2e-spec.ts`, `connected-home.e2e-spec.ts`, `apps/web/__tests__/home-client.test.ts`, `search-shelves.test.tsx` |
-| 12 | what stays per copy | `apps/api/test/search.e2e-spec.ts` (`copies`), `home.e2e-spec.ts`, `connected-home.e2e-spec.ts`; the suites of `shelf`, `cart`, `orders`, `reader-requests` unchanged |
-| 13 | « Demandes » | `apps/api/test/seller-requests.e2e-spec.ts` |
-| 14 | speed | `apps/api/test/search.e2e-spec.ts` (p95), numbers in `tasks.md` |
+| 1 | arrivals | `apps/api/test/home.e2e-spec.ts::criterion 1: the arrivals hold the pair once…`, `::criterion 1: the week counts books…`, `apps/web/__tests__/home.test.tsx::story 15-14, criteria 1 and 11` |
+| 2 | the top shelf | `apps/api/test/home.e2e-spec.ts::story 15-14, criterion 2` |
+| 3 | the idle search's shelves | `apps/api/test/discover.e2e-spec.ts::criterion 3` (three tests) |
+| 4 | « Du même rayon » | `apps/api/test/books.e2e-spec.ts::criterion 4: « Du même rayon » has the pair once…`, `::criteria 4 and 11: a rail kept from before a join…` |
+| 5 | « Pour vous » and what the reader has | `apps/api/test/connected-home.e2e-spec.ts::criterion 5` (two tests), `::criteria 5, 7, 8 and 11` |
+| 6 | the held week | `apps/api/test/connected-home.e2e-spec.ts::criteria 6 and 12`, `::criterion 6`, `apps/api/src/home/picks.rules.spec.ts::the held week, by book` |
+| 7 | the cover of the title | `apps/api/test/search.e2e-spec.ts::the cover follows the language of the title` (three tests), `books.e2e-spec.ts::criterion 7` (two tests), the lists: `home…criterion 1`, `discover…criterion 3`, `books…criterion 4`, `connected-home…criteria 5, 7, 8 and 11`, `search…criterion 10` |
+| 8 | only the other language in stock | `apps/api/test/home.e2e-spec.ts::criterion 8`, `apps/web/__tests__/connected-home.test.tsx::one book once: the languages a card says` |
+| 9 | the sitemap | `apps/api/test/sitemap.e2e-spec.ts::one entry per book` (two tests), `apps/web/__tests__/sitemap.test.ts::story 15-14, criterion 9` |
+| 10 | every card equals the search and the page | `apps/api/test/search.e2e-spec.ts::story 15-14, criterion 10` |
+| 11 | one cache per language, joined and separated | `apps/api/test/home.e2e-spec.ts::criterion 11`, `discover.e2e-spec.ts::criterion 11`, `books.e2e-spec.ts::criteria 4 and 11`, `connected-home.e2e-spec.ts::criteria 5, 7, 8 and 11`, `apps/web/__tests__/home-client.test.ts::story 15-14, criteria 8 and 11`, `search-shelves.test.tsx::story 15-14, criterion 11`, `connected-home.test.tsx::story 15-14, criterion 11` |
+| 12 | what stays per copy | `apps/api/test/home.e2e-spec.ts::criterion 12` (the example), `connected-home.e2e-spec.ts::criteria 6 and 12`, `connected-home.e2e-spec.ts::criterion 5` (« Parce que » keeps the kept title), the shop page, shelf, cart, orders and reader requests: code not touched |
+| 13 | « Demandes » | `apps/api/test/seller-requests.e2e-spec.ts::story 15-14, criterion 13` |
+| 14 | speed | `apps/api/test/search.e2e-spec.ts::p95 on 20 000 books`; numbers in `tasks.md`, `## Result` |
 | 15 | browser check | `tasks.md`, `## Result` |
 
 ## Situations for the review

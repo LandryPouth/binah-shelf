@@ -451,6 +451,8 @@ describe('GET /v1/books/:slug', () => {
         expect(await mine()).toHaveLength(2);
         clock.mockReturnValue(start + 60_000);
         expect(await mine()).toEqual([pair.fr.slug]);
+        // The French rail is kept: the English page does not read it.
+        expect((await rail(other.slug, 'en')).map((c) => c.slug).filter((s) => s === pair.fr.slug || s === pair.en.slug)).toEqual([pair.en.slug]);
       } finally {
         clock.mockRestore();
         books.railMaxAgeMs = HOME_MAX_AGE_S * 1000;

@@ -347,6 +347,8 @@ describe('GET /v1/home', () => {
     it('story 15-14, criterion 2: the pair once on the top shelf, under the site’s title, at the same place in both languages', async () => {
       const world = pairWorld(`${PREFIX}shelf-`, () => prisma);
       const pair = await world.pair();
+      // One shop per title: only the book, not either printing, is in several shops.
+      await prisma.listing.delete({ where: { id: pair.copies.second.id } });
       try {
         const shops = [await shop('Boutique H'), await shop('Boutique I'), await shop('Boutique J')];
         for (const [index, s] of shops.entries()) for (let i = 0; i < 3; i++) await book(`Seul ${index}-${i}`, [s]);
