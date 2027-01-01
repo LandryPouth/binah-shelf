@@ -17,6 +17,7 @@ import { listingHref } from "@/lib/search";
 import { useOverlays } from "@/lib/overlays";
 import { seeDrops, type ShelfError, spineHeight } from "@/lib/shelf";
 import { forgetSettled, keptState, useShelfSyncVersion, want } from "@/lib/shelf-sync";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 /** The spines drawn on the decorative row: more would only be clipped by its width. */
 const SPINES_MAX = 40;
@@ -212,7 +213,7 @@ export function EmptyShelf() {
   const t = useTranslations("shelf.empty");
   return (
     <EmptyState
-      linkAs={Link}
+      linkAs={LinkOrSearch}
       level={1}
       art="empty"
       label={t("label")}

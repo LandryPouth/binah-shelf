@@ -1568,6 +1568,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{ref}/escrow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EscrowController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/escrow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEscrowController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/payouts/next": {
         parameters: {
             query?: never;
@@ -2208,6 +2240,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/title-links/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TitleLinksController_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/title-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TitleLinksController_join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/editions/{id}/cover": {
         parameters: {
             query?: never;
@@ -2720,6 +2784,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/escrow/late": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminEscrowController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/escrow/late/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminEscrowController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3014,6 +3110,8 @@ export interface components {
         BookPageDto: {
             /** @example les-impatientes */
             slug: string;
+            /** @description The owner may join its title with another (story 15-16): a printing of the title at `slug` is in French or English and its author names somebody */
+            joinable: boolean;
             /** @example Les Impatientes */
             title: string;
             /** @example Djaïli Amadou Amal */
@@ -5560,6 +5658,34 @@ export interface components {
             /** @description true: « Oui, c’est mon compte »; false: « Non » */
             confirm: boolean;
         };
+        /**
+         * @description HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked
+         * @enum {string}
+         */
+        EscrowState: "HELD" | "HELD_STOPPED" | "RELEASING" | "HELD_DISPUTE" | "HELD_REFUND" | "RELEASED" | "REFUNDED";
+        OrderEscrowDto: {
+            /** @description HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked */
+            state: components["schemas"]["EscrowState"];
+            /**
+             * Format: date-time
+             * @description HELD after the handover only: the money may be released from this time, still ahead
+             */
+            releasesFrom: string | null;
+            /**
+             * Format: date-time
+             * @description HELD or HELD_STOPPED only: a problem can be reported until this time; null once it cannot
+             */
+            disputeUntil: string | null;
+            /**
+             * Format: date-time
+             * @description RELEASED or REFUNDED only
+             */
+            closedAt: string | null;
+        };
+        OrderEscrowViewDto: {
+            /** @description null: the platform does not follow this order’s money (not paid, or paid before it did) */
+            escrow: components["schemas"]["OrderEscrowDto"] | null;
+        };
         LastPayoutDto: {
             /** @description What the payout was for, in F */
             amountXaf: number;
@@ -6470,6 +6596,39 @@ export interface components {
             /** @example 2000 */
             height: number;
         };
+        TitleCandidateDto: {
+            /** @example houseboy */
+            slug: string;
+            /** @example Houseboy */
+            title: string;
+            /** @example Ferdinand Oyono */
+            author: string;
+            /**
+             * @description The title already joined to it; it cannot be picked
+             * @example null
+             */
+            joinedWith: string | null;
+        };
+        TitleCandidatesDto: {
+            /**
+             * @description The title of the book asked about
+             * @example Une vie de boy
+             */
+            title: string;
+            /**
+             * @description Its language, ISO 639-1; the list is in the other of fr and en
+             * @example fr
+             */
+            language: string | null;
+            /** @description Every one, by title; empty when the author names nobody or the language is neither fr nor en */
+            items: components["schemas"]["TitleCandidateDto"][];
+        };
+        JoinTitlesDto: {
+            /** @example une-vie-de-boy */
+            slug: string;
+            /** @example houseboy */
+            otherSlug: string;
+        };
         DraftBookDto: {
             title?: string | null;
             author?: string | null;
@@ -7245,6 +7404,27 @@ export interface components {
              * @description The `id` the form read; null while the env values apply
              */
             basedOnId: string | null;
+        };
+        LateOrderDto: {
+            /** @example BNH-1612-0042 */
+            ref: string;
+            shopName: string;
+            /** Format: date-time */
+            paidAt: string;
+            /** @description Whole CFA francs held for the order, from the ledger */
+            heldXaf: number;
+            /** @description A dispute is open on the order */
+            disputeOpen: boolean;
+        };
+        LateOrderListDto: {
+            /** @description Every such order, past the rows sent */
+            total: number;
+            /** @description The oldest payment first, at most 100 */
+            orders: components["schemas"]["LateOrderDto"][];
+        };
+        LateOrderCountDto: {
+            /** @description Every paid order not handed over after 7 days, its money held */
+            total: number;
         };
     };
     responses: never;
@@ -12853,6 +13033,99 @@ export interface operations {
             };
         };
     };
+    EscrowController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held, held for a dispute or a refund due, released or refunded; no amount */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEscrowViewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEscrowController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As the reader’s route; a suspended shop still reads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEscrowViewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SellerPayoutsController_next: {
         parameters: {
             query?: never;
@@ -15338,6 +15611,94 @@ export interface operations {
             };
         };
     };
+    TitleLinksController_candidates: {
+        parameters: {
+            query: {
+                slug: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleCandidatesDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description BOOK_NOT_FOUND: no book at that address */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TitleLinksController_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinTitlesDto"];
+            };
+        };
+        responses: {
+            /** @description The two are one book, by the owner’s link; one `TITLE_ALIAS_ADDED` journal line, none when the owner had joined them already */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description BOOK_NOT_FOUND: no book at one of the two addresses */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TITLES_NOT_LINKABLE, TITLE_ALREADY_JOINED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     EditionCoversController_remove: {
         parameters: {
             query?: never;
@@ -17233,6 +17594,82 @@ export interface operations {
             };
             /** @description PRICING_STALE: the rates changed since `basedOnId` was read (`details`: as the GET, the rates of now); PRICING_UNCHANGED: these are the current rates. Nothing written */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminEscrowController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The paid orders not handed over after 7 days, with the money held for each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateOrderListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminEscrowController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same orders, counted: the desk's « N commandes payées, pas encore remises » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateOrderCountDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

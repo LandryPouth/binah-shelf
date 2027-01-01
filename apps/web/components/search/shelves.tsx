@@ -1,6 +1,6 @@
 import type { BookCard as Book, DiscoverBook } from "@binah/openapi-client";
 import { buttonVariants } from "@binah/ui/components/button";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -32,7 +32,7 @@ export type ShelfBook = Book & { badge?: DiscoverBook["badge"] };
 /**
  * One shelf of the idle search page (story 16-03): its title and « Tout voir → » to its search,
  * then its books as the ordinary `BookCard`, each with at most one badge. On a phone the row
- * scrolls sideways (a ScrollArea, its bar at the edge); on a computer it is a grid of 6 per row.
+ * slides sideways (`SlideRow`); on a computer it is a grid of 6 per row.
  * A row not full ends with a tile in its rhythm: « Tout voir » to the shelf's search, or, for a
  * shelf with nothing behind it (« Les plus demandés »), the invitation to sell: never an empty slot.
  */
@@ -76,17 +76,17 @@ export function Shelf({ title, books, more }: { title: string; books: ShelfBook[
 }
 
 /**
- * The row: sideways on a phone (the ScrollArea, its bar at the component's edge), a grid of 6 on
- * a computer, where the area dissolves (`contents`, the viewport's inner box too).
+ * The row: sliding sideways on a phone, a grid of 6 on
+ * a computer, where the slider dissolves (`contents`).
  */
 function ShelfRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="-mx-[18px] desktop:mx-0">
-      <ScrollArea orientation="horizontal" className="desktop:contents" viewportClassName="desktop:contents desktop:[&>div]:contents!">
-        <ul aria-label={label} className="flex gap-4 px-[18px] pt-3 pb-2 desktop:grid desktop:grid-cols-6 desktop:gap-x-6 desktop:gap-y-10 desktop:px-0 desktop:pb-0">
+      <SlideRow phoneOnly edge="page" className="desktop:contents" viewportClassName="desktop:contents">
+        <ul aria-label={label} className="gap-4 pt-3 pb-2 desktop:grid! desktop:grid-cols-6 desktop:gap-x-6 desktop:gap-y-10 desktop:px-0 desktop:pb-0">
           {children}
         </ul>
-      </ScrollArea>
+      </SlideRow>
     </div>
   );
 }

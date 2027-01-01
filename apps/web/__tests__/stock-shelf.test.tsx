@@ -170,21 +170,19 @@ describe("« Mes livres »: the totals and the shelf view (story 05-05)", () => 
     expect(labels[3]).toBe("Petit Pays, 1 en stock");
   });
 
-  it("40 books: the shelf scrolls sideways in its own area, the page does not", () => {
+  it("40 books: the shelf slides sideways in its own row, the page does not", () => {
     const many = Array.from({ length: 40 }, (_, i) => listing(`Livre ${i + 1}`, (i % 4) + 1, "IN_STOCK"));
     renderWithIntl(<MyBooks items={many} filter="tout" summary={SUMMARY} />);
     expect(spines()).toHaveLength(40);
-    // The spines sit in a horizontal ScrollArea's viewport, which scrolls sideways only: the
-    // list takes its own width (`w-max`), the area the page's (`w-full`), each spine never shrinks.
-    const viewport = shelf().closest<HTMLElement>("[data-slot=scroll-area-viewport]")!;
-    expect(viewport).not.toBeNull();
-    expect(viewport.style.overflowX).toBe("scroll");
-    expect(viewport.style.overflowY).toBe("hidden");
-    expect(viewport.closest("[data-slot=scroll-area]")).toHaveClass("w-full");
-    expect(shelf()).toHaveClass("w-max", "min-w-full");
+    // The spines sit in a sliding row's window, which clips them (no native scroll); each never shrinks.
+    const window = shelf().closest<HTMLElement>("[data-slot=carousel-viewport]")!;
+    expect(window).not.toBeNull();
+    expect(window).toHaveClass("overflow-clip", "[&>*]:w-full", "[&>*>*]:flex-none");
+    // The plank stays the whole width, under the row.
+    expect(window.closest("[data-slot=slide-row]")).toHaveClass("min-w-0", "border-b-12", "border-ink");
     for (const spine of spines()) expect(spine).toHaveClass("flex-none");
-    // 390 px: 170 px high, 30 px spines; 1440 px: 230 px, 42 px.
-    expect(shelf()).toHaveClass("h-[170px]", "desktop:h-[230px]");
+    // 390 px: 170 px high with the plank, 30 px spines; 1440 px: 230 px, 42 px.
+    expect(shelf()).toHaveClass("h-[158px]", "desktop:h-[218px]");
     expect(spines()[0]).toHaveClass("w-7.5", "desktop:w-10.5");
   });
 

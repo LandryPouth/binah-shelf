@@ -157,6 +157,10 @@ main :
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
 - [ ] (before: deploy) The legal terms say the commission is « 10 % au lancement »: decide whether they stay true once you change it in « Réglages » (changing the terms asks every account to accept again).
 
+#### 08-13 · La libération du séquestre ([story](../epics/epic-08-payment/story-08-13-escrow-release/))
+
+- [ ] (before: deploy) Check that the production `ADMIN` account has a confirmed address: without one, the email for orders not handed over after 7 days reaches nobody (the list in « Commandes » still shows them).
+
 #### 08-14 · L'argent qui sort ([story](../epics/epic-08-payment/story-08-14-money-going-out/))
 
 - [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07, 08-09, 08-13, 08-17, 08-19 and 08-20 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.

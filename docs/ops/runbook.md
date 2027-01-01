@@ -41,6 +41,9 @@ Le tag `job` donne la tâche :
 | 12 | purge des vues de livres |
 | 13 | récupération des couvertures |
 | 14 | relance des litiges |
+| 15 | lecture des opérations chez MMGate (la seule voie par laquelle une commande devient payée) |
+| 16 | nouvelle demande du nom du titulaire d'un numéro de versement |
+| 17 | libération du séquestre et alerte des 7 jours ([« Le séquestre n'est pas libéré »](#le-séquestre-nest-pas-libéré)) |
 | 18 | envoi de l'argent (versements et remboursements) |
 
 1. La pile dans Sentry et les lignes `cron-…` de même `requestId` dans Render.
@@ -48,6 +51,18 @@ Le tag `job` donne la tâche :
 3. Est-ce répété à l'exécution suivante ? Une tâche reprend d'elle-même à son prochain passage ;
    si elle échoue encore, vérifier ce qu'elle laisse en retard (commandes non expirées, stock
    réservé, messages non partis).
+
+## Le séquestre n'est pas libéré
+
+Alerte Sentry `source:payment`, `errorCode` en `ESCROW_…` (story 08-13). La tâche 17 passe toutes les
+10 min et l'alerte revient à chaque passage tant que la cause reste. L'argent reste retenu, les
+autres commandes sont libérées. Ne corriger aucun solde à la main : l'argent ne bouge que par des
+écritures du grand livre.
+
+| Code | Ce qui s'est passé | Quoi faire |
+|---|---|---|
+| `ESCROW_MISMATCH` | l'argent retenu d'une commande due n'est pas celui attendu (son total, moins les livres remboursés et leur part des frais) : rien n'est libéré pour elle | Render, ligne `Nothing released: … order(s) …` : elle nomme toutes les commandes en cause (le tag `operationId` de l'alerte ne désigne que la première). Comparer pour chacune ses écritures du grand livre à son total et à ses remboursements, et faire corriger la cause dans le code ; la tâche libère d'elle-même une fois le montant juste |
+| `ESCROW_RELEASE_FAILED` | la libération d'une commande a échoué (souvent la base) ; rien n'est écrit pour elle, le passage suivant réessaie | la pile dans Sentry ; la commande est nommée dans Render, ligne `Escrow of order <id> not released: …`. Si l'échec revient à chaque passage, corriger la cause ; la page de la commande dit la libération arrêtée après 1 h |
 
 ## L'argent ne sort plus
 

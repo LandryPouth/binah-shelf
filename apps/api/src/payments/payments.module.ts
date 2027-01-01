@@ -10,7 +10,11 @@ import { DisbursementJob } from './disbursements/disbursement-job.service.js';
 import { Disbursements } from './disbursements/disbursements.service.js';
 import { MONEY_OUT_CONFIG, moneyOutConfig } from './disbursements/money-out.config.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
+import { EscrowController } from './escrow.controller.js';
+import { EscrowRelease } from './escrow-release.service.js';
+import { EscrowViews } from './escrow-view.service.js';
 import { forgetPayoutNumbers, lockPayoutNumbers } from './forget-payout-numbers.js';
+import { LateOrdersModule } from './late-orders.module.js';
 import { OperationBook } from './operation-book.js';
 import { OwnerPayoutNumbers } from './owner-payout-numbers.service.js';
 import { PayingNumberLimit } from './paying-number-limit.js';
@@ -23,6 +27,7 @@ import { PayoutCancelLimit } from './payout-cancel-limit.js';
 import { PayoutHolderChecks } from './payout-holder-checks.service.js';
 import { PayoutNumberNotices } from './payout-number-notices.js';
 import { PayoutNumberOwnerModule } from './payout-number-owner.module.js';
+import { SellerEscrowController } from './seller-escrow.controller.js';
 import { SellerPayoutNumberController } from './payout-numbers.controller.js';
 import { PayoutNumbers } from './payout-numbers.service.js';
 import { SellerPayoutsController } from './payouts/next-payout.controller.js';
@@ -52,16 +57,21 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * It owns the shops' payout numbers too (story 08-05, `PayoutNumber`): « Versements » of the seller,
  * the holder's name check, the notices, and what a deleted owner leaves (`forgetPayoutNumbers`);
  * with `phone-verification/public`, `notifications/public` and `shops/public`.
+ *
+ * And the release of the money held (story 08-13): 24 h after the handover, unless `disputes/public`
+ * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
-  controllers: [PaymentsController, SellerPayoutNumberController, SellerPayoutsController],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule],
+  controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController],
   providers: [
     PaymentsService,
     PayingNumberLimit,
     OperationBook,
     PaymentSettlement,
     PaymentPoller,
+    EscrowRelease,
+    EscrowViews,
     DisbursementHooks,
     Disbursements,
     DisbursementBook,

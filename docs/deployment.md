@@ -123,6 +123,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `CLOUDINARY_FOLDER` | API | oui | — | vous | — | Root folder of the photos and covers. |
 | `HANDOVER_CODE_SECRET` | API | oui | oui | vous | a random key per process | Key of the 4-digit handover codes, 32+ characters. Rotating it changes the codes of every order waiting. |
 | `ORDER_ACCEPT_HOURS` | API | — | — | vous | 2 | Hours a shop has to accept a paid order (1–48). |
+| `ESCROW_RELEASE_HOURS` | API | — | — | vous | 24 | Hours after the handover before the money held is released (24–720). Below 24 the API does not start: a dispute would find its money gone. |
+| `ESCROW_RELEASE_ENABLED` | API | — | — | vous | true | `false` stops the releases (the money stays held) until set back and restarted. |
 | `COMMISSION_RATE_BPS` | API | — | — | vous | 1000 (10 %) | Our commission on the books, in basis points (0–3 000, steps of 50): part of the « Frais de service ». The default while no rates are saved in the guichet (`/admin/settings`). |
 | `PROVIDER_FEE_BPS` | API | — | — | vous | 0 (until the real fees are read) | MMGate's fee on the books, in basis points (0–1 500, steps of 10): added to the commission in the « Frais de service ». The default while no rates are saved in the guichet. |
 | `STOCK_HOLD_MINUTES` | API | — | — | vous | 15 | Minutes a stock hold lasts during a payment (1–60). |

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString } from 'class-validator';
+import { IsIn, IsString, MaxLength } from 'class-validator';
 import { PlainText } from '../../common/text-guard/plain-text.decorator.js';
 import { REFERENCE_RULES, ReferenceText } from '../reference-text.js';
 
@@ -57,3 +57,44 @@ export class BookTitleAliasDto {
   linkedSlug: string | null;
 }
 
+
+/** A book's address; longer than `SLUG_MAX`, since a slug taken twice gets a suffix. */
+const ADDRESS_MAX = 200;
+
+/** The book whose page the owner is on (story 15-16). */
+export class TitleCandidatesQueryDto {
+  @ApiProperty({ maxLength: ADDRESS_MAX, example: 'une-vie-de-boy' })
+  @IsString()
+  @MaxLength(ADDRESS_MAX)
+  slug: string;
+}
+
+/** « Réunir avec un autre titre » (story 15-16): the book of the page, and the one picked in the list. */
+export class JoinTitlesDto {
+  @ApiProperty({ maxLength: ADDRESS_MAX, example: 'une-vie-de-boy' })
+  @IsString()
+  @MaxLength(ADDRESS_MAX)
+  slug: string;
+
+  @ApiProperty({ maxLength: ADDRESS_MAX, example: 'houseboy' })
+  @IsString()
+  @MaxLength(ADDRESS_MAX)
+  otherSlug: string;
+}
+
+/** A book the owner can pick, by the same author in the other language (story 15-16). */
+export class TitleCandidateDto {
+  @ApiProperty({ example: 'houseboy' }) slug: string;
+  @ApiProperty({ example: 'Houseboy' }) title: string;
+  @ApiProperty({ example: 'Ferdinand Oyono' }) author: string;
+  @ApiProperty({ type: String, nullable: true, example: null, description: 'The title already joined to it; it cannot be picked' })
+  joinedWith: string | null;
+}
+
+export class TitleCandidatesDto {
+  @ApiProperty({ example: 'Une vie de boy', description: 'The title of the book asked about' }) title: string;
+  @ApiProperty({ type: String, nullable: true, example: 'fr', description: 'Its language, ISO 639-1; the list is in the other of fr and en' })
+  language: string | null;
+  @ApiProperty({ type: [TitleCandidateDto], description: 'Every one, by title; empty when the author names nobody or the language is neither fr nor en' })
+  items: TitleCandidateDto[];
+}

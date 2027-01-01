@@ -1,10 +1,10 @@
 import { NotFoundState } from "@binah/ui/components/states";
-import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { ReaderShell } from "@/components/shell/reader-shell";
 import { routes } from "@/lib/navigation";
 import { AdminSessionRenewal } from "@/components/auth/admin-session-renewal";
 import { adminSessionRenewable } from "@/lib/session";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 /**
  * Any unknown URL (status 404): the 404 state of the `Etats` board, inside the reader's frame. The guichet
@@ -22,7 +22,7 @@ function NotFoundPage({ renew }: { renew: boolean }) {
     <ReaderShell>
       {renew ? <AdminSessionRenewal /> : null}
       <NotFoundState
-        linkAs={Link}
+        linkAs={LinkOrSearch}
         label={t("notFound.label")}
         title={t("notFound.title")}
         description={t("notFound.description")}

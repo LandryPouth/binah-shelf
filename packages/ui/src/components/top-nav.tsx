@@ -1,52 +1,46 @@
 "use client";
 
-import { XIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { heroSearchField, useHeroSearchPassed } from "../hooks/use-hero-search.ts";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type MouseEvent } from "react";
+import { useHeroSearchPassed } from "../hooks/use-hero-search.ts";
 import { useSlashFocus } from "../hooks/use-slash-focus.ts";
+import { drawnLine } from "../lib/drawn-line.ts";
 import { focusRing } from "../lib/focus.ts";
 import { stopClick } from "../lib/stop-click.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { BarFrame } from "./bar-frame.tsx";
-import { Button } from "./button.tsx";
-import { InputGroupInput } from "./input-group.tsx";
-import { LiveSearch, type LiveSearchField, type LiveSearchSource } from "./live-search.tsx";
+import type { LiveSearchSource } from "./live-search.tsx";
 import { Logo } from "./logo.tsx";
 import { SearchDrawer } from "./search-drawer.tsx";
 import { CartIcon, PersonIcon, SearchIcon, ShelfIcon } from "./nav-icons.tsx";
-import { Signet, barLinkClass, countPillClass, currentAttr, signetLabelClass } from "./signet.tsx";
+import { barLinkClass, countPillClass, currentAttr } from "./signet.tsx";
 
 /**
  * The reader's top bar (board `Nav`, mockup v66). Desktop is three columns with the
  * search at the exact centre:
  *
- * - left: logo and main links, the current one carrying the signet;
- * - centre: the search, a glass "island" (`glass-soft`: blur, saturation, a light edge, a light shadow), a serif
- *   italic placeholder and one round 42 px submit button (mockup v67): at rest it shows
- *   « / » on mist, the keyboard shortcut; once the search is active (focused, or
- *   holding text) the « / » turns away and the magnifier turns in on an accent disc.
- *   « / » puts the focus in it (unless the person is already typing in a field), and
- *   Escape takes it out, keeping the text;
- * - right: « Vendre », then a white capsule of the same shadow: shelf, cart (accent pill
- *   with the count, hidden when empty), a hairline, account.
+ * - left: logo, main links and « Vendre », the current one underlined;
+ * - centre: the search, a quiet field on mist, with what the page shows results for. It only opens the
+ *   search panel (`SearchDrawer`), as does « / » from anywhere (unless the person is already typing in a
+ *   field); without JavaScript it links to the search page;
+ * - right: shelf, cart (accent pill with the count, hidden when empty) and account, named where there
+ *   is room.
  *
  * On every page the bar has no surface and no rule while the page sits at its top, so
  * it reads as one block with the page; the glass comes once the page scrolls
  * (`BarFrame`). `overlay` (the home page): the hero has its own search
- * (`data-hero-search`): the bar's
- * search stays hidden (`aria-hidden`, `inert`) until the hero search has gone under the
- * bar, and « / » goes to the hero's meanwhile.
+ * (`data-hero-search`): the bar's search stays hidden (`aria-hidden`, `inert`) until the hero search has
+ * gone under the bar. Meanwhile, on a phone, the logo stands in the middle, over the hero's title
+ * (owner's requests of 01/01/2027); it slides back to its place as the search comes.
  *
  * Mobile keeps the logo and a search icon only: the cart lives in the tab bar there, under
  * the thumb and with its count (decided for the human, 30/11/2026: it was in both).
  *
- * `search.live` (story 06-05): on a computer the results show in a dropdown under the field
- * while the reader types (`LiveSearch`); on a phone the search icon only opens the search
- * drawer, the field and its results inside (`SearchDrawer`), on every page, `/search`
- * included. Without JavaScript the icon is a link to the search page. `search.drawer` makes
- * the drawer's state the app's, so its other entries (the tab bar's « Chercher », the home's
- * hero) open this same drawer.
+ * `search.live` (story 06-05): the results show in the search panel while the reader types
+ * (`LiveSearch`), a modal on a computer and a drawer on a phone, on every page, `/search` included.
+ * Without JavaScript the field and the phone's icon are links to the search page. `search.drawer` makes
+ * the panel's state the app's, so its other entries (the tab bar's « Chercher », the home's hero)
+ * open this same panel.
  * Presentational: the app passes hrefs, translated labels and the active item.
  */
 export type TopNavLink = { key: string; href: string; label: string };
@@ -76,6 +70,8 @@ export type TopNavProps = {
     value?: string;
     /** Names the search drawer's close button (phone). */
     closeLabel?: string;
+    /** « Échap », shown in the panel on a computer. */
+    closeKey?: string;
     /** Under the drawer's field before any answer (phone). */
     hint?: string;
     /** Results while typing; without it the field only submits. */
@@ -87,9 +83,10 @@ export type TopNavProps = {
     drawer?: { open: boolean; onOpenChange: (open: boolean) => void; idle?: ReactNode };
   };
   sell: Target;
-  shelf: Target;
+  shelf: Target & { text?: string };
   /** `label` is the accessible name with the count, e.g. "Mon panier, 2 livres". */
-  cart: Target & { count: number };
+  /** `text`: its short name, drawn next to the icon while the bar has room. */
+  cart: Target & { count: number; text?: string };
   /** The account: with `initials` (signed in), a round avatar in place of the person icon. */
   account?: Target & { initials?: string };
   /** The home page: the bar's search waits until the hero's has gone under the bar. */
@@ -114,6 +111,15 @@ export const iconButtonClass = (extra?: string, on = false) =>
     on && "bg-ink/6",
     extra,
   );
+
+/** On a phone, the logo gives the middle back as the page's own search comes and goes. */
+const SLIDE = "motion-safe:transition-[translate,scale] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(.3,.8,.25,1)]";
+
+/** The bar's words, the size of its button: grey, in ink on their own page. */
+const SAID = "text-sm text-muted hover:text-ink aria-[current]:text-ink";
+
+/** A button of the bar with its name next to its icon, where there is room. */
+const NAMED = "text-muted hover:text-ink aria-[current]:text-ink xl:w-auto xl:gap-2 xl:px-3.5 xl:text-sm xl:font-medium";
 
 /** A button of the capsule: 44 px, mist on hover and on its own page. */
 const capsuleButton = (on: boolean, extra?: string) =>
@@ -149,134 +155,67 @@ export function TopNav({
   useEffect(() => {
     closeDrawer.current = () => setDrawer(false);
   });
-  const field = useRef<HTMLInputElement>(null);
-  // Active = focused or holding text: the « / » of the button turns into the magnifier.
-  const [focused, setFocused] = useState(false);
   const value = search.value ?? "";
-  const [typed, setTyped] = useState(value !== "");
-  // A new search, or leaving the results: the field shows what the page now searches.
-  useEffect(() => setTyped(value !== ""), [value]);
   // Another page, or another search: the drawer closes.
   useEffect(() => closeDrawer.current(), [value, currentPath]);
-  const searchActive = focused || typed;
-  useSlashFocus(useCallback(() => (searchHidden ? heroSearchField() : field.current), [searchHidden]));
+  // « / » opens the search from anywhere, unless the person is already typing in a field.
+  useSlashFocus(useCallback(() => (search.live ? () => setDrawer(true) : null), [search.live, setDrawer]));
+  const openSearch = (event: MouseEvent<HTMLElement>) => {
+    // With JavaScript the search panel opens; without, or for a new tab, the link opens the search page.
+    if (!search.live || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    stopClick(event);
+    setDrawer(true);
+  };
   const mark = (key: string, href: string) => currentAttr(active === key, href, currentPath);
-  const renderForm = (live: LiveSearchField | null) => (
-    <form
-      role="search"
-      onSubmit={live?.onSubmit}
-      action={search.action}
+  // The bar's search: a trigger drawn as a field, with what the page shows results for.
+  const trigger = (
+    <A
+      href={search.action}
+      aria-label={value ? `${search.label} : ${value}` : search.label}
+      aria-haspopup={search.live ? "dialog" : undefined}
+      aria-keyshortcuts="/"
       aria-hidden={searchHidden || undefined}
       inert={searchHidden || undefined}
       data-hidden={searchHidden ? "" : undefined}
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-      }}
+      data-slot="top-nav-search"
+      onClick={openSearch}
       className={cn(
-        "hidden h-[52px] w-full items-center gap-2 rounded-full pr-1.5 pl-[22px] glass-soft desktop:flex",
-        "transition-[opacity,translate,scale,box-shadow] duration-250 motion-reduce:transition-none",
-        // Focused: a fine accent line and a soft accent halo around the pill.
-        "focus-within:ring-1 focus-within:ring-accent/50 focus-within:outline-4 focus-within:outline-offset-1 focus-within:outline-accent-soft",
+        "hidden h-11 w-full cursor-text items-center gap-2.5 rounded-full bg-mist/70 pr-2 pl-4 text-muted no-underline hover:bg-mist hover:text-ink desktop:flex",
+        "transition-[opacity,translate,scale,background-color] duration-250 motion-reduce:transition-none",
+        focusRing,
         searchHidden && "pointer-events-none -translate-y-1.5 scale-98 opacity-0",
       )}
     >
-      <InputGroupInput
-        {...live?.input}
-        ref={(node) => {
-          field.current = node;
-          live?.input.ref(node);
-        }}
-        // Remounted when the page's query changes, so the field shows it again (or empties).
-        key={value}
-        defaultValue={value}
-        type="search"
-        name="q"
-        aria-label={search.label}
-        placeholder={search.placeholder}
-        onInput={(event) => {
-          live?.input.onInput(event);
-          setTyped(event.currentTarget.value !== "");
-        }}
-        onKeyDown={(event) => {
-          // The live results first: Escape there closes them and keeps the focus.
-          live?.input.onKeyDown(event);
-          // Escape leaves the search, the way « / » enters it. preventDefault keeps what
-          // was typed: Chrome would otherwise clear a search field on Escape.
-          if (event.key !== "Escape" || event.defaultPrevented) return;
-          event.preventDefault();
-          event.currentTarget.blur();
-        }}
-        // Chrome's own clear button is replaced by ours, below.
-        className="h-full min-w-0 appearance-none p-0 text-[15px] text-ink placeholder:font-serif placeholder:text-[19px] placeholder:text-muted placeholder:italic md:text-[15px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
-      />
-      <Button
-        variant="bare"
-        type="button"
-        aria-label={search.clearLabel}
-        hidden={!typed}
-        onClick={() => {
-          const input = field.current;
-          if (!input) return;
-          input.value = "";
-          // As after a key: the cross hides, the live results let go of the old text.
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-          setTyped(false);
-          input.focus();
-        }}
-        className={cn(
-          "grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-mist hover:text-ink motion-reduce:transition-none",
-          focusRing,
-        )}
-      >
-        <XIcon size={16} strokeWidth={1.8} aria-hidden="true" />
-      </Button>
-      <Button
-        variant="bare"
-        type="submit"
-        aria-label={search.submitLabel}
-        aria-keyshortcuts="/"
-        data-active={searchActive ? "" : undefined}
-        className={cn(
-          "relative grid size-[42px] shrink-0 place-items-center overflow-hidden rounded-full",
-          "transition-colors duration-220 motion-reduce:transition-none",
-          searchActive ? "bg-accent text-surface hover:bg-accent-strong" : "bg-mist text-muted",
-          focusRing,
-        )}
-      >
-        <span
-          aria-hidden="true"
-          data-slot="search-slash"
-          className={cn(
-            "col-start-1 row-start-1 font-mono text-base leading-none font-medium transition-[opacity,rotate,scale] duration-300 ease-[cubic-bezier(.2,.9,.25,1)] motion-reduce:transition-none",
-            searchActive && "scale-60 rotate-90 opacity-0",
-          )}
-        >
-          /
-        </span>
-        <span
-          aria-hidden="true"
-          data-slot="search-glass"
-          className={cn(
-            "col-start-1 row-start-1 transition-[opacity,rotate,scale] duration-300 ease-[cubic-bezier(.2,.9,.25,1)] motion-reduce:transition-none",
-            searchActive ? "opacity-100" : "scale-60 -rotate-90 opacity-0",
-          )}
-        >
-          <SearchIcon size={18} />
-        </span>
-      </Button>
-    </form>
+      <SearchIcon size={17} className="shrink-0" />
+      <span className={cn("min-w-0 flex-1 truncate text-sm", value && "text-ink")}>{value || search.placeholder}</span>
+      <kbd aria-hidden="true" className="hidden size-7 shrink-0 place-items-center rounded-full font-sans text-[13px] leading-none text-muted wide:grid">
+        /
+      </kbd>
+    </A>
   );
 
   const counted = cart.count > 0;
   return (
     <BarFrame slot="top-nav">
-      <div className="mx-auto flex h-15 max-w-[1320px] items-center gap-2.5 px-[18px] desktop:grid desktop:h-[70px] desktop:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] desktop:gap-5 desktop:px-10">
+      <div
+        data-sign={searchHidden ? "" : undefined}
+        className={cn(
+          "group/bar mx-auto flex h-15 items-center gap-2.5 px-[18px] desktop:grid desktop:h-[70px] desktop:grid-cols-[minmax(max-content,1fr)_minmax(0,460px)_minmax(max-content,1fr)] desktop:gap-5",
+          // The home's hero runs from one edge of the screen to the other: the bar too, on the shelf's margins.
+          overlay ? "desktop:px-[2.5vw]" : "max-w-[1320px] desktop:px-10",
+        )}
+      >
         <div className="flex min-w-0 flex-1 items-center desktop:h-full">
           <A
             href={home.href}
             aria-label={home.label}
-            className={cn("flex min-h-11 items-center rounded-full text-ink no-underline", focusRing)}
+            className={cn(
+              "flex min-h-11 shrink-0 items-center rounded-full text-ink no-underline",
+              SLIDE,
+              // A phone has no links here: the logo takes the middle, from its 18 px margin, less half its width.
+              "group-data-sign/bar:translate-x-[calc(50vw-18px-50%)] desktop:group-data-sign/bar:translate-x-0",
+              focusRing,
+            )}
           >
             <Logo size={34} />
           </A>
@@ -284,53 +223,51 @@ export function TopNav({
             {links.map((link) => {
               const on = link.key === active;
               return (
-                <A key={link.key} href={link.href} className={barLinkClass(on)} aria-current={mark(link.key, link.href)}>
-                  {on ? <Signet /> : null}
-                  <span className={signetLabelClass(on)}>{link.label}</span>
+                <A key={link.key} href={link.href} className={cn(barLinkClass(false), SAID)} aria-current={mark(link.key, link.href)}>
+                  <span className={cn(drawnLine, on && "bg-[length:100%_1px]")}>{link.label}</span>
                 </A>
               );
             })}
+            {/* With the two others, so everything one can go to is read in one place. */}
+            <A href={sell.href} className={cn(barLinkClass(false), SAID, !searchHidden && "hidden wide:inline-flex")}>
+              <span className={drawnLine}>{sell.label}</span>
+            </A>
           </nav>
         </div>
-        {search.live ? <LiveSearch source={search.live}>{renderForm}</LiveSearch> : renderForm(null)}
+        {trigger}
         <div className="flex items-center justify-end gap-2.5 desktop:min-w-0">
-          <A href={sell.href} className={cn(navLinkClass(false), "hidden desktop:inline-flex")}>
-            {sell.label}
-          </A>
           <A
             href={search.action}
             aria-label={search.submitLabel}
             aria-haspopup={search.live ? "dialog" : undefined}
-            onClick={(event) => {
-              // With JavaScript the search drawer opens; without, the link opens the search page.
-              if (!search.live || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              stopClick(event);
-              setDrawer(true);
-            }}
-            className={iconButtonClass("desktop:hidden")}
+            onClick={openSearch}
+            // Like the field on a computer: never two searches on screen, the page's own comes first.
+            className={iconButtonClass(cn("desktop:hidden", searchHidden && "invisible"))}
           >
             <SearchIcon size={20} />
           </A>
           {/* A computer's only: on a phone the shelf, the cart and the account are in the tab bar. */}
           <div
             data-slot="top-nav-capsule"
-            className="hidden h-[52px] items-center gap-0.5 rounded-full px-[5px] glass-soft desktop:flex"
+            className="hidden h-[52px] items-center gap-0.5 desktop:flex"
           >
             <A
               href={shelf.href}
               aria-label={shelf.label}
               aria-current={mark("shelf", shelf.href)}
-              className={capsuleButton(active === "shelf", "hidden desktop:inline-flex")}
+              className={capsuleButton(active === "shelf", cn("hidden desktop:inline-flex", shelf.text && NAMED))}
             >
               <ShelfIcon size={21} />
+              {shelf.text ? <span className="hidden xl:inline">{shelf.text}</span> : null}
             </A>
-            <A href={cart.href} aria-label={cart.label} aria-current={mark("cart", cart.href)} className={capsuleButton(active === "cart")}>
+            <A href={cart.href} aria-label={cart.label} aria-current={mark("cart", cart.href)} className={capsuleButton(active === "cart", cart.text ? NAMED : undefined)}>
               <CartIcon size={21} />
+              {cart.text ? <span className="hidden xl:inline">{cart.text}</span> : null}
               {counted ? (
                 <span
                   aria-hidden="true"
                   data-count=""
-                  className={cn(countPillClass, "absolute top-1 right-0.5 ring-2 ring-surface")}
+                  className={cn(countPillClass, "absolute top-1 right-0.5 ring-2 ring-surface", cart.text && "xl:right-auto xl:left-6")}
                 >
                   {cart.count}
                 </span>
@@ -338,12 +275,14 @@ export function TopNav({
             </A>
             {account ? (
               <>
-                <span aria-hidden="true" className="mx-[3px] hidden h-[22px] w-px bg-line desktop:block" />
                 <A
                   href={account.href}
                   aria-label={account.label}
                   aria-current={mark("account", account.href)}
-                  className={capsuleButton(active === "account", "hidden desktop:inline-flex")}
+                  className={capsuleButton(
+                    active === "account",
+                    cn("hidden desktop:inline-flex", !account.initials && "wide:ml-2 wide:w-auto wide:bg-ink wide:px-5 wide:text-sm wide:font-semibold wide:text-paper wide:hover:bg-ink-2"),
+                  )}
                 >
                   {account.initials ? (
                     <span
@@ -354,7 +293,10 @@ export function TopNav({
                       {account.initials}
                     </span>
                   ) : (
-                    <PersonIcon size={21} />
+                    <>
+                      <PersonIcon size={21} className="wide:hidden" />
+                      <span className="hidden wide:inline">{account.label}</span>
+                    </>
                   )}
                 </A>
               </>
@@ -378,6 +320,7 @@ export function TopNav({
             submitLabel: search.submitLabel,
             clearLabel: search.clearLabel,
             closeLabel: search.closeLabel ?? search.clearLabel,
+            closeKey: search.closeKey,
             hint: search.hint,
           }}
         />

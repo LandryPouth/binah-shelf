@@ -8,17 +8,21 @@ import { useId, useMemo, useSyncExternalStore } from "react";
 import { SearchLink } from "@/components/search/search-link";
 import { clearRecentSearches, parseRecentSearches, recentSearchesSnapshot, subscribeRecentSearches } from "@/lib/recent-searches";
 
+/** The last searches of this browser, the newest first; none on the server and at hydration. */
+export function useRecentSearches(): string[] {
+  const stored = useSyncExternalStore(subscribeRecentSearches, recentSearchesSnapshot, () => "");
+  return useMemo(() => parseRecentSearches(stored) ?? [], [stored]);
+}
+
 /**
  * « Récentes » of the idle search page: the last searches of this browser, each opening
  * its search, and « Effacer » to forget them. The server cannot know them: the first render
  * has none, the browser's follow. Nothing is drawn while there is none, or when storage is
- * blocked. `onPick`: a recent search was opened (the drawer closes).
+ * blocked.
  */
-export function RecentSearches({ onPick }: { onPick?: () => void }) {
+export function RecentSearches() {
   const t = useTranslations("liveSearch.idle");
-  const stored = useSyncExternalStore(subscribeRecentSearches, recentSearchesSnapshot, () => "");
-  const recent = useMemo(() => parseRecentSearches(stored) ?? [], [stored]);
-  // The idle page and the drawer over it can both show it: an id of its own each.
+  const recent = useRecentSearches();
   const heading = useId();
   if (recent.length === 0) return null;
   return (
@@ -42,7 +46,7 @@ export function RecentSearches({ onPick }: { onPick?: () => void }) {
       <ul>
         {recent.map((query) => (
           <li key={query} className="border-b border-line">
-            <SearchLink query={query} onClick={onPick} className={cn("flex min-h-12 items-center gap-3 py-3 text-[15px] text-ink no-underline", focusRing)}>
+            <SearchLink query={query} className={cn("flex min-h-12 items-center gap-3 py-3 text-[15px] text-ink no-underline", focusRing)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="shrink-0 text-muted">
                 <circle cx="12" cy="12" r="8" />
                 <path d="M12 8v4l3 2" />

@@ -1,5 +1,6 @@
 import type { Provider } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { EscrowRelease } from './escrow-release.service.js';
 import { PaymentsModule } from './payments.module.js';
 import { HOLDER_NAMES } from './provider/holder-names.js';
 import { PAYMENT_PROVIDER } from './provider/payment-provider.js';
@@ -67,5 +68,26 @@ describe('the holder check is read when the API starts (story 08-05)', () => {
   it('with the two, it builds', async () => {
     restore({ NODE_ENV: 'production', MMGATE_API_TOKEN: 'test-only-token', MMGATE_V1_USER: 'test-only-user', MMGATE_V1_PASSWORD: 'test-only-password' });
     expect((await build()).get(HOLDER_NAMES)).toBeDefined();
+  });
+});
+
+/** Story 08-13: a release below 24 h would leave a dispute with no money, so the API does not start on it. */
+describe('the release of the escrow reads its settings when the API starts (story 08-13)', () => {
+  const saved = process.env.ESCROW_RELEASE_HOURS;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.ESCROW_RELEASE_HOURS;
+    else process.env.ESCROW_RELEASE_HOURS = saved;
+  });
+  const job = (Reflect.getMetadata('providers', PaymentsModule) as Provider[]).find((p) => p === EscrowRelease);
+  const build = () =>
+    Test.createTestingModule({ providers: [job!] })
+      .useMocker(() => ({}))
+      .compile();
+
+  it('ESCROW_RELEASE_HOURS=23 refuses to build, naming it; 24 builds', async () => {
+    process.env.ESCROW_RELEASE_HOURS = '23';
+    await expect(build()).rejects.toThrow(/ESCROW_RELEASE_HOURS/);
+    process.env.ESCROW_RELEASE_HOURS = '24';
+    expect((await build()).get(EscrowRelease)).toBeInstanceOf(EscrowRelease);
   });
 });

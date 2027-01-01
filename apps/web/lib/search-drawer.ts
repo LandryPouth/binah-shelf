@@ -2,10 +2,10 @@ import { stopClick } from "@binah/ui/lib/stop-click";
 import { useSyncExternalStore } from "react";
 
 /**
- * Whether the phone's search drawer is open (story 06-05). One drawer per page, mounted with
- * the reader's top bar (`ReaderTopNav`); every search entry of a phone is only a trigger for
- * it (decision of 30/11/2026): the bar's magnifier, the dock's « Chercher », the home's hero
- * pill, the idle search page's bar. A tab-wide value, so entries in unrelated components open
+ * Whether the site's search panel is open (story 06-05). One per page, mounted with the reader's
+ * top bar (`ReaderTopNav`): a modal on a computer, a drawer on a phone. Every place where a reader
+ * looks for a book only opens it (owner's request of 01/01/2027): the bar's field, the dock's
+ * « Chercher », the home's hero, the idle search page's bar, the empty states' « Chercher un livre ». A tab-wide value, so entries in unrelated components open
  * the same drawer.
  */
 let open = false;
@@ -19,6 +19,15 @@ export function setSearchDrawerOpen(next: boolean): void {
 
 export const openSearchDrawer = () => setSearchDrawerOpen(true);
 export const closeSearchDrawer = () => setSearchDrawerOpen(false);
+
+/** How many search panels are mounted: a page without the reader's bar has none to open. */
+let panels = 0;
+export function mountSearchPanel(): () => void {
+  panels += 1;
+  return () => {
+    panels -= 1;
+  };
+}
 
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);
@@ -39,7 +48,7 @@ export function useSearchDrawerOpen(): boolean {
  * download). Held with `stopClick`, so the top loading bar does not start on it (story 16-02).
  */
 export function opensSearchDrawer(event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void; nativeEvent?: Event }): boolean {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || panels === 0) return false;
   stopClick(event);
   openSearchDrawer();
   return true;

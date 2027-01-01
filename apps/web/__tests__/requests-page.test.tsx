@@ -100,14 +100,17 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(screen.queryByRole("button", { name: /Moi aussi/ })).toBeNull();
   });
 
-  it("one rule under the tabs: the list's border, the current tab's line laid on it (story 16-04)", () => {
+  it("one rule under the tabs: the sliding row's, the current tab's line laid on it (story 16-04)", () => {
     renderWithIntl(<RequestsBoard popular={POPULAR} mine={null} signInHref="/requests" now={NOW} />);
     const list = screen.getByRole("tablist");
-    expect(list.className.split(/\s+/)).toEqual(expect.arrayContaining(["border-b", "border-line"]));
-    expect(list.closest('[data-slot="scroll-area"]')?.className).not.toMatch(/\bborder/);
+    // The rule spans the whole row, which slides under it: the list draws none of its own.
+    expect(list.className).not.toMatch(/(^|\s)border/);
+    const row = list.closest('[data-slot="slide-row"]')!;
+    expect(row).toHaveClass("before:absolute", "before:inset-x-0", "before:bottom-0", "before:h-px", "before:bg-line");
+    expect(row.className).not.toMatch(/(^|\s)border/);
     for (const tab of screen.getAllByRole("tab")) {
       const classes = tab.className.split(/\s+/);
-      expect(classes).toContain("group-data-horizontal/tabs:after:-bottom-px");
+      expect(classes).toContain("after:bottom-0!");
       expect(classes).not.toContain("group-data-horizontal/tabs:after:bottom-[-5px]");
     }
   });

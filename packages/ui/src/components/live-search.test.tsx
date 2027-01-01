@@ -21,7 +21,7 @@ const answerFor = (query: string, total = 37): LiveSearchAnswer => ({
   query,
   total,
   books: total === 0 ? [] : books,
-  authors: total === 0 ? [] : [{ id: "a0", href: `/search?q=Mongo%20Beti`, name: "Mongo Beti", initials: "MB", meta: "9 livres · 5 libraires" }],
+  authors: total === 0 ? [] : [{ id: "a0", href: `/search?q=Mongo%20Beti`, name: "Mongo Beti", meta: "9 livres · 5 libraires" }],
 });
 
 function source(overrides: Partial<LiveSearchSource> = {}): LiveSearchSource {
@@ -41,6 +41,7 @@ function source(overrides: Partial<LiveSearchSource> = {}): LiveSearchSource {
       seeAll: (total, q) => `Voir les ${total} résultats pour « ${q} »`,
       seeAllShort: (total) => `Voir les ${total} résultats`,
       enterHint: "Entrée ↵",
+      open: "Voir le livre →",
       empty: (q) => `Aucun livre pour « ${q} »`,
       clear: "Effacer la recherche",
       announce: (total, q) => `${total} résultats pour « ${q} »`,
@@ -49,9 +50,9 @@ function source(overrides: Partial<LiveSearchSource> = {}): LiveSearchSource {
   };
 }
 
-function Field({ live }: { live: LiveSearchSource }) {
+function Field({ live, onLeave }: { live: LiveSearchSource; onLeave?: () => void }) {
   return (
-    <LiveSearch source={live}>
+    <LiveSearch source={live} onLeave={onLeave}>
       {(field) => (
         <form role="search" action="/search" onSubmit={field.onSubmit}>
           <input name="q" aria-label="Rechercher" {...field.input} />
@@ -66,11 +67,12 @@ describe("LiveSearch on a computer", () => {
 
   async function typeMongo(live = source()) {
     const user = userEvent.setup();
-    render(<Field live={live} />);
+    const onLeave = vi.fn();
+    render(<Field live={live} onLeave={onLeave} />);
     const input = screen.getByRole("combobox", { name: "Rechercher" });
     await user.type(input, "mongo");
     const list = await screen.findByRole("listbox", { name: "Résultats pour « mongo »" });
-    return { user, input, list, live };
+    return { user, input, list, live, onLeave };
   }
 
   it("the dropdown shows the copies, the author row and « Voir les N résultats »", async () => {
@@ -95,34 +97,38 @@ describe("LiveSearch on a computer", () => {
     expect(screen.queryByText(/Recherches proches/)).toBeNull();
   });
 
-  it("arrows, Enter and Escape", async () => {
-    const { user, input, live } = await typeMongo();
+  it("arrows and Enter: the row's page opens and the panel is told to close", async () => {
+    const { user, input, live, onLeave } = await typeMongo();
     await user.keyboard("{ArrowDown}{ArrowDown}");
     const second = screen.getAllByRole("option")[1]!;
     expect(input).toHaveAttribute("aria-activedescendant", second.id);
     expect(second).toHaveAttribute("aria-selected", "true");
     expect(input).toHaveFocus();
+    expect(onLeave).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
     expect(live.navigate).toHaveBeenCalledWith("/books/b1");
-    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
 
-    // Typing again reopens; Escape closes and keeps the text and the focus.
-    await user.type(input, " ");
-    await screen.findByRole("listbox");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    expect(input).toHaveValue("mongo ");
-    expect(input).toHaveFocus();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    // ↓ brings the list back; ↑ from the field goes to the last row (the author).
-    await user.keyboard("{ArrowDown}");
-    await screen.findByRole("listbox");
+  it("↑ from the field goes to the last row, the author, whose Enter keeps the search", async () => {
+    const { user, input, live } = await typeMongo();
     await user.keyboard("{ArrowUp}");
-    const options = screen.getAllByRole("option");
-    expect(input).toHaveAttribute("aria-activedescendant", options[4]!.id);
+    expect(input).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[4]!.id);
     await user.keyboard("{Enter}");
     expect(live.navigate).toHaveBeenLastCalledWith("/search?q=Mongo%20Beti");
     expect(live.onSearch).toHaveBeenCalledWith("Mongo Beti");
+  });
+
+  it("the book shown beside the list is the row the reader is on", async () => {
+    const { user } = await typeMongo();
+    const shown = () => document.querySelector<HTMLElement>('[data-slot="live-search-shown"]')!;
+    expect(shown()).toHaveAttribute("href", "/books/b0");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(shown()).toHaveAttribute("href", "/books/b1");
+    expect(shown()).toHaveTextContent("Le Pauvre Christ de Bomba");
+    // The same link as its row: for the mouse only.
+    expect(shown()).toHaveAttribute("aria-hidden", "true");
+    expect(shown()).toHaveAttribute("tabindex", "-1");
   });
 
   it("Enter with no active row submits the form: the full results", async () => {
@@ -135,11 +141,14 @@ describe("LiveSearch on a computer", () => {
     expect(live.onSearch).toHaveBeenCalledWith("mongo");
   });
 
-  it("a click outside closes; the text stays", async () => {
-    const { user, input } = await typeMongo();
-    await user.click(document.body);
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    expect(input).toHaveValue("mongo");
+  it("inside the panel, a click outside closes it", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const labels = { title: "Rechercher", label: "Livre", placeholder: "", submitLabel: "Rechercher", clearLabel: "Effacer", closeLabel: "Fermer" };
+    render(<SearchDrawer open onOpenChange={onOpenChange} source={source()} action="/search" labels={labels} />);
+    await screen.findByRole("dialog", { name: "Rechercher" });
+    await user.click(document.querySelector<HTMLElement>("[data-slot=dialog-overlay]")!);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
   it("no result: says so, and offers to clear the field instead of « Voir »", async () => {
@@ -377,20 +386,25 @@ describe("TopNav with the live search", () => {
     closeLabel: "Fermer la recherche",
   };
 
-  it("at 1440 px, typing in the bar opens the dropdown; Escape closes it and keeps the text", async () => {
+  it("at 1440 px, the bar's field opens the search panel, with the results inside; Escape closes it", async () => {
     setViewport(1440);
     const user = userEvent.setup();
-    render(<TopNav {...props} search={{ ...search, live: source() }} />);
-    const input = screen.getByRole("combobox", { name: "Rechercher un livre" });
+    render(<TopNav {...props} search={{ ...search, closeKey: "Échap", live: source() }} />);
+    const trigger = screen.getByRole("link", { name: "Rechercher un livre" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    await user.click(trigger);
+    const panel = await screen.findByRole("dialog", { name: "Rechercher" });
+    const input = within(panel).getByRole("combobox", { name: "Rechercher un livre" });
+    await waitFor(() => expect(input).toHaveFocus());
+    // How to leave is said in the field, until something is typed: the cross takes its place.
+    expect(within(panel).getByText("Échap")).toBeInTheDocument();
     await user.type(input, "mongo");
-    expect(await screen.findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
+    expect(await within(panel).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
+    expect(within(panel).queryByText("Échap")).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Effacer la recherche" })).toBeVisible();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    expect(input).toHaveFocus();
-    expect(input).toHaveValue("mongo");
-    // A second Escape leaves the field, as before the live search.
-    await user.keyboard("{Escape}");
-    expect(input).not.toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("at 390 px, the search icon is only a trigger: it opens the search drawer with the field inside", async () => {

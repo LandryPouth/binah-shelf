@@ -54,6 +54,9 @@ async function payoutTerm(prisma: PrismaService, storeIds: string[]) {
   return { transactions, settled, queued, returned, inFlight };
 }
 
+/** A fee's part going with `refunded` F of `books` F, half up, in integers: this file's own (08-13). */
+const partOf = (fee: number, refunded: number, books: number) => (books === 0 ? 0 : Math.floor((2 * fee * refunded + books) / (2 * books)));
+
 /** The transactions about these orders: their collections, their release, and any line naming one of them. */
 async function transactionsOf(db: Pick<PrismaService, 'ledgerTransaction' | 'providerOperation'>, orderIds: string[]) {
   const operations = await db.providerOperation.findMany({ where: { intent: { orderId: { in: orderIds } } }, select: { id: true } });
@@ -87,13 +90,26 @@ export async function expectLedger(prisma: PrismaService, orderIds: string[]): P
   const transactions = await transactionsOf(prisma, orderIds);
   const released = orders.filter((order) => escrows.some((escrow) => escrow.orderId === order.id && escrow.closedAs === 'RELEASED'));
   const storeOf = new Map(orders.map((order) => [order.id, order.storeId]));
+  // Story 08-13: what a refund booked for an order (08-07 will write it; a test of the release writes
+  // it as 08-07 will) takes from its escrow: the books and their part of each fee.
+  const refunds = new Map(
+    orders.map((order) => {
+      const escrow = escrows.find((e) => e.orderId === order.id);
+      const books = escrow?.refundBookedAt ? escrow.refundedBooksXaf : 0;
+      return [order.id, { books, buyer: partOf(order.buyerFeeXaf, books, order.booksXaf), shop: partOf(order.shopFeeXaf, books, order.booksXaf) }];
+    }),
+  );
+  const refundedOrders = orders.filter((order) => refunds.get(order.id)!.books > 0).map((order) => order.id);
 
   // Every transaction: balanced, whole, and from something that happened.
   for (const transaction of transactions) {
     const label = `${transaction.originKind} ${transaction.originId}`;
     expect(transaction.entries.reduce((sum, e) => sum + e.amountXaf, 0n), `${label} sums to 0`).toBe(0n);
     expect(transaction.entries.length, `${label} has its lines`).toBe(transaction.lineCount);
-    const origins = transaction.originKind === 'COLLECTION' ? successes.map((s) => s.id) : transaction.originKind === 'ESCROW_RELEASE' ? released.map((o) => o.id) : [];
+    // A refund's id names no table yet (08-07): its lines must name orders with a refund booked.
+    const ofRefund = transaction.originKind === 'REFUND_OWED' && transaction.entries.every((e) => e.orderId !== null && refundedOrders.includes(e.orderId));
+    const origins =
+      transaction.originKind === 'COLLECTION' ? successes.map((s) => s.id) : transaction.originKind === 'ESCROW_RELEASE' ? released.map((o) => o.id) : ofRefund ? [transaction.originId] : [];
     expect(origins, `${label} has its origin`).toContain(transaction.originId);
   }
 
@@ -122,23 +138,37 @@ export async function expectLedger(prisma: PrismaService, orderIds: string[]): P
     const paid = successes.filter((s) => s.intent.orderId === order.id && s.orderOutcome === 'PAID');
     const other = successes.filter((s) => s.intent.orderId === order.id && s.orderOutcome !== 'PAID');
     const open = !released.includes(order);
-    expect(0 - sum((l) => l.account === 'ESCROW_HELD' && l.orderId === order.id), `held for order ${order.id}`).toBe(open ? paid.reduce((total, s) => total + s.intent.amountXaf, 0) : 0);
+    const back = refunds.get(order.id)!;
+    expect(0 - sum((l) => l.account === 'ESCROW_HELD' && l.orderId === order.id), `held for order ${order.id}`).toBe(
+      open ? paid.reduce((total, s) => total + s.intent.amountXaf, 0) - back.books - back.buyer : 0,
+    );
+    expect(0 - sum((l) => l.account === 'REFUNDS_PENDING' && l.orderId === order.id), `to be refunded for order ${order.id}`).toBe(back.books + back.buyer);
+    expect(transactions.filter((t) => t.originKind === 'ESCROW_RELEASE' && t.originId === order.id), `order ${order.id} released once or not at all`).toHaveLength(open ? 0 : 1);
     expect(0 - sum((l) => l.account === 'SUSPENSE' && l.orderId === order.id), `set aside for order ${order.id}`).toBe(other.reduce((total, s) => total + s.intent.amountXaf, 0));
   }
   for (const storeId of new Set(orders.map((o) => o.storeId))) {
-    const share = released.filter((o) => o.storeId === storeId).reduce((total, o) => total + o.booksXaf + o.deliveryFeeXaf - o.shopFeeXaf, 0);
+    const share = released
+      .filter((o) => o.storeId === storeId)
+      .reduce((total, o) => total + o.booksXaf - refunds.get(o.id)!.books + o.deliveryFeeXaf - (o.shopFeeXaf - refunds.get(o.id)!.shop), 0);
     expect(0 - sum((l) => l.account === 'SHOP_AVAILABLE' && l.storeId === storeId), `available to shop ${storeId}`).toBe(share - (payouts.queued.get(storeId) ?? 0) + (payouts.returned.get(storeId) ?? 0));
     expect(0 - sum((l) => l.account === 'PAYOUT_IN_FLIGHT' && l.storeId === storeId), `in flight to shop ${storeId}`).toBe(payouts.inFlight.get(storeId) ?? 0);
   }
-  expect(0 - sum((l) => l.account === 'PLATFORM_REVENUE'), 'revenue = the fees of released orders').toBe(released.reduce((total, o) => total + o.buyerFeeXaf + o.shopFeeXaf, 0));
-  expect(lines.filter((l) => !['PROVIDER_CASH', 'ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', 'PLATFORM_REVENUE'].includes(l.account)), 'no other account yet').toEqual([]);
+  expect(0 - sum((l) => l.account === 'PLATFORM_REVENUE'), 'revenue = the fees of released orders').toBe(
+    released.reduce((total, o) => total + o.buyerFeeXaf - refunds.get(o.id)!.buyer + o.shopFeeXaf - refunds.get(o.id)!.shop, 0),
+  );
+  expect(lines.filter((l) => !['PROVIDER_CASH', 'ESCROW_HELD', 'SUSPENSE', 'SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', 'PLATFORM_REVENUE', 'REFUNDS_PENDING'].includes(l.account)), 'no other account yet').toEqual([]);
 
   // A work-list row exactly when a payment is held.
   const paidOrders = successes.filter((s) => s.orderOutcome === 'PAID');
   expect(escrows.map((e) => `${e.orderId} ${e.storeId} ${e.operationId}`).sort(), 'one OrderEscrow per paid order').toEqual(
     paidOrders.map((s) => `${s.intent.orderId} ${storeOf.get(s.intent.orderId)} ${s.id}`).sort(),
   );
-  for (const escrow of escrows.filter((e) => e.closedAt === null)) expect(escrow).toMatchObject({ refundedBooksXaf: 0, refundBookedAt: null, closedAs: null });
+  for (const escrow of escrows.filter((e) => e.closedAt === null)) expect(escrow.closedAs).toBeNull();
+  // A refund is said booked exactly when books are said refunded, and then the ledger holds it.
+  for (const escrow of escrows) {
+    expect(escrow.refundedBooksXaf > 0, `order ${escrow.orderId}: refunded books and their booking go together`).toBe(escrow.refundBookedAt !== null);
+    expect(transactions.some((t) => t.originKind === 'REFUND_OWED' && t.entries.some((e) => e.orderId === escrow.orderId))).toBe(escrow.refundBookedAt !== null);
+  }
 
   return { successes: successes.length };
 }

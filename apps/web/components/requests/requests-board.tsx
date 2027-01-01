@@ -3,7 +3,7 @@
 import type { PublicRequest, PublicRequests, SupportedRequest } from "@binah/openapi-client";
 import { REQUEST_RULES } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { EmptyState, ErrorState } from "@binah/ui/components/states";
 import { Tabs, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
 import { useTranslations } from "next-intl";
@@ -128,26 +128,26 @@ export function RequestsBoard({ popular, mine, signInHref, hideMine = false, now
   return (
     <div className="min-w-0">
       <Tabs value={tab} onValueChange={choose}>
-        {/* Four tabs overflow a phone: they scroll sideways, the bar flush on the list's edge. The grey rule is
-            the list's own border and the current tab's black line lies on it, never a second rule beside it
-            (story 16-04: the line sat 5 px under the rule, the ScrollArea's border another rule again). */}
-        <ScrollArea orientation="horizontal" className="w-full">
+        {/* Four tabs overflow a phone: they slide sideways. The grey rule is
+            the row's and the current tab's black line lies on it, never a second rule beside it
+            (story 16-04: the line sat 5 px under the rule, the scroll's border another rule again). */}
+        <SlideRow current={tab} className="before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-line">
           <TabsList
             variant="line"
             aria-label={t("tabsLabel")}
-            className="w-max min-w-full justify-start gap-1 border-b border-line p-0"
+            className="justify-start gap-1 p-0"
           >
             {TABS.filter((name) => !(hideMine && name === "mine")).map((name) => (
               <TabsTrigger
                 key={name}
                 value={name}
-                className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink"
+                className="h-11 flex-none px-3.5 text-[14px] text-muted after:bottom-0! data-active:text-ink"
               >
                 {name === "found" || name === "mine" ? t(`tabs.${name}`, { count: counts[name] }) : t(`tabs.${name}`)}
               </TabsTrigger>
             ))}
           </TabsList>
-        </ScrollArea>
+        </SlideRow>
       </Tabs>
 
       <div className="mt-2" aria-busy={loading}>

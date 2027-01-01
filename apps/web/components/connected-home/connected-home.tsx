@@ -18,6 +18,7 @@ import { bookHref } from "@/lib/search";
 import { storeHref } from "@/lib/stores";
 import { tasteChip } from "./taste-chip";
 import { TastesButton, TastesProvider } from "./tastes-dialog";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 type Tiles = Home["tiles"];
 
@@ -27,7 +28,6 @@ const foot = "mt-auto flex items-baseline justify-between gap-3 pt-3 text-[13px]
 const arrow = "font-medium whitespace-nowrap";
 /** The rails of the bento: the tile's padding is the rail's edge on a phone. */
 const RAIL_FRAME = "-mx-3.5 desktop:mx-0";
-const RAIL_SCROLL = "scroll-px-3.5 px-3.5 desktop:scroll-px-0 desktop:px-0";
 
 /**
  * The connected home (story 11-07; boards Accueil-connecte and Accueil-connecte-mobile): the
@@ -78,9 +78,9 @@ function Hello({ home }: { home: Home }) {
         <Link href={routes.shelf} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "rounded-full px-4")}>
           {t("shelf", { count: home.shelfCount })}
         </Link>
-        <Link href={routes.search} className={cn(buttonVariants({ variant: "ink", size: "lg" }), "rounded-full px-4")}>
+        <LinkOrSearch href={routes.search} className={cn(buttonVariants({ variant: "ink", size: "lg" }), "rounded-full px-4")}>
           {t("search")}
-        </Link>
+        </LinkOrSearch>
       </div>
     </div>
   );
@@ -99,7 +99,7 @@ function PicksTile({ home }: { home: Home }) {
           <TastesButton variant="link">{t("why")}</TastesButton>
         </div>
         {home.picks.length > 0 ? (
-          <Rail aria-label={t("rail")} className={cn("mt-3 desktop:mt-4", RAIL_FRAME)} viewportClassName={RAIL_SCROLL}>
+          <Rail aria-label={t("rail")} className={cn("mt-3 desktop:mt-4", RAIL_FRAME)} edge="tile">
             {home.picks.map((pick) => (
               <RailItem key={pick.slug} className="w-[132px] desktop:w-[calc((100%-3*16px)/4)]">
                 <PickBook book={pick} match={<MatchPill percent={pick.matchPercent} label={t("match")} />} />
@@ -286,7 +286,7 @@ function SimilarTile({ similar }: { similar: NonNullable<Home["similar"]> }) {
             {t("all")}
           </Link>
         </div>
-        <Rail aria-label={t("rail", { title: similar.because.title })} className={cn("mt-3", RAIL_FRAME)} viewportClassName={RAIL_SCROLL}>
+        <Rail aria-label={t("rail", { title: similar.because.title })} className={cn("mt-3", RAIL_FRAME)} edge="tile">
           {similar.books.map((book) => (
             <RailItem key={book.slug} className="w-[92px] desktop:w-[calc((100%-4*16px)/5)]">
               <Link href={bookHref(book.slug)} className={cn("group grid items-center gap-3 rounded-sm desktop:grid-cols-[64px_minmax(0,1fr)]", focusRing)}>

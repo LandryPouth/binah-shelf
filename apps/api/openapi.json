@@ -7008,6 +7008,116 @@
         ]
       }
     },
+    "/v1/orders/{ref}/escrow": {
+      "get": {
+        "operationId": "EscrowController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Held, held for a dispute or a refund due, released or refunded; no amount",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEscrowViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/escrow": {
+      "get": {
+        "operationId": "SellerEscrowController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As the reader’s route; a suspended shop still reads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEscrowViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/payouts/next": {
       "get": {
         "operationId": "SellerPayoutsController_next",
@@ -10018,6 +10128,112 @@
         ]
       }
     },
+    "/v1/admin/title-links/candidates": {
+      "get": {
+        "operationId": "TitleLinksController_candidates",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "example": "une-vie-de-boy",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleCandidatesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOOK_NOT_FOUND: no book at that address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/title-links": {
+      "post": {
+        "operationId": "TitleLinksController_join",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinTitlesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The two are one book, by the owner’s link; one `TITLE_ALIAS_ADDED` journal line, none when the owner had joined them already"
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOOK_NOT_FOUND: no book at one of the two addresses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TITLES_NOT_LINKABLE, TITLE_ALREADY_JOINED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/editions/{id}/cover": {
       "delete": {
         "operationId": "EditionCoversController_remove",
@@ -12340,6 +12556,88 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/escrow/late": {
+      "get": {
+        "operationId": "AdminEscrowController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The paid orders not handed over after 7 days, with the money held for each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateOrderListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/escrow/late/count": {
+      "get": {
+        "operationId": "AdminEscrowController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The same orders, counted: the desk's « N commandes payées, pas encore remises »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateOrderCountDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -13030,6 +13328,10 @@
             "type": "string",
             "example": "les-impatientes"
           },
+          "joinable": {
+            "type": "boolean",
+            "description": "The owner may join its title with another (story 15-16): a printing of the title at `slug` is in French or English and its author names somebody"
+          },
           "title": {
             "type": "string",
             "example": "Les Impatientes"
@@ -13157,6 +13459,7 @@
         },
         "required": [
           "slug",
+          "joinable",
           "title",
           "author",
           "isbn",
@@ -20074,6 +20377,74 @@
           "confirm"
         ]
       },
+      "EscrowState": {
+        "type": "string",
+        "enum": [
+          "HELD",
+          "HELD_STOPPED",
+          "RELEASING",
+          "HELD_DISPUTE",
+          "HELD_REFUND",
+          "RELEASED",
+          "REFUNDED"
+        ],
+        "description": "HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked"
+      },
+      "OrderEscrowDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EscrowState"
+              }
+            ]
+          },
+          "releasesFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "HELD after the handover only: the money may be released from this time, still ahead"
+          },
+          "disputeUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "HELD or HELD_STOPPED only: a problem can be reported until this time; null once it cannot"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "RELEASED or REFUNDED only"
+          }
+        },
+        "required": [
+          "state",
+          "releasesFrom",
+          "disputeUntil",
+          "closedAt"
+        ]
+      },
+      "OrderEscrowViewDto": {
+        "type": "object",
+        "properties": {
+          "escrow": {
+            "nullable": true,
+            "description": "null: the platform does not follow this order’s money (not paid, or paid before it did)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderEscrowDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "escrow"
+        ]
+      },
       "LastPayoutDto": {
         "type": "object",
         "properties": {
@@ -22498,6 +22869,82 @@
           "url",
           "width",
           "height"
+        ]
+      },
+      "TitleCandidateDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "houseboy"
+          },
+          "title": {
+            "type": "string",
+            "example": "Houseboy"
+          },
+          "author": {
+            "type": "string",
+            "example": "Ferdinand Oyono"
+          },
+          "joinedWith": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "The title already joined to it; it cannot be picked"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "joinedWith"
+        ]
+      },
+      "TitleCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Une vie de boy",
+            "description": "The title of the book asked about"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "Its language, ISO 639-1; the list is in the other of fr and en"
+          },
+          "items": {
+            "description": "Every one, by title; empty when the author names nobody or the language is neither fr nor en",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "language",
+          "items"
+        ]
+      },
+      "JoinTitlesDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "une-vie-de-boy"
+          },
+          "otherSlug": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "houseboy"
+          }
+        },
+        "required": [
+          "slug",
+          "otherSlug"
         ]
       },
       "DraftBookDto": {
@@ -25010,6 +25457,69 @@
           "buyerShareBps",
           "reason",
           "basedOnId"
+        ]
+      },
+      "LateOrderDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-1612-0042"
+          },
+          "shopName": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "heldXaf": {
+            "type": "number",
+            "description": "Whole CFA francs held for the order, from the ledger"
+          },
+          "disputeOpen": {
+            "type": "boolean",
+            "description": "A dispute is open on the order"
+          }
+        },
+        "required": [
+          "ref",
+          "shopName",
+          "paidAt",
+          "heldXaf",
+          "disputeOpen"
+        ]
+      },
+      "LateOrderListDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Every such order, past the rows sent"
+          },
+          "orders": {
+            "description": "The oldest payment first, at most 100",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LateOrderDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "orders"
+        ]
+      },
+      "LateOrderCountDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Every paid order not handed over after 7 days, its money held"
+          }
+        },
+        "required": [
+          "total"
         ]
       }
     }

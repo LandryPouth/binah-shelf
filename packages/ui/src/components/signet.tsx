@@ -34,7 +34,7 @@ export const signetLabelClass = (on: boolean, size: "bar" | "tab" = "bar") =>
 /** A link of the desktop bar: full bar height so the signet hangs from its top edge. */
 export const barLinkClass = (on: boolean) =>
   cn(
-    "relative inline-flex h-full items-center gap-1.5 px-3.5 text-[14.5px] font-medium whitespace-nowrap no-underline",
+    "group/link relative inline-flex h-full items-center gap-1.5 px-3.5 text-[14.5px] font-medium whitespace-nowrap no-underline",
     focusRing,
     on ? "text-ink" : "text-ink-2 hover:text-ink",
   );
