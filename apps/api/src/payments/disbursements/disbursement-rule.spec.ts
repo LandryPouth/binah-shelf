@@ -197,6 +197,17 @@ describe('what a disbursement becomes from its operations', () => {
     expect(nextStatus({ ...lost, pieceMaxXaf: 5_000 }, piece, NOW)).toEqual({ status: 'HELD', reason: 'NOT_SENT' });
   });
 
+  it.each([null, 'unreachable', 'accepted', 'pending', 'unknown', 'auth'])(
+    'a piece paid that no status read said (%s), money left: held, though the disbursement never said unknown',
+    (kind) => {
+      // The owner's answer (08-09) leaves `raw` as it was: after `UNKNOWN` or `REQUIRES_REVIEW`.
+      const piece = [op('CANCELLED', 'modem_liquidity', { max: 5_000 }), op('SUCCEEDED', kind, { amountXaf: 5_000 })];
+      expect(nextStatus({ ...running, pieceMaxXaf: 5_000 }, piece, NOW)).toEqual({ status: 'HELD', reason: 'NOT_SENT' });
+      // Nothing left to send: paid.
+      expect(next([op('SUCCEEDED', kind)])).toEqual({ status: 'SUCCEEDED' });
+    },
+  );
+
   it('unknown, then an answer at last that is followed: unknown until its end when it would not pay the rest', () => {
     for (const state of ['ACCEPTED', 'PENDING'] as const) {
       const first = [op('CANCELLED', 'modem_liquidity', { max: 5_000 }), op(state, 'accepted', { amountXaf: 5_000 })];
@@ -208,7 +219,7 @@ describe('what a disbursement becomes from its operations', () => {
   });
 
   it('a piece paid with nothing left to ask: waits 30 minutes, then the whole', () => {
-    const operations = [op('CANCELLED', 'modem_liquidity', { amountXaf: 1_000, max: 500 }), op('SUCCEEDED', null, { amountXaf: 500 })];
+    const operations = [op('CANCELLED', 'modem_liquidity', { amountXaf: 1_000, max: 500 }), op('SUCCEEDED', 'succeeded', { amountXaf: 500 })];
     expect(nextStatus({ ...running, amountXaf: 1_000, pieceMaxXaf: 500 }, operations, NOW)).toEqual({ status: 'QUEUED', nextStepAt: after(30 * MINUTE), pieceMaxXaf: null });
   });
 

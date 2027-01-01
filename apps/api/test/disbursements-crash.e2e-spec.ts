@@ -504,6 +504,130 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
     });
   });
 
+  /*
+   * The disbursement says a doubt only once its end has run, in a transaction of its own that also
+   * runs the origin's hook: while that fails, the row stays `IN_PROGRESS` beside an operation nobody
+   * knows about. Money left then never leaves by itself either (review round 5, P2-1).
+   */
+  describe('a doubt the disbursement never said (review round 5)', () => {
+    const FIVE_THOUSAND = { ETAT: 311, capaciteMaxUneOperation: 5000 };
+
+    /** 08-09's write of « it was paid »: the operation and the mismatch, `raw` as it was, no end run. */
+    async function ownerSaysPaid(id: string) {
+      const operation = (await operations(id)).at(-1)!;
+      await world.prisma.providerOperation.update({ where: { id: operation.id }, data: { idoper: operation.idoper ?? `OWNER-${randomUUID()}`, state: 'SUCCEEDED', settledAt: new Date() } });
+      await world.prisma.disbursement.update({ where: { id }, data: { mismatch: null } });
+    }
+
+    /** One piece paid, nothing more by itself; « Relancer » sends the rest, once. */
+    async function heldUntilResumed(id: string) {
+      for (let run = 0; run < 6; run++) await tick(5 * MINUTE);
+      await tick(DAY);
+      expect(await row(id)).toMatchObject({ status: 'HELD', reason: 'NOT_SENT' });
+      expect(world.amounts()).toEqual([14_000, 5_000]);
+      expect(await paid(id)).toBe(5_000);
+      await world.prisma.$transaction((tx) => world.doors.resume(tx, id));
+      expect(await drive(id)).toBe('SUCCEEDED');
+      await tick(DAY);
+      expect(world.amounts()).toEqual([14_000, 5_000, 4_999, 4_001]);
+      expect(await paid(id)).toBe(14_000);
+    }
+
+    it.each([
+      ['its call was never answered', 'unreachable' as const, 'UNKNOWN'],
+      ['MMGate answered 50 000 F for it, the mismatch cleared', { ETAT: 300, IDOPER: 'SIM-pays-', MONT: 50_000 }, 'REQUIRES_REVIEW'],
+    ])('a piece in doubt (%s), the hook broken for 2 h, then recorded paid by the owner: held', async (_, answer, state) => {
+      answers(FIVE_THOUSAND, answer);
+      hooks.settledThrows = true;
+      const { id } = await queue(number(0));
+      await tick();
+      for (let run = 0; run < 8; run++) await tick(15 * MINUTE);
+      expect((await row(id)).status).toBe('IN_PROGRESS');
+      expect((await operations(id)).map((operation) => operation.state)).toEqual(['CANCELLED', state]);
+      await world.restart(randomUUID(), 'read at MMGate');
+      await ownerSaysPaid(id);
+      hooks.settledThrows = false;
+      await heldUntilResumed(id);
+    });
+
+    it('a piece under review after 24 h, the disbursement not saying so yet, then recorded paid by the owner: held', async () => {
+      answers(FIVE_THOUSAND, inserted('ignored'));
+      hooks.settledThrows = true;
+      const { id } = await queue(number(0));
+      await tick();
+      await tick(DAY);
+      for (let run = 0; run < 4; run++) await tick(15 * MINUTE);
+      expect((await row(id)).status).toBe('IN_PROGRESS');
+      expect((await operations(id)).map((operation) => operation.state)).toEqual(['CANCELLED', 'REQUIRES_REVIEW']);
+      await ownerSaysPaid(id);
+      hooks.settledThrows = false;
+      await heldUntilResumed(id);
+    });
+
+    /** A piece of 5 000 F taken by MMGate, its answer not yet written. */
+    async function pieceUnwritten(answer: Parameters<typeof answers>[0]) {
+      answers(FIVE_THOUSAND, answer);
+      const first = await taken();
+      await book.writeAnswer(first.operationId, first.id, await call(first), clock);
+      await book.end(first.id, clock);
+      const piece: Turn = await book.takeNext(clock, 1_000_000);
+      if (piece.kind !== 'send') throw new Error(`not sent: ${piece.kind}`);
+      const said = await call(piece.taken).catch(() => 'unreachable' as const);
+      return { id: first.id, late: () => book.writeAnswer(piece.taken.operationId, first.id, said, clock) };
+    }
+
+    /** The next run gives the call up, and `late` lands before that same run draws its ends. */
+    async function lateInsideTheSweep(late: () => Promise<void>) {
+      const sweep = book.giveUpStaleSending.bind(book);
+      const swept = vi.spyOn(book, 'giveUpStaleSending').mockImplementation(async (at) => {
+        await sweep(at);
+        await late();
+      });
+      await tick(3 * MINUTE);
+      swept.mockRestore();
+    }
+
+    it('a late matching answer between the stale sweep and the end of the same run: unknown, the rest held', async () => {
+      const { id, late } = await pieceUnwritten(inserted('pays'));
+      await lateInsideTheSweep(late);
+      expect((await row(id)).status).toBe('UNKNOWN');
+      await world.restart(randomUUID(), 'checked');
+      await heldUntilResumed(id);
+    });
+
+    it('the same late answer, the hook broken for an hour after the sweep: unknown, then held', async () => {
+      const { id, late } = await pieceUnwritten(inserted('pays'));
+      hooks.settledThrows = true;
+      await tick(3 * MINUTE);
+      for (let run = 0; run < 12; run++) await tick(5 * MINUTE);
+      expect((await row(id)).status).toBe('IN_PROGRESS');
+      await late();
+      expect(await row(id)).toMatchObject({ status: 'UNKNOWN', alertedAt: null });
+      hooks.settledThrows = false;
+      await world.restart(randomUUID(), 'checked');
+      await heldUntilResumed(id);
+    });
+
+    it('a late « nothing sent » inside the same window: held, never sent again without a hand', async () => {
+      const { id, late } = await pieceUnwritten({ ETAT: 311, capaciteMaxUneOperation: 3000 });
+      await lateInsideTheSweep(late);
+      await world.restart(randomUUID(), 'checked');
+      await tick(HOUR);
+      await tick(DAY);
+      expect(await row(id)).toMatchObject({ status: 'HELD', reason: 'NOT_SENT' });
+      expect(world.amounts()).toEqual([14_000, 5_000]);
+    });
+
+    it('a late answer that says nothing more leaves the doubt to the end, which tells the origin', async () => {
+      const { id, late } = await pieceUnwritten('unreachable');
+      await lateInsideTheSweep(late);
+      expect((await row(id)).status).toBe('UNKNOWN');
+      expect(hooks.told.filter((outcome) => outcome.id === id)).toMatchObject([{ outcome: 'held', reason: 'UNKNOWN' }]);
+      expect(reports('DISBURSEMENT_UNKNOWN')).toHaveLength(1);
+      expect(world.amounts()).toEqual([14_000, 5_000]);
+    });
+  });
+
   describe('criterion 13: races', () => {
     /** A promise the test releases when it chooses. */
     function held() {

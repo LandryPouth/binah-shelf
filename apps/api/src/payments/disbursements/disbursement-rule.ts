@@ -132,7 +132,9 @@ const later = (now: Date, ms: number) => new Date(now.getTime() + ms);
 /**
  * What a disbursement `IN_PROGRESS` or `UNKNOWN` becomes, from all its operations; null when nothing
  * changes. Unknown while one operation is; queued again only after an answer that says nothing left,
- * and never once it was unknown: what is left then waits for a hand.
+ * and never once it was unknown: what is left then waits for a hand. A paid piece queues the next one
+ * only when a status read said it (`succeeded`): the owner's answer leaves `raw` as it was, and the
+ * disbursement may not have said « unknown » yet (its end is a transaction of its own).
  * With a `mismatch` (MMGate answered another amount or number), nothing settles nor queues it: it is
  * followed, then unknown until the owner's answer (08-09) clears it.
  */
@@ -164,7 +166,7 @@ export function nextStatus(
   };
 
   // Money is left. After a doubt, nothing more leaves by itself: « Relancer » or « Annuler » decides.
-  if (last.state === 'SUCCEEDED') return current.status === 'UNKNOWN' ? held('NOT_SENT') : byPieces(current.pieceMaxXaf);
+  if (last.state === 'SUCCEEDED') return current.status === 'UNKNOWN' || last.kind !== 'succeeded' ? held('NOT_SENT') : byPieces(current.pieceMaxXaf);
   // MMGate's « 403 », read on an operation it had accepted: refused, whatever we believed before.
   if (last.kind === 'cancelled') return failed('REFUSED');
   // It was unknown and is now cancelled (a late answer, or the owner): never sent again without a hand.

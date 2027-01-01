@@ -951,6 +951,15 @@ describe('the money going out (story 08-14)', () => {
       expect([reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length]).toEqual([1, 1]);
     });
 
+    it('one told in this run is remembered before its mark: not captured again at the next run', async () => {
+      hooks.allow = () => false;
+      const { id } = await queue(number(0));
+      vi.spyOn(world.prisma.disbursement, 'updateMany').mockRejectedValue(new Error('the database refuses writes'));
+      for (let run = 0; run < 8; run++) await tick(15_000);
+      expect((await row(id)).status).toBe('HELD');
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
+    });
+
     it('a cause that comes while the report is leaving is not marked told: it gets its own', async () => {
       const book = world.app.get(DisbursementBook);
       await book.stopGate('BALANCE', world.clock);

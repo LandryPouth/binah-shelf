@@ -13,6 +13,8 @@ export type ErrorContext = {
    */
   source: 'http' | 'cron' | 'notification' | 'payment';
   requestId?: string;
+  /** `http`: the matched route's pattern as registered (`/v1/books/:id`), never the path asked. */
+  route?: string;
   /** Our API error code (`INTERNAL`, `SERVICE_UNAVAILABLE`…), a constant. */
   errorCode?: string;
   status?: number;
@@ -59,16 +61,16 @@ const neverHeldBack = ({ source, errorCode = '' }: ErrorContext) =>
   source === 'payment' && (errorCode.startsWith('MONEY_OUT_STOPPED_') || NEVER_HELD_BACK.has(errorCode));
 
 /**
- * What makes two reports the same failure: its type and library code, who says it, the row it is
- * about, and where it was thrown. Both the top frame and the first of our own: a library's errors
+ * What makes two reports the same failure: its type and library code, who says it, the row or the
+ * route it is about, and where it was thrown. Both the top frame and the first of our own: a library's errors
  * share their top frame, whoever called it.
  */
 function failureKey(error: unknown, safe: Error, context: ErrorContext): string {
   const frames = (safe.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line));
   const ours = frames.find((line) => !line.includes('node_modules') && !line.includes('node:'));
-  const { source, errorCode, job, step, disbursementId, operationId } = context;
+  const { source, errorCode, job, step, disbursementId, operationId, route } = context;
   // An `HttpException`'s message may hold what changes at each request: not part of the key.
-  return JSON.stringify([safe.name, error instanceof HttpException ? '' : safe.message, source, errorCode, job, step, disbursementId, operationId, frames[0], ours]);
+  return JSON.stringify([safe.name, error instanceof HttpException ? '' : safe.message, source, errorCode, job, step, disbursementId, operationId, route, frames[0], ours]);
 }
 
 /**

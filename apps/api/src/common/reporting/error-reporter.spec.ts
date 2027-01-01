@@ -163,6 +163,18 @@ describe('SentryErrorReporter: the same failure is sent once in 15 min (story 08
     expect(sent()).toBe(reports.length);
   });
 
+  it('two routes that fail in the same place are two failures; one route again is the same', () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const reporter = reporterAt();
+    const error = thrown([LIBRARY]);
+    const failing = (route: string, requestId: string) => reporter.capture(error, { source: 'http', errorCode: 'INTERNAL', status: 500, requestId, route });
+    failing('/v1/stores/:slug', 'r-1');
+    failing('/v1/books/:id', 'r-2');
+    failing('/v1/stores/:slug', 'r-3');
+    failing('/v1/books/:id', 'r-4');
+    expect(sent()).toBe(2);
+  });
+
   it('a money alert is never held back: each with its own timer, or said once of an operation', () => {
     const reporter = reporterAt();
     const codes = [

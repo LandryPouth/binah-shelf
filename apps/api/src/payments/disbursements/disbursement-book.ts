@@ -276,6 +276,10 @@ export class DisbursementBook {
       const ours = retried && (decision.idoper ? operation.idoper === decision.idoper : operation.state === decision.to && answerKindOf(operation.raw) === raw.kind);
       return { decision, written: ours ? 'before' : 'lost' };
     }
+    // Given up as unknown, now answered: the disbursement says the doubt even if its end has not run
+    // (a hook that throws, or this very run), so that what is left waits for a hand. An answer that
+    // says nothing more keeps the operation unknown: the end says it, and tells the origin.
+    if (operation.state === 'UNKNOWN' && decision.to !== 'UNKNOWN') await tx.disbursement.updateMany({ where: { id: disbursementId, status: 'IN_PROGRESS' }, data: { status: 'UNKNOWN', alertedAt: null } });
     if (decision.to === 'ACCEPTED') {
       // An answer later than 24 h is still read once, then reviewed.
       await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'ACCEPTED', idoper: decision.idoper, raw, nextPollAt: nextPollAt(operation.createdAt, now) ?? now } });
@@ -538,11 +542,12 @@ export class DisbursementBook {
     }
 
     if (!gateOwed && told.size === 0 && waiting.length === 0) return;
+    // Those reported at once in this run are on their way too: remembered before the flush and the
+    // marks, either of which may fail.
+    const rows = await this.prisma.disbursement.findMany({ where: { id: { in: [...told] } }, select: { id: true, status: true } });
+    for (const { id, status } of rows) this.remember(`row:${id}:${status}`, now);
     if ((await this.reporter.flush?.(REPORT_FLUSH_MS)) === false) {
       this.logger.warn('Money going out: the reports have not left, flushed again at the next run');
-      // Those reported at once in this run are on their way too.
-      const rows = await this.prisma.disbursement.findMany({ where: { id: { in: [...told] } }, select: { id: true, status: true } });
-      for (const { id, status } of rows) this.remember(`row:${id}:${status}`, now);
       return;
     }
     if (gateOwed) {
