@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -360,6 +361,23 @@ describe('GET /v1/home', () => {
           expect(en[0]).toEqual({ slug: pair.en.slug, title: pair.en.title, author: pair.author });
           expect(fr.map((b) => b.slug)).not.toContain(pair.en.slug);
           expect(en.slice(1)).toEqual(fr.slice(1));
+        }
+      } finally {
+        await world.cleanUp();
+      }
+    });
+
+    it('story 15-14, criterion 2: the day’s draw on the top shelf is one per book, on its work', async () => {
+      const world = pairWorld(`${PREFIX}draw-`, () => prisma);
+      try {
+        // Four books of the same priority (several shops, no photo): only the draw orders them.
+        const pairs = [await world.pair(), await world.pair(), await world.pair(), await world.pair()];
+        for (let n = 0; n < 5; n++) {
+          const day = nextDay(n).toISOString().slice(0, 10);
+          // A work's id is its oldest printing's: here the French one.
+          const turn = (id: string) => createHash('md5').update(`${day}${id}`).digest('hex');
+          const drawn = [...pairs].sort((a, b) => turn(a.fr.id).localeCompare(turn(b.fr.id))).map((p) => p.fr.slug);
+          expect((await home.home(nextDay(n), 'fr')).shelf.map((b) => b.slug)).toEqual(drawn);
         }
       } finally {
         await world.cleanUp();

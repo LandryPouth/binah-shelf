@@ -138,7 +138,7 @@ The measure is written first and run on the starting commit, so both sides are m
 ### While building (01/01/2027)
 
 - « Du même rayon » leaves the page's book out by its printings' slugs only, not also by `workId`: every card's slug is one of those printings', so the second filter would never act (criterion 4, tested with a rail kept from before the join).
-- `everListedBy` is replaced by `everListedAmong(db, storeId, bookIds)`: the same question, asked over the visible requests' books.
+- `everListedBy` is replaced by `everListedBooks(db, storeId)`: every printing of the works the shop has published, in one statement (review round 1: it replaces `everListedAmong` and the read of the city's requested books).
 - `inStockCopyRows` had no caller left: removed.
 - The candidate pool's `excludedBookIds` keeps its name; it now holds work ids.
 - The web's `getHome(lang, client)` and `getDiscover(lang, client)` take the language first: a forgotten language does not compile.
@@ -244,3 +244,10 @@ binah-heavy ai-flow verify --story    # once, at the end
 - [x] P3. Two minutes could not be kept by the site's `revalidate`. `no-store` for the home and the idle shelves; undone on 01/01/2027 (« The two minutes »): the site's copy stays; the sitemap within about two hours.
 - [x] P3. The search's 100 ms: « on a quiet machine », as 15-12.
 - [x] P3. 15-14 no longer waits for 15-16.
+
+### Round 1 — PASS
+
+- [x] P2. Criterion 15: the shop « Page 237 » and the rail on `/en` were never seen in a browser. Seen at 390 and 1440 px (`tasks.md`, `## Result`).
+- [x] P3. « Demandes » made one SQL statement more than before and read every requested book of the city. One read of the shop's history (`everListedBooks`): as many statements as before.
+- [x] P3. No test pinned the top shelf's draw by work. Added in `test/home.e2e-spec.ts`, seen red on a draw by the shown copy's shop.
+- [x] P3. On a phone a « Pour vous » card cuts « dès … · N boutiques ». The line is not changed by this story: left, written under what is open.

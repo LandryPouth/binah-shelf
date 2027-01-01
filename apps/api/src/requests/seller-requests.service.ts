@@ -7,7 +7,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import type { City } from '../generated/prisma/enums.js';
 import type { AfterCommit, DraftForRequest, PublishedForRequest, RequestForDraft } from '../listings/public/index.js';
-import { everListedAmong } from '../listings/public/index.js';
+import { everListedBooks } from '../listings/public/index.js';
 import { NotificationsService } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
@@ -89,9 +89,8 @@ export class SellerRequestsService {
   async list(ownerId: string, tab: SellerTab = 'popular', now = new Date()): Promise<{ items: SellerRequestDto[]; counts: SellerRequestCountsDto; city: City }> {
     const shop = await ownApprovedShop(this.prisma, ownerId);
     const visible = visibleTo(shop.city, now);
-    // Of the books the city asks for, those the shop has had, under either title (story 15-14).
-    const asked = await this.prisma.bookRequest.findMany({ where: { ...visible, bookId: { not: null } }, distinct: ['bookId'], select: { bookId: true } });
-    const listed = await everListedAmong(this.prisma, shop.id, asked.map((row) => row.bookId!));
+    // The books the shop has had, under either title (story 15-14).
+    const listed = await everListedBooks(this.prisma, shop.id);
     const count = (filter: SellerTab) => this.prisma.bookRequest.count({ where: { ...visible, ...tabFilter(filter, shop.id, listed) } });
     const [rows, popular, mineShelves, school, answered] = await Promise.all([
       this.prisma.bookRequest.findMany({
