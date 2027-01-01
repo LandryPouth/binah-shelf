@@ -85,6 +85,21 @@ Review round 1 (PASS, findings and fixes in plan.md « Review findings »), 01/0
 - Red first: 5 e2e and 8 web cases on the old code. Red by mutation: `hours: 24` in the job; no tie-break in the page cursor.
 - Not checked: no browser pass over the new lines (« en cours de versement », held with no date, two times), no full suite, no `verify`, no evidence.
 
+Review round 2 (FAIL on one flaky test, findings and fixes in plan.md « Review findings »), 01/01/2027:
+
+- P2-1: AC 10 and the test after it (`-t 'AC 10'`) 13 times in a row on `binah_s0813f2_test`: 13 green.
+- P3-1: red first (2 unit cases, 1 e2e), then green.
+- The runs after the merge of `origin/develop` are in plan.md « Merge of origin/develop ».
+
+Browser check of the lines added in round 1 (criterion 13), 01/01/2027: `binah-heavy binah-serve` on `binah_s0813_browser` (demo seed, with a password of the check's own), `ESCROW_RELEASE_HOURS=48` so that the two times differ, simulated provider, Playwright with the installed chromium-1259. Five new orders paid through the API; their dates and amounts moved by SQL.
+
+- Reader (under the total) and shop (under « Pour vous »), each at 390 and 1440 px in `/fr` and `/en`: two times (handed over 2 h ago; the shop reads the payout time); the 24 h window over, no report sentence (25 h); « en cours de versement » (48 h 01); past its time by more than 1 h, « gardé » with no date (49 h 30, P3-1); amount not the expected one, « gardé » with the report sentence (2 h) and without (25 h); dispute decided by the owner without refund, a date and no report sentence.
+- Guichet home and « Commandes », both widths and languages: with the late list readable (sentence, list), and unreadable (`OrderEscrow` renamed for that part of the check, both late routes answering 500): the page shows without the sentence or the list.
+- Reader's order and shop's parcel with the escrow unreadable: the page shows without the line.
+- No horizontal overflow on any page (`scrollWidth - clientWidth` = 0).
+- Every text was read from the page by the script. Looked at as pictures: 24 of the lines (four of each state, « amount not the expected one, without the report sentence » excepted), 8 of the guichet, 7 full pages.
+- Not seen in the browser: the list past 100 rows (web tests), the journal's labels and the email.
+
 ### Rollback Notes
 
 No migration. Reverting the code leaves the money held still held and the money released still released; the ledger stays right. To stop releases without a revert: `ESCROW_RELEASE_ENABLED=false`, restart (the 7-day alert goes on). A revert keeps the two journal codes of lines already written, which the journal then shows as their raw code.

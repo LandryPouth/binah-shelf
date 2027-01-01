@@ -623,17 +623,24 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     // What the order says moved after the payment: 500 F more expected than held, then 500 F less.
     await prisma.order.update({ where: { id: more.id }, data: { deliveryFeeXaf: 1_500, totalXaf: 16_190 } });
     await prisma.order.update({ where: { id: less.id }, data: { deliveryFeeXaf: 500, totalXaf: 15_190 } });
-    for (const o of [more, less, right]) await handOver(o, DUE);
-    await release.releaseDue();
-    await releasedOnce(right, 15_690, 1_690, 14_000);
-    await kept(more, 15_690);
-    await kept(less, 15_690);
-    expect(codes()).toEqual(['ESCROW_MISMATCH']);
-    expect(captured.mock.calls[0]![1]).toMatchObject({ source: 'payment', operationId: (await escrowOf(more.id)).operationId });
-    await release.releaseDue();
-    expect(codes()).toEqual(['ESCROW_MISMATCH', 'ESCROW_MISMATCH']);
+    // The report names the first in the scan's order, and payments settle in parallel: `more` is held first.
+    await prisma.orderEscrow.update({ where: { orderId: more.id }, data: { heldAt: new Date('2000-01-01T00:00:00Z') } });
+    await prisma.orderEscrow.update({ where: { orderId: less.id }, data: { heldAt: new Date('2000-01-02T00:00:00Z') } });
+    try {
+      for (const o of [more, less, right]) await handOver(o, DUE);
+      await release.releaseDue();
+      await releasedOnce(right, 15_690, 1_690, 14_000);
+      await kept(more, 15_690);
+      await kept(less, 15_690);
+      expect(codes()).toEqual(['ESCROW_MISMATCH']);
+      expect(captured.mock.calls[0]![1]).toMatchObject({ source: 'payment', operationId: (await escrowOf(more.id)).operationId });
+      await release.releaseDue();
+      expect(codes()).toEqual(['ESCROW_MISMATCH', 'ESCROW_MISMATCH']);
+    } finally {
+      // Put right, whatever happened above: the next tests start without a wrong amount.
+      for (const o of [more, less]) await prisma.order.update({ where: { id: o.id }, data: { deliveryFeeXaf: 1_000, totalXaf: 15_690 } });
+    }
     // Put right, they are released.
-    for (const o of [more, less]) await prisma.order.update({ where: { id: o.id }, data: { deliveryFeeXaf: 1_000, totalXaf: 15_690 } });
     await release.releaseDue();
     for (const o of [more, less]) await releasedOnce(o, 15_690, 1_690, 14_000);
   });
@@ -877,7 +884,7 @@ describe('the release of the escrow (story 08-13), through the simulated provide
 
   it('past its time the view says the payout is under way; with releases off or a wrong amount it promises no time', async () => {
     const [o, waiting] = (await paid([['view-stopped'], ['view-waiting']])) as [Order, Order];
-    await handOver(o, DUE);
+    await handOver(o, 24 * HOUR + 30 * MINUTE);
     expect(await viewOf(o)).toEqual(escrowView('RELEASING'));
     // 500 F more expected than held: the job will not release it.
     await prisma.order.update({ where: { id: o.id }, data: { deliveryFeeXaf: 1_500, totalXaf: 16_190 } });
@@ -898,6 +905,23 @@ describe('the release of the escrow (story 08-13), through the simulated provide
       await off.close();
     }
   }, 60_000);
+
+  it('a release that fails at every run is « under way » for an hour past its time, then the view says the money is held', async () => {
+    const o = await one('view-failing');
+    const real = ledger.post.bind(ledger);
+    vi.spyOn(ledger, 'post').mockImplementation(async (tx, posting) => {
+      if (posting.origin.id === o.id) throw new Error('the ledger refused it');
+      return real(tx, posting);
+    });
+    await handOver(o, 24 * HOUR + 59 * MINUTE);
+    await release.releaseDue();
+    expect(await viewOf(o)).toEqual(escrowView('RELEASING'));
+    await handOver(o, 25 * HOUR + MINUTE);
+    await release.releaseDue();
+    await kept(o);
+    expect(codes()).toEqual(['ESCROW_RELEASE_FAILED', 'ESCROW_RELEASE_FAILED']);
+    expect(await viewOf(o)).toEqual(escrowView('HELD_STOPPED'));
+  });
 
   it('AC 11: a payment the platform does not follow answers null', async () => {
     const o = await order('ac11-unpaid');

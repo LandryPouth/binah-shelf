@@ -8,7 +8,7 @@ import { ownApprovedOrSuspendedShop } from '../shops/public/index.js';
 import { databaseNow } from './database-clock.js';
 import type { EscrowState, OrderEscrowDto, OrderEscrowViewDto } from './escrow.dto.js';
 import { escrowParts } from './escrow-parts.js';
-import { amountVerdict, escrowReleaseConfig } from './escrow-rule.js';
+import { amountVerdict, escrowReleaseConfig, releaseProgress } from './escrow-rule.js';
 
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const stands = (state: EscrowState, over: Partial<OrderEscrowDto> = {}): OrderEscrowDto => ({ state, releasesFrom: null, disputeUntil: null, closedAt: null, ...over });
@@ -62,8 +62,9 @@ export class EscrowViews {
     if (!this.config.enabled || amountVerdict(heldXaf, parts.shopXaf + parts.revenueXaf) !== 'RELEASE') return stands('HELD_STOPPED', { disputeUntil });
     const releasesFrom = new Date(handedOverAt.getTime() + this.config.hours * 3_600_000);
     // The database's clock, as the release's.
-    if (releasesFrom <= (await databaseNow(this.prisma))) return stands('RELEASING');
-    return stands('HELD', { releasesFrom, disputeUntil });
+    const progress = releaseProgress(releasesFrom, await databaseNow(this.prisma));
+    if (progress === 'HELD') return stands(progress, { releasesFrom, disputeUntil });
+    return stands(progress, progress === 'HELD_STOPPED' ? { disputeUntil } : {});
   }
 
   /** Until when the reader may still report a problem (the API's clock, which judges an opening); null: no longer. */

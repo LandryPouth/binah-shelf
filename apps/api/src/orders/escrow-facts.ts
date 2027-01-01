@@ -64,17 +64,13 @@ export async function lockEscrowFacts(tx: Prisma.TransactionClient, orderId: str
 /** The statuses of a paid order whose books are still at the shop. */
 const NOT_HANDED_OVER = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'] as const satisfies readonly OrderStatus[];
 
-const notHandedOver = (paidBefore: Date) => ({ status: { in: [...NOT_HANDED_OVER] }, paidAt: { lte: paidBefore } }) satisfies Prisma.OrderWhereInput;
-
-/** Every order paid at `paidBefore` or earlier and still not handed over, by id only: the desk's count. */
-export async function notHandedOverIds(db: Pick<Prisma.TransactionClient, 'order'>, paidBefore: Date): Promise<string[]> {
-  return (await db.order.findMany({ where: notHandedOver(paidBefore), select: { id: true } })).map((order) => order.id);
-}
+/** An order paid at `paidBefore` or earlier and still not handed over: a relation filter, so the desk's count loads no order. */
+export const notHandedOverWhere = (paidBefore: Date) => ({ status: { in: [...NOT_HANDED_OVER] }, paidAt: { lte: paidBefore } }) satisfies Prisma.OrderWhereInput;
 
 /** Among `orderIds`, the orders paid at `paidBefore` or earlier and still not handed over, the oldest payment first. */
 export async function notHandedOverAmong(db: Pick<Prisma.TransactionClient, 'order'>, orderIds: readonly string[], paidBefore: Date): Promise<EscrowFacts[]> {
   const rows = await db.order.findMany({
-    where: { id: { in: [...orderIds] }, ...notHandedOver(paidBefore) },
+    where: { id: { in: [...orderIds] }, ...notHandedOverWhere(paidBefore) },
     orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
     select: SELECT,
   });

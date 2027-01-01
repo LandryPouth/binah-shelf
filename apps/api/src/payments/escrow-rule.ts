@@ -47,6 +47,15 @@ export function amountVerdict(heldXaf: number, expectedXaf: number): 'RELEASE' |
   return heldXaf === 0 ? 'NOTHING_HELD' : 'RELEASE';
 }
 
+/** Past its time by more than this, a release is no longer « under way »: it fails at every run (the margin and the 10 min job are well inside). */
+export const RELEASE_OVERDUE_MS = HOUR;
+
+/** What the order's page says of a release that is on: still to come, under way, or not happening. `now` is the database's clock. */
+export function releaseProgress(releasesFrom: Date, now: Date): 'HELD' | 'RELEASING' | 'HELD_STOPPED' {
+  if (releasesFrom > now) return 'HELD';
+  return now.getTime() - releasesFrom.getTime() > RELEASE_OVERDUE_MS ? 'HELD_STOPPED' : 'RELEASING';
+}
+
 /** Below it a dispute would find its money gone: the reader has 24 h (rule R4). */
 export const ESCROW_RELEASE_HOURS_MIN = 24;
 const ESCROW_RELEASE_HOURS_MAX = 720;

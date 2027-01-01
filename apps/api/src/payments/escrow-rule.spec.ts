@@ -1,4 +1,4 @@
-import { escrowReleaseConfig, RELEASE_MARGIN_MS, releaseVerdict, type ReleaseFacts } from './escrow-rule.js';
+import { escrowReleaseConfig, RELEASE_MARGIN_MS, releaseProgress, releaseVerdict, type ReleaseFacts } from './escrow-rule.js';
 
 /* Story 08-13: when an order's money may be released, one rule at a time. */
 const HOUR = 3_600_000;
@@ -45,6 +45,18 @@ describe('the release rule (story 08-13)', () => {
     ['too early and a wrong amount', { handedOverAt: ago(HOUR), heldXaf: 1 }, 'TOO_EARLY'],
   ])('%s: %s → %s', (_, over, verdict) => {
     expect(releaseVerdict({ ...DUE, ...over })).toBe(verdict);
+  });
+});
+
+describe('what the order’s page says of a release that is on (story 08-13)', () => {
+  it.each<[string, number, string]>([
+    ['its time a millisecond ahead', -1, 'HELD'],
+    ['its time now', 0, 'RELEASING'],
+    ['1 h past', HOUR, 'RELEASING'],
+    ['1 h and a millisecond past: it fails at every run', HOUR + 1, 'HELD_STOPPED'],
+    ['a week past', 7 * 24 * HOUR, 'HELD_STOPPED'],
+  ])('%s → %s', (_, past, state) => {
+    expect(releaseProgress(ago(past), NOW)).toBe(state);
   });
 });
 

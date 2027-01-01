@@ -3,7 +3,7 @@
 ## Implementation Context
 
 Files, API (`apps/api`):
-- review round 1: `escrow-view.service.ts` reads `settledForGood` and `handoverWindowEnd` (`disputes/public`), `notHandedOverIds` (`orders/public`) serves the count;
+- review rounds 1 and 2: `escrow-view.service.ts` reads `settledForGood` and `handoverWindowEnd` (`disputes/public`), `notHandedOverWhere` (`orders/public`) serves the count;
 - new `src/payments/{escrow-release.service,escrow-rule,escrow-parts,late-orders.service,escrow.controller,seller-escrow.controller,escrow.dto}.ts` (+ specs); `payments.module.ts`, `public/index.ts`;
 - `src/disputes/dispute-outcome.ts` (`openOn`), `public/index.ts`;
 - `src/orders/escrow-facts.ts` (08-04's file: status, `handedOverAt`, `paidAt`, amounts, parties);
@@ -79,8 +79,8 @@ What differs from the plan of 31/12, found on the code of 08-04 and 08-05 (01/01
 - The admin desk imports `LateOrdersModule`, controller-free, not `PaymentsModule` (rule C3 counts every module the admin space imports as admin).
 - The list is capped at 100 rows, the oldest first, with the total; past it, one more line « Et N autres, plus récentes. » (not in « Screens »).
 - Review round 1. The view answers only what holds now: `disputeUntil` (handover + 24 h, `disputes`' own window, on the API's clock that judges an opening; null once past or settled for good) is apart from `releasesFrom` (handover + `ESCROW_RELEASE_HOURS`, null once past, on the database's clock).
-- Two states more than the five of 31/12: `RELEASING` (its time has passed and the job takes it) and `HELD_STOPPED` (handed over, but releases are off or the amount held is not the expected one: no date). The spec says nothing is released in either case and promises no retry date, so the line says only that the money is held. An order not handed over stays `HELD`, « jusqu’à la remise », true in every case.
-- An order whose release fails at every run reads `RELEASING` until it passes; `ESCROW_RELEASE_FAILED` reports it.
+- Two states more than the five of 31/12: `RELEASING` (its time has passed and the job takes it) and `HELD_STOPPED` (handed over, but releases are off, the amount held is not the expected one, or, since round 2, its time passed more than 1 h ago: no date). The spec says nothing is released in either case and promises no retry date, so the line says only that the money is held. An order not handed over stays `HELD`, « jusqu’à la remise », true in every case.
+- Review round 2. Past its time by more than 1 h (`RELEASE_OVERDUE_MS`) the view says `HELD_STOPPED`: a release that fails at every run is no longer « under way »; `ESCROW_RELEASE_FAILED` reports it. An order freed after that hour (« résolu », a refund booked) reads « gardé » until the next run, 10 minutes at most.
 - The desk's home reads `GET /v1/admin/escrow/late/count` (two queries); « Commandes » keeps the list. A failed read of either shows the page without it.
 - A seller's route follows the parcel page: an order not paid is a 404. A reader gets 403 from the seller's role guard, whatever the ref; the admin's route is a 404 to anyone else, signed out included (story 10-07).
 - Dates that stand alone carry their year (« le 17 déc. 2026. »): the short day ends with a full stop, which doubled the sentence's. « jusqu’au {date} à {time} » keeps the short day.
@@ -177,3 +177,13 @@ Story base `8c32aa8a`, head `49a23f30`. Four P2, some P3.
 - [x] P3-3 Past `releasesFrom` the line shows a past time; releases off or a wrong amount still promise a time. Fixed: states `RELEASING` and `HELD_STOPPED` (see Decisions).
 - [~] P3-4 `DisputesService` is exported by `disputes/public` for the e2e only. Set aside: a test importing the service file fails `lint:deps` (`disputes-public-only`, which covers `apps/api/test`), tried.
 - [x] P3-5 The contract for 08-07 says nothing of a refund of everything with delivery, nor of « Pour vous » after a partial refund. Fixed: « Contract for 08-07 » under Design.
+
+### Round 2 — FAIL (Opus, full diff at 906778f8, 01/01/2027)
+
+One P2 (a flaky test), no defect in how money is released.
+
+- [x] P2-1 `apps/api/test/escrow.e2e-spec.ts` AC 10 fails about 3 times in 8: it expects the single `ESCROW_MISMATCH` report to carry the operation of `more`, but the job reports the first in `(heldAt, orderId)` order and payments are settled by parallel workers; on failure the two altered orders are never restored and the next test breaks. Fix: distinct `heldAt` before the run, amounts restored in a `finally`, same assertions.
+- [x] P3-1 A release that fails at every run reads « en cours de versement » for ever. Fix: `HELD_STOPPED` once `releasesFrom` is more than 1 h past; unit and e2e test, red first.
+- [x] P3-2 The late count loads the ids of every late order, pre-ledger ones included. Fix: count through the open escrows with a relation filter.
+- [x] P3-3 AC 11 of spec.md says « 404 or 401 »: a reader on the seller's route gets 403 from the role guard, whatever the ref. Fix: say so.
+- [~] P3-4 `DisputesService` exported by `disputes/public` for the e2e only: stays set aside, with the reviewer's agreement.

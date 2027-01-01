@@ -23,7 +23,7 @@ export type EscrowState = (typeof ESCROW_STATES)[number];
 
 /** Where an order's money stands (story 08-13). No amount: the order says what it cost. */
 export class OrderEscrowDto {
-  @ApiProperty({ enum: ESCROW_STATES, enumName: 'EscrowState', description: 'HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked' })
+  @ApiProperty({ enum: ESCROW_STATES, enumName: 'EscrowState', description: 'HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked' })
   state: EscrowState;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'HELD after the handover only: the money may be released from this time, still ahead' })

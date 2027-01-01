@@ -5602,12 +5602,12 @@ export interface components {
             confirm: boolean;
         };
         /**
-         * @description HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked
+         * @description HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked
          * @enum {string}
          */
         EscrowState: "HELD" | "HELD_STOPPED" | "RELEASING" | "HELD_DISPUTE" | "HELD_REFUND" | "RELEASED" | "REFUNDED";
         OrderEscrowDto: {
-            /** @description HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked */
+            /** @description HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked */
             state: components["schemas"]["EscrowState"];
             /**
              * Format: date-time
