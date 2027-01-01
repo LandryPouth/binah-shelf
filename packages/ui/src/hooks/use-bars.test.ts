@@ -1,8 +1,8 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextAway } from "../components/back-to-top.tsx";
-import { ALWAYS_SHOWN_ABOVE, BarsState, type BarsState as State, INITIAL_BARS, nextBarsState, useHtmlFlag } from "./use-bars.ts";
+import { ALWAYS_SHOWN_ABOVE, BACK_AFTER, BarsState, type BarsState as State, INITIAL_BARS, nextBarsState, useHtmlFlag } from "./use-bars.ts";
 
 /** The state after scrolling through `positions`, from the top. */
 const through = (positions: number[], from: State = INITIAL_BARS) => positions.reduce(nextBarsState, from);
@@ -135,5 +135,100 @@ describe("the scroll state, read where it is written", () => {
     expect(html.hasAttribute("data-scrolled")).toBe(true);
     expect(html.hasAttribute("data-away")).toBe(true);
     expect(html.hasAttribute("data-bars-hidden")).toBe(false);
+  });
+});
+
+describe("on the home, whose sections are a screen each (owner, 01/01/2027)", () => {
+  let wide = false;
+  const html = document.documentElement;
+
+  const scroll = (y: number) => {
+    Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+      vi.advanceTimersByTime(20); // the frame that reads the position
+    });
+  };
+
+  /** A `<main>` whose sections stand where the test says, in px from the screen's top. */
+  const page = (home: boolean, sections: { top: number; tone?: string }[]) => {
+    const main = document.createElement("main");
+    for (const [index, { top, tone }] of sections.entries()) {
+      const section = document.createElement("section");
+      if (home && index === 0) section.dataset.slot = "home-hero";
+      if (tone) section.dataset.barTone = tone;
+      section.getBoundingClientRect = () => ({ top, bottom: top + 800 }) as DOMRect;
+      main.append(section);
+    }
+    document.body.append(main);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    wide = false;
+    vi.stubGlobal("matchMedia", () => ({ get matches() { return wide; } }));
+    Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+    for (const name of ["data-scrolled", "data-bars-hidden", "data-away", "data-bar-tone", "data-bar-clear"]) html.removeAttribute(name);
+  });
+
+  it("the bars come back by themselves once the page stands still", () => {
+    page(true, [{ top: -400 }, { top: 400 }]);
+    render(createElement(BarsState));
+    scroll(400);
+    expect(html.hasAttribute("data-bars-hidden")).toBe(true);
+    act(() => void vi.advanceTimersByTime(BACK_AFTER));
+    expect(html.hasAttribute("data-bars-hidden")).toBe(false);
+  });
+
+  it("elsewhere they wait for the reader to go up", () => {
+    page(false, [{ top: -400 }]);
+    render(createElement(BarsState));
+    scroll(400);
+    act(() => void vi.advanceTimersByTime(BACK_AFTER * 2));
+    expect(html.hasAttribute("data-bars-hidden")).toBe(true);
+  });
+
+  it("on a computer they step aside going up too, never near the top; a phone shows them going up", () => {
+    page(true, [{ top: -400 }, { top: 400 }]);
+    render(createElement(BarsState));
+    scroll(900);
+    scroll(500);
+    expect(html.hasAttribute("data-bars-hidden")).toBe(false);
+    wide = true;
+    scroll(300);
+    expect(html.hasAttribute("data-bars-hidden")).toBe(true);
+    scroll(ALWAYS_SHOWN_ABOVE);
+    expect(html.hasAttribute("data-bars-hidden")).toBe(false);
+  });
+
+  it("the bar takes the tone of the section under it, and none where no section asks", () => {
+    page(false, [{ top: -780, tone: "white" }, { top: 20, tone: "dark" }]);
+    render(createElement(BarsState));
+    expect(html.getAttribute("data-bar-tone")).toBe("dark");
+    document.body.innerHTML = "";
+    page(false, [{ top: 200, tone: "dark" }]);
+    scroll(40);
+    expect(html.hasAttribute("data-bar-tone")).toBe(false);
+  });
+
+  it("the bar is clear while a section under the hero stands whole at the screen's top", () => {
+    page(true, [{ top: -800 }, { top: 2 }]);
+    const { unmount } = render(createElement(BarsState));
+    expect(html.hasAttribute("data-bar-clear")).toBe(true);
+    document.body.innerHTML = "";
+    page(true, [{ top: -700 }, { top: 100 }]);
+    scroll(700);
+    expect(html.hasAttribute("data-bar-clear")).toBe(false);
+    document.body.innerHTML = "";
+    page(true, [{ top: 0 }, { top: 800 }]); // the hero itself does not count
+    scroll(0);
+    expect(html.hasAttribute("data-bar-clear")).toBe(false);
+    unmount();
   });
 });

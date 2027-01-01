@@ -39,7 +39,7 @@ export function TermsCheckbox({
           onCheckedChange={(state) => onCheckedChange(state === true)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="mt-0.5 size-5"
+          className="mt-0.5 size-6 after:-inset-2.5"
         />
         <Label htmlFor={id} className="block text-[14px] leading-relaxed font-normal text-ink-2 select-text">
           {t.rich("accept", { terms: link(routes.legalTerms), privacy: link(routes.legalPrivacy) })}

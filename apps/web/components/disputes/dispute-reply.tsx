@@ -12,10 +12,10 @@ import { type DisputeOutcome, type DisputeView, disputeTextFits } from "@/lib/di
 import { DisputePhotos, type DisputePhotosState } from "./dispute-photos";
 
 /**
- * On a phone the tab bar (82 px) and the pill over it (to 144 px) float over the page: « Envoyer »,
+ * On a phone the tab bar and the pill over it (60 px more) stand over the page: « Envoyer »,
  * scrolled to or focused, stops above them, never under (review 09-04 P3, browser check at 390 px).
  */
-export const sendRoom = "max-desktop:scroll-mb-[calc(160px+env(safe-area-inset-bottom))]";
+export const sendRoom = "max-desktop:scroll-mb-[calc(var(--tab-bar)+76px)]";
 
 /** The sentence of a refused write: the 14-02 guard's reason, an API code of `errors`, or the action's own failure. */
 export function useDisputeRefusal() {

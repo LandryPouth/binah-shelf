@@ -408,20 +408,13 @@ describe("/search with filters", () => {
     expect(document.querySelector("[data-slot=search-results-bar]")).toBeNull();
   });
 
-  it("the dock steps down into the tab bar's place while the reader goes down", async () => {
+  it("the dock stands above the tab bar, which never steps aside: it stays put while the reader goes down", async () => {
     setViewport(390);
     searchListings.mockResolvedValue(results());
     await renderPage({ q: "oyono" });
     const dock = document.querySelector<HTMLElement>("[data-slot=search-dock]")!;
-    // Down into the tab bar's place only while the tab bar is away: a focus inside it brings it
-    // back, and the dock stays above it, never over the focused tab (review 06-02 round 2).
-    expect(dock).toHaveClass(
-      "fixed",
-      "bottom-[calc(96px+env(safe-area-inset-bottom))]",
-      "[html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[80px]",
-      "desktop:hidden",
-    );
-    expect(dock.className).not.toMatch(/\[html\[data-bars-hidden\]_&\]:translate-y-\[80px\]/);
+    expect(dock).toHaveClass("fixed", "bottom-[calc(var(--tab-bar)+12px)]", "desktop:hidden");
+    expect(dock.className).not.toContain("data-bars-hidden");
     // Nothing selected: no badge, the summary says so.
     expect(dock.querySelector("[data-slot=search-filter-count]")).toBeNull();
     expect(dock.querySelector("[data-slot=search-dock-summary]")).toHaveTextContent("« oyono »");
@@ -485,10 +478,6 @@ describe("/search with filters", () => {
       expect(dock).not.toHaveAttribute("data-phase");
       expect(bubble.className).not.toMatch(/animate-bs-dock/);
       expect(bubble).toHaveClass("motion-reduce:translate-x-0", "motion-reduce:scale-100", "motion-reduce:duration-150", "motion-reduce:ease-linear");
-      // The reset's selector is the drop's, so it is as specific and wins under the media query
-      // (a plain `[html[data-bars-hidden]_&]` reset lost to it: seen in cdt, review 06-02 round 2).
-      const drop = "[html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]";
-      expect(dock).toHaveClass("motion-reduce:transition-none", `${drop}:translate-y-[80px]`, `motion-reduce:${drop}:translate-y-0`);
     });
   });
 

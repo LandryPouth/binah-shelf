@@ -11,10 +11,14 @@ describe("reader tab by route", () => {
     ["/stores/page-237", "stores"],
     ["/cart", "cart"],
     ["/account", "me"],
-    ["/shelf", "me"],
     ["/help", "me"],
   ])("%s → %s", (path, tab) => {
     expect(activeReaderTab(path)).toBe(tab);
+  });
+
+  it("the shelf is the top bar's: no tab stands for it (owner, 01/01/2027)", () => {
+    expect(activeReaderTab("/shelf")).toBeUndefined();
+    expect(activeReaderLink("/shelf")).toBe("shelf");
   });
 
   it("a prefix is a whole segment: /storesx is not /stores", () => {

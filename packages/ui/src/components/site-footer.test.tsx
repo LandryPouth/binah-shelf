@@ -63,10 +63,11 @@ describe("SiteFooter", () => {
   it("is one screen tall, with the name, the slogan and the links; the way back up is the floating pill, not the footer", () => {
     render(<SiteFooter {...props} />);
     const footer = screen.getByRole("contentinfo");
-    // The whole screen, at its largest: on a phone whose toolbar hides at the page's end
-    // (lvh, not svh), no strip of the page shows above the footer.
-    expect(footer).toHaveClass("min-h-lvh");
+    // The screen as it is now (dvh): a phone whose toolbar hides at the page's end gets a taller footer, never more
+    // than a screen, never a strip of the page above (owner, 01/01/2027).
+    expect(footer).toHaveClass("min-h-dvh");
     expect(footer).not.toHaveClass("min-h-svh");
+    expect(footer).not.toHaveClass("min-h-lvh");
     expect(screen.getByText("Binah Shelf")).toHaveClass("font-serif");
     expect(screen.getByRole("navigation", { name: "Pied de page" })).toContainElement(screen.getByRole("link", { name: "Catalogue" }));
     // Lists continue as the reader scrolls: the footer is not where a long page ends, so it
@@ -74,11 +75,11 @@ describe("SiteFooter", () => {
     expect(screen.queryByRole("link", { name: "Haut de page" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Haut de page" })).toBeNull();
     expect(screen.getByRole("contentinfo").querySelector("button")).toBeNull();
-    // The pill rests at the screen's foot over the footer: the last line keeps room for it, at
-    // every width (just above 700 px the centred pill meets the left-aligned line).
+    // The pill rests at the screen's foot over the footer: the last line keeps room for it, under it on a computer
+    // (centred pill), beside it on a phone (pill at the right). A phone held upright keeps the tab bar's room under all.
     const line = screen.getByText("© 2026 Binah Shelf · Fait au Cameroun").parentElement!;
-    expect(line).toHaveClass("pb-[calc(84px+env(safe-area-inset-bottom))]", "desktop:pt-5");
-    expect(line.className).not.toMatch(/desktop:(py|pb)-/);
+    expect(line).toHaveClass("pr-[78px]", "desktop:pb-[calc(84px+env(safe-area-inset-bottom))]");
+    expect(footer).toHaveClass("max-desktop:portrait:pb-(--tab-bar)");
     expect(screen.getByText("© 2026 Binah Shelf · Fait au Cameroun")).toBeInTheDocument();
   });
 
@@ -208,16 +209,19 @@ describe("BackToTop", () => {
     const pill = screen.getByRole("button", { name: "Haut de page" });
     expect(pill).toHaveAttribute("data-away");
     expect(pill).toHaveClass("pointer-events-auto", "opacity-100");
-    // Not hidden there; it only goes down into the tab bar's place, which steps aside.
+    // Nothing hides it there: the one footer rule is the home's, which keeps it off the blocks until the footer.
     expect(pill.className).not.toContain("data-footer-on");
-    expect(pill.parentElement!.className).not.toMatch(/data-footer-on[^ ]*_&\]:(opacity|invisible|hidden|translate|pointer-events)/);
-    // On a phone it goes down into the tab bar's place only at the footer's last line, by
+    const footerRules = pill.parentElement!.className.split(" ").filter((name) => name.includes("data-footer-on"));
+    expect(footerRules).toEqual(["max-desktop:[html:not([data-footer-on]):has([data-slot=home-hero])_&]:hidden"]);
+    // A phone held sideways, whose tab bar steps aside: it goes down into its place only at the footer's last line, by
     // translate (no layout per frame), and stays up while the tab bar is back (focus inside).
     const wrapper = pill.parentElement!;
     expect(wrapper).toHaveClass(
       "transition-[translate]",
-      "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
+      "max-desktop:landscape:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-(--tab-bar-height)",
     );
+    // On a phone the current tab is the way up (`TabBar`): never two.
+    expect(wrapper).toHaveClass("max-desktop:[body:has([data-slot=tab-bar]_[data-top])_&]:hidden");
     expect(wrapper.className).not.toMatch(/transition-\[bottom\]|data-footer-on\]_&\]:bottom/);
   });
 

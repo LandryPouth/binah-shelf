@@ -28,13 +28,13 @@ type FieldProps = {
 function FieldLabel({ id, label, aside }: { id: string; label: string; aside?: ReactNode }) {
   if (!aside)
     return (
-      <Label htmlFor={id} className="mb-2 text-[13px] text-ink-2">
+      <Label htmlFor={id} className="mb-2 text-sm text-ink-2">
         {label}
       </Label>
     );
   return (
-    <div className="mb-2 flex items-baseline justify-between">
-      <Label htmlFor={id} className="text-[13px] text-ink-2">
+    <div className="mb-0.5 flex items-center justify-between">
+      <Label htmlFor={id} className="text-sm text-ink-2">
         {label}
       </Label>
       {aside}
@@ -97,7 +97,7 @@ export function PasswordField({
           onClick={() => setShown((value) => !value)}
           aria-label={shown ? t("hideLabel") : t("showLabel")}
           aria-pressed={shown}
-          className="absolute top-1/2 right-1 min-h-10 -translate-y-1/2 cursor-pointer rounded-button px-3 text-[12.5px] font-medium text-accent-strong focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="absolute top-1/2 right-1 min-h-11 -translate-y-1/2 cursor-pointer rounded-button px-3 text-sm font-medium text-accent-strong focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {shown ? t("hide") : t("show")}
         </Button>

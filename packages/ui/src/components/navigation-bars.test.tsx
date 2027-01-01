@@ -24,16 +24,15 @@ describe("TabBar", () => {
     { key: "cart", href: "/cart", label: "Panier", icon, count: 2, countLabel: ", 2 livres" },
   ];
 
-  it("marks only the current tab, with its signet and serif italic label", () => {
+  it("marks only the current tab: it is the page's, and its book stands up", () => {
     render(<TabBar label="Navigation mobile" items={items} active="home" />);
     const home = screen.getByRole("link", { name: "Accueil" });
     expect(home).toHaveAttribute("aria-current", "page");
-    expect(home.querySelector("[data-signet]")).toHaveAttribute("aria-hidden", "true");
-    expect(within(home).getByText("Accueil")).toHaveClass("font-serif", "italic");
+    expect(home).toHaveAttribute("data-on");
+    expect(home.querySelector('[data-slot="tab-book"]')).toHaveAttribute("aria-hidden", "true");
     const bag = screen.getByRole("link", { name: "Panier, 2 livres" });
     expect(bag).not.toHaveAttribute("aria-current");
-    expect(bag.querySelector("[data-signet]")).toBeNull();
-    expect(within(bag).getByText("Panier")).not.toHaveClass("italic");
+    expect(bag).not.toHaveAttribute("data-on");
   });
 
   it("a tab with `onOpen` opens its dialog instead of its page; a modified click still opens the page", () => {
@@ -58,51 +57,60 @@ describe("TabBar", () => {
     expect(screen.getByRole("link", { name: "Accueil" })).not.toHaveAttribute("aria-haspopup");
   });
 
-  it("is a floating glass pill on a phone, phone-wide at most, that steps aside under the footer", () => {
+  it("stays at the screen's foot while the reader scrolls; only a phone held sideways loses it, at the footer (owner, 01/01/2027)", () => {
     render(<TabBar label="Navigation mobile" items={items} active="home" />);
-    const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(dock).toHaveClass(
-      "fixed",
-      "inset-x-4",
-      "bottom-[calc(1rem+env(safe-area-inset-bottom))]",
-      "mx-auto",
-      "max-w-[420px]",
-      "h-[68px]",
-      "px-3",
-      "py-1.5",
-      "overflow-hidden",
-      "rounded-full",
-      "glass",
-      "desktop:hidden",
-      "[html[data-footer-on]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))]",
-      "[html[data-footer-on]_&]:focus-within:translate-y-0",
-    );
-    expect(dock).not.toHaveClass("rounded-dialog");
-    for (const link of within(dock).getAllByRole("link")) expect(link).toHaveClass("rounded-full");
-    // The signet hangs from the dock's top edge (6 px above its item), short enough to stop above the icon.
-    expect(screen.getByRole("link", { name: "Accueil" }).querySelector("[data-signet]")).toHaveClass("-top-1.5", "h-[13px]", "w-2", "animate-bs-signet");
+    const bar = screen.getByRole("navigation", { name: "Navigation mobile" });
+    // CSS only: jsdom applies none, so the rules are read on the classes.
+    expect(bar).toHaveClass("fixed", "inset-x-0", "bottom-0", "desktop:hidden");
+    expect(bar.className).not.toContain("data-bars-hidden");
+    const footerRules = bar.className.split(" ").filter((name) => name.includes("data-footer-on"));
+    expect(footerRules.length).toBeGreaterThan(0);
+    for (const rule of footerRules) expect(rule).toMatch(/^landscape:/);
   });
 
-  it("steps aside while the reader goes down a page, springs back, and fades instead with less motion (story 06-02)", () => {
-    render(<TabBar label="Navigation mobile" items={items} active="home" />);
-    const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
-    expect(dock).toHaveClass(
-      "[html[data-bars-hidden]_&]:translate-y-[calc(100%+2rem+env(safe-area-inset-bottom))]",
-      // A focus inside brings it back, chained to the state so it outranks it.
-      "[html[data-bars-hidden]_&]:focus-within:translate-y-0",
-      "duration-[260ms]",
-      "ease-in",
-      "[html:not([data-bars-hidden]):not([data-footer-on])_&]:ease-(--ease-spring)",
-      "motion-reduce:[html[data-bars-hidden]_&]:translate-y-0",
-      "motion-reduce:[html[data-bars-hidden]_&]:opacity-0",
-      // Faded in place, it takes no tap meant for the page under it; a focus inside gives it back
-      // (review 06-02 round 2; checked for real at 390 px with reduced motion, see the story's Result).
-      "motion-reduce:[html[data-bars-hidden]_&]:pointer-events-none",
-      "motion-reduce:[html[data-bars-hidden]_&]:focus-within:pointer-events-auto",
-    );
-    // Not `invisible`: a hidden tab must still take the focus that brings the bar back (the
-    // focus return itself is CSS, checked in cdt: see the story's Result).
-    expect(dock.className).not.toMatch(/data-bars-hidden\]_&\]:invisible/);
+  describe("far down the page", () => {
+    const top = { word: "Haut", label: "Haut de page" };
+    beforeEach(() => document.documentElement.setAttribute("data-away", ""));
+    afterEach(() => {
+      document.documentElement.removeAttribute("data-away");
+      vi.unstubAllGlobals();
+    });
+
+    it("the current tab is the way back up, named for it; the others stay links", () => {
+      const scrollTo = vi.fn();
+      vi.stubGlobal("scrollTo", scrollTo);
+      render(
+        <>
+          <main>
+            <h1>Libraires</h1>
+          </main>
+          <TabBar label="Navigation mobile" items={items} active="home" top={top} />
+        </>,
+      );
+      const bar = screen.getByRole("navigation", { name: "Navigation mobile" });
+      const up = within(bar).getByRole("button", { name: "Haut de page" });
+      expect(up).toHaveTextContent("Haut");
+      expect(up).toHaveAttribute("data-top");
+      expect(within(bar).queryByRole("link", { name: "Accueil" })).toBeNull();
+      expect(within(bar).getByRole("link", { name: "Panier, 2 livres" })).toBeInTheDocument();
+      fireEvent.click(up);
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+      expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    });
+
+    it("comes back to a link at the top of the page", async () => {
+      render(<TabBar label="Navigation mobile" items={items} active="home" top={top} />);
+      await act(async () => document.documentElement.removeAttribute("data-away"));
+      expect(screen.getByRole("link", { name: "Accueil" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Haut de page" })).toBeNull();
+    });
+
+    it("stays a link where the page has its own way up, and where no tab is the current one", () => {
+      const { rerender } = render(<TabBar label="Navigation mobile" items={items} active="home" />);
+      expect(screen.queryByRole("button")).toBeNull();
+      rerender(<TabBar label="Navigation mobile" items={items} top={top} />);
+      expect(screen.queryByRole("button")).toBeNull();
+    });
   });
 
   it("shows the count in an accent pill read with its label", () => {
@@ -258,10 +266,8 @@ describe("TopNav", () => {
 
   it("the capsule holds shelf, cart and account; the cart pill is hidden when empty", () => {
     const { rerender } = render(<TopNav {...props} />);
-    const capsule = document.querySelector('[data-slot="top-nav-capsule"]')!;
-    // A computer's only (decided for the human, 30/11/2026): a phone has these in the tab bar.
-    expect(capsule).toHaveClass("hidden", "desktop:flex");
-    expect(within(capsule as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
+    const capsule = document.querySelector('[data-slot="top-nav-capsule"]') as HTMLElement;
+    expect(within(capsule).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
       "Mon étagère",
       "Mon panier, vide",
       "Mon compte",
@@ -274,17 +280,15 @@ describe("TopNav", () => {
     expect(pill).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("one cart per width: on a phone the bar keeps the logo and the search icon only, the cart is the tab bar's", () => {
+  it("a phone's bar is the logo, the shelf and the cart: home, search, shops and account are in the tab bar (owner, 01/01/2027)", () => {
     render(<TopNav {...props} />);
     const bar = document.querySelector('[data-slot="top-nav"]') as HTMLElement;
-    const links = within(bar).getAllByRole("link", { hidden: true });
-    // jsdom applies no CSS: read the classes, `hidden` up to `desktop:` on a phone, `desktop:hidden` on a computer.
-    const onPhone = links.filter((link) => !link.closest(".hidden")).map((link) => link.getAttribute("aria-label") ?? link.textContent);
-    const onComputer = links.filter((link) => !link.closest(".desktop\\:hidden")).map((link) => link.getAttribute("aria-label") ?? link.textContent);
-    expect(onPhone).toEqual(["Binah Shelf, accueil", "Rechercher"]);
-    expect(onComputer.filter((name) => name?.startsWith("Mon panier"))).toEqual(["Mon panier, vide"]);
-    expect(onComputer).not.toContain("Rechercher");
-    expect(onPhone).not.toContain("Rechercher un livre");
+    // jsdom applies no CSS: `hidden` up to `desktop:`, or `max-desktop:hidden`, is not on a phone.
+    const onPhone = within(bar)
+      .getAllByRole("link", { hidden: true })
+      .filter((link) => !link.closest(".hidden, .max-desktop\\:hidden"))
+      .map((link) => link.getAttribute("aria-label") ?? link.textContent);
+    expect(onPhone).toEqual(["Binah Shelf, accueil", "Mon étagère", "Mon panier, vide"]);
   });
 
   it("steps aside while the reader goes down, comes back on focus, and leaves its shadow to the search's band (story 06-02)", () => {

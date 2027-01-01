@@ -174,7 +174,7 @@ function Summary({ cart, orderable, onlyLow, waiting }: { cart: Cart; orderable:
       </aside>
       <GlassBar
         data-slot="cart-bar"
-        className="inset-x-3.5 bottom-[calc(68px+1rem+10px+env(safe-area-inset-bottom))] mx-auto max-w-[420px] rounded-dialog pb-3 pl-4.5 desktop:hidden"
+        className="inset-x-3.5 bottom-[calc(var(--tab-bar)+10px)] mx-auto max-w-[420px] rounded-dialog pb-3 pl-4.5 desktop:hidden"
       >
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="text-xs text-muted">{t("barBooks", { count: cart.count })}</span>

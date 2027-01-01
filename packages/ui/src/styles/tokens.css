@@ -91,6 +91,10 @@
   /* Same clean edge, quieter lift: the islands inside the bar. */
   --shadow-glass-soft: 0 0 0 1px rgb(17 21 27 / 0.1), 0 1px 2px rgb(17 21 27 / 0.04), 0 8px 20px -14px rgb(17 21 27 / 0.16);
 
+  /* The phone's tab bar: its height with the book that stands out of it, and the room it takes over the screen's rounded foot. Whatever floats above it counts from it. */
+  --tab-bar-height: 5.5rem;
+  --tab-bar: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+
   /* Above 700 px the Drawer becomes a Dialog: `desktop:` is the wide layout. */
   --breakpoint-desktop: 701px;
   /* Above 900 px the wide desktop layout: side table of contents, full-size header (Compte board). */
@@ -113,7 +117,23 @@
   /* The page's opening (the home's hero), the one place besides the footer longer than 240 ms;
      delays are set per element. Off under prefers-reduced-motion (below). */
   --animate-bs-rise: bs-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-  /* Books stand up from their shelf once (the hero, the search panel). */
+  /* The home's four scenes: a pile dealt on the table, one copy that becomes two, a code that locks, a shop that opens. */
+  --animate-bs-pile: bs-pile 0.6s both;
+  --animate-bs-deal: bs-deal 0.95s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  --animate-bs-stamp: bs-stamp 0.34s cubic-bezier(0.3, 0, 0.2, 1) both;
+  --animate-bs-pushed: bs-pushed 1.1s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+  --animate-bs-twin: bs-twin 0.9s cubic-bezier(0.6, 0, 0.15, 1) both;
+  --animate-bs-write: bs-write 0.55s cubic-bezier(0.4, 0, 0.2, 1) both;
+  --animate-bs-count: bs-count 0.75s cubic-bezier(0.5, 0, 0.15, 1) both;
+  --animate-bs-screw: bs-screw 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  --animate-bs-open: bs-open 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-bs-lock: bs-lock 0.4s ease-out both;
+  --animate-bs-unroll: bs-unroll 0.65s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  --animate-bs-shutter: bs-shutter 1s cubic-bezier(0.65, 0, 0.2, 1) both;
+  --animate-bs-swing: bs-swing 1.1s ease-out both;
+  --animate-bs-wheel: bs-wheel 1.25s cubic-bezier(0.2, 0.75, 0.25, 1.06) both;
+  --animate-bs-lit: bs-lit 0.55s ease-out both;
+  /* Books stand up from their shelf once (the search panel). */
   --animate-bs-shelve: bs-shelve 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 
   @keyframes bs-fade {
@@ -193,6 +213,133 @@
       transform: translateY(22px);
     }
   }
+  /* The books fall on the table in one pile… */
+  @keyframes bs-pile {
+    0% {
+      opacity: 0;
+      transform: translateY(-75svh);
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+    15% {
+      opacity: 1;
+    }
+    68% {
+      transform: none;
+      animation-timing-function: ease-out;
+    }
+    82% {
+      transform: translateY(-9px);
+      animation-timing-function: ease-in;
+    }
+  }
+  /* …and a hand deals them out, each to its place. */
+  @keyframes bs-deal {
+    from {
+      transform: translate(var(--deal-x), var(--deal-y)) rotate(var(--deal-turn));
+    }
+  }
+  /* A price is stamped on its book. */
+  @keyframes bs-stamp {
+    from {
+      opacity: 0;
+      transform: scale(2.3) rotate(-24deg);
+    }
+    70% {
+      opacity: 1;
+      transform: scale(0.9);
+    }
+  }
+  /* What lay on the table is pushed to its edges. */
+  @keyframes bs-pushed {
+    from {
+      transform: scale(0.84);
+    }
+  }
+  /* The second copy comes out from behind the first. */
+  @keyframes bs-twin {
+    from {
+      opacity: 0;
+      transform: translate(var(--twin-x), var(--twin-y));
+    }
+    12% {
+      opacity: 1;
+    }
+  }
+  /* A word appears from left to right, as it is written. */
+  @keyframes bs-write {
+    from {
+      clip-path: inset(-10% 100% -10% -5%);
+    }
+    to {
+      clip-path: inset(-10% -5%);
+    }
+  }
+  /* A figure rolls down to a lower one. */
+  @keyframes bs-count {
+    from {
+      transform: none;
+    }
+  }
+  @keyframes bs-screw {
+    from {
+      opacity: 0;
+      transform: rotate(-270deg) scale(0.2);
+    }
+  }
+  /* A book turns on its spine until its cover faces us. */
+  @keyframes bs-open {
+    from {
+      opacity: 0;
+      transform: perspective(1100px) rotateY(-105deg);
+    }
+    25% {
+      opacity: 1;
+    }
+    to {
+      transform: perspective(1100px);
+    }
+  }
+  @keyframes bs-lock {
+    40% {
+      transform: scale(1.14);
+    }
+  }
+  /* A shop opens: the awning comes down, the shutter goes up, the price tags swing. */
+  @keyframes bs-unroll {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes bs-shutter {
+    from {
+      transform: none;
+    }
+  }
+  @keyframes bs-swing {
+    0% {
+      transform: rotate(-16deg);
+    }
+    30% {
+      transform: rotate(11deg);
+    }
+    55% {
+      transform: rotate(-6deg);
+    }
+    78% {
+      transform: rotate(3deg);
+    }
+  }
+  /* A wheel of digits rolls to its place, and a sentence lights up. */
+  @keyframes bs-wheel {
+    from {
+      transform: translateY(var(--spin));
+    }
+  }
+  @keyframes bs-lit {
+    from {
+      opacity: 0.35;
+    }
+  }
   @keyframes bs-shelve {
     from {
       transform: translateY(105%);
@@ -250,6 +397,42 @@
   }
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--color-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* The top bar takes the colour of the section it stands on (`data-bar-tone`, `useBars`): `bar-dark:` is what changes there. */
+@custom-variant bar-dark {
+  html[data-bar-tone="dark"] & {
+    @slot;
+  }
+}
+@custom-variant bar-white {
+  html[data-bar-tone="white"] & {
+    @slot;
+  }
+}
+/* On a computer, a section of the home standing whole on the screen (`data-bar-clear`) keeps its drawings up to the edge: the
+   bar has no surface there. Written twice to win over the colours above. */
+@custom-variant bar-clear {
+  @media (width >= 701px) {
+    html[data-bar-clear][data-bar-clear] & {
+      @slot;
+    }
+  }
+}
+/* The phone's tab bar, anchored on the screen's foot: frosted, so the page is felt under it and its words stay readable over
+   any cover; a fine edge and a soft shade upwards part it from a white page. */
+@utility glass-tabs {
+  background-color: color-mix(in oklab, var(--color-surface) 86%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 -1px 0 rgb(17 21 27 / 0.1), 0 -10px 28px -14px rgb(17 21 27 / 0.22);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in oklab, var(--color-surface) 95%, transparent);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -320,6 +503,17 @@
    would otherwise reset the play state to running. */
 [data-slot="site-footer"]:not([data-shown]) [data-colophon] {
   animation-play-state: paused !important;
+}
+/* The blocks of the home are at rest, whole, until the script sets their entrance while they are off the screen
+   (`data-scene`, home-blocks.tsx): on a slow connection, or as the page loads, nothing plays by itself. Set, it holds its
+   first frame (`data-waiting`) until the block is on the screen. */
+[data-home-block]:not([data-scene]) * {
+  animation: none !important;
+}
+[data-home-block][data-waiting] * {
+  animation-play-state: paused !important;
+  /* Held out of its place and unseen, a book must not take the taps meant for the block above. */
+  pointer-events: none !important;
 }
 /* The drawing at the foot of the footer waits until it is almost wholly on screen
    (`data-shelf-shown`), so it is never played below the fold. */

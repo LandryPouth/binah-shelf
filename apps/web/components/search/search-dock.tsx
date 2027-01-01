@@ -60,13 +60,7 @@ export function SearchDock({
       data-merged={away ? "" : undefined}
       data-phase={phase ?? undefined}
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex justify-center desktop:hidden",
-        // Down into the tab bar's place while the reader goes down; never moves with less motion.
-        // Unless the tab bar is back because a focus is inside it: then the dock stays above it,
-        // never over the focused tab (review 06-02 round 2, WCAG 2.4.11).
-        "transition-[translate] duration-[420ms] ease-(--ease-spring) [html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[80px]",
-        // The reset carries the same guard: a plainer selector would lose to the drop's.
-        "motion-reduce:transition-none motion-reduce:[html[data-bars-hidden]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-0",
+        "pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+12px)] z-40 flex justify-center desktop:hidden",
         // The drawer open over it: the dock steps out of the way.
         "[body:has([data-slot=search-filter-drawer])_&]:invisible",
       )}
