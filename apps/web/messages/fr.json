@@ -5293,6 +5293,8 @@
       "planned": "{day, select, today {Aujourd’hui} tomorrow {Demain} other {Le {date}}} à 10 h, sur le {number}.",
       "more": "Le reste part le jour suivant : {max} au plus par jour.",
       "sending": "{amount} en cours d’envoi vers le {number}.",
+      "waiting": "Votre versement de {amount} vers le {number} attend : les versements sont en pause. Votre argent reste à vous.",
+      "plannedNow": "Aujourd’hui avant 12 h, sinon demain à 10 h, sur le {number}.",
       "checking": "{amount} en cours de vérification. Votre argent est suivi, rien n’est perdu.",
       "belowMin": "{amount} disponibles. Un versement part à partir de 500 F.",
       "owing": "À rembourser : {amount}, déduits de vos prochaines ventes.",

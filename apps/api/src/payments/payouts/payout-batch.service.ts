@@ -12,7 +12,7 @@ import { Disbursements } from '../disbursements/disbursements.service.js';
 import { MONEY_OUT_CONFIG, type MoneyOutConfig } from '../disbursements/money-out.config.js';
 import { payoutNumberReady } from '../payout-number.js';
 import { PAYOUT_BATCH_CONFIG, type PayoutBatchConfig } from './payout-batch.config.js';
-import { batchHour, batchLimitXaf, doualaDay, PAYOUT_MIN_XAF, payoutAmountXaf } from './payout-rule.js';
+import { batchHour, batchLimitXaf, doualaDay, numberRefused, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf } from './payout-rule.js';
 
 /** The job's name in the scheduler, so a test can see it (and stop it). */
 export const PAYOUT_BATCH_JOB = 'payoutBatch';
@@ -50,15 +50,31 @@ export class PayoutBatch {
     }
   }
 
-  /** Whether payouts may be queued and leave here at all: the batch, the environment's switch, the gate. */
+  /** Whether what is queued may leave here: the environment's switch and the gate. */
+  async sendingStopped(): Promise<boolean> {
+    return !this.money.enabled || (await this.doors.gate()).stopped;
+  }
+
+  /** Whether payouts may be queued and leave here at all: the batch, and what stops the sends. */
   async paused(): Promise<boolean> {
-    return !this.config.enabled || !this.money.enabled || (await this.doors.gate()).stopped;
+    return !this.config.enabled || (await this.sendingStopped());
+  }
+
+  /** The most one payout can be here; under 500 F, none is ever queued. */
+  capXaf(): number {
+    return payoutCapXaf(this.money.dailyMaxXaf);
   }
 
   /** One pass. `clock` lets a test add an offset to the database's time. */
   async pass(clock: Clock = DATABASE_CLOCK): Promise<void> {
     // The hour is the database's, whatever clock woke the job.
     if (!batchHour(clock(await databaseNow(this.prisma))) || (await this.paused())) return;
+    // `MONEY_OUT_DAILY_MAX_XAF` too low for any payout: no shop would ever be paid, so it is said.
+    if (this.capXaf() < PAYOUT_MIN_XAF) {
+      this.logger.error(`Payout batch: the day’s limit leaves under ${PAYOUT_MIN_XAF} F a payout, none is queued`);
+      this.reporter.capture(new Error('PAYOUT_BATCH_LIMIT_TOO_LOW'), { source: 'payment', errorCode: 'PAYOUT_BATCH_LIMIT_TOO_LOW' });
+      return;
+    }
     for (const storeId of await this.candidates()) {
       try {
         await this.payShop(storeId, clock);
@@ -95,9 +111,9 @@ export class PayoutBatch {
         const day = new Date(`${doualaDay(now)}T00:00:00Z`);
         if (await tx.payout.count({ where: { storeId, OR: [{ day }, { status: { in: [...UNFINISHED_PAYOUT] } }] } })) return;
         // MMGate refused this number (310): nothing more to it until it changes, or 08-19 clears it.
-        const latest = await tx.payout.findFirst({ where: { storeId }, orderBy: [{ day: 'desc' }], select: { status: true, reason: true, payoutNumberId: true, numberClearedAt: true } });
-        if (latest?.status === 'FAILED' && latest.reason === 'BAD_NUMBER' && !latest.numberClearedAt && latest.payoutNumberId === number.payoutNumberId) return;
-        const amountXaf = payoutAmountXaf(await balanceOf(tx, 'SHOP_AVAILABLE', { storeId }));
+        const latest = await tx.payout.findFirst({ where: { storeId }, orderBy: [{ day: 'desc' }], select: { status: true, reason: true, numberClearedAt: true, payoutNumber: { select: { msisdn: true } } } });
+        if (numberRefused(latest, number.msisdn)) return;
+        const amountXaf = payoutAmountXaf(await balanceOf(tx, 'SHOP_AVAILABLE', { storeId }), this.capXaf());
         // Too big for what is left of the day: this shop waits, the next one is tried.
         if (amountXaf === null || amountXaf > (await this.doors.roomXaf(tx, now, batchLimitXaf(this.money.dailyMaxXaf)))) return;
 

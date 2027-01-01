@@ -117,16 +117,19 @@ export class Disbursements {
    * What the 10:00 batch may still queue within `limitXaf` (story 08-06), at `now`: the limit, less
    * what was asked from MMGate in the last 24 h, less what is queued or being sent and not asked yet,
    * payouts and refunds alike. A held or unknown one is not taken off: none of it leaves by itself.
-   * Reads only, no lock: the day's limit that counts is the job's, under the gate's.
+   * One statement, so one snapshot: a send committed meanwhile is counted as waiting or as asked,
+   * never as neither. Reads only, no lock: the day's limit that counts is the job's, under the gate's.
    */
-  async roomXaf(db: Pick<Prisma.TransactionClient, 'providerOperation' | 'disbursement'>, now: Date, limitXaf: number): Promise<number> {
-    const { _sum } = await db.providerOperation.aggregate({ _sum: { amountXaf: true }, where: { kind: 'DISBURSE', state: { not: 'CANCELLED' }, createdAt: { gt: new Date(now.getTime() - 24 * 3_600_000) } } });
-    const waiting = await db.disbursement.findMany({
-      where: { status: { in: ['QUEUED', 'IN_PROGRESS'] } },
-      select: { amountXaf: true, operations: { where: { state: { not: 'CANCELLED' } }, select: { amountXaf: true } } },
-    });
-    const notAsked = waiting.reduce((sum, { amountXaf, operations }) => sum + amountXaf - operations.reduce((asked, operation) => asked + (operation.amountXaf ?? 0), 0), 0);
-    return limitXaf - (_sum.amountXaf ?? 0) - notAsked;
+  async roomXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date, limitXaf: number): Promise<number> {
+    const since = new Date(now.getTime() - 24 * 3_600_000);
+    const [row] = await db.$queryRaw<{ usedXaf: bigint }[]>`
+      SELECT (
+        (SELECT COALESCE(SUM("amountXaf"), 0) FROM "ProviderOperation"
+          WHERE "kind" = 'DISBURSE' AND "state" <> 'CANCELLED' AND "createdAt" > ${since})
+        + (SELECT COALESCE(SUM(d."amountXaf" - COALESCE((SELECT SUM(o."amountXaf") FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED'), 0)), 0)
+          FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS'))
+      )::bigint AS "usedXaf"`;
+    return limitXaf - Number(row!.usedXaf);
   }
 
   /**

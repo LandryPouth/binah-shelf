@@ -106,10 +106,14 @@ Les versements de 10 h (story 08-06) : un par boutique et par jour. Ce qui arriv
 | `PAYOUT_FAILED`, `cause` `BAD_NUMBER` | l'opérateur refuse le numéro (310) : plus rien ne lui est envoyé, la boutique est prévenue | la boutique change son numéro ; si le numéro est bon, le guichet pose `numberClearedAt` (story 08-19) |
 | `PAYOUT_FAILED`, `cause` `REFUSED` | envoi refusé (403) : l'argent est redevenu disponible | rien : le lot suivant paie. Répété sur une boutique, voir avec MMGate |
 | Sentry `PAYOUT_BATCH_FAILED` (tag `storeId`) | la mise en file d'une boutique a échoué, sans rien laisser | la pile dans Sentry ; le passage suivant (10 min) la reprend, jusqu'à 11 h 50, puis le lendemain |
+| Sentry `PAYOUT_BATCH_LIMIT_TOO_LOW` | `MONEY_OUT_DAILY_MAX_XAF` est sous 556 F : aucun versement ne peut être mis en file, les boutiques lisent « en pause » | relever la variable et redémarrer l'API ; pour ne plus rien verser, `PAYOUT_BATCH_ENABLED=false` |
 
 Une boutique qui n'est pas payée et n'a aucune de ces lignes : solde sous 500 F, pas de numéro
 payable, boutique suspendue, versement précédent non terminé, plafond du jour atteint (10 % gardés
-pour les remboursements ; elle passera la première), envoi arrêté ou `PAYOUT_BATCH_ENABLED=false`.
+pour les remboursements), envoi arrêté ou `PAYOUT_BATCH_ENABLED=false`. Après une attente faute de
+plafond, elle passe avant les boutiques payées depuis, mais après celles jamais payées : sa place
+n'est pas garantie. Un versement ne dépasse pas 500 000 F, ni 90 % de `MONEY_OUT_DAILY_MAX_XAF` :
+le reste part un jour suivant.
 
 ## WhatsApp
 

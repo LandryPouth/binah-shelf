@@ -1,5 +1,5 @@
 import { DISBURSEMENT_MAX_XAF } from '../disbursements/disbursement-rule.js';
-import { batchHour, batchLimitXaf, doualaDay, nextPayoutAt, PAYOUT_MAX_XAF, PAYOUT_MIN_XAF, payoutAmountXaf, payoutState, type PayoutFacts } from './payout-rule.js';
+import { batchHour, batchLimitXaf, doualaDay, nextPayoutAt, numberRefused, PAYOUT_MAX_XAF, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, payoutState, type PayoutFacts } from './payout-rule.js';
 
 /*
  * The 10:00 batch's rules (story 08-06), pure: the amount (P5, P6), the share of the day's limit (P9
@@ -8,7 +8,7 @@ import { batchHour, batchLimitXaf, doualaDay, nextPayoutAt, PAYOUT_MAX_XAF, PAYO
 
 describe('the amount of a payout', () => {
   it('nothing under 500 F, else the balance, 500 000 F at most (P5, P6)', () => {
-    expect([-3000, 0, 499, 500, 501, 500_000, 500_001, 700_000].map(payoutAmountXaf)).toEqual([null, null, null, 500, 501, 500_000, 500_000, 500_000]);
+    expect([-3000, 0, 499, 500, 501, 500_000, 500_001, 700_000].map((available) => payoutAmountXaf(available, PAYOUT_MAX_XAF))).toEqual([null, null, null, 500, 501, 500_000, 500_000, 500_000]);
   });
 
   it('one payout is never above one disbursement’s limit (08-14)', () => {
@@ -18,6 +18,11 @@ describe('the amount of a payout', () => {
 
   it('the batch fills 90 % of the day’s limit, rounded down, never more', () => {
     expect([1_000_000, 550_555, 1].map(batchLimitXaf)).toEqual([900_000, 495_499, 0]);
+  });
+
+  it('a lowered day’s limit lowers each payout, whole francs; under 500 F none leaves', () => {
+    expect([1_000_000, 555_556, 555_555, 500_000, 556, 555].map(payoutCapXaf)).toEqual([500_000, 500_000, 499_999, 450_000, 500, 499]);
+    expect([payoutAmountXaf(700_000, 450_000), payoutAmountXaf(1_000, 500), payoutAmountXaf(1_000, 499)]).toEqual([450_000, 500, null]);
   });
 });
 
@@ -32,11 +37,14 @@ describe('the days and hours, in Douala (UTC+1)', () => {
     expect([at('09:59:59'), at('10:00:00'), at('11:50:00'), at('11:59:59'), at('12:00:00'), at('00:01:00')]).toEqual([false, true, true, true, false, false]);
   });
 
-  it('the next 10:00: today before it, else tomorrow; tomorrow too once today has its payout', () => {
+  it('the next 10:00: today’s until the 11:50 pass, else tomorrow; tomorrow too once today has its payout', () => {
     const next = (time: string, paidToday = false) => nextPayoutAt(new Date(`${time}+01:00`), paidToday).toISOString();
     expect(next('2027-01-04T00:01:00')).toBe('2027-01-04T09:00:00.000Z');
     expect(next('2027-01-04T09:59:59')).toBe('2027-01-04T09:00:00.000Z');
-    expect(next('2027-01-04T10:00:00')).toBe('2027-01-05T09:00:00.000Z');
+    expect(next('2027-01-04T10:20:00')).toBe('2027-01-04T09:00:00.000Z');
+    expect(next('2027-01-04T11:49:59')).toBe('2027-01-04T09:00:00.000Z');
+    expect(next('2027-01-04T11:50:00')).toBe('2027-01-05T09:00:00.000Z');
+    expect(next('2027-01-04T10:20:00', true)).toBe('2027-01-05T09:00:00.000Z');
     expect(next('2027-01-04T23:59:00')).toBe('2027-01-05T09:00:00.000Z');
     expect(next('2027-01-04T08:00:00', true)).toBe('2027-01-05T09:00:00.000Z');
   });
@@ -44,21 +52,40 @@ describe('the days and hours, in Douala (UTC+1)', () => {
 
 describe('what a shop reads: the first state that is true', () => {
   /** Everything true at once: each line below removes the winner and reads the next one. */
-  const all: PayoutFacts = { sending: true, checking: true, suspended: true, availableXaf: -1, refused: true, payable: false, scheduled: true, paused: true };
+  const all: PayoutFacts = { sending: true, waiting: true, checking: true, suspended: true, availableXaf: -1, refused: true, payable: false, scheduled: true, paused: true };
+  /** Nothing under way, no debt, not suspended. */
+  const idle = { sending: false, checking: false, suspended: false };
 
   it.each([
-    ['SENDING', {}],
+    ['WAITING', {}],
+    ['SENDING', { waiting: false }],
     ['CHECKING', { sending: false }],
-    ['SUSPENDED', { sending: false, checking: false }],
-    ['OWING', { sending: false, checking: false, suspended: false }],
-    ['BELOW_MIN', { sending: false, checking: false, suspended: false, availableXaf: 499 }],
-    ['BELOW_MIN', { sending: false, checking: false, suspended: false, availableXaf: 0 }],
-    ['NUMBER_REFUSED', { sending: false, checking: false, suspended: false, availableXaf: 500, payable: true }],
-    ['NUMBER_LATER', { sending: false, checking: false, suspended: false, availableXaf: 500, refused: false }],
-    ['NO_NUMBER', { sending: false, checking: false, suspended: false, availableXaf: 500, refused: false, scheduled: false }],
-    ['PAUSED', { sending: false, checking: false, suspended: false, availableXaf: 500, refused: false, payable: true }],
-    ['PLANNED', { sending: false, checking: false, suspended: false, availableXaf: 500, refused: false, payable: true, paused: false }],
+    // A suspended shop that owes has nothing kept for it.
+    ['OWING', { sending: false, checking: false }],
+    ['SUSPENDED', { sending: false, checking: false, availableXaf: 0 }],
+    ['BELOW_MIN', { ...idle, availableXaf: 499 }],
+    ['BELOW_MIN', { ...idle, availableXaf: 0 }],
+    // The replacement of a refused number waits: nothing left to check or change.
+    ['NUMBER_LATER', { ...idle, availableXaf: 500, payable: true }],
+    ['NUMBER_REFUSED', { ...idle, availableXaf: 500, payable: true, scheduled: false }],
+    ['NUMBER_LATER', { ...idle, availableXaf: 500, refused: false }],
+    ['NO_NUMBER', { ...idle, availableXaf: 500, refused: false, scheduled: false }],
+    ['PAUSED', { ...idle, availableXaf: 500, refused: false, payable: true }],
+    ['PLANNED', { ...idle, availableXaf: 500, refused: false, payable: true, paused: false }],
   ])('%s', (state, change) => {
     expect(payoutState({ ...all, ...change })).toBe(state);
+  });
+});
+
+describe('a number MMGate refused', () => {
+  const refused = { status: 'FAILED', reason: 'BAD_NUMBER', numberClearedAt: null, payoutNumber: { msisdn: '671731450' } };
+
+  it('the same digits, until the owner says they are good or another payout is the latest', () => {
+    expect(numberRefused(refused, '671731450')).toBe(true);
+    expect(numberRefused(refused, '671731451')).toBe(false);
+    expect(numberRefused({ ...refused, numberClearedAt: new Date() }, '671731450')).toBe(false);
+    expect(numberRefused({ ...refused, reason: 'REFUSED' }, '671731450')).toBe(false);
+    expect(numberRefused({ ...refused, status: 'PAID', reason: null }, '671731450')).toBe(false);
+    expect(numberRefused(null, '671731450')).toBe(false);
   });
 });

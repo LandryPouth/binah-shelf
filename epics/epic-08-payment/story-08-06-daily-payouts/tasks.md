@@ -38,7 +38,7 @@ One e2e file at a time through `binah-heavy`.
 - [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too (thirteen or none).
 - [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too. The whole list is in ORDER.md.
 - [ ] (before: later) Say what happens to the money of a shop that stays suspended for good (proposed: you pay it by hand, and 08-18 records it).
-- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`).
+- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`, `binah_s0806f1_test`).
 
 ## Result
 
@@ -67,6 +67,10 @@ Built on 01/01/2027, simulated provider only, `MONEY_OUT` off by default. Commit
 ### Browser (outside verify)
 
 Own database `binah_s0806_browser`, demo bookseller of Bastos, Playwright on the installed Chromium 1259: the 15 states of « Screens » in `/fr` and `/en` at 390 and 1440 px (60 views), each with its text, no horizontal overflow. The money was released, queued and sent through the services and the simulated provider by a scratch script, not by clicking through pay and hand-over. One console error, a 404 on the home page after sign-in, not on « Mon argent ».
+
+### Review round 1 fixes
+
+The 4 P2 and 5 P3 of plan.md « Round 1 » fixed, decisions under plan.md « Decisions ». Run: `payouts.e2e` 46, `payouts-races.e2e` 13, `disbursements` (4 files), `payout-rule.spec` 21, `next-payout.test.tsx` 46; typecheck of `api`, `web`, `openapi-client`; lint of `api` and `web`, `check-messages`, `api:check`, `check-project-name`, `lint:deps`. Each new test failed on the old code. The new `WAITING` and « past 10:00 » lines were not looked at in a browser. Database `binah_s0806f1_test` left to drop.
 
 ### Rollback Notes
 

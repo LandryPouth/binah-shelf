@@ -5577,12 +5577,12 @@ export interface components {
              * @description Why money leaves next, or why none does
              * @enum {string}
              */
-            state: "SENDING" | "CHECKING" | "SUSPENDED" | "OWING" | "BELOW_MIN" | "NUMBER_REFUSED" | "NO_NUMBER" | "NUMBER_LATER" | "PAUSED" | "PLANNED";
-            /** @description SENDING, CHECKING: the payout under way; PLANNED: what leaves next */
+            state: "SENDING" | "WAITING" | "CHECKING" | "SUSPENDED" | "OWING" | "BELOW_MIN" | "NUMBER_REFUSED" | "NO_NUMBER" | "NUMBER_LATER" | "PAUSED" | "PLANNED";
+            /** @description SENDING, WAITING, CHECKING: the payout under way; PLANNED: what leaves next */
             amountXaf: number | null;
             /**
              * Format: date-time
-             * @description PLANNED: the next 10:00; NUMBER_LATER: when the number may be paid
+             * @description PLANNED: the 10:00 of the passes it may leave at, already past while today’s passes run; NUMBER_LATER: when the number may be paid
              */
             at: string | null;
             /** @description Always masked */

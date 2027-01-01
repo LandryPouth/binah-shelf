@@ -153,6 +153,17 @@ Found while building (01/01/2027), against the merged code of 08-14:
 Assumptions (owner absent, 01/01/2027), nothing irreversible built on them: a shop's first number is paid at once (the 72 h live in 08-05); one payout per shop per day, 500 000 F at most; a shop suspended for good keeps its money until reinstated.
 
 
+Review round 1 (01/01/2027):
+
+- `roomXaf` is one SQL statement: one snapshot, so a send committed meanwhile is never counted by neither read. It now takes `$queryRaw`.
+- One payout is `min(500 000, floor(90 % of the day's limit))`. Under 500 F nothing is queued, `PAYOUT_BATCH_LIMIT_TOO_LOW` is reported at each pass and the shop reads `PAUSED`. The owner's limits do not change.
+- `OWING` comes before `SUSPENDED`; only `OWING` drops the minus sign on the page.
+- A refused number is its digits, not its row (`maySend` still compares both). One rule, `numberRefused`, for the batch and the view.
+- New state `WAITING` for a queued payout no send can take; `PAYOUT_BATCH_ENABLED=false` alone leaves it `SENDING`, since it stops no send.
+- `PLANNED` keeps today's 10:00 until the 11:50 pass; past 10:00 the page says today or tomorrow, as the room may make it wait.
+- A refused number with a scheduled replacement reads `NUMBER_LATER`.
+- A shop skipped for lack of room has no guaranteed turn: « oldest due first » needs the date each balance passed 500 F. The runbook says so instead.
+
 ## Two stories at once (08-07)
 
 08-06 and 08-07 can be coded at the same time; either merges first. Neither calls the other.
@@ -180,6 +191,8 @@ Assumptions (owner absent, 01/01/2027), nothing irreversible built on them: a sh
 | `PLANNED`, line | {day} à 10 h, sur le {number}. | {day} at 10:00, to {number}. |
 | more than 500 000 F | Le reste part le jour suivant : 500 000 F au plus par jour. | The rest leaves the next day: 500,000 F a day at most. |
 | `SENDING` | {amount} en cours d’envoi vers le {number}. | {amount} on its way to {number}. |
+| `WAITING` | Votre versement de {amount} vers le {number} attend : les versements sont en pause. Votre argent reste à vous. | Your payout of {amount} to {number} is waiting: payouts are paused. Your money stays yours. |
+| `PLANNED`, past 10:00 | Aujourd’hui avant 12 h, sinon demain à 10 h, sur le {number}. | Today before 12:00, or else tomorrow at 10:00, to {number}. |
 | `CHECKING` | {amount} en cours de vérification. Votre argent est suivi, rien n’est perdu. | {amount} being checked. Your money is tracked, nothing is lost. |
 | `BELOW_MIN` | {amount} disponibles. Un versement part à partir de 500 F. | {amount} available. A payout leaves from 500 F. |
 | `OWING` | À rembourser : {amount}, déduits de vos prochaines ventes. | To pay back: {amount}, taken from your next sales. |
@@ -279,3 +292,15 @@ pnpm run test
 - **Stop first:** `PAYOUT_BATCH_ENABLED=false`, restart. Wait until no `SHOP` disbursement is unfinished.
 - **Code only:** then revert. Without its hook, 08-14 neither queues nor sends a `SHOP` disbursement: one left unfinished would stay there, and an answer already on its way would fail at its end.
 - **Table:** `prisma/rollbacks/20270101100000_payouts.down.sql`, one `DO` block: locks the table, refuses if it has one row, else drops the trigger, the function, the table and the type, and removes its `_prisma_migrations` row. The notification values stay: Postgres cannot drop an enum value.
+
+### Round 1 — FAIL (money, races, tests)
+
+- [x] P2 `apps/api/src/payments/disbursements/disbursements.service.ts:122-129` (`roomXaf`) — asked operations and waiting disbursements are read in two snapshots; a send committed in between is counted in neither, the batch over-queues and the gate stops with `DAILY_LIMIT` — fix: one SQL statement, one snapshot, with the interleaving test (swapping the reads is not enough).
+- [x] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:100-102` — a daily limit under about 555 556 F blocks large shops for ever without an alert — fix: amount capped at min(500 000, batch limit), the rest the next day; a batch limit under 500 F is reported.
+- [x] P2 `apps/api/src/payments/payouts/payout-rule.ts:66-67`, `apps/web/components/seller/money/next-payout.tsx:20,31` — a suspended shop that owes money reads that the money is kept for it — fix: `OWING` first on a negative balance, API and web tests.
+- [x] P2 `apps/api/test/fixtures/payout-world.ts:56` — `payouts.e2e` hits the 120 a minute limit on a fast machine — fix: `THROTTLE_LIMIT` as in `test/identity/terms.e2e-spec.ts`.
+- [x] P3 `payout-hook.ts:33` — no test fails when the `disbursementId` and `amountXaf` check in `maySend` is removed — fix: add one.
+- [x] P3 runbook about line 112 — « passera la première » is not guaranteed for a shop skipped for lack of room — fix: oldest due first if simple, otherwise correct the text.
+- [x] P3 `payout-batch.service.ts:99` — the refused-number guard compares the row id, not the digits — fix: compare the digits.
+- [x] P3 shop's view — « en cours d'envoi » while the gate is stopped, « demain » between 10:00 and 11:50, `NUMBER_REFUSED` while the replacement waits — fix: true wording for each, or refuse with the reason.
+- [x] P3 `run()` — nothing proves it takes lock 19 — fix: one test.

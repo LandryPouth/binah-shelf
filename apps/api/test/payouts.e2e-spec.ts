@@ -3,7 +3,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { vi } from 'vitest';
-import { CRON_LOCK } from '../src/common/cron-lock.js';
+import { CRON_LOCK, CRON_LOCK_CLASS } from '../src/common/cron-lock.js';
 import { credit, debit } from '../src/ledger/public/index.js';
 import { NotificationsService } from '../src/notifications/public/index.js';
 import { PAYOUT_BATCH_JOB } from '../src/payments/public/index.js';
@@ -56,6 +56,20 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     expect(scheduled.cronTime.source).toBe('0 */10 10-11 * * *');
     expect(scheduled.cronTime.timeZone).toBe('Africa/Douala');
     expect(CRON_LOCK.PAYOUT_BATCH).toBe(19);
+  });
+
+  it('run() takes cron lock 19: held by another instance, it is skipped and no pass runs', async () => {
+    const passed = vi.spyOn(world.batch, 'pass').mockResolvedValue();
+    await world.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CRON_LOCK_CLASS}::int, 19)`;
+      expect(await world.batch.run()).toEqual({ status: 'skipped' });
+    });
+    expect(passed).not.toHaveBeenCalled();
+  });
+
+  it('this file’s reads are not throttled', async () => {
+    const page = await shop('throttle');
+    expect((await read(page.owner.cookie).expect(200)).headers['x-ratelimit-limit']).toBe('1000000');
   });
 
   it('criterion 1: P1, one payout of 14 000 F, one disbursement, its two entries, one journal line, one message', async () => {
@@ -253,6 +267,97 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     await pass(1, '10:20');
     expect(await statuses(page.id)).toEqual([[500_000, 'PAID'], [201_000, 'PAID']]);
     await checkLedger(page.id);
+  });
+
+  it('a lowered day’s limit: a payout is the batch’s share at most, the rest leaves the next day', async () => {
+    world.money.dailyMaxXaf = 500_000;
+    const page = await shop('low-limit');
+    await released(page.id, 400_000);
+    await released(page.id, 300_000);
+    expect(await view(page)).toMatchObject({ state: 'PLANNED', amountXaf: 450_000 });
+    await pass();
+    expect(await statuses(page.id)).toEqual([[450_000, 'QUEUED']]);
+    await send();
+    // Two days on, for the batch and the job: the send above was made at this machine's hour, which may
+    // be within 24 h of tomorrow's 10:00.
+    await pass(2);
+    await tick(2 * DAY);
+    await send();
+    expect(await statuses(page.id)).toEqual([[450_000, 'PAID'], [250_000, 'PAID']]);
+    expect(await gate()).toMatchObject({ stopped: false });
+    await checkLedger(page.id);
+  });
+
+  it('a day’s limit too low for 500 F: nothing queued, said, and the shop reads PAUSED', async () => {
+    const page = await shop('tiny-limit');
+    await released(page.id);
+    world.money.dailyMaxXaf = 555;
+    await pass();
+    expect(await payouts(page.id)).toEqual([]);
+    expect(world.captured.mock.calls.map(([, context]) => context)).toEqual([{ source: 'payment', errorCode: 'PAYOUT_BATCH_LIMIT_TOO_LOW' }]);
+    expect(await view(page)).toMatchObject({ state: 'PAUSED', amountXaf: null });
+  });
+
+  it('a suspended shop that owes reads what it owes, not money kept for it', async () => {
+    const page = await shop('owes-suspended');
+    const owing = await order(page.id, { booksXaf: 3_000 });
+    await world.prisma.$transaction((tx) =>
+      world.ledger.post(tx, {
+        origin: { kind: 'REFUND_OWED', id: randomUUID() },
+        lines: [debit('SHOP_AVAILABLE', 3_000, { storeId: page.id }), credit('REFUNDS_PENDING', 3_000, { orderId: owing.id })],
+      }),
+    );
+    await suspend(page.id);
+    expect(await view(page)).toMatchObject({ state: 'OWING', availableXaf: -3_000, amountXaf: null });
+  });
+
+  it('maySend answers no to another disbursement or another amount of the same payout', async () => {
+    const page = await shop('may-send');
+    await released(page.id);
+    await pass();
+    const payout = await only(page.id);
+    const request = { id: payout.disbursementId, originId: payout.id, msisdn: page.msisdn, amountXaf: 14_000 };
+    const may = (change: Partial<typeof request>) => world.prisma.$transaction((tx) => world.hook.maySend(tx, { ...request, ...change }));
+    expect([await may({}), await may({ id: randomUUID() }), await may({ amountXaf: 13_000 })]).toEqual([true, false, false]);
+  });
+
+  it('a refused number typed again is still refused; a replacement still waiting is said with its date', async () => {
+    const [typed, waiting] = [await shop('310-typed', { digit: 8 }), await shop('310-waiting', { digit: 8 })];
+    await released(typed.id);
+    await released(waiting.id);
+    await pass();
+    await send();
+    // The same digits on a new row, then a change to them that still waits: neither is another number.
+    await world.changeNumber(typed.id, typed.msisdn);
+    await world.confirmed(waiting.id, waiting.msisdn, { status: 'SCHEDULED', change: true, activeFrom: new Date(Date.now() + 2 * DAY) });
+    await pass(1);
+    for (const s of [typed, waiting]) {
+      expect(await payouts(s.id)).toHaveLength(1);
+      expect(await view(s)).toMatchObject({ state: 'NUMBER_REFUSED', numberMasked: masked(s.msisdn), at: null });
+    }
+    const next = msisdn(0);
+    await world.prisma.payoutNumber.updateMany({ where: { storeId: waiting.id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } });
+    const coming = await world.confirmed(waiting.id, next, { status: 'SCHEDULED', change: true, activeFrom: new Date(Date.now() + 2 * DAY) });
+    expect(await view(waiting)).toMatchObject({ state: 'NUMBER_LATER', numberMasked: masked(next), at: coming.activeFrom!.toISOString() });
+  });
+
+  it('a queued payout says it waits while no send leaves; handed over, it is on its way', async () => {
+    const page = await shop('waiting');
+    await released(page.id);
+    await pass();
+    const waits = { state: 'WAITING', amountXaf: 14_000, numberMasked: masked(page.msisdn) };
+    world.money.enabled = false;
+    expect(await view(page)).toMatchObject(waits);
+    world.money.enabled = true;
+    await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: new Date(), stopCode: 'CEILING', stopId: randomUUID() } });
+    expect(await view(page)).toMatchObject(waits);
+    await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: null, stopCode: null, stopId: null } });
+    // The batch's switch stops no send.
+    world.config.enabled = false;
+    expect(await view(page)).toMatchObject({ state: 'SENDING' });
+    world.money.enabled = false;
+    await world.prisma.disbursement.updateMany({ data: { status: 'IN_PROGRESS' } });
+    expect(await view(page)).toMatchObject({ state: 'SENDING' });
   });
 
   it('a pass outside 10:00 to 11:59 queues nothing, whatever woke it', async () => {
@@ -608,7 +713,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     const other = await shop('c18-other');
     expect(await view(page)).toEqual({ availableXaf: 0, state: 'BELOW_MIN', amountXaf: null, at: null, numberMasked: masked(page.msisdn), last: null });
     await released(page.id);
-    // Today's 10:00 while it is still ahead by the database's clock, else tomorrow's.
+    // Today's 10:00 until the 11:50 pass by the database's clock, else tomorrow's.
     const planned = await view(page);
     expect(planned).toMatchObject({ availableXaf: 14_000, state: 'PLANNED', amountXaf: 14_000, numberMasked: masked(page.msisdn) });
     expect([at(0).toISOString(), at(1).toISOString()]).toContain(planned.at);

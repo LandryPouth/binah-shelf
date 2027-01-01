@@ -5293,6 +5293,8 @@
       "planned": "{day, select, today {Today} tomorrow {Tomorrow} other {On {date}}} at 10:00, to {number}.",
       "more": "The rest leaves the next day: {max} a day at most.",
       "sending": "{amount} on its way to {number}.",
+      "waiting": "Your payout of {amount} to {number} is waiting: payouts are paused. Your money stays yours.",
+      "plannedNow": "Today before 12:00, or else tomorrow at 10:00, to {number}.",
       "checking": "{amount} being checked. Your money is tracked, nothing is lost.",
       "belowMin": "{amount} available. A payout leaves from 500 FCFA.",
       "owing": "To pay back: {amount}, taken from your next sales.",

@@ -32,12 +32,12 @@ const section = () => document.querySelector<HTMLElement>('[data-slot="next-payo
 /** The section's text, its no-break spaces read as spaces. */
 const said = () => section().textContent!.replace(/\s+/g, " ");
 
-const show = (payout: NextPayoutView, locale: "fr" | "en") =>
+const show = (payout: NextPayoutView, locale: "fr" | "en", now = NOW) =>
   locale === "fr"
-    ? renderWithIntl(<NextPayout payout={payout} now={NOW} />)
+    ? renderWithIntl(<NextPayout payout={payout} now={now} />)
     : render(
         <NextIntlClientProvider locale="en" messages={enMessages}>
-          <NextPayout payout={payout} now={NOW} />
+          <NextPayout payout={payout} now={now} />
         </NextIntlClientProvider>,
       );
 
@@ -46,6 +46,7 @@ const STATES: [string, Partial<NextPayoutView>, string, string][] = [
   ["PLANNED tomorrow", { state: "PLANNED", amountXaf: 14_000, at: "2027-01-04T09:00:00.000Z" }, "Demain à 10 h, sur le +237 6•• •• •• 08.", "Tomorrow at 10:00, to +237 6•• •• •• 08."],
   ["PLANNED above 500 000 F", { availableXaf: 700_000, state: "PLANNED", amountXaf: 500_000, at: "2027-01-04T09:00:00.000Z" }, "Le reste part le jour suivant : 500 000 F au plus par jour.", "The rest leaves the next day: 500,000 FCFA a day at most."],
   ["SENDING", { availableXaf: 0, state: "SENDING", amountXaf: 14_000 }, "14 000 F en cours d’envoi vers le +237 6•• •• •• 08.", "14,000 FCFA on its way to +237 6•• •• •• 08."],
+  ["WAITING", { availableXaf: 0, state: "WAITING", amountXaf: 14_000 }, "Votre versement de 14 000 F vers le +237 6•• •• •• 08 attend : les versements sont en pause. Votre argent reste à vous.", "Your payout of 14,000 FCFA to +237 6•• •• •• 08 is waiting: payouts are paused. Your money stays yours."],
   ["CHECKING", { availableXaf: 0, state: "CHECKING", amountXaf: 14_000 }, "14 000 F en cours de vérification. Votre argent est suivi, rien n’est perdu.", "14,000 FCFA being checked. Your money is tracked, nothing is lost."],
   ["BELOW_MIN", { availableXaf: 300, state: "BELOW_MIN" }, "300 F disponibles. Un versement part à partir de 500 F.", "300 FCFA available. A payout leaves from 500 FCFA."],
   ["OWING", { availableXaf: -3_000, state: "OWING" }, "À rembourser : 3 000 F, déduits de vos prochaines ventes.", "To pay back: 3,000 FCFA, taken from your next sales."],
@@ -73,6 +74,22 @@ describe("« Prochain versement » (story 08-06)", () => {
   it("says nothing about « the rest » when the whole balance leaves", () => {
     show(view({ amountXaf: 14_000, at: "2027-01-04T09:00:00.000Z" }), "fr");
     expect(said()).not.toContain("Le reste part");
+  });
+
+  it("past 10:00 with today’s passes still running, it says today or tomorrow, never tomorrow alone", () => {
+    const payout = view({ amountXaf: 14_000, at: "2027-01-03T09:00:00.000Z" });
+    /** 10:20 in Douala. */
+    const later = new Date("2027-01-03T09:20:00.000Z");
+    const french = show(payout, "fr", later);
+    expect(said()).toContain("Aujourd’hui avant 12 h, sinon demain à 10 h, sur le +237 6•• •• •• 08.");
+    french.unmount();
+    show(payout, "en", later);
+    expect(said()).toContain("Today before 12:00, or else tomorrow at 10:00, to +237 6•• •• •• 08.");
+  });
+
+  it("a debt is never read as money kept: the sign is dropped by « owing » only", () => {
+    show(view({ availableXaf: -3_000, state: "SUSPENDED", numberMasked: null }), "fr");
+    expect(said()).not.toMatch(/(?<![-−])3 000 F gardés/);
   });
 
   it.each([

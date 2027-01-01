@@ -17,7 +17,8 @@ export function NextPayout({ payout, now }: { payout: NextPayoutView; now: Date 
   const t = useTranslations("sellerMoney.next");
   const format = useFormat();
   const { state, last } = payout;
-  const amount = format.price(Math.abs(payout.availableXaf));
+  // Only « owing » says a debt as a figure: nowhere else may a minus sign be lost.
+  const amount = format.price(state === "OWING" ? -payout.availableXaf : payout.availableXaf);
   const number = unbroken(payout.numberMasked ?? "");
   const underWay = payout.amountXaf === null ? "" : format.price(payout.amountXaf);
   const settings = `${routes.sellerSettings}?tab=payout`;
@@ -26,6 +27,8 @@ export function NextPayout({ payout, now }: { payout: NextPayoutView; now: Date 
     switch (state) {
       case "SENDING":
         return t("sending", { amount: underWay, number });
+      case "WAITING":
+        return t("waiting", { amount: underWay, number });
       case "CHECKING":
         return t("checking", { amount: underWay });
       case "SUSPENDED":
@@ -63,7 +66,8 @@ export function NextPayout({ payout, now }: { payout: NextPayoutView; now: Date 
           <p data-slot="next-payout-amount" className="mt-4 font-serif text-[clamp(44px,6vw,72px)] leading-none text-ink tabular-nums">
             {underWay}
           </p>
-          <p className={LINE}>{t("planned", { day: day(payout.at!), date: format.date(payout.at!), number })}</p>
+          {/* Past 10:00 with today's passes still running: it may leave today, or tomorrow. */}
+          <p className={LINE}>{new Date(payout.at!) <= now ? t("plannedNow", { number }) : t("planned", { day: day(payout.at!), date: format.date(payout.at!), number })}</p>
           {payout.availableXaf > payout.amountXaf! ? <p className="mt-1 max-w-[560px] text-[15px] text-ink-2 tabular-nums">{t("more", { max: underWay })}</p> : null}
         </>
       ) : (

@@ -20115,6 +20115,7 @@
             "type": "string",
             "enum": [
               "SENDING",
+              "WAITING",
               "CHECKING",
               "SUSPENDED",
               "OWING",
@@ -20130,13 +20131,13 @@
           "amountXaf": {
             "type": "number",
             "nullable": true,
-            "description": "SENDING, CHECKING: the payout under way; PLANNED: what leaves next"
+            "description": "SENDING, WAITING, CHECKING: the payout under way; PLANNED: what leaves next"
           },
           "at": {
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "PLANNED: the next 10:00; NUMBER_LATER: when the number may be paid"
+            "description": "PLANNED: the 10:00 of the passes it may leave at, already past while today’s passes run; NUMBER_LATER: when the number may be paid"
           },
           "numberMasked": {
             "type": "string",

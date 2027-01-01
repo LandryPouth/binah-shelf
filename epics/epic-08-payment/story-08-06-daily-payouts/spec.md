@@ -25,13 +25,13 @@ Every morning at 10:00, each shop that has at least 500 F available receives one
   1. `payoutNumberReady(tx, storeId)`, the **first statement**. Null: pay nothing.
   2. The shop's row, `FOR NO KEY UPDATE`.
   3. No payout of this shop for today, none unfinished (`QUEUED`, `HELD`, `UNKNOWN`), and its number was not refused by MMGate (below).
-  4. `balanceOf(SHOP_AVAILABLE, { storeId })`. Under 500 F: nothing. Else the amount is the balance, 500 000 F at most.
+  4. `balanceOf(SHOP_AVAILABLE, { storeId })`. The amount is the balance, 500 000 F and the batch's share of the day's limit (90 %, whole francs) at most. Under 500 F: nothing.
   5. The amount fits in the room. If not, this shop waits for a later pass or the next day, and the next shop is tried.
   6. `Disbursements.queue(tx, { kind: 'SHOP', originId: payout id, … })`, the payout's id being chosen just before.
   7. The `Payout` row.
   8. The ledger: `PAYOUT_QUEUED`.
 - No provider call in it. A shop whose transaction fails is reported (`PAYOUT_BATCH_FAILED`, the shop's id only) and the others go on.
-- **Above 500 000 F** (08-14's limit for one disbursement): 500 000 F today, the rest stays available and leaves the next day, in another `Payout` row. Never two payouts of one shop on one day.
+- **Above 500 000 F** (08-14's limit for one disbursement): 500 000 F today, the rest stays available and leaves the next day, in another `Payout` row. Never two payouts of one shop on one day. The same when the day's limit is lowered: one payout is 90 % of it at most. A limit that leaves under 500 F queues nothing, is reported (`PAYOUT_BATCH_LIMIT_TOO_LOW`) and reads `PAUSED`.
 - **Room** = 90 % of 08-14's daily limit (900 000 F of 1 000 000 F), less what was asked from MMGate in the last 24 h, less what is queued or being sent and not asked yet, payouts and refunds together. What is `HELD` or `UNKNOWN` is not taken off: it leaves only by the owner's hand, and two held payouts of 500 000 F would otherwise stop every shop's money for as long as they wait. The batch then never causes the `DAILY_LIMIT` stop by itself. The 10 % left is for the readers' refunds.
 
 ### What becomes of a payout
@@ -51,7 +51,7 @@ The hook of kind `SHOP`, registered at start, runs in 08-14's transaction.
 | `held`, any other reason | `HELD`, the reason | nothing | `PAYOUT_HELD` |
 
 - A failed payout is final and is never sent again. Its money is available again: the next day's batch pays it, in a new row, to the number of that day.
-- **A number MMGate refuses (310)**: while the shop's payable number is the one of its latest payout, `FAILED` with `BAD_NUMBER`, no payout is queued for it. It starts again when the shop has another number, or when the owner says the number is good (08-19 writes `numberClearedAt`).
+- **A number MMGate refuses (310)**: while the shop's payable number has the digits of its latest payout, `FAILED` with `BAD_NUMBER`, no payout is queued for it. It starts again when the shop has another number, or when the owner says the number is good (08-19 writes `numberClearedAt`).
 
 ### The shop's view
 
@@ -59,16 +59,17 @@ The hook of kind `SHOP`, registered at start, runs in 08-14's transaction.
 
 | State | When |
 |---|---|
+| `WAITING` | a payout is `QUEUED`, nothing of it is being asked (its disbursement is `QUEUED`) and no send leaves: gate stopped or `MONEY_OUT` off |
 | `SENDING` | a payout is `QUEUED` |
 | `CHECKING` | a payout is `HELD` or `UNKNOWN` |
-| `SUSPENDED` | the shop is suspended |
 | `OWING` | the balance is below 0 |
+| `SUSPENDED` | the shop is suspended |
 | `BELOW_MIN` | the balance is from 0 to 499 F |
-| `NUMBER_REFUSED` | MMGate refused this number |
+| `NUMBER_REFUSED` | MMGate refused this number, and no replacement with other digits is scheduled (else `NUMBER_LATER`) |
 | `NO_NUMBER` | no payable number, none scheduled |
 | `NUMBER_LATER` | no payable number, one scheduled; `at` = its date |
 | `PAUSED` | gate stopped, `MONEY_OUT` off or batch disabled |
-| `PLANNED` | none of these: `amountXaf` (500 000 F at most), `at` = the next 10:00 |
+| `PLANNED` | none of these: `amountXaf` (the batch's amount), `at` = today's 10:00 until the 11:50 pass, even once past (unless today has its payout), else tomorrow's |
 
 - `last`: the latest finished payout (`amountXaf`, `paidXaf`, `status`, `at`), or null.
 - The number is always masked. No other shop's money can be asked: the route takes no parameter.

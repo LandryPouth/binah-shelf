@@ -104,6 +104,28 @@ describe('the 10:00 batch and the others at once (story 08-06)', () => {
     await checkLedger(page.id);
   });
 
+  it('the room: a send committed while it is read is counted, never lost between two reads', async () => {
+    const page = await payable('room');
+    await pass();
+    let sent = false;
+    // The job sends right after the room's first read of the database, whatever it reads.
+    const between = world.prisma.$extends({
+      query: {
+        $allOperations: async ({ args, query }) => {
+          const answer: unknown = await query(args);
+          if (!sent) {
+            sent = true;
+            await world.tick();
+          }
+          return answer;
+        },
+      },
+    });
+    const room = await world.doors.roomXaf(between as unknown as typeof world.prisma, new Date(), 900_000);
+    expect(await world.prisma.providerOperation.count({ where: { disbursement: { originId: (await payouts(page.id))[0]!.id } } })).toBe(1);
+    expect(room).toBe(886_000);
+  });
+
   it('a suspension arriving during the batch waits; the payout queued then is held at the send', async () => {
     const page = await payable('suspend-during');
     const held = holdBatch();

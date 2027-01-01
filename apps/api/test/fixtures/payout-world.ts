@@ -2,7 +2,6 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomInt, randomUUID } from 'node:crypto';
 import { type Mock, vi } from 'vitest';
-import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { type SentMessage, WhatsAppMessageSender, type WhatsAppLanguage, type WhatsAppMessageTemplate } from '../../src/common/phone-messages/whatsapp-message-sender.js';
 import { ErrorReporter } from '../../src/common/reporting/error-reporter.js';
@@ -24,6 +23,13 @@ import {
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { cartWorld } from './cart-world.js';
 import { expectLedger } from './ledger-world.js';
+
+// One address reads the shops' view many times a minute; the global throttler (120) would answer 429.
+const throttleLimit = process.env.THROTTLE_LIMIT;
+process.env.THROTTLE_LIMIT = '1000000';
+const { AppModule } = await import('../../src/app.module.js');
+if (throttleLimit === undefined) delete process.env.THROTTLE_LIMIT;
+else process.env.THROTTLE_LIMIT = throttleLimit;
 
 /*
  * The 10:00 payouts (story 08-06) as their e2e files drive them: the whole app with its real hook,
