@@ -34,7 +34,7 @@ One e2e file at a time through `binah-heavy`.
 
 ## Result
 
-**Built.** The comparison of each night (`payments/reconciliation/`, cron lock 21, 02:00 then hourly to 08:00 in Douala), its table `ReconciliationRun` (migration `20270101030000`, with its rollback), who is told (email fr/en, Sentry, journal, « À traiter »), `GET /v1/admin/money`, `GET /v1/admin/money/shops`, `POST /v1/admin/money/compare`, the « Argent » page and its tab, and the docs. It moves no money and changes no ledger function.
+**Built.** The comparison of each night (`payments/reconciliation/`, cron lock 21, 02:00 then hourly to 08:00 in Douala), its table `ReconciliationRun` (migration `20270101115000`, with its rollback), who is told (email fr/en, Sentry, journal, « À traiter »), `GET /v1/admin/money`, `GET /v1/admin/money/shops`, `POST /v1/admin/money/compare`, the « Argent » page and its tab, and the docs. It moves no money and changes no ledger function.
 
 **Tested** (01/01/2027, after review round 1 and the merge of 08-16; never MMGate, never the dev database).
 - Unit: API `payments`, `ledger`, `admin`, `common/mail`, 31 files, 548 tests.
@@ -53,6 +53,6 @@ One e2e file at a time through `binah-heavy`.
 - An email that never leaves (no admin with a confirmed address, Resend down) makes each night try again and report again to Sentry.
 - A list of holes keeps 100 ids: one replaced by another beyond them is not seen as a change.
 - An error of the balance read that is not « unreachable » fails the try and is reported by the cron; at 08:00 no « no answer » email leaves for it.
-- Set the migration's time again if a later one than `20270101030000` is merged first.
+- The migration's time was set to `20270101115000` at the merge of 08-06 and 08-07 (their last is `20270101110100`).
 
 ### Rollback Notes

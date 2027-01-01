@@ -177,7 +177,9 @@
     "shelf": "Mon étagère",
     "cart": "Mon panier, {count, plural, =0 {vide} one {# livre} other {# livres}}",
     "mobile": "Navigation mobile",
+    "toTop": "Haut de page",
     "tabs": {
+      "top": "Haut",
       "home": "Accueil",
       "search": "Chercher",
       "stores": "Libraires",
@@ -189,12 +191,13 @@
     "searchClear": "Effacer la recherche",
     "searchClose": "Fermer la recherche",
     "account": "Mon compte",
-    "cartCount": ", {count, plural, one {# livre} other {# livres}}",
     "accountOf": "Mon compte, {name}",
     "signIn": "Se connecter",
     "searchCloseKey": "Échap"
   },
   "sellerNav": {
+    "top": "Haut",
+    "toTop": "Haut de page",
     "label": "Espace vendeur",
     "space": "Espace vendeur",
     "home": "Espace vendeur, accueil",
@@ -303,11 +306,6 @@
       "label": "À venir",
       "title": "Vos colis",
       "description": "Ici : les commandes à préparer et à remettre."
-    },
-    "sellerMoney": {
-      "label": "À venir",
-      "title": "Votre argent",
-      "description": "Ici : vos ventes et vos versements."
     }
   },
   "overlay": {
@@ -560,93 +558,64 @@
       "find": "Chercher ce livre →"
     },
     "arrivals": {
-      "week": "Arrivés cette semaine",
-      "latest": "Derniers arrivés",
-      "title": "Fraîchement posés <br></br>sur les étagères",
-      "all": "Tout le catalogue →",
-      "rail": "Livres arrivés sur les étagères",
       "empty": {
         "label": "Étagères vides",
         "title": "Les premiers livres arrivent bientôt.",
         "description": "Libraires, bouquinistes, revendeurs : publiez vos exemplaires, ils apparaîtront ici.",
         "action": "Ouvrir ma boutique"
-      },
-      "tile": {
-        "title": "D’autres exemplaires arrivent chaque semaine.",
-        "body": "Libraires, bouquinistes : vos livres ont leur place ici.",
-        "action": "Ouvrir ma boutique"
-      }
-    },
-    "principle": {
-      "eyebrow": "Le principe de Binah Shelf",
-      "title": "Vous voyez l’exemplaire, <br></br>pas seulement le titre.",
-      "body": "Chaque libraire photographie le livre qu’il vous enverra, décrit son état et montre ses défauts. Ce que vous voyez, c’est ce que vous ouvrez à la remise.",
-      "condition": "L’état",
-      "photos": "Les photos",
-      "photosValue": "La photo de l’exemplaire, prise par la boutique",
-      "store": "La boutique",
-      "photoTag": "Photo de l’exemplaire",
-      "photoAlt": "Photo de l’exemplaire prise par la boutique",
-      "open": "Voir ce livre"
-    },
-    "steps": {
-      "eyebrow": "Comment ça marche",
-      "title": "Commander, sans <br></br>envoyer dix messages",
-      "search": {
-        "title": "Cherchez",
-        "body": "Par titre, auteur, ISBN ou thème. Vous voyez tout de suite qui l’a, dans quel état, à quel prix et près de chez vous.",
-        "sample": "Une vie de boy"
-      },
-      "order": {
-        "title": "Commandez à une boutique",
-        "body": "Un panier, une boutique. Vous choisissez la livraison ou le retrait, et vous payez sur Binah Shelf. L’argent attend que vous ayez votre livre.",
-        "delivery": "Livraison",
-        "pickup": "Retrait en boutique"
-      },
-      "code": {
-        "title": "Vérifiez, puis donnez le code",
-        "body": "À la remise, vous ouvrez le colis. Si tout est conforme, vous donnez votre code à 4 chiffres. Pas avant.",
-        "sampleLabel": "Exemple de code : 4 7 1 9",
-        "sample": "4719"
       }
     },
     "stores": {
-      "eyebrow": "Ils vendent sur Binah Shelf",
-      "title": "Les libraires",
+      "title": "Des librairies près de chez vous",
       "all": "Toutes les boutiques →",
       "count": "{count, plural, one {# livre} other {# livres}}",
-      "tile": {
-        "label": "Une place sur l’étagère",
-        "title": "Votre boutique ici.",
-        "body": "Publiez vos exemplaires : vos lecteurs vous trouvent à côté des autres libraires.",
-        "action": "Ouvrir ma boutique"
-      }
-    },
-    "phase2": {
-      "badge": "Phase 2",
-      "title": "Bientôt : les libraires en vidéo, les sorties, la carte.",
-      "clips": {
-        "title": "Clips",
-        "body": "Les libraires présentent leurs arrivages en 30 secondes. Vous suivez ceux que vous aimez."
-      },
-      "events": {
-        "title": "Sorties littéraires",
-        "body": "Dédicaces, salons, clubs de lecture : l’agenda du livre, ville par ville."
-      },
-      "map": {
-        "title": "La carte",
-        "body": "Les boutiques et points de retrait autour de vous, avec leurs horaires."
-      }
+      "choose": "Choisir une librairie",
+      "window": "En vitrine chez {shop}",
+      "door": "Entrer",
+      "enterShop": "Entrer chez {shop}"
     },
     "seller": {
-      "eyebrow": "Libraires, bouquinistes, revendeurs",
-      "title": "Ouvrez votre boutique en une après-midi.",
-      "free": "Publication gratuite, sans abonnement pendant le lancement.",
-      "payout": "Votre argent arrive par Mobile Money après chaque remise.",
-      "control": "Vos photos, vos prix, votre stock. Vous gardez la main.",
+      "title": "Vous vendez des livres ? Ouvrez votre boutique.",
+      "body": "La publication est gratuite. Votre argent arrive par Mobile Money après chaque remise.",
       "action": "Ouvrir ma boutique"
     },
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "picks": {
+      "title": "De quoi lire ce soir",
+      "shelves": "Choisir une étagère",
+      "popular": "Les plus demandés",
+      "new": "Nouveautés",
+      "shelf": "Livres : {shelf}",
+      "catalogue": "Tout le catalogue →",
+      "rayon": "Tout le rayon {shelf} →",
+      "from": "dès",
+      "priceFrom": "dès {price}",
+      "unit": "F",
+      "shops": "{count, plural, one {# boutique} other {# boutiques}}"
+    },
+    "compare": {
+      "title": "Pour {price}, un livre ou deux",
+      "body": "Le même livre, moins cher dans une autre boutique : la différence en paie un deuxième. Prix hors livraison et frais de service.",
+      "or": "ou",
+      "more": "{count, plural, one {Voir l’offre} other {Comparer les # offres}} →"
+    },
+    "promise": {
+      "title": "Votre argent attend que le livre soit entre vos mains",
+      "pay": "Vous payez par MTN MoMo ou Orange Money, nous gardons l’argent.",
+      "check": "Vous ouvrez le colis, vous vérifiez votre livre.",
+      "code": "Vous donnez votre code, et la boutique sera payée.",
+      "refund": "Abîmé ou pas le bon livre ? Signalez-le dans les 24 h après la remise : l’argent reste bloqué le temps de régler le souci.",
+      "sampleLabel": "Exemple de code : 4 7 1 9",
+      "sample": "4719"
+    },
+    "blocks": {
+      "label": "Aller à une section",
+      "search": "Rechercher",
+      "picks": "De quoi lire",
+      "prices": "Les prix",
+      "money": "Votre argent",
+      "shops": "Les librairies"
+    }
   },
   "accountEmails": {
     "page": {
@@ -2966,7 +2935,25 @@
       "stopped": "Votre paiement est gardé.",
       "dispute": "Votre paiement est gardé pendant le litige.",
       "refund": "Votre paiement est gardé : un remboursement vous est dû.",
-      "released": "Paiement versé au compte de la boutique le {date}."
+      "released": "Paiement versé au compte de la boutique le {date}.",
+      "refunded": "Votre argent vous est rendu."
+    },
+    "refund": {
+      "pending": "Remboursement de {amount} en cours.",
+      "pendingBooks": "Remboursement de {amount} en cours, pour {titles}.",
+      "done": "{amount} remboursés le {date}, sur le numéro qui a payé.",
+      "late": {
+        "pending": "Paiement reçu après expiration. Remboursement de {amount} en cours.",
+        "done": "Paiement reçu après expiration, remboursé le {date} : {amount}."
+      },
+      "twice": {
+        "pending": "Cette commande était déjà payée. Remboursement de {amount} en cours.",
+        "done": "Cette commande était déjà payée : {amount} remboursés le {date}."
+      },
+      "suspended": {
+        "pending": "La boutique n’est plus ouverte. Remboursement de {amount} en cours.",
+        "done": "La boutique n’est plus ouverte : {amount} remboursés le {date}."
+      }
     }
   },
   "serviceFee": {
@@ -3451,6 +3438,12 @@
         "dispute": "Gardé pendant le litige.",
         "refund": "Gardé : un remboursement est dû au lecteur.",
         "released": "Disponible depuis le {date}."
+      },
+      "refunded": "Remboursé au lecteur",
+      "refund": {
+        "books": "{titles} : remboursé au lecteur. Vous recevez {amount} pour le reste.",
+        "whole": "Commande remboursée au lecteur : ne remettez pas ce colis.",
+        "wholeHandedOver": "Commande remboursée au lecteur. Vous ne recevez rien pour elle."
       }
     },
     "errors": {
@@ -4247,6 +4240,9 @@
       "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",
       "PAYOUT_NUMBER_CANCELLED": "Changement de numéro annulé",
       "PAYOUT_NUMBER_BLOCKED": "Numéro de versement bloqué",
+      "PAYOUT_SENT": "Versement envoyé à la boutique",
+      "PAYOUT_FAILED": "Versement refusé, argent rendu à la boutique",
+      "PAYOUT_HELD": "Versement en attente d’une décision",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
@@ -4267,7 +4263,10 @@
       "SECOND_FACTOR_RECOVERY_USED": "Code de secours utilisé",
       "SECOND_FACTOR_RESET": "Double vérification réinitialisée",
       "DISPUTE_DECIDED": "Litige tranché par Binah Shelf",
-      "RECONCILIATION_DRIFT": "Écart trouvé entre MMGate et le grand livre"
+      "RECONCILIATION_DRIFT": "Écart trouvé entre MMGate et le grand livre",
+      "REFUND_CREATED": "Remboursement dû au lecteur",
+      "REFUND_SENT": "Remboursement envoyé",
+      "REFUND_FAILED": "Remboursement refusé par l’opérateur"
     },
     "actors": {
       "you": "Vous",
@@ -4323,6 +4322,8 @@
       "refusedIsbn": "ISBN refusé",
       "handedOverAt": "Remis le",
       "amountXaf": "Montant (F)",
+      "payoutId": "Versement",
+      "paidXaf": "Montant envoyé (F)",
       "yourShareXaf": "À vous (F)",
       "kind": "Opération",
       "operator": "Opérateur",
@@ -4424,6 +4425,16 @@
       },
       "cause": {
         "cancelled": "Refusé, annulé par le payeur, ou pas validé à temps",
+        "ORIGIN_REFUSED": "La boutique ne peut plus être payée sur ce numéro",
+        "IDENTIFICATION": "Identification refusée par le fournisseur",
+        "INVALID_REQUEST": "Demande refusée par le fournisseur",
+        "TRIES_EXHAUSTED": "Trop de refus en 24 h",
+        "NOT_SENT": "Reste non envoyé",
+        "ABOVE_DAILY_LIMIT": "Au-dessus de la limite d’un jour",
+        "UNKNOWN": "Réponse inconnue : peut-être envoyé",
+        "REFUSED": "Refusé par l’opérateur",
+        "BAD_NUMBER": "Numéro refusé par l’opérateur",
+        "CANCELLED": "Annulé",
         "duplicate": "Doublon probable",
         "not_sent": "Demande non envoyée à l’opérateur",
         "bad_number": "Numéro non reconnu",
@@ -4717,7 +4728,6 @@
       "binah": "Binah Shelf",
       "photos": "Photos",
       "photo": "Photo {n}",
-      "refundLater": "Ce remboursement vous est dû.",
       "kinds": {
         "OPENED": "A signalé : {reason}",
         "DISAGREE": "N’est pas d’accord : {reason}",
@@ -4731,7 +4741,11 @@
         "DECIDED_REFUND_ITEMS": "A tranché : remboursement de {titles}",
         "DECIDED_NO_REFUND": "A tranché : pas de remboursement"
       },
-      "decidedRefundLater": "Tout remboursement décidé est dû au lecteur."
+      "refund": {
+        "pending": "Remboursement de {amount} en cours.",
+        "done": "{amount} remboursés au lecteur le {date}.",
+        "soon": "Le remboursement part dans les minutes qui viennent."
+      }
     },
     "status": {
       "OPEN_reader": "{shop} a reçu votre signalement et vous répond sous 48 h.",
@@ -4829,7 +4843,7 @@
       "items": "Les livres cochés",
       "confirm": "Rembourser",
       "done": "Remboursement enregistré.",
-      "later": "Le lecteur lira que ce remboursement lui est dû."
+      "later": "Binah Shelf rembourse le lecteur sur l’argent de sa commande : vous n’avez rien à lui envoyer."
     },
     "disagree": {
       "action": "Je ne suis pas d’accord",
@@ -4959,14 +4973,15 @@
       "confirm": {
         "title": "Trancher le litige {ref} ?",
         "choice": "{outcome}{count, plural, =0 {} one { (# livre)} other { (# livres)}} · {side}.",
-        "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus. Aucun argent ne bouge ici.",
+        "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus.",
+        "noRefund": "Rien n’est remboursé.",
         "cancel": "Revenir",
         "action": "Trancher"
       },
       "done": "Litige {ref} tranché.",
-      "noMoney": "Aucun argent ne part d’ici : tout remboursement décidé reste dû au lecteur.",
       "outcomeNone": "Choisissez une décision.",
-      "sideNone": "Choisissez en faveur de qui."
+      "sideNone": "Choisissez en faveur de qui.",
+      "money": "Le remboursement part tout seul après votre décision. Il vous attend si le numéro qui a payé est incertain, s’il est Orange sans que les envois vers Orange soient ouverts, ou si la somme dépasse la limite d’un envoi ; la limite du jour atteinte, il part plus tard."
     },
     "errors": {
       "refused": "Votre session de guichet a expiré.",
@@ -5481,6 +5496,45 @@
       "more": "Voir la suite",
       "empty": "Aucune boutique n’a encore d’argent ici.",
       "failed": "La suite n’a pas pu être lue. Réessayez."
+    }
+  },
+  "sellerMoney": {
+    "title": "Votre argent",
+    "failed": "Impossible de lire votre prochain versement. Réessayez.",
+    "forbidden": {
+      "label": "Votre argent",
+      "title": "Cette page est réservée aux libraires.",
+      "description": "Elle montre les versements d’une boutique, à son libraire seulement."
+    },
+    "notApproved": {
+      "label": "Votre argent",
+      "title": "Votre boutique n’est pas encore validée",
+      "description": "Vos versements apparaîtront ici dès que Binah Shelf aura validé votre boutique.",
+      "action": "Voir ma demande"
+    },
+    "next": {
+      "title": "Prochain versement",
+      "planned": "{day, select, today {Aujourd’hui} tomorrow {Demain} other {Le {date}}} à 10 h, sur le {number}.",
+      "more": "Le reste part les jours suivants : {max} au plus par jour.",
+      "busy": "Les jours chargés, tout ou partie peut attendre les jours suivants.",
+      "sending": "{amount} en cours d’envoi vers le {number}.",
+      "waiting": "Votre versement de {amount} vers le {number} attend : les versements sont en pause. Votre argent reste à vous.",
+      "plannedNow": "Aujourd’hui avant 12 h, sinon demain à 10 h, sur le {number}.",
+      "checking": "Votre versement de {amount} est en cours de vérification. Votre argent est suivi, rien n’est perdu.",
+      "belowMin": "{amount} disponibles. Un versement part à partir de 500 F.",
+      "owing": "À rembourser : {amount}, déduits de vos prochaines ventes.",
+      "noNumber": "{amount} disponibles. Ajoutez votre numéro de versement pour les recevoir.",
+      "addNumber": "Ajouter un numéro",
+      "numberLater": "{amount} disponibles. Votre numéro pourra être payé à partir du {date} à {time}.",
+      "numberRefused": "{amount} disponibles. L’opérateur a refusé le {number} : vérifiez-le ou changez-le.",
+      "numberPending": "{amount} disponibles. Votre numéro {number} attend encore sa confirmation.",
+      "sent": "Dont {amount} déjà envoyés.",
+      "seeNumber": "Voir mon numéro",
+      "suspended": "{amount} gardés. Les versements reprennent quand votre boutique est réactivée.",
+      "paused": "{amount} disponibles. Les versements sont en pause ; votre argent reste à vous.",
+      "lastPaid": "Dernier versement : {amount}, le {date}.",
+      "lastFailed": "Le versement du {date} n’est pas passé. {amount} sont de nouveau disponibles.",
+      "lastPart": "{paid} envoyés le {date}. Les {amount} restants sont de nouveau disponibles."
     }
   }
 }

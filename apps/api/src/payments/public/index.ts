@@ -14,6 +14,10 @@ export { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from '../
 // For the e2e of story 08-01 only (review 2): the real adapter over a fake network, and the clock « Payer » reads.
 export { databaseNow } from '../database-clock.js';
 export { MmgateProvider } from '../provider/mmgate.provider.js';
+// Story 08-06: the 10:00 batch, for the e2e.
+export { PAYOUT_BATCH_JOB, PayoutBatch } from '../payouts/payout-batch.service.js';
+export { PAYOUT_BATCH_CONFIG, type PayoutBatchConfig } from '../payouts/payout-batch.config.js';
+export { PayoutHook } from '../payouts/payout-hook.js';
 // Story 08-05. For 08-06: the number a shop may be paid on now, or null (« pay nothing »).
 export { payoutNumberReady, type ReadyPayoutNumber } from '../payout-number.js';
 // For the admin desk: the numbers waiting for its decision, and their DTOs.
@@ -39,3 +43,9 @@ export { ESCROW_RELEASE_JOB, EscrowRelease } from '../escrow-release.service.js'
 export { LateOrdersModule } from '../late-orders.module.js';
 export { LateOrders } from '../late-orders.service.js';
 export { LateOrderCountDto, LateOrderListDto } from '../escrow.dto.js';
+// Story 08-07: what was refunded, for the admin desk; and the refunds' job, for its e2e (it runs it at a chosen time).
+export { RefundViewsModule } from '../refunds/refund-views.module.js';
+export { RefundViews } from '../refunds/refund-views.service.js';
+export { OrderRefundsDto } from '../refunds/refunds.dto.js';
+export { REFUNDS_JOB, RefundSweeps } from '../refunds/refund-sweeps.service.js';
+export { Refunds } from '../refunds/refunds.service.js';

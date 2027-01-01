@@ -207,7 +207,6 @@ describe("the money held, as the reader's order and the shop's parcel say it (st
 
   it.each([
     ["not followed", { status: 200, body: { escrow: null } }],
-    ["refunded: nothing to say before 08-07", { status: 200, body: { escrow: held("REFUNDED", { closedAt: AT }) } }],
     ["refused", { status: 500 }],
     ["unreachable", "network"],
   ] as const)("%s: both pages show, without the line", async (_name, answer) => {
@@ -218,6 +217,15 @@ describe("the money held, as the reader's order and the shop's parcel say it (st
     first.unmount();
     await shop("fr");
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+    expect(line()).toBeNull();
+  });
+
+  it("refunded (story 08-07): the reader reads it under the total; the shop's line is the parcel's refund line", async () => {
+    escrow = { status: 200, body: { escrow: held("REFUNDED", { closedAt: AT }) } };
+    const first = await reader("fr");
+    expect(said()).toBe("Votre argent vous est rendu.");
+    first.unmount();
+    await shop("fr");
     expect(line()).toBeNull();
   });
 

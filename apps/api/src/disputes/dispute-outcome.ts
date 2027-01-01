@@ -9,14 +9,23 @@ export type DisputeOutcomeOf = { disputeId: string; outcome: DisputeOutcome; ref
  * them; nothing here moves money). Read only.
  */
 export async function outcomeOf(db: Pick<Prisma.TransactionClient, 'dispute'>, orderId: string): Promise<DisputeOutcomeOf[]> {
+  return (await outcomesOf(db, [orderId])).get(orderId) ?? [];
+}
+
+/** The same for many orders in one read (story 08-07's work list): an order without one has no entry. */
+export async function outcomesOf(db: Pick<Prisma.TransactionClient, 'dispute'>, orderIds: readonly string[]): Promise<Map<string, DisputeOutcomeOf[]>> {
   const rows = await db.dispute.findMany({
-    where: { orderId, outcome: { not: null } },
+    where: { orderId: { in: [...orderIds] }, outcome: { not: null } },
     orderBy: [{ resolvedAt: 'asc' }, { id: 'asc' }],
-    select: { id: true, outcome: true, refundItemIds: true, outcomeBy: true, resolvedAt: true },
+    select: { id: true, orderId: true, outcome: true, refundItemIds: true, outcomeBy: true, resolvedAt: true },
   });
-  return rows.flatMap((row) =>
-    row.outcome && row.outcomeBy && row.resolvedAt ? [{ disputeId: row.id, outcome: row.outcome, refundItemIds: row.refundItemIds, outcomeBy: row.outcomeBy, resolvedAt: row.resolvedAt }] : [],
-  );
+  const byOrder = new Map<string, DisputeOutcomeOf[]>();
+  for (const row of rows) {
+    if (!row.outcome || !row.outcomeBy || !row.resolvedAt) continue;
+    const settled = { disputeId: row.id, outcome: row.outcome, refundItemIds: row.refundItemIds, outcomeBy: row.outcomeBy, resolvedAt: row.resolvedAt };
+    byOrder.set(row.orderId, [...(byOrder.get(row.orderId) ?? []), settled]);
+  }
+  return byOrder;
 }
 
 /**

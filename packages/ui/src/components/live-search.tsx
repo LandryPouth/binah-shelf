@@ -454,12 +454,12 @@ function Results({
               <b className="block truncate font-serif text-[17px] leading-tight font-normal">
                 <Found text={book.title} query={answer.query} />
               </b>
-              {book.matched ? <span className="block truncate text-[13px] text-ink-2">{book.matched}</span> : null}
-              <span className="block truncate text-[13px] text-muted">{book.byline}</span>
-              {book.languages ? <span className="block truncate text-[13px] text-muted">{book.languages}</span> : null}
+              {book.matched ? <span className="block truncate text-sm desktop:text-[13px] text-ink-2">{book.matched}</span> : null}
+              <span className="block truncate text-sm desktop:text-[13px] text-muted">{book.byline}</span>
+              {book.languages ? <span className="block truncate text-sm desktop:text-[13px] text-muted">{book.languages}</span> : null}
             </span>
             <span className="shrink-0 text-right text-[14px] whitespace-nowrap text-ink">
-              {book.from ? <span className="text-xs text-muted">{book.from} </span> : null}
+              {book.from ? <span className="text-[13px] text-muted desktop:text-xs">{book.from} </span> : null}
               {book.price}
             </span>
           </A>
@@ -489,7 +489,7 @@ function Results({
                     <b className="block truncate font-serif text-[16px] leading-tight font-normal">
                       <Found text={author.name} query={answer.query} />
                     </b>
-                    <span className="block truncate text-[13px] text-muted">{author.meta}</span>
+                    <span className="block truncate text-sm desktop:text-[13px] text-muted">{author.meta}</span>
                   </span>
                 </A>
               );

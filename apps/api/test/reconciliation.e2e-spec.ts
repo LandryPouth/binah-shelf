@@ -3,17 +3,17 @@ import { Logger, type INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { type MockInstance, vi } from 'vitest';
-import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { mailRetry } from '../src/common/mail/deliver-later.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { credit, debit, Ledger, type LedgerLine } from '../src/ledger/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
-import { OwnerEntries, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable, Reconciliation, RECONCILIATION_JOB, ReconciliationJob } from '../src/payments/public/index.js';
+import { DisbursementJob, OwnerEntries, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable, Reconciliation, RECONCILIATION_JOB, ReconciliationJob, RefundSweeps } from '../src/payments/public/index.js';
 import { Pricing } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
+import { forgetRefunds } from './fixtures/ledger-world.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
 
 /*
@@ -21,6 +21,13 @@ import { FakeMailSender } from './identity/account-email-helpers.js';
  * through « Payer » and the job, disbursements written as the sender leaves them, and MMGate's
  * balance faked at the adapter's door. Never the real MMGate.
  */
+
+// Every order here signs in its own reader and shop: a fast machine passes 120 requests a minute, and the global throttler would answer 429.
+const throttleLimit = process.env.THROTTLE_LIMIT;
+process.env.THROTTLE_LIMIT = '1000000';
+const { AppModule } = await import('../src/app.module.js');
+if (throttleLimit === undefined) delete process.env.THROTTLE_LIMIT;
+else process.env.THROTTLE_LIMIT = throttleLimit;
 
 const PREFIX = 'reconciliation-e2e-';
 /** The simulated provider pays a number ending in 0. */
@@ -78,6 +85,7 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
   /** The money tables are this file's own database: everything goes, the ledger's triggers off for it. */
   async function wipe() {
     await prisma.reconciliationRun.deleteMany();
+    await forgetRefunds(prisma, (await prisma.refund.findMany({ select: { orderId: true } })).map((row) => row.orderId));
     await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER USER');
       await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
@@ -922,6 +930,28 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       const { gaps } = (await lastRun()) as unknown as { gaps: { payouts: { count: number; ids: string[] } } };
       expect(gaps.payouts.count).toBe(2);
       expect([...gaps.payouts.ids].sort()).toEqual([none, short].sort());
+    });
+
+    it('counts a refund sent by 08-07 as it counts a payout: nothing missing, nothing written wrong', async () => {
+      const paid = await received('refunded');
+      // Paid twice: the second payment is set aside, then owed back to the paying number.
+      const { intentId } = await prisma.providerOperation.findUniqueOrThrow({ where: { id: paid.operationId } });
+      await prisma.providerOperation.create({ data: { intentId, kind: 'COLLECT', state: 'ACCEPTED', idoper: `SIM-pays-${randomUUID()}`, nextPollAt: new Date() } });
+      await settle();
+      expect(await app.get(RefundSweeps).sweep()).toBe(1);
+
+      // Queued, not asked yet: all of it is still at MMGate.
+      answers(2 * L1);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'MATCH', cashXaf: BigInt(2 * L1), inFlightOutXaf: 0n, differenceXaf: 0n });
+
+      await prisma.moneyOutGate.updateMany({ data: { stoppedAt: null, stopCode: null, stopId: null, stopDisbursementId: null, alertedAt: null } });
+      for (let run = 1; run <= 14; run++) await app.get(DisbursementJob).tick((time) => new Date(time.getTime() + run * 6_000));
+      expect(await prisma.refund.findFirstOrThrow({ where: { orderId: paid.id } })).toMatchObject({ status: 'PAID', paidXaf: L1 });
+
+      answers(L1);
+      await night(2, 1);
+      expect(await lastRun()).toMatchObject({ verdict: 'MATCH', cashXaf: BigInt(L1), paidNotBookedXaf: 0n, inFlightOutXaf: 0n, differenceXaf: 0n, gapCount: 0 });
     });
   });
 

@@ -296,10 +296,10 @@ describe("the hero's search at 1440 px", () => {
 describe("the live search at 390 px", () => {
   beforeEach(() => setViewport(390));
 
-  it("the bar's search icon and the hero's field are triggers: each opens the drawer, field focused, results under it", async () => {
+  it("the tab bar's « Chercher » and the hero's field are triggers: each opens the drawer, field focused, results under it", async () => {
     const user = userEvent.setup();
-    const view = render(withIntl(<ReaderTopNav />));
-    const icon = screen.getByRole("link", { name: "Rechercher" });
+    const view = render(withIntl(<><ReaderTopNav /><ReaderTabBar /></>));
+    const icon = screen.getByRole("link", { name: "Chercher" });
     await user.click(icon);
     let drawer = await screen.findByRole("dialog", { name: "Rechercher" });
     let field = within(drawer).getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
@@ -329,16 +329,14 @@ describe("the live search at 390 px", () => {
     expect(await within(drawer).findByRole("listbox", { name: "Résultats pour « mongo »" })).toBeInTheDocument();
   });
 
-  it("the bar's magnifier and the dock's « Chercher » open the drawer on every page, /search included, never navigate", async () => {
+  it("the tab bar's « Chercher » opens the drawer on every page, /search included, never navigates; the phone's top bar has no second one", async () => {
     location.pathname = "/search";
     location.query = "q=mongo";
     const user = userEvent.setup();
     render(withIntl(<><ReaderTopNav /><ReaderTabBar /></>));
     const dock = screen.getByRole("navigation", { name: "Navigation mobile" });
-    const entries = [
-      screen.getAllByRole("link", { name: "Rechercher" }).find((link) => !dock.contains(link))!,
-      within(dock).getByRole("link", { name: "Chercher" }),
-    ];
+    expect(screen.queryByRole("link", { name: "Rechercher" })).toBeNull();
+    const entries = [within(dock).getByRole("link", { name: "Chercher" })];
     for (const entry of entries) {
       expect(entry).toHaveAttribute("href", "/search");
       expect(entry).toHaveAttribute("aria-haspopup", "dialog");
@@ -368,8 +366,8 @@ describe("the live search at 390 px", () => {
       await waitFor(() => expect(entry).toHaveFocus());
       await waitFor(() => expect(screen.queryAllByRole("dialog").filter((d) => d.getAttribute("data-state") === "open")).toHaveLength(0));
     }
-    // The dock keeps the page's own tab current; the drawer is a dialog.
-    expect(entries[1]).toHaveAttribute("aria-current", "page");
+    // The tab bar keeps the page's own tab current; the drawer is a dialog.
+    expect(entries[0]).toHaveAttribute("aria-current", "page");
   });
 
   it("before typing, the drawer shows the last three searches, or three to try; one picked is kept and closes it", async () => {
@@ -382,8 +380,8 @@ describe("the live search at 390 px", () => {
       document.removeEventListener("click", stay);
       await waitFor(() => expect(screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed").toBe("closed"));
     };
-    const view = render(withIntl(<ReaderTopNav />));
-    await user.click(screen.getByRole("link", { name: "Rechercher" }));
+    const view = render(withIntl(<><ReaderTopNav /><ReaderTabBar /></>));
+    await user.click(screen.getByRole("link", { name: "Chercher" }));
     let drawer = await screen.findByRole("dialog", { name: "Rechercher" });
     const tries = within(within(drawer).getByRole("list", { name: "Essayez" })).getAllByRole("link");
     expect(tries.map((link) => link.textContent)).toEqual(["Littérature camerounaise", "Programme de 3e", "Prix Goncourt"]);
@@ -393,8 +391,8 @@ describe("the live search at 390 px", () => {
     view.unmount();
 
     for (const query of ["un", "deux", "Djaïli Amadou Amal"]) addRecentSearch(query);
-    render(withIntl(<ReaderTopNav />));
-    await user.click(screen.getByRole("link", { name: "Rechercher" }));
+    render(withIntl(<><ReaderTopNav /><ReaderTabBar /></>));
+    await user.click(screen.getByRole("link", { name: "Chercher" }));
     drawer = await screen.findByRole("dialog", { name: "Rechercher" });
     expect(within(drawer).queryByRole("list", { name: "Essayez" })).toBeNull();
     const recent = within(within(drawer).getByRole("list", { name: "Récentes" })).getAllByRole("link");

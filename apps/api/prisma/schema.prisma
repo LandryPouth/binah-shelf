@@ -27,6 +27,8 @@ model Store {
   ownerNameAtApproval String?
   /// Its payout numbers, one active (story 08-05): read and written by `payments` only.
   payoutNumbers  PayoutNumber[]
+  /// Its 10:00 payouts (story 08-06): read and written by `payments` only.
+  payouts        Payout[]
   workOffers     WorkOfferSummary[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
@@ -83,6 +85,7 @@ model Store {
   /// Its ledger lines and the held payments of its orders (story 08-04).
   ledgerEntries     LedgerEntry[]
   escrows           OrderEscrow[]
+  refunds           Refund[]
 
   /// How the shop hands its books over (story 07-03), written by `shops` only: its delivery zones,
   /// its weekly pickup hours (pickup is always at `address`), a note for pickup (≤ 120, CHECK
@@ -1147,6 +1150,9 @@ model Order {
   /// The same rows by order and shop together: the database refuses one that names another shop.
   shopLedgerEntries      LedgerEntry[]         @relation("LedgerEntryShopOfOrder")
   shopEscrows            OrderEscrow[]         @relation("OrderEscrowShopOfOrder")
+  /// What is owed back to the reader (story 08-07), by order and by order and shop together.
+  refunds                Refund[]
+  shopRefunds            Refund[]              @relation("RefundShopOfOrder")
 
   @@unique([buyerId, idempotencyKey])
   /// What the ledger's and the escrow's composite keys point to (story 08-04).
@@ -1184,6 +1190,7 @@ model OrderItem {
   storeDistrict String
   /// When the shop ticked this book as in hand while preparing the parcel (story 07-07); null: not yet.
   pickedAt      DateTime?
+  refunds       RefundItem[]
 
   @@index([orderId])
   @@index([listingId])
@@ -1554,6 +1561,12 @@ enum NotificationKind {
   DISPUTE_DECIDED
   /// Story 08-05: to a shop's current payout number, that a new one takes over in 72 h.
   PAYOUT_NUMBER_CHANGING
+  /// Story 08-06: money left for the shop, to its owner's account number.
+  PAYOUT_SENT
+  /// Story 08-06: the operator refused the shop's payout number, to its owner's account number.
+  PAYOUT_NUMBER_REFUSED
+  /// A refund of theirs was sent to the number that paid (story 08-07).
+  REFUND_SENT
 }
 
 enum NotificationChannel {
@@ -2287,6 +2300,8 @@ model ProviderOperation {
   dialUntil    DateTime?
   /// The order's payment it brought in, held since (story 08-04).
   escrow       OrderEscrow?
+  /// The refunds of the money this collection brought (story 08-07).
+  refunds      Refund[]
 
   @@unique([intentId], map: "ProviderOperation_one_open", where: raw("\"state\" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN')"))
   @@index([intentId, createdAt])
@@ -2351,6 +2366,10 @@ model Disbursement {
   updatedAt   DateTime            @updatedAt
   settledAt   DateTime?
   operations  ProviderOperation[]
+  /// The payout it pays, when of kind SHOP (story 08-06).
+  payout      Payout?
+  /// The refund it sends (story 08-07), when its kind is REFUND.
+  refund      Refund?
 
   @@unique([kind, originId], map: "Disbursement_once_per_origin", where: raw("\"retryOfId\" IS NULL"))
   @@index([status, nextStepAt])
@@ -2372,6 +2391,50 @@ model MoneyOutGate {
   /// When what lasts was last reported; null: report it at the next run.
   alertedAt DateTime?
   updatedAt DateTime  @updatedAt
+}
+
+/// Where a shop's payout stands (story 08-06). HELD and UNKNOWN: its disbursement waits for a hand.
+/// PAID and FAILED are final: a failed one's money is back and the next day's batch pays it anew.
+enum PayoutStatus {
+  QUEUED
+  HELD
+  UNKNOWN
+  PAID
+  FAILED
+}
+
+/// One sum for one shop and one day (story 08-06). Written only by `payments`
+/// (payments-writes.spec.ts). Money record: shop, day, amount, number and disbursement never change,
+/// and a final one is not reopened (a trigger). The number's digits are in 08-05's row and 08-14's.
+/// @personal
+model Payout {
+  /// Chosen by the batch: the disbursement's `originId`.
+  id              String       @id @db.Uuid
+  storeId         String       @db.Uuid
+  store           Store        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The day in Douala.
+  day             DateTime     @db.Date
+  /// Whole CFA francs, 500 to 500 000 (CHECK Payout_amount_range).
+  amountXaf       Int
+  payoutNumberId  String       @db.Uuid
+  payoutNumber    PayoutNumber @relation(fields: [payoutNumberId], references: [id], onDelete: Restrict)
+  /// The origin of its three ledger entries.
+  disbursementId  String       @unique @db.Uuid
+  disbursement    Disbursement @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
+  status          PayoutStatus @default(QUEUED)
+  /// 08-14's code, when HELD or FAILED.
+  reason          String?
+  /// What was confirmed as paid, written at the end only.
+  paidXaf         Int          @default(0)
+  /// 08-19: the owner says a refused number is good.
+  numberClearedAt DateTime?
+  createdAt       DateTime     @default(now())
+  endedAt         DateTime?
+
+  @@unique([storeId, day])
+  @@unique([storeId], map: "Payout_one_unfinished", where: raw("\"status\" IN ('QUEUED', 'HELD', 'UNKNOWN')"))
+  @@index([storeId, createdAt])
+  @@index([status, createdAt])
 }
 
 /// The accounts of the ledger (story 08-04), all named from the start: 08-06, 08-07, 08-09 and 08-13
@@ -2530,6 +2593,7 @@ model PayoutNumber {
   decisionReason    String?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
+  payouts           Payout[]
 
   @@unique([storeId], map: "PayoutNumber_one_active", where: raw("\"status\" = 'ACTIVE'"))
   @@unique([storeId], map: "PayoutNumber_one_in_progress", where: raw("\"status\" IN ('CODE_SENT', 'HOLDER_PENDING', 'AWAITING_SHOP', 'NEEDS_OWNER', 'SCHEDULED')"))
@@ -2584,6 +2648,83 @@ model ReconciliationRun {
   /// One run a night.
   @@unique([day], map: "ReconciliationRun_one_a_night", where: raw("\"kind\" = 'NIGHTLY'"))
   @@index([createdAt])
+}
+
+enum RefundCause {
+  SHOP_CANCELLED
+  NOT_HANDED_OVER_7D
+  DISPUTE_AGREED
+  DISPUTE_DECIDED
+  LATE_PAYMENT
+  DOUBLE_PAYMENT
+  SHOP_SUSPENDED_PAID
+  OWNER
+}
+
+/// CLOSED: paid another way, by the owner (story 08-20).
+enum RefundStatus {
+  WAITING_OWNER
+  QUEUED
+  HELD
+  PAID
+  FAILED
+  CLOSED
+}
+
+/// One sum owed to one reader for one order and one cause (story 08-07). Written by `payments` only;
+/// never a number in it. Its amounts never change, what was sent only grows (triggers).
+/// @personal
+model Refund {
+  id             String            @id @db.Uuid
+  orderId        String            @db.Uuid
+  order          Order             @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  storeId        String            @db.Uuid
+  store          Store             @relation(fields: [storeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderOfStore   Order             @relation("RefundShopOfOrder", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict, onUpdate: Restrict)
+  cause          RefundCause
+  /// The dispute, the collection, or the order (08-20): unique, so a cause refunds once.
+  originId       String            @unique @db.Uuid
+  /// The collection given back: its number and operator.
+  operationId    String            @db.Uuid
+  operation      ProviderOperation @relation(fields: [operationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Nothing is left held (or the whole payment set aside) once it is booked.
+  whole          Boolean
+  /// The refunded books, without fee nor delivery; 0 for money set aside.
+  booksXaf       Int
+  /// Whole CFA francs owed.
+  amountXaf      Int
+  /// What MMGate confirmed as sent.
+  paidXaf        Int               @default(0)
+  status         RefundStatus
+  /// A code, when WAITING_OWNER, HELD, FAILED or CLOSED.
+  reason         String?
+  /// The current disbursement.
+  disbursementId String?           @unique @db.Uuid
+  disbursement   Disbursement?     @relation(fields: [disbursementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// When the owner was last told it waits or failed.
+  alertedAt      DateTime?
+  createdAt      DateTime          @default(now())
+  settledAt      DateTime?
+  items          RefundItem[]
+
+  @@index([orderId])
+  @@index([operationId])
+  @@index([status, createdAt])
+}
+
+/// A book line of a refund, as it was refunded (story 08-07): never changed.
+/// @personal
+model RefundItem {
+  refundId    String    @db.Uuid
+  refund      Refund    @relation(fields: [refundId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItemId String    @db.Uuid
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  quantity    Int
+  /// The books' price, without fee.
+  amountXaf   Int
+
+  @@id([refundId, orderItemId])
+  @@index([orderItemId])
 }
 
 enum OwnerEntryKind {

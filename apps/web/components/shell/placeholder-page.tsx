@@ -7,7 +7,6 @@ import { routes } from "@/lib/navigation";
 export const PLACEHOLDER_PAGES = [
   "stores",
   "sellerOrders",
-  "sellerMoney",
 ] as const;
 export type PlaceholderPageName = (typeof PLACEHOLDER_PAGES)[number];
 

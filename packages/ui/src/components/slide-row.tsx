@@ -15,6 +15,8 @@ const EDGE = {
   none: "",
   page: "[&>*>*:first-child]:ml-[18px] [&>*>*:last-child]:mr-[18px] desktop:[&>*>*:first-child]:ml-0 desktop:[&>*>*:last-child]:mr-0",
   tile: "[&>*>*:first-child]:ml-3.5 [&>*>*:last-child]:mr-3.5 desktop:[&>*>*:first-child]:ml-0 desktop:[&>*>*:last-child]:mr-0",
+  // From one edge of the screen to the other (`--side`: the room that keeps the first item on the page's column).
+  screen: "[&>*>*:first-child]:ml-(--side) [&>*>*:last-child]:mr-(--side)",
   // The end of a panel, beside a column: the items fade out on both sides instead of being cut.
   end: "[&>*>*:first-child]:ml-6 [&>*>*:last-child]:mr-8 [mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-32px),transparent)]",
   panel: "[&>*>*:first-child]:ml-[18px] [&>*>*:last-child]:mr-[18px] desktop:[&>*>*:first-child]:ml-8 desktop:[&>*>*:last-child]:mr-8",
@@ -89,7 +91,7 @@ export function SlideRow({
       className={cn("min-w-0", current !== undefined && !phoneOnly && FADE, className)}
     >
       {head ? (
-        <div data-slot="slide-row-head" className={cn("flex items-center justify-between gap-4", edge === "end" && "pr-8 pl-6")}>
+        <div data-slot="slide-row-head" className={cn("flex items-center justify-between gap-4", edge === "end" && "pr-8 pl-6", edge === "screen" && "px-(--side)")}>
           <div className="min-w-0">{head}</div>
           <div className="hidden shrink-0 gap-2 desktop:flex">
             <CarouselPrevious type="button" tabIndex={-1} aria-hidden="true" className={HEAD_ARROW} />

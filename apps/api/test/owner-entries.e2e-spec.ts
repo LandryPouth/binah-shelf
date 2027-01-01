@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { balanceOf, credit, debit, Ledger, type LedgerLine, type LedgerOrigin } from '../src/ledger/public/index.js';
-import { DisbursementHooks, DisbursementJob, Disbursements } from '../src/payments/public/index.js';
+import { DisbursementJob, Disbursements, PayoutHook } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
@@ -636,20 +636,19 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
     await record(fee(100, '2026-01-01', '2026-04-02'));
   });
 
-  // Story 08-14's money going out. Its hook here books what 08-06 will (second-wave.md): « under way »
-  // with the row, then « confirmed » or « returned » when the job ends it.
+  // Story 08-14's money going out. 08-06's hook is replaced by its ledger entries alone: three
+  // payouts of one shop at once, which its table refuses. « Under way » with the row, then « confirmed » or « returned ».
   it('a payout queued, sent, refused or left unknown with everything stopped changes neither « à vous » nor what is missing; only the cash follows a confirmed one', async () => {
     const [doors, job] = [app.get(Disbursements), app.get(DisbursementJob)];
     const shopLines = (debited: 'SHOP_AVAILABLE' | 'PAYOUT_IN_FLIGHT', credited: 'SHOP_AVAILABLE' | 'PAYOUT_IN_FLIGHT' | 'PROVIDER_CASH', storeId: string) => [
       debit(debited, 14_000, { storeId }),
       credit(credited, 14_000, credited === 'PROVIDER_CASH' ? {} : { storeId }),
     ];
-    app.get(DisbursementHooks).register('SHOP', {
-      maySend: async () => true,
-      settled: async (tx, { id, outcome }) => {
-        if (outcome === 'paid') await ledger.post(tx, { origin: { kind: 'PAYOUT_SETTLED', id }, lines: shopLines('PAYOUT_IN_FLIGHT', 'PROVIDER_CASH', shop.id) });
-        if (outcome === 'failed') await ledger.post(tx, { origin: { kind: 'PAYOUT_RETURNED', id }, lines: shopLines('PAYOUT_IN_FLIGHT', 'SHOP_AVAILABLE', shop.id) });
-      },
+    const hook = app.get(PayoutHook);
+    vi.spyOn(hook, 'maySend').mockResolvedValue(true);
+    vi.spyOn(hook, 'settled').mockImplementation(async (tx, { id, outcome }) => {
+      if (outcome === 'paid') await ledger.post(tx, { origin: { kind: 'PAYOUT_SETTLED', id }, lines: shopLines('PAYOUT_IN_FLIGHT', 'PROVIDER_CASH', shop.id) });
+      if (outcome === 'failed') await ledger.post(tx, { origin: { kind: 'PAYOUT_RETURNED', id }, lines: shopLines('PAYOUT_IN_FLIGHT', 'SHOP_AVAILABLE', shop.id) });
     });
     /** No payout row left and the gate open, for the files that follow on this database. */
     const clear = async () => {

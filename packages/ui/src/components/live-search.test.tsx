@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setViewport } from "../test/viewport.ts";
 import { LiveSearch, type LiveSearchAnswer, type LiveSearchSource } from "./live-search.tsx";
 import { SearchDrawer } from "./search-drawer.tsx";
+import { TabBar } from "./tab-bar.tsx";
 import { TopNav } from "./top-nav.tsx";
 
 const books = ["Ville cruelle", "Le Pauvre Christ de Bomba", "Mission terminée", "Perpétue"].map((title, index) => ({
@@ -407,11 +408,23 @@ describe("TopNav with the live search", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("at 390 px, the search icon is only a trigger: it opens the search drawer with the field inside", async () => {
+  /** A phone's page: the top bar holds the drawer, the tab bar's « Chercher » opens it (owner, 01/01/2027). */
+  function Phone(extra: { currentPath?: string; value?: string }) {
+    const [open, setOpen] = useState(false);
+    const live = useState(source)[0];
+    return (
+      <>
+        <TopNav {...props} currentPath={extra.currentPath} search={{ ...search, value: extra.value, live, drawer: { open, onOpenChange: setOpen } }} />
+        <TabBar label="Navigation mobile" items={[{ key: "search", href: "/search", label: "Chercher", icon: <svg />, onOpen: () => setOpen(true) }]} />
+      </>
+    );
+  }
+
+  it("at 390 px, « Chercher » is only a trigger: it opens the search drawer with the field inside", async () => {
     setViewport(390);
     const user = userEvent.setup();
-    render(<TopNav {...props} search={{ ...search, live: source() }} />);
-    const icon = screen.getByRole("link", { name: "Rechercher" });
+    render(<Phone />);
+    const icon = screen.getByRole("link", { name: "Chercher" });
     // Without JavaScript it is still the search page.
     expect(icon).toHaveAttribute("href", "/search");
     expect(icon).toHaveAttribute("aria-haspopup", "dialog");
@@ -442,8 +455,8 @@ describe("TopNav with the live search", () => {
     document.addEventListener("submit", stay);
     try {
       const user = userEvent.setup();
-      render(<TopNav {...props} currentPath="/search" search={{ ...search, value: "mongo", live: source() }} />);
-      const icon = screen.getByRole("link", { name: "Rechercher" });
+      render(<Phone currentPath="/search" value="mongo" />);
+      const icon = screen.getByRole("link", { name: "Chercher" });
       const isClosed = () => (screen.queryByRole("dialog")?.getAttribute("data-state") ?? "closed") === "closed";
       const reopen = async () => {
         await waitFor(() => expect(isClosed()).toBe(true));

@@ -29,7 +29,7 @@ export function SellerShell({
       <SkipLink label={shell("skip")} />
       <div className={screenColumn}>
         <SellerTopNav parcels={parcels} requests={requests} />
-        <main id="contenu" className={cn(pageFrame, "pb-[calc(110px+env(safe-area-inset-bottom))] desktop:pb-24")}>
+        <main id="contenu" className={cn(pageFrame, "pb-[calc(var(--tab-bar)+28px)] desktop:pb-24")}>
           {children}
         </main>
       </div>

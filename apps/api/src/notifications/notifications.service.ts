@@ -20,6 +20,9 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   DISPUTE_ANSWERED: 'dispute_answered',
   DISPUTE_DECIDED: 'dispute_decided',
   PAYOUT_NUMBER_CHANGING: 'payout_number_changing',
+  PAYOUT_SENT: 'payout_sent',
+  PAYOUT_NUMBER_REFUSED: 'payout_number_refused',
+  REFUND_SENT: 'refund_sent',
 };
 
 /**
@@ -41,8 +44,13 @@ export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationP
   DISPUTE_ANSWERED: 'ORDER_TRACKING',
   // Story 09-05: the owner's decision, to both parties.
   DISPUTE_DECIDED: 'ORDER_TRACKING',
+  // Story 08-07: the money of an order sent back.
+  REFUND_SENT: 'ORDER_TRACKING',
   // Story 08-05: a security notice, no switch turns it off (see `addressTo`).
   PAYOUT_NUMBER_CHANGING: null,
+  // Story 08-06: the money of a shop's orders.
+  PAYOUT_SENT: 'ORDER_TRACKING',
+  PAYOUT_NUMBER_REFUSED: 'ORDER_TRACKING',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */

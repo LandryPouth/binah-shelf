@@ -38,7 +38,11 @@ export const CRON_LOCK = {
   ESCROW_RELEASE: 17,
   // Story 08-14's money going out: one call to `disburse` at a time.
   DISBURSEMENTS: 18,
-  // Story 08-09's comparison with MMGate's balance at night (19 and 20 are reserved for 08-06 and 08-07).
+  // Story 08-06's 10:00 payouts to the shops.
+  PAYOUT_BATCH: 19,
+  // Story 08-07's refunds that start by themselves.
+  REFUNDS: 20,
+  // Story 08-09's comparison with MMGate's balance at night.
   RECONCILIATION: 21,
 } as const;
 

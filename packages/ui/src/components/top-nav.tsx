@@ -12,7 +12,8 @@ import { BarFrame } from "./bar-frame.tsx";
 import type { LiveSearchSource } from "./live-search.tsx";
 import { Logo } from "./logo.tsx";
 import { SearchDrawer } from "./search-drawer.tsx";
-import { CartIcon, PersonIcon, SearchIcon, ShelfIcon } from "./nav-icons.tsx";
+import { PersonIcon, SearchIcon } from "./nav-icons.tsx";
+import { BagTabIcon, ShelfTabIcon } from "./tab-icons.tsx";
 import { barLinkClass, countPillClass, currentAttr } from "./signet.tsx";
 
 /**
@@ -30,17 +31,16 @@ import { barLinkClass, countPillClass, currentAttr } from "./signet.tsx";
  * it reads as one block with the page; the glass comes once the page scrolls
  * (`BarFrame`). `overlay` (the home page): the hero has its own search
  * (`data-hero-search`): the bar's search stays hidden (`aria-hidden`, `inert`) until the hero search has
- * gone under the bar. Meanwhile, on a phone, the logo stands in the middle, over the hero's title
- * (owner's requests of 01/01/2027); it slides back to its place as the search comes.
+ * gone under the bar. Over a section that asks for it the bar takes its colour (`bar-dark:`, `bar-white:`),
+ * and has no surface over one that stands whole on a computer's screen (`bar-clear:`, `useBars`).
  *
- * Mobile keeps the logo and a search icon only: the cart lives in the tab bar there, under
- * the thumb and with its count (decided for the human, 30/11/2026: it was in both).
+ * A phone's bar is a social app's (owner, 01/01/2027): the logo at the left, and at the right the
+ * shelf and the cart with its count. Home, search, shops and account are in the tab bar, never in both.
  *
  * `search.live` (story 06-05): the results show in the search panel while the reader types
  * (`LiveSearch`), a modal on a computer and a drawer on a phone, on every page, `/search` included.
- * Without JavaScript the field and the phone's icon are links to the search page. `search.drawer` makes
- * the panel's state the app's, so its other entries (the tab bar's « Chercher », the home's hero)
- * open this same panel.
+ * `search.drawer` makes the panel's state the app's, so its other entries (the tab bar's « Chercher », the
+ * home's hero) open this same panel.
  * Presentational: the app passes hrefs, translated labels and the active item.
  */
 export type TopNavLink = { key: string; href: string; label: string };
@@ -104,27 +104,16 @@ export const navLinkClass = (on: boolean) =>
     on && "bg-ink/6 text-ink",
   );
 
-export const iconButtonClass = (extra?: string, on = false) =>
-  cn(
-    "inline-flex size-11 items-center justify-center rounded-full text-ink no-underline hover:bg-ink/6",
-    focusRing,
-    on && "bg-ink/6",
-    extra,
-  );
-
-/** On a phone, the logo gives the middle back as the page's own search comes and goes. */
-const SLIDE = "motion-safe:transition-[translate,scale] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(.3,.8,.25,1)]";
-
 /** The bar's words, the size of its button: grey, in ink on their own page. */
-const SAID = "text-sm text-muted hover:text-ink aria-[current]:text-ink";
+const SAID = "text-sm text-muted hover:text-ink aria-[current]:text-ink bar-dark:text-paper bar-dark:hover:text-paper";
 
 /** A button of the bar with its name next to its icon, where there is room. */
-const NAMED = "text-muted hover:text-ink aria-[current]:text-ink xl:w-auto xl:gap-2 xl:px-3.5 xl:text-sm xl:font-medium";
+const NAMED = "text-muted hover:text-ink aria-[current]:text-ink bar-dark:hover:text-paper xl:w-auto xl:gap-2 xl:px-3.5 xl:text-sm xl:font-medium";
 
-/** A button of the capsule: 44 px, mist on hover and on its own page. */
+/** A button of the capsule: 48 px on a phone, 44 above, mist on hover and on its own page. */
 const capsuleButton = (on: boolean, extra?: string) =>
   cn(
-    "relative inline-flex size-11 items-center justify-center rounded-full text-ink no-underline hover:bg-mist",
+    "group/tab relative inline-flex size-12 desktop:size-11 items-center justify-center rounded-full text-ink no-underline hover:bg-mist",
     focusRing,
     on && "bg-mist",
     extra,
@@ -180,7 +169,7 @@ export function TopNav({
       data-slot="top-nav-search"
       onClick={openSearch}
       className={cn(
-        "hidden h-11 w-full cursor-text items-center gap-2.5 rounded-full bg-mist/70 pr-2 pl-4 text-muted no-underline hover:bg-mist hover:text-ink desktop:flex",
+        "hidden h-11 w-full cursor-text items-center gap-2.5 rounded-full bg-mist/70 pr-2 pl-4 text-muted no-underline hover:bg-mist hover:text-ink desktop:flex bar-dark:bg-paper/14 bar-dark:text-paper bar-dark:hover:bg-paper/20",
         "transition-[opacity,translate,scale,background-color] duration-250 motion-reduce:transition-none",
         focusRing,
         searchHidden && "pointer-events-none -translate-y-1.5 scale-98 opacity-0",
@@ -188,7 +177,7 @@ export function TopNav({
     >
       <SearchIcon size={17} className="shrink-0" />
       <span className={cn("min-w-0 flex-1 truncate text-sm", value && "text-ink")}>{value || search.placeholder}</span>
-      <kbd aria-hidden="true" className="hidden size-7 shrink-0 place-items-center rounded-full font-sans text-[13px] leading-none text-muted wide:grid">
+      <kbd aria-hidden="true" className="hidden size-7 shrink-0 place-items-center rounded-full font-sans text-[13px] leading-none text-muted wide:grid bar-dark:text-paper">
         /
       </kbd>
     </A>
@@ -196,11 +185,10 @@ export function TopNav({
 
   const counted = cart.count > 0;
   return (
-    <BarFrame slot="top-nav">
+    <BarFrame slot="top-nav" className="shadow-none bar-white:bg-surface bar-white:backdrop-filter-none bar-dark:bg-accent-deep bar-dark:backdrop-filter-none bar-clear:bg-transparent bar-clear:backdrop-filter-none">
       <div
-        data-sign={searchHidden ? "" : undefined}
         className={cn(
-          "group/bar mx-auto flex h-15 items-center gap-2.5 px-[18px] desktop:grid desktop:h-[70px] desktop:grid-cols-[minmax(max-content,1fr)_minmax(0,460px)_minmax(max-content,1fr)] desktop:gap-5",
+          "mx-auto flex h-15 items-center gap-2.5 px-[18px] desktop:grid desktop:h-[70px] desktop:grid-cols-[minmax(max-content,1fr)_minmax(0,460px)_minmax(max-content,1fr)] desktop:gap-5",
           // The home's hero runs from one edge of the screen to the other: the bar too, on the shelf's margins.
           overlay ? "desktop:px-[2.5vw]" : "max-w-[1320px] desktop:px-10",
         )}
@@ -211,9 +199,7 @@ export function TopNav({
             aria-label={home.label}
             className={cn(
               "flex min-h-11 shrink-0 items-center rounded-full text-ink no-underline",
-              SLIDE,
-              // A phone has no links here: the logo takes the middle, from its 18 px margin, less half its width.
-              "group-data-sign/bar:translate-x-[calc(50vw-18px-50%)] desktop:group-data-sign/bar:translate-x-0",
+              "bar-dark:[&_[data-wordmark]>:first-child]:text-paper bar-dark:[&_[data-wordmark]>:last-child]:text-logo-wave-7",
               focusRing,
             )}
           >
@@ -236,38 +222,25 @@ export function TopNav({
         </div>
         {trigger}
         <div className="flex items-center justify-end gap-2.5 desktop:min-w-0">
-          <A
-            href={search.action}
-            aria-label={search.submitLabel}
-            aria-haspopup={search.live ? "dialog" : undefined}
-            onClick={openSearch}
-            // Like the field on a computer: never two searches on screen, the page's own comes first.
-            className={iconButtonClass(cn("desktop:hidden", searchHidden && "invisible"))}
-          >
-            <SearchIcon size={20} />
-          </A>
-          {/* A computer's only: on a phone the shelf, the cart and the account are in the tab bar. */}
-          <div
-            data-slot="top-nav-capsule"
-            className="hidden h-[52px] items-center gap-0.5 desktop:flex"
-          >
+          {/* On a phone the last icon's drawing, not its 48 px target, ends on the page's margin. The account is in the tab bar there. */}
+          <div data-slot="top-nav-capsule" className="flex h-[52px] items-center gap-0.5 max-desktop:-mr-2.5">
             <A
               href={shelf.href}
               aria-label={shelf.label}
               aria-current={mark("shelf", shelf.href)}
-              className={capsuleButton(active === "shelf", cn("hidden desktop:inline-flex", shelf.text && NAMED))}
+              className={capsuleButton(active === "shelf", cn("max-desktop:text-ink bar-dark:text-paper bar-dark:hover:bg-paper/10", shelf.text && NAMED))}
             >
-              <ShelfIcon size={21} />
+              <ShelfTabIcon className="size-7 desktop:size-5.5" />
               {shelf.text ? <span className="hidden xl:inline">{shelf.text}</span> : null}
             </A>
-            <A href={cart.href} aria-label={cart.label} aria-current={mark("cart", cart.href)} className={capsuleButton(active === "cart", cart.text ? NAMED : undefined)}>
-              <CartIcon size={21} />
+            <A href={cart.href} aria-label={cart.label} aria-current={mark("cart", cart.href)} className={capsuleButton(active === "cart", cn("max-desktop:text-ink bar-dark:text-paper bar-dark:hover:bg-paper/10", cart.text && NAMED))}>
+              <BagTabIcon full={counted} className="size-7 desktop:size-5.5" />
               {cart.text ? <span className="hidden xl:inline">{cart.text}</span> : null}
               {counted ? (
                 <span
                   aria-hidden="true"
                   data-count=""
-                  className={cn(countPillClass, "absolute top-1 right-0.5 ring-2 ring-surface", cart.text && "xl:right-auto xl:left-6")}
+                  className={cn(countPillClass, "absolute top-0.5 right-0 desktop:top-1 desktop:right-0.5 ring-2 ring-surface bar-dark:bg-sky bar-dark:text-ink bar-dark:ring-accent-deep", cart.text && "xl:right-auto xl:left-6")}
                 >
                   {cart.count}
                 </span>
@@ -281,7 +254,7 @@ export function TopNav({
                   aria-current={mark("account", account.href)}
                   className={capsuleButton(
                     active === "account",
-                    cn("hidden desktop:inline-flex", !account.initials && "wide:ml-2 wide:w-auto wide:bg-ink wide:px-5 wide:text-sm wide:font-semibold wide:text-paper wide:hover:bg-ink-2"),
+                    cn("max-desktop:hidden", account.initials ? "bar-dark:hover:bg-paper/10" : "bar-dark:text-paper bar-dark:hover:bg-paper/10 wide:bar-dark:bg-paper wide:bar-dark:text-ink wide:bar-dark:hover:bg-sky wide:ml-2 wide:w-auto wide:bg-ink wide:px-5 wide:text-sm wide:font-semibold wide:text-paper wide:hover:bg-ink-2"),
                   )}
                 >
                   {account.initials ? (

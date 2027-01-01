@@ -31,7 +31,7 @@ export function scrollBackToTop() {
  * the page is well past its first screen, the site's only way back up. Lists continue as
  * the reader scrolls (the search, 06-01), so the footer is no longer where a long page
  * ends: the pill stays over the footer too, and the footer has no button of its own.
- * On a phone it floats above the tab bar, and goes down into its place only once the
+ * On a phone it is the arrow alone, at the right, to leave the words of a full-screen section readable; it floats above the tab bar, and goes down into its place only once the
  * footer's last line is on screen (`data-footer-end`), into the room that line keeps below
  * it: never over a footer link, and back up whenever the tab bar returns (a keyboard focus
  * inside it), so the two never overlap. It moves by `translate`, not by `bottom`: no layout
@@ -48,14 +48,20 @@ export function BackToTop({ label }: { label: string }) {
     <div
       data-slot="back-to-top"
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex justify-center desktop:bottom-[calc(24px+env(safe-area-inset-bottom))]",
-        // At the footer's last line the tab bar has stepped aside: the pill goes down 72 px
+        "pointer-events-none fixed inset-x-0 bottom-[calc(var(--tab-bar)+12px)] z-40 flex justify-end px-[18px] desktop:justify-center desktop:bottom-[calc(24px+env(safe-area-inset-bottom))]",
+        // On a phone held sideways the tab bar steps aside at the footer: the pill goes down
         // into its place, the room under that line, unless the tab bar is back (focus).
         "transition-[translate] duration-300 ease-out motion-reduce:transition-none",
-        "max-desktop:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-[72px]",
+        "max-desktop:landscape:[html[data-footer-end]:not(:has([data-slot=tab-bar]:focus-within))_&]:translate-y-(--tab-bar-height)",
         "[body:has([role=dialog][data-state=open])_&]:invisible",
         // On a phone the search has its own ↑ beside its filter pill (story 06-02): never two.
         "max-desktop:[body:has([data-slot=search-dock])_&]:hidden",
+        // On a phone the current tab is the way back up (`TabBar`): the pill serves the pages that no tab stands for.
+        "max-desktop:[body:has([data-slot=tab-bar]_[data-top])_&]:hidden",
+        // On a phone it would cover a price or a word of the home's full-screen blocks: it waits for the footer.
+        "max-desktop:[html:not([data-footer-on]):has([data-slot=home-hero])_&]:hidden",
+        // Over the home's blocks, the bookmarks at the edge lead to its top, and to every block between.
+        "wide:[@media(pointer:fine)]:[body:has([data-slot=home-blocks][data-shown])_&]:hidden",
       )}
     >
       <Button
@@ -68,7 +74,7 @@ export function BackToTop({ label }: { label: string }) {
         // Shown, it counts as a bar: the shell's floating notices stay above it.
         data-bottom-bar={away ? "" : undefined}
         className={cn(
-          "group/top inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-medium text-ink glass",
+          "group/top inline-flex h-12 items-center justify-center gap-2 rounded-full text-sm max-desktop:w-12 desktop:px-5 font-medium text-ink glass",
           "transition-[translate,opacity,background-color] duration-300 ease-out hover:bg-surface active:translate-y-0.5 motion-reduce:transition-none",
           focusRing,
           away ? "pointer-events-auto translate-y-0 opacity-100" : "translate-y-4 opacity-0",
@@ -86,7 +92,7 @@ export function BackToTop({ label }: { label: string }) {
         >
           <path d="M12 19V5M6 11l6-6 6 6" />
         </svg>
-        {label}
+        <span className="max-desktop:sr-only">{label}</span>
       </Button>
     </div>
   );

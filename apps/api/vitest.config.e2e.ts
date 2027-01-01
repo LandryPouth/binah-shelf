@@ -70,6 +70,8 @@ export default defineConfig({
       MONEY_OUT_DAILY_MAX_XAF: '',
       // The comparison's fee limit at its default (story 08-09), whatever apps/api/.env holds.
       RECONCILIATION_FEE_MAX_BPS: '',
+      PAYOUT_BATCH_ENABLED: '',
+      REFUND_TO_ORANGE: '',
       MMGATE_V1_USER: '',
       MMGATE_V1_PASSWORD: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
@@ -93,6 +95,9 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: '',
       WHATSAPP_TEMPLATE_DISPUTE_DECIDED: '',
       WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING: '',
+      WHATSAPP_TEMPLATE_PAYOUT_SENT: '',
+      WHATSAPP_TEMPLATE_PAYOUT_NUMBER_REFUSED: '',
+      WHATSAPP_TEMPLATE_REFUND_SENT: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

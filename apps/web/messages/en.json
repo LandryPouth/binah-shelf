@@ -177,7 +177,9 @@
     "shelf": "My shelf",
     "cart": "My cart, {count, plural, =0 {empty} one {# book} other {# books}}",
     "mobile": "Mobile navigation",
+    "toTop": "Back to top",
     "tabs": {
+      "top": "Top",
       "home": "Home",
       "search": "Search",
       "stores": "Booksellers",
@@ -189,7 +191,6 @@
     "searchClear": "Clear the search",
     "searchClose": "Close the search",
     "account": "My account",
-    "cartCount": ", {count, plural, one {# book} other {# books}}",
     "accountOf": "My account, {name}",
     "signIn": "Sign in",
     "searchCloseKey": "Esc"
@@ -258,11 +259,6 @@
       "label": "Coming soon",
       "title": "Your parcels",
       "description": "Here: the orders to prepare and hand over."
-    },
-    "sellerMoney": {
-      "label": "Coming soon",
-      "title": "Your money",
-      "description": "Here: your sales and your payouts."
     }
   },
   "overlay": {
@@ -362,93 +358,64 @@
       "find": "Find this book →"
     },
     "arrivals": {
-      "week": "Arrived this week",
-      "latest": "Latest arrivals",
-      "title": "Freshly placed <br></br>on the shelves",
-      "all": "The whole catalogue →",
-      "rail": "Books that arrived on the shelves",
       "empty": {
         "label": "Empty shelves",
         "title": "The first books are on their way.",
         "description": "Booksellers, second-hand sellers, resellers: post your copies, they will show up here.",
         "action": "Open my shop"
-      },
-      "tile": {
-        "title": "More copies arrive every week.",
-        "body": "Booksellers, second-hand sellers: your books belong here.",
-        "action": "Open my shop"
-      }
-    },
-    "principle": {
-      "eyebrow": "The Binah Shelf principle",
-      "title": "You see the copy, <br></br>not just the title.",
-      "body": "Every bookseller photographs the book they will send you, describes its condition and shows its flaws. What you see is what you open at handover.",
-      "condition": "Condition",
-      "photos": "Photos",
-      "photosValue": "The photo of the copy, taken by the shop",
-      "store": "The shop",
-      "photoTag": "Photo of the copy",
-      "photoAlt": "Photo of the copy taken by the shop",
-      "open": "See this book"
-    },
-    "steps": {
-      "eyebrow": "How it works",
-      "title": "Order without <br></br>sending ten messages",
-      "search": {
-        "title": "Search",
-        "body": "By title, author, ISBN or theme. You see at once who has it, in what condition, at what price and near you.",
-        "sample": "Houseboy"
-      },
-      "order": {
-        "title": "Order from one shop",
-        "body": "One cart, one shop. You choose delivery or pickup, and you pay on Binah Shelf. The money waits until you have your book.",
-        "delivery": "Delivery",
-        "pickup": "Pickup at the shop"
-      },
-      "code": {
-        "title": "Check, then give the code",
-        "body": "At handover, you open the parcel. If everything is right, you give your 4-digit code. Not before.",
-        "sampleLabel": "Sample code: 4 7 1 9",
-        "sample": "4719"
       }
     },
     "stores": {
-      "eyebrow": "They sell on Binah Shelf",
-      "title": "The booksellers",
-      "all": "All the shops →",
+      "title": "Bookshops near you",
+      "all": "All shops →",
       "count": "{count, plural, one {# book} other {# books}}",
-      "tile": {
-        "label": "A place on the shelf",
-        "title": "Your shop here.",
-        "body": "Post your copies: readers find you next to the other booksellers.",
-        "action": "Open my shop"
-      }
-    },
-    "phase2": {
-      "badge": "Phase 2",
-      "title": "Soon: booksellers on video, book events, the map.",
-      "clips": {
-        "title": "Clips",
-        "body": "Booksellers show their new arrivals in 30 seconds. You follow the ones you like."
-      },
-      "events": {
-        "title": "Book events",
-        "body": "Signings, fairs, reading clubs: the book calendar, city by city."
-      },
-      "map": {
-        "title": "The map",
-        "body": "The shops and pickup points around you, with their opening hours."
-      }
+      "choose": "Choose a bookshop",
+      "window": "In the window at {shop}",
+      "door": "Come in",
+      "enterShop": "Step inside {shop}"
     },
     "seller": {
-      "eyebrow": "Booksellers, second-hand sellers, resellers",
-      "title": "Open your shop in an afternoon.",
-      "free": "Posting is free, with no subscription during the launch.",
-      "payout": "Your money comes by Mobile Money after each handover.",
-      "control": "Your photos, your prices, your stock. You stay in control.",
+      "title": "Do you sell books? Open your shop.",
+      "body": "Listing is free. Your money arrives by Mobile Money after each handover.",
       "action": "Open my shop"
     },
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "picks": {
+      "title": "Something to read tonight",
+      "shelves": "Choose a shelf",
+      "popular": "Most wanted",
+      "new": "New in",
+      "shelf": "Books: {shelf}",
+      "catalogue": "The whole catalogue →",
+      "rayon": "All of {shelf} →",
+      "from": "from",
+      "priceFrom": "from {price}",
+      "unit": "FCFA",
+      "shops": "{count, plural, one {# shop} other {# shops}}"
+    },
+    "compare": {
+      "title": "For {price}, one book or two",
+      "body": "The same book, cheaper in another shop: the difference pays for a second one. Delivery and service fees not included.",
+      "or": "or",
+      "more": "{count, plural, one {See the offer} other {Compare all # offers}} →"
+    },
+    "promise": {
+      "title": "Your money waits until the book is in your hands",
+      "pay": "You pay with MTN MoMo or Orange Money, we keep the money.",
+      "check": "You open the parcel, you check your book.",
+      "code": "You give your code, and the shop will be paid.",
+      "refund": "Damaged, or the wrong book? Report it within 24 hours of the handover: the money stays on hold until it is settled.",
+      "sampleLabel": "Sample code: 4 7 1 9",
+      "sample": "4719"
+    },
+    "blocks": {
+      "label": "Go to a section",
+      "search": "Search",
+      "picks": "Something to read",
+      "prices": "Prices",
+      "money": "Your money",
+      "shops": "Bookshops"
+    }
   },
   "accountEmails": {
     "page": {
@@ -812,6 +779,8 @@
     "forYou": "{amount} for you"
   },
   "sellerNav": {
+    "top": "Top",
+    "toTop": "Back to top",
     "label": "Seller space",
     "space": "Seller space",
     "home": "Seller space, home",
@@ -1161,7 +1130,25 @@
       "stopped": "Your payment is held.",
       "dispute": "Your payment is held during the dispute.",
       "refund": "Your payment is held: a refund is due to you.",
-      "released": "Payment credited to the bookshop on {date}."
+      "released": "Payment credited to the bookshop on {date}.",
+      "refunded": "Your money is being given back to you."
+    },
+    "refund": {
+      "pending": "Refund of {amount} in progress.",
+      "pendingBooks": "Refund of {amount} in progress, for {titles}.",
+      "done": "{amount} refunded on {date}, to the number that paid.",
+      "late": {
+        "pending": "Payment received after it expired. Refund of {amount} in progress.",
+        "done": "Payment received after it expired, refunded on {date}: {amount}."
+      },
+      "twice": {
+        "pending": "This order was already paid. Refund of {amount} in progress.",
+        "done": "This order was already paid: {amount} refunded on {date}."
+      },
+      "suspended": {
+        "pending": "The shop is no longer open. Refund of {amount} in progress.",
+        "done": "The shop is no longer open: {amount} refunded on {date}."
+      }
     }
   },
   "serviceFee": {
@@ -3222,6 +3209,12 @@
         "dispute": "Held during the dispute.",
         "refund": "Held: a refund is due to the reader.",
         "released": "Available since {date}."
+      },
+      "refunded": "Refunded to the reader",
+      "refund": {
+        "books": "{titles}: refunded to the reader. You receive {amount} for the rest.",
+        "whole": "Order refunded to the reader: do not hand this parcel over.",
+        "wholeHandedOver": "Order refunded to the reader. You receive nothing for it."
       }
     },
     "errors": {
@@ -4247,6 +4240,9 @@
       "PAYOUT_NUMBER_DECIDED": "Payout number decided",
       "PAYOUT_NUMBER_CANCELLED": "Payout number change cancelled",
       "PAYOUT_NUMBER_BLOCKED": "Payout number blocked",
+      "PAYOUT_SENT": "Payout sent to the shop",
+      "PAYOUT_FAILED": "Payout refused, money back to the shop",
+      "PAYOUT_HELD": "Payout waiting for a decision",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -4267,7 +4263,10 @@
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
       "SECOND_FACTOR_RESET": "Second factor reset",
       "DISPUTE_DECIDED": "Dispute decided by Binah Shelf",
-      "RECONCILIATION_DRIFT": "Gap found between MMGate and the ledger"
+      "RECONCILIATION_DRIFT": "Gap found between MMGate and the ledger",
+      "REFUND_CREATED": "Refund owed to the reader",
+      "REFUND_SENT": "Refund sent",
+      "REFUND_FAILED": "Refund refused by the operator"
     },
     "actors": {
       "you": "You",
@@ -4323,6 +4322,8 @@
       "refusedIsbn": "Refused ISBN",
       "handedOverAt": "Handed over on",
       "amountXaf": "Amount (FCFA)",
+      "payoutId": "Payout",
+      "paidXaf": "Amount sent (FCFA)",
       "yourShareXaf": "Yours (FCFA)",
       "kind": "Operation",
       "operator": "Operator",
@@ -4424,6 +4425,16 @@
       },
       "cause": {
         "cancelled": "Declined, cancelled by the payer, or not approved in time",
+        "ORIGIN_REFUSED": "The shop can no longer be paid on this number",
+        "IDENTIFICATION": "Identification refused by the provider",
+        "INVALID_REQUEST": "Request refused by the provider",
+        "TRIES_EXHAUSTED": "Too many refusals in 24 h",
+        "NOT_SENT": "Remainder not sent",
+        "ABOVE_DAILY_LIMIT": "Above one day’s limit",
+        "UNKNOWN": "Unknown answer: maybe sent",
+        "REFUSED": "Refused by the operator",
+        "BAD_NUMBER": "Number refused by the operator",
+        "CANCELLED": "Cancelled",
         "duplicate": "Probable duplicate",
         "not_sent": "Request not sent to the operator",
         "bad_number": "Number not recognised",
@@ -4717,7 +4728,6 @@
       "binah": "Binah Shelf",
       "photos": "Photos",
       "photo": "Photo {n}",
-      "refundLater": "This refund is owed to you.",
       "kinds": {
         "OPENED": "Reported: {reason}",
         "DISAGREE": "Does not agree: {reason}",
@@ -4731,7 +4741,11 @@
         "DECIDED_REFUND_ITEMS": "Decided: refund of {titles}",
         "DECIDED_NO_REFUND": "Decided: no refund"
       },
-      "decidedRefundLater": "Any refund decided here is owed to the reader."
+      "refund": {
+        "pending": "Refund of {amount} in progress.",
+        "done": "{amount} refunded to the reader on {date}.",
+        "soon": "The refund leaves in the next few minutes."
+      }
     },
     "status": {
       "OPEN_reader": "{shop} received your report and answers within 48 h.",
@@ -4829,7 +4843,7 @@
       "items": "The ticked books",
       "confirm": "Refund",
       "done": "Refund recorded.",
-      "later": "The reader will see that this refund is owed to them."
+      "later": "Binah Shelf refunds the reader from the money of their order: you have nothing to send them."
     },
     "disagree": {
       "action": "I do not agree",
@@ -4959,14 +4973,15 @@
       "confirm": {
         "title": "Decide dispute {ref}?",
         "choice": "{outcome}{count, plural, =0 {} one { (# book)} other { (# books)}} · {side}.",
-        "description": "The decision is final: the reader and the shop see it and are told. No money moves here.",
+        "description": "The decision is final: the reader and the shop see it and are told.",
+        "noRefund": "Nothing is refunded.",
         "cancel": "Go back",
         "action": "Decide"
       },
       "done": "Dispute {ref} decided.",
-      "noMoney": "No money is sent from here: any refund decided is still owed to the reader.",
       "outcomeNone": "Choose a decision.",
-      "sideNone": "Choose in whose favour."
+      "sideNone": "Choose in whose favour.",
+      "money": "The refund leaves by itself after your decision. It waits for you if the paying number is uncertain, if it is an Orange number while sendings to Orange are not open, or if the amount is above the limit for one sending; once the day’s limit is reached, it leaves later."
     },
     "errors": {
       "refused": "Your desk session has expired.",
@@ -5481,6 +5496,45 @@
       "more": "See more",
       "empty": "No shop has money here yet.",
       "failed": "The rest could not be read. Try again."
+    }
+  },
+  "sellerMoney": {
+    "title": "Your money",
+    "failed": "Your next payout could not be read. Try again.",
+    "forbidden": {
+      "label": "Your money",
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s payouts, to its bookseller only."
+    },
+    "notApproved": {
+      "label": "Your money",
+      "title": "Your shop isn’t approved yet",
+      "description": "Your payouts will show here once Binah Shelf has approved your shop.",
+      "action": "See my application"
+    },
+    "next": {
+      "title": "Next payout",
+      "planned": "{day, select, today {Today} tomorrow {Tomorrow} other {On {date}}} at 10:00, to {number}.",
+      "more": "The rest leaves on the following days: {max} a day at most.",
+      "busy": "On busy days, all or part of it may wait for the following days.",
+      "sending": "{amount} on its way to {number}.",
+      "waiting": "Your payout of {amount} to {number} is waiting: payouts are paused. Your money stays yours.",
+      "plannedNow": "Today before 12:00, or else tomorrow at 10:00, to {number}.",
+      "checking": "Your payout of {amount} is being checked. Your money is tracked, nothing is lost.",
+      "belowMin": "{amount} available. A payout leaves from 500 FCFA.",
+      "owing": "To pay back: {amount}, taken from your next sales.",
+      "noNumber": "{amount} available. Add your payout number to receive it.",
+      "addNumber": "Add a number",
+      "numberLater": "{amount} available. Your number can be paid from {date} at {time}.",
+      "numberRefused": "{amount} available. The operator refused {number}: check it or change it.",
+      "numberPending": "{amount} available. Your number {number} is still waiting to be confirmed.",
+      "sent": "{amount} of it already sent.",
+      "seeNumber": "See my number",
+      "suspended": "{amount} kept. Payouts start again when your shop is reinstated.",
+      "paused": "{amount} available. Payouts are paused; your money stays yours.",
+      "lastPaid": "Last payout: {amount}, on {date}.",
+      "lastFailed": "The payout of {date} did not go through. {amount} is available again.",
+      "lastPart": "{paid} sent on {date}. The remaining {amount} is available again."
     }
   }
 }

@@ -3,7 +3,6 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { vi } from 'vitest';
-import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { credit, debit, Ledger, type LedgerLine, totals } from '../src/ledger/public/index.js';
@@ -17,6 +16,13 @@ import { FakeMailSender } from './identity/account-email-helpers.js';
  * « Argent » (story 08-09): who may read it, its totals against the ledger's, its shops, and the
  * comparison the owner asks for.
  */
+
+// Every order here signs in its own reader and shop: a fast machine passes 120 requests a minute, and the global throttler would answer 429.
+const throttleLimit = process.env.THROTTLE_LIMIT;
+process.env.THROTTLE_LIMIT = '1000000';
+const { AppModule } = await import('../src/app.module.js');
+if (throttleLimit === undefined) delete process.env.THROTTLE_LIMIT;
+else process.env.THROTTLE_LIMIT = throttleLimit;
 
 const PREFIX = 'money-view-e2e-';
 

@@ -50,17 +50,18 @@ export async function placePickupOrder(page: Page, locale: Locale, onPage: (page
   expect(emptied.ok()).toBe(true);
 
   await page.goto(`/${locale}/search?q=${encodeURIComponent(BOOK.title)}`);
-  await page.getByRole("link", { name: new RegExp(BOOK.title) }).first().click();
+  // In the results: a computer's bar says the query too, in the name of the link that opens the search panel.
+  await page.getByRole("main").getByRole("link", { name: new RegExp(BOOK.title) }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/books/${BOOK.slug}`));
   await onPage(page);
 
   await page.getByRole("button", { name: new RegExp(`^${escape(m("cart.add"))}`) }).first().click();
   await expect(page.getByText(m("cart.added"))).toBeVisible();
 
-  // The reader's own way in: the cart link of the header (desktop) or of the tab bar (phone). The add
+  // The reader's own way in: the cart link of the header, at both widths. The add
   // refreshes the page's data first; a click during that refresh can be dropped by the router, so
-  // the page settles, and a dropped navigation is clicked once more, never more. On a phone the tab
-  // bar steps aside while the page is scrolled down (`data-bars-hidden`): back to the top, as a
+  // the page settles, and a dropped navigation is clicked once more, never more. The header
+  // steps aside while the page is scrolled down (`data-bars-hidden`): back to the top, as a
   // reader would, and the link must be on screen before the click.
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => window.scrollTo(0, 0));

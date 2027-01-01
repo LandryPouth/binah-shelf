@@ -23,15 +23,16 @@ import { REQUEST_COVERS } from "@/lib/photo-upload";
 import { DisputePhotos, type DisputePhotosState } from "./dispute-photos";
 import { DisputeReply, DisputeText, sendRoom, useDisputeRefusal } from "./dispute-reply";
 import { DisputeStatusLine, DisputeThread } from "./dispute-thread";
+import type { OrderRefund } from "@/lib/refunds";
 
 /**
  * « Un souci avec cette commande ? » (story 09-04, boards Litige and Litige-mobile): the reader's
  * form while the window is open (a reason of the closed list, the books concerned, a few words, a
  * photo only when the reason needs one), then the dispute's thread with « Répondre », « Marquer
  * comme résolu » and « Demander l'aide de Binah Shelf » (from 24 h after the opening). Every write
- * answers the view read again. No money moves here: a refund is sent with the payment (epic 08).
+ * answers the view read again. A refund agreed or decided then leaves by itself (story 08-07).
  */
-export function ReaderDispute({ view: initial }: { view: DisputeView }) {
+export function ReaderDispute({ view: initial, refunds }: { view: DisputeView; refunds?: readonly OrderRefund[] }) {
   const t = useTranslations("disputes");
   const [view, setView] = useState(initial);
   const open = disputeIsOpen(view.dispute);
@@ -72,7 +73,7 @@ export function ReaderDispute({ view: initial }: { view: DisputeView }) {
             />
           ) : view.dispute ? (
             <>
-              <ReaderThread view={view} onView={setView} />
+              <ReaderThread view={view} refunds={refunds} onView={setView} />
               {canOpen ? (
                 <Button type="button" variant="outline" className="mt-8 h-11.5 rounded-full px-5.5" onClick={() => setAsking(true)}>
                   {t("form.another")}
@@ -252,7 +253,7 @@ function OpenForm({ view, onOpened }: { view: DisputeView; onOpened: (view: Disp
   );
 }
 
-function ReaderThread({ view, onView }: { view: DisputeView; onView: (view: DisputeView) => void }) {
+function ReaderThread({ view, refunds, onView }: { view: DisputeView; refunds?: readonly OrderRefund[]; onView: (view: DisputeView) => void }) {
   const t = useTranslations("disputes");
   const refusal = useDisputeRefusal();
   const trackLoading = useTrackLoading();
@@ -281,7 +282,7 @@ function ReaderThread({ view, onView }: { view: DisputeView; onView: (view: Disp
         <h2 id="dispute-thread" className="font-serif text-[26px] leading-[1.05] text-ink desktop:text-[30px]">
           {t("thread.title")}
         </h2>
-        <DisputeThread dispute={dispute} items={view.items} side="reader" storeName={view.storeName} />
+        <DisputeThread dispute={dispute} items={view.items} storeName={view.storeName} refunds={refunds} />
       </div>
       {open && !escalated ? (
         <div className="flex flex-wrap gap-2.5">

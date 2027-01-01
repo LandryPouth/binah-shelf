@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import { operatorOf } from '../../common/phone/cameroon-phone.js';
@@ -9,6 +9,7 @@ import { databaseNow } from '../database-clock.js';
 import { lockGate, MONEY_OUT_GATE_ID } from './disbursement-book.js';
 import { DisbursementHooks } from './disbursement-hooks.js';
 import { DISBURSEMENT_MAX_XAF, paidOf } from './disbursement-rule.js';
+import { MONEY_OUT_CONFIG, type MoneyOutConfig } from './money-out.config.js';
 
 export type QueueRequest = {
   kind: DisbursementKind;
@@ -44,7 +45,13 @@ export class Disbursements {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly hooks: DisbursementHooks,
+    @Inject(MONEY_OUT_CONFIG) private readonly money: MoneyOutConfig,
   ) {}
+
+  /** The whole day's limit (08-14): a single amount above it never fits in any day. */
+  get dailyMaxXaf(): number {
+    return this.money.dailyMaxXaf;
+  }
 
   /**
    * One row, once per `(kind, originId)`: the same call again answers `already`, another number,
@@ -111,6 +118,36 @@ export class Disbursements {
     const row = await tx.disbursement.findUnique({ where: { id: disbursementId }, select: { kind: true, originId: true, amountXaf: true, status: true, operations: { select: { state: true, amountXaf: true } } } });
     if (!row) throw new DisbursementRefused('NOT_FOUND');
     return row;
+  }
+
+  /**
+   * What may still be queued within `limitXaf` at `now`, for the 10:00 batch (story 08-06, 90 % of the
+   * day's limit) and for a refund (08-07, the whole limit): the limit, less what was asked from MMGate
+   * in the last 24 h, less what is queued or being sent and not asked yet, payouts and refunds alike.
+   * Above the day's limit the job stops the gate for everyone: a caller who can wait queues only what
+   * fits. A held or unknown one is not taken off: none of it leaves by itself.
+   * One statement, so one snapshot: a send committed meanwhile is counted as waiting or as asked,
+   * never as neither. Reads only, no lock: the day's limit that counts is the job's, under the gate's.
+   */
+  async roomXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date, limitXaf: number): Promise<number> {
+    const { payoutsXaf, otherXaf } = await this.usedXaf(db, now);
+    return limitXaf - payoutsXaf - otherXaf;
+  }
+
+  /** What `roomXaf` takes off at `now` (an instant to come: what will still count then), the shops' payouts apart from the rest. */
+  async usedXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date): Promise<{ payoutsXaf: number; otherXaf: number }> {
+    const since = new Date(now.getTime() - 24 * 3_600_000);
+    const [row] = await db.$queryRaw<{ payoutsXaf: bigint; otherXaf: bigint }[]>`
+      SELECT COALESCE(SUM(used."xaf") FILTER (WHERE used."kind" = 'SHOP'), 0)::bigint AS "payoutsXaf",
+             COALESCE(SUM(used."xaf") FILTER (WHERE used."kind" IS DISTINCT FROM 'SHOP'), 0)::bigint AS "otherXaf"
+      FROM (
+        SELECT d."kind", o."amountXaf" AS "xaf" FROM "ProviderOperation" o LEFT JOIN "Disbursement" d ON d."id" = o."disbursementId"
+          WHERE o."kind" = 'DISBURSE' AND o."state" <> 'CANCELLED' AND o."createdAt" > ${since}
+        UNION ALL
+        SELECT d."kind", d."amountXaf" - COALESCE((SELECT SUM(o."amountXaf") FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED'), 0)
+          FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS')
+      ) used`;
+    return { payoutsXaf: Number(row!.payoutsXaf), otherXaf: Number(row!.otherXaf) };
   }
 
   /**

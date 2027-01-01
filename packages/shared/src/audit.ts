@@ -53,6 +53,9 @@ export const AUDIT_KINDS = {
   PAYMENT_DUPLICATE_CONFIRMED: "payments",
   // Story 08-13: an order's money released to its shop, and one paid but not handed over after 7 days.
   ESCROW_RELEASED: "payments",
+  REFUND_CREATED: "payments",
+  REFUND_SENT: "payments",
+  REFUND_FAILED: "payments",
   ORDER_NOT_HANDED_OVER_SEVEN_DAYS: "payments",
   // The money going out stopped for everyone, and restarted by the owner (story 08-14).
   MONEY_OUT_STOPPED: "payments",
@@ -65,6 +68,10 @@ export const AUDIT_KINDS = {
   PAYOUT_NUMBER_DECIDED: "payments",
   PAYOUT_NUMBER_CANCELLED: "payments",
   PAYOUT_NUMBER_BLOCKED: "payments",
+  // Story 08-06: what became of a shop's payout.
+  PAYOUT_SENT: "payments",
+  PAYOUT_FAILED: "payments",
+  PAYOUT_HELD: "payments",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   REQUEST_REPORTED: "moderation",

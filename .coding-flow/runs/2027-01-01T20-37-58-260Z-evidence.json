@@ -1,0 +1,114 @@
+{
+  "generatedAt": "2027-01-01T20:37:56.581Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-07-refunds-whole-or-partial",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2027-01-01T20:37:56.582Z",
+    "git": {
+      "commit": "67638971e111d6e38394c4b3ce238c993467ba6d",
+      "shortCommit": "6763897",
+      "branch": "story-08-07-refunds-whole-or-partial",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e53b7151d0d30015b59b9a6371a9b0d6e237a47d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-07-refunds-whole-or-partial",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "4e4f9842d815a229ea2b797c93f762d50e8154fd",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20270101110000_refunds/migration.sql",
+      "apps/api/prisma/migrations/20270101110100_refund_notifications/migration.sql",
+      "apps/api/prisma/rollbacks/20270101110000_refunds.down.sql",
+      "apps/api/prisma/rollbacks/20270101110100_refund_notifications.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/orders/payment-facts.ts",
+      "apps/api/src/payments/disbursements/disbursement-book.ts",
+      "apps/api/src/payments/disbursements/disbursements.service.ts",
+      "apps/api/src/payments/payer-number.ts",
+      "apps/api/src/payments/payments-writes.spec.ts",
+      "apps/api/src/payments/payments.module.ts",
+      "apps/api/src/payments/public/index.ts",
+      "apps/api/src/payments/refunds/order-refunds.controller.ts",
+      "apps/api/src/payments/refunds/refund-hook.ts",
+      "apps/api/src/payments/refunds/refund-notices.ts",
+      "apps/api/src/payments/refunds/refund-rule.spec.ts",
+      "apps/api/src/payments/refunds/refund-rule.ts",
+      "apps/api/src/payments/refunds/refund-sweeps.service.ts",
+      "apps/api/src/payments/refunds/refund-views.module.ts",
+      "apps/api/src/payments/refunds/refund-views.service.ts",
+      "apps/api/src/payments/refunds/refunds.dto.ts",
+      "apps/api/src/payments/refunds/refunds.service.ts",
+      "apps/api/src/payments/refunds/seller-order-refunds.controller.ts",
+      "apps/api/test/migrations/refunds.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20270101110000_refunds/migration.sql, apps/api/prisma/migrations/20270101110100_refund_notifications/migration.sql, apps/api/prisma/rollbacks/20270101110000_refunds.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "docs/launch-checklist.md",
+    "epics/epic-08-payment/story-08-07-refunds-whole-or-partial/plan.md",
+    "epics/epic-08-payment/story-08-07-refunds-whole-or-partial/spec.md",
+    "epics/epic-08-payment/story-08-07-refunds-whole-or-partial/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "`MONEY_OUT=off` first, no unfinished `REFUND` disbursement, then the notifications rollback, the reverted code, the refunds rollback (refused once a refund exists: correct forward). The code revert alone leaves each unbooked refund's money held.",
+  "remainingRisks": []
+}

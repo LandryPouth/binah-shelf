@@ -17,7 +17,7 @@ const SUGGESTIONS = ["cameroon", "school", "selfHelp", "comics"] as const;
  * its top gutter and clips the sides for it (`heroRoom`, reader-shell.tsx).
  */
 const FULL_SCREEN =
-  "mx-[calc(50%-50vw)] flex h-[calc(100svh-60px)] min-h-[560px] flex-col desktop:h-[calc(100svh-70px)] desktop:min-h-[570px] xl:min-h-[500px]";
+  "snap-start mx-[calc(50%-50vw)] flex h-[calc(100svh-60px)] min-h-[560px] max-desktop:[@media(max-height:700px)]:min-h-[500px] flex-col desktop:h-[calc(100svh-70px)] desktop:min-h-[570px] xl:min-h-[500px]";
 
 /**
  * The public home's hero: one sentence, one search, and under them the shelf that runs from one
@@ -31,18 +31,18 @@ export function Hero() {
       <HeroWall />
       {/* From 1280 px the books stand on both sides of the words, which then centre on the whole
           screen; their box lies over the shelf, so only the words themselves take the mouse. */}
-      <div className="pointer-events-none relative z-10 flex shrink-0 grow flex-col items-center justify-center px-[18px] py-6 text-center desktop:px-10 xl:pb-[13svh] *:pointer-events-auto">
+      <div className="pointer-events-none relative z-10 flex shrink-0 grow flex-col items-center justify-center px-[18px] py-6 max-desktop:[@media(max-height:700px)]:pt-2 max-desktop:[@media(max-height:700px)]:pb-1 text-center desktop:px-10 xl:pb-[13svh] *:pointer-events-auto">
         <h1
           id="accueil-titre"
-          className="max-w-[15ch] font-serif text-[clamp(44px,min(13.4vw,8svh),60px)] leading-[0.95] font-normal tracking-[-0.025em] text-balance text-ink desktop:max-w-[18ch] desktop:text-[clamp(56px,min(5vw,9.5svh),88px)]"
+          className="max-w-[15ch] font-serif text-[clamp(44px,min(13.4vw,8svh),60px)] max-desktop:[@media(max-height:700px)]:text-[min(38px,11vw)] leading-[0.95] font-normal tracking-[-0.025em] text-balance text-ink desktop:max-w-[18ch] desktop:text-[clamp(56px,min(5vw,9.5svh),88px)]"
         >
           {t("title")}
         </h1>
-        <p className="mt-4 max-w-[46ch] text-base leading-normal text-pretty text-ink-2 desktop:mt-5 desktop:text-lg">{t("lede")}</p>
-        <search className="mt-6 block w-full max-w-[640px] text-left desktop:mt-8">
+        <p className="mt-4 max-desktop:[@media(max-height:700px)]:mt-3 max-w-[46ch] text-base max-desktop:[@media(max-height:700px)]:text-[15px] leading-normal text-pretty text-ink-2 desktop:mt-5 desktop:text-lg">{t("lede")}</p>
+        <search className="mt-6 max-desktop:[@media(max-height:700px)]:mt-4 block w-full max-w-[640px] text-left desktop:mt-8">
           <HeroSearch labels={{ label: t("searchLabel"), placeholder: t("placeholder"), submit: t("submit") }} />
         </search>
-        <nav aria-label={t("chipsLabel")} className="mt-2 flex justify-center desktop:mt-3">
+        <nav aria-label={t("chipsLabel")} className="mt-2 flex justify-center max-desktop:[@media(max-height:700px)]:mt-1 max-desktop:[@media(max-height:600px)]:hidden desktop:mt-3">
           {SUGGESTIONS.map((name, index) => (
             <SearchLink
               key={name}

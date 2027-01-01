@@ -7118,6 +7118,157 @@
         ]
       }
     },
+    "/v1/seller/payouts/next": {
+      "get": {
+        "operationId": "SellerPayoutsController_next",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What leaves at the next 10:00, or why nothing does; also while the shop is suspended. Every number masked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextPayoutDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved or suspended shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/orders/{ref}/refunds": {
+      "get": {
+        "operationId": "OrderRefundsController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is given back on the reader’s own order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRefundsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/refunds": {
+      "get": {
+        "operationId": "SellerOrderRefundsController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was refunded from the order’s money, and what the shop still receives; a suspended shop still reads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderRefundsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -13110,6 +13261,56 @@
           },
           "429": {
             "description": "RECONCILIATION_TOO_SOON: one a minute for everyone; `details.retryAt` says when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/orders/{ref}/refunds": {
+      "get": {
+        "operationId": "AdminRefundsController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As the reader’s route, for any order; never a number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRefundsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -20928,6 +21129,206 @@
         },
         "required": [
           "escrow"
+        ]
+      },
+      "LastPayoutDto": {
+        "type": "object",
+        "properties": {
+          "amountXaf": {
+            "type": "number",
+            "description": "What the payout was for, in F"
+          },
+          "paidXaf": {
+            "type": "number",
+            "description": "What was sent, in F; the rest is available again"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "FAILED"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amountXaf",
+          "paidXaf",
+          "status",
+          "at"
+        ]
+      },
+      "NextPayoutDto": {
+        "type": "object",
+        "properties": {
+          "availableXaf": {
+            "type": "number",
+            "description": "What the shop has available, in F; negative: what it owes"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SENDING",
+              "WAITING",
+              "CHECKING",
+              "SUSPENDED",
+              "OWING",
+              "BELOW_MIN",
+              "NUMBER_REFUSED",
+              "NO_NUMBER",
+              "NUMBER_LATER",
+              "NUMBER_PENDING",
+              "PAUSED",
+              "PLANNED"
+            ],
+            "description": "Why money leaves next, or why none does"
+          },
+          "amountXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "SENDING, WAITING, CHECKING: the payout under way; PLANNED: the most that leaves next, a busy day may send a part"
+          },
+          "sentXaf": {
+            "type": "number",
+            "description": "Of the payout under way, what the provider confirmed already sent, in F; else 0"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "PLANNED: the 10:00 of the passes it may leave at, already past while today’s passes run; NUMBER_LATER: when the number may be paid"
+          },
+          "numberMasked": {
+            "type": "string",
+            "nullable": true,
+            "description": "Always masked"
+          },
+          "last": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LastPayoutDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "availableXaf",
+          "state",
+          "amountXaf",
+          "sentXaf",
+          "at",
+          "numberMasked",
+          "last"
+        ]
+      },
+      "RefundCause": {
+        "type": "string",
+        "enum": [
+          "SHOP_CANCELLED",
+          "NOT_HANDED_OVER_7D",
+          "DISPUTE_AGREED",
+          "DISPUTE_DECIDED",
+          "LATE_PAYMENT",
+          "DOUBLE_PAYMENT",
+          "SHOP_SUSPENDED_PAID",
+          "OWNER"
+        ]
+      },
+      "RefundState": {
+        "type": "string",
+        "enum": [
+          "IN_PROGRESS",
+          "REFUNDED"
+        ],
+        "description": "IN_PROGRESS covers a refund waiting or refused too: the money is owed and followed"
+      },
+      "OrderRefundDto": {
+        "type": "object",
+        "properties": {
+          "amountXaf": {
+            "type": "number",
+            "description": "Whole CFA francs"
+          },
+          "books": {
+            "description": "The refunded books’ titles, as the order kept them; none for a payment given back whole (late, twice, suspended shop)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "Nothing of the order, or of that payment, is left"
+          },
+          "cause": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundCause"
+              }
+            ]
+          },
+          "state": {
+            "description": "IN_PROGRESS covers a refund waiting or refused too: the money is owed and followed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundState"
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was sent once REFUNDED, else when it was decided"
+          }
+        },
+        "required": [
+          "amountXaf",
+          "books",
+          "whole",
+          "cause",
+          "state",
+          "at"
+        ]
+      },
+      "OrderRefundsDto": {
+        "type": "object",
+        "properties": {
+          "refunds": {
+            "description": "The oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundDto"
+            }
+          }
+        },
+        "required": [
+          "refunds"
+        ]
+      },
+      "SellerOrderRefundsDto": {
+        "type": "object",
+        "properties": {
+          "refunds": {
+            "description": "The oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundDto"
+            }
+          },
+          "shopReceivesXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole CFA francs the shop still receives for the order; null when nothing was refunded from it"
+          }
+        },
+        "required": [
+          "refunds",
+          "shopReceivesXaf"
         ]
       },
       "VerifiedPhoneDto": {

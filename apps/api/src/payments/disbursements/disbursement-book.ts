@@ -63,6 +63,13 @@ export async function lockGate(tx: Prisma.TransactionClient): Promise<Gate | nul
 const lockDisbursement = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT "id" FROM "Disbursement" WHERE "id" = ${id}::uuid FOR UPDATE`;
 const lockOperation = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT "id" FROM "ProviderOperation" WHERE "id" = ${id}::uuid FOR UPDATE`;
 const after = (time: Date, ms: number) => new Date(time.getTime() + ms);
+
+/**
+ * The day's sum, as one SQL value: what was asked of the provider in the 24 h before `now`, cancelled
+ * pieces apart. `Disbursements.usedXaf` counts the same.
+ */
+export const askedInADaySql = (now: Date) =>
+  Prisma.sql`(SELECT COALESCE(sum("amountXaf"), 0) FROM "ProviderOperation" WHERE "kind" = 'DISBURSE' AND "state" <> 'CANCELLED' AND "createdAt" > ${after(now, -DAY_MS)})`;
 const nameOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
 /** A hook that threw, or a kind without one. */
@@ -376,8 +383,8 @@ export class DisbursementBook {
         };
         // It would stop everyone at every restart, and nothing behind it would leave: it alone waits for a hand.
         if (piece > dailyMaxXaf) return hold('ABOVE_DAILY_LIMIT');
-        const { _sum } = await tx.providerOperation.aggregate({ _sum: { amountXaf: true }, where: { kind: 'DISBURSE', state: { not: 'CANCELLED' }, createdAt: { gt: after(now, -DAY_MS) } } });
-        if ((_sum.amountXaf ?? 0) + piece > dailyMaxXaf) {
+        const [day] = await tx.$queryRaw<{ asked: bigint }[]>`SELECT ${askedInADaySql(now)}::bigint AS "asked"`;
+        if (Number(day?.asked) + piece > dailyMaxXaf) {
           await this.stop(tx, 'DAILY_LIMIT', now, { disbursementId: id });
           return { kind: 'done' };
         }

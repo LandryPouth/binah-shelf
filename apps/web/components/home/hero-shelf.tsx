@@ -60,7 +60,7 @@ const PILES: readonly (readonly { w: number; tone?: keyof typeof TONES; inset: n
 ];
 
 /** The narrower the screen, the fewer books in each group, the ones at the edge first. */
-const shownFrom = (index: number) => (index < 4 ? "flex" : index < 6 ? "hidden desktop:flex" : "hidden wide:flex");
+const shownFrom = (index: number, place: string) => (place === LEANING.place ? "hidden desktop:flex" : place === "r2" ? "flex max-[350px]:hidden" : index < 4 ? "flex" : index < 6 ? "hidden desktop:flex" : "hidden wide:flex");
 
 /** The places with a title: the two groups in turn, from the edges, so a phone shows the first ones; then the piles. */
 const places = (group: readonly Cut[], side: string) => group.flatMap((cut, index) => (cut.title ? [`${side}${index}`] : []));
@@ -72,6 +72,12 @@ const AT = new Map(HERO_BOOKS.map((book, index) => [TITLED[index]!, book]));
 
 /** The sine of the leaning book's 9 degrees. */
 const LEAN_SIN = 0.157;
+
+/**
+ * A phone's shelf has one book out of line (owner, 01/01/2027): the ochre one leaves the right-hand group and rests against
+ * the left one, 12 degrees over. `h`: its length, so that its head touches its neighbour's (`LEFT[3]`).
+ */
+const LEANING = { place: "r3", h: 75, w: 290, sin: 0.208 } as const;
 
 /** A book runs past the shelf's line (64 px, clipped), so one that comes out never shows its end. */
 const FOOT = 64;
@@ -95,13 +101,15 @@ export function HeroShelf() {
   const t = useTranslations("home.shelf");
   const locale = useLocale() === "en" ? "en" : "fr";
 
+  const leaning = AT.get(LEANING.place);
+
   const stand = (group: readonly Cut[], side: "l" | "r") =>
     group.map((cut, index) => {
       const place = `${side}${index}`;
       const book = AT.get(place);
       const opens = (side === "l") === index < 4 ? "right" : "left";
       const style = { height: `${cut.h}%`, width: `max(${cut.w / 8}px, ${cut.w / 100}vw)`, animationDelay: `${index * 45}ms` };
-      const frame = cn("group pointer-events-auto relative shrink-0 hover:z-20 focus-within:z-20 motion-safe:animate-bs-shelve", shownFrom(index));
+      const frame = cn("group pointer-events-auto relative shrink-0 hover:z-20 focus-within:z-20 motion-safe:animate-bs-shelve", shownFrom(index, place));
       if (book)
         return (
           <li key={place} data-place="" className={frame} style={style}>
@@ -122,11 +130,32 @@ export function HeroShelf() {
     });
 
   return (
-    <div className="pointer-events-none flex min-h-[180px] transition-[z-index] delay-200 duration-0 shrink hover:z-20 hover:delay-0 focus-within:z-20 basis-[38%] flex-col pb-[calc(96px+env(safe-area-inset-bottom))] desktop:basis-[42%] desktop:pb-10 xl:absolute xl:inset-x-0 xl:bottom-0 xl:h-[46%]">
+    <div className="pointer-events-none flex min-h-[180px] transition-[z-index] delay-200 duration-0 shrink hover:z-20 hover:delay-0 focus-within:z-20 basis-[38%] flex-col pb-[calc(var(--tab-bar)+20px)] max-desktop:[@media(max-height:700px)]:min-h-0 max-desktop:[@media(max-height:700px)]:pb-[calc(var(--tab-bar)+6px)] desktop:basis-[42%] desktop:pb-10 xl:absolute xl:inset-x-0 xl:bottom-0 xl:h-[46%]">
       <div data-slot="shelf-room" className="relative grow [container-type:size] border-b-[1.5px] border-ink [clip-path:inset(-900px_-900px_0px_-900px)]">
         <ShelfReach />
         <ul aria-label={t("label")} className="absolute inset-0 flex items-end gap-1 px-3 desktop:px-[2.5vw]">
           {stand(LEFT, "l")}
+          {leaning ? (
+            <li
+              data-place=""
+              className="pointer-events-auto relative flex shrink-0 motion-safe:animate-bs-shelve desktop:hidden"
+              // The room its head takes, less the gap between two books: it touches its neighbour.
+              style={{ height: `${LEANING.h}%`, width: `max(${LEANING.w / 8}px, ${LEANING.w / 100}vw)`, marginLeft: `calc(${LEANING.h}cqh * ${LEANING.sin} - 4px)`, animationDelay: "260ms" }}
+            >
+              <SearchLink
+                query={leaning[locale].title}
+                data-slot="shelf-spine"
+                className={cn(
+                  "relative flex w-full origin-bottom-left -rotate-12 items-start justify-center overflow-hidden rounded-t-cover-spine no-underline outline-none",
+                  TONES.ochre,
+                  "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent focus-visible:outline-solid",
+                )}
+              >
+                <Bands />
+                <span className="relative mt-7 max-h-[calc(100%-32px)] [@container(max-height:130px)]:sr-only truncate font-serif text-[16px] leading-none [text-orientation:sideways] [writing-mode:vertical-rl]">{leaning[locale].title}</span>
+              </SearchLink>
+            </li>
+          ) : null}
           <li className="flex min-w-0 grow items-end justify-center gap-[3vw] self-end">
             {PILES.map((pile, number) => (
               <ul key={number} className={cn("flex-col", number === 0 ? "hidden desktop:flex" : "hidden xl:flex")}>
@@ -190,7 +219,7 @@ function Bands() {
   return <span className="absolute inset-x-0 top-3.5 h-[5px] border-y border-current opacity-35" />;
 }
 
-/** A spine with its title, read from the top down; it comes out on hover and on keyboard focus. */
+/** A spine with its title, read from the top down, left plain on a shelf too low to read it; it comes out on hover and on keyboard focus. */
 function TitledSpine({ cut, title }: { cut: Cut; title: string }) {
   return (
     <SearchLink
@@ -206,7 +235,7 @@ function TitledSpine({ cut, title }: { cut: Cut; title: string }) {
     >
       {cut.tone ? null : <Near />}
       <Bands />
-      <span className="relative mt-8 max-h-[calc(100%-108px)] truncate font-serif text-[17px] leading-none [text-orientation:sideways] [writing-mode:vertical-rl] desktop:text-[19px]">
+      <span className="relative mt-8 max-h-[calc(100%-108px)] [@container(max-height:130px)]:sr-only truncate font-serif text-[17px] leading-none [text-orientation:sideways] [writing-mode:vertical-rl] desktop:text-[19px]">
         {title}
       </span>
     </SearchLink>
@@ -237,7 +266,8 @@ function Card({ opens, low = false, title, cover, author, action }: { opens: "le
       )}
     >
       {/* The whole cover, never cropped: the height is given, the width follows the image. */}
-      <img src={`/hero-books/${cover}.webp`} alt="" className="block h-[144px] w-auto max-w-none shrink-0 rounded-l-cover-spine rounded-r-cover shadow-cover" />
+      {/* Lazy: a phone, which has no card, never downloads it; elsewhere it gives way to the page itself. */}
+      <img src={`/hero-books/${cover}.webp`} alt="" loading="lazy" fetchPriority="low" className="block h-[144px] w-auto max-w-none shrink-0 rounded-l-cover-spine rounded-r-cover shadow-cover" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-3 font-serif text-[20px] leading-[1.05] text-ink">{title}</span>
         <span className="mt-1 block truncate text-[13px] text-muted">{author}</span>

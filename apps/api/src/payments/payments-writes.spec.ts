@@ -73,6 +73,17 @@ describe('who touches a payment (epic 08 boundaries)', () => {
     expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
 
+  it('only payments writes Refund and RefundItem (story 08-07)', () => {
+    const refunds = new RegExp(`\\.(?:refund|refundItem)\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"Refund(?:Item)?"`);
+    expect(refunds.test('tx.refund.updateMany({')).toBe(true);
+    expect(refunds.test('tx.refundItem.createMany({')).toBe(true);
+    expect(refunds.test('INSERT INTO "RefundItem" (')).toBe(true);
+    expect(refunds.test('tx.refund.findMany({')).toBe(false);
+    const writers = matching(refunds);
+    expect(writers.length).toBeGreaterThan(0);
+    expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
+  });
+
   it('only payments writes PayoutNumber (story 08-05)', () => {
     const payout = new RegExp(`\\.payoutNumber\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"PayoutNumber"`);
     expect(payout.test('tx.payoutNumber.updateMany({')).toBe(true);
@@ -93,6 +104,17 @@ describe('who touches a payment (epic 08 boundaries)', () => {
     expect(moves.test('tx.order.update({')).toBe(true);
     expect(moves.test('tx.reconciliationRun.update({')).toBe(false);
     expect(comparison.filter(({ text }) => moves.test(text)).map(({ path }) => path)).toEqual([]);
+  });
+
+  it('only payments writes Payout (story 08-06)', () => {
+    const payouts = new RegExp(`\\.payout\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"Payout"`);
+    expect(payouts.test('tx.payout.create({')).toBe(true);
+    expect(payouts.test('UPDATE "Payout" SET')).toBe(true);
+    expect(payouts.test('tx.payout.findMany({')).toBe(false);
+    expect(payouts.test('UPDATE "PayoutNumber" SET')).toBe(false);
+    const writers = matching(payouts);
+    expect(writers.length).toBeGreaterThan(0);
+    expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
 
   it('only payments writes OwnerEntry, and only to add a row (story 08-16)', () => {

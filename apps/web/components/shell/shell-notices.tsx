@@ -20,8 +20,8 @@ export function ShellNotices({ emailUnconfirmed = false, tabBar = true }: { emai
       className={cn(
         "pointer-events-none sticky z-50 mx-3.5 -mt-16 flex flex-col items-center gap-2 empty:hidden [&>*]:pointer-events-auto",
         "bottom-[calc(var(--notice-lift)+env(safe-area-inset-bottom))] mb-[calc(var(--notice-lift)+env(safe-area-inset-bottom))]",
-        tabBar ? "[--notice-lift:92px]" : "[--notice-lift:16px]",
-        "max-desktop:[html:has([data-bottom-bar])_&]:[--notice-lift:192px]",
+        tabBar ? "[--notice-lift:calc(var(--tab-bar-height)+12px)]" : "[--notice-lift:16px]",
+        "max-desktop:[html:has([data-bottom-bar])_&]:[--notice-lift:180px]",
         "desktop:[--notice-lift:24px] desktop:[html[data-away]:has([data-slot=back-to-top])_&]:[--notice-lift:84px]",
       )}
     >

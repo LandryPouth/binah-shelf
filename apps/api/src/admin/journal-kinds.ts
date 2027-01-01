@@ -47,6 +47,9 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   PAYMENT_DUPLICATE_CONFIRMED: 'payments',
   // Story 08-13: an order's money released to its shop, and one paid but not handed over after 7 days.
   ESCROW_RELEASED: 'payments',
+  REFUND_CREATED: 'payments',
+  REFUND_SENT: 'payments',
+  REFUND_FAILED: 'payments',
   ORDER_NOT_HANDED_OVER_SEVEN_DAYS: 'payments',
   // Story 08-14: everything that pays out stopped, and restarted by the owner.
   MONEY_OUT_STOPPED: 'payments',
@@ -59,6 +62,10 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   PAYOUT_NUMBER_DECIDED: 'payments',
   PAYOUT_NUMBER_CANCELLED: 'payments',
   PAYOUT_NUMBER_BLOCKED: 'payments',
+  // Story 08-06: what became of a shop's payout.
+  PAYOUT_SENT: 'payments',
+  PAYOUT_FAILED: 'payments',
+  PAYOUT_HELD: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

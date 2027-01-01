@@ -67,4 +67,23 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
    * et contactez-nous : {{3}} »
    */
   payout_number_changing: 'WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING',
+  /**
+   * Story 08-06, to the shop's owner, parameters in this order: amount sent, masked payout number,
+   * « en 1 envoi » / « en 3 envois ». Text for Meta (Utility, fr): « Versement envoyé : {{1}} vers
+   * {{2}}, {{3}}. » ; en: « Payout sent: {{1}} to {{2}}, {{3}}. »
+   */
+  payout_sent: 'WHATSAPP_TEMPLATE_PAYOUT_SENT',
+  /**
+   * Story 08-06, to the shop's owner, parameters in this order: masked payout number, link to
+   * « Versements ». Text for Meta (Utility, fr): « L'opérateur a refusé votre numéro de versement
+   * {{1}}. Votre argent reste disponible. Vérifiez votre numéro : {{2}} » ; en: « The operator refused
+   * your payout number {{1}}. Your money stays available. Check your number: {{2}} »
+   */
+  payout_number_refused: 'WHATSAPP_TEMPLATE_PAYOUT_NUMBER_REFUSED',
+  /**
+   * Story 08-07. Parameters: {{1}} the amount sent, {{2}} the order.
+   * fr: « Remboursement envoyé : {{1}} pour la commande {{2}}, sur le numéro qui a payé. »
+   * en: “Refund sent: {{1}} for order {{2}}, to the number that paid.”
+   */
+  refund_sent: 'WHATSAPP_TEMPLATE_REFUND_SENT',
 } as const;
