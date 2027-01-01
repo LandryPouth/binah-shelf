@@ -4208,6 +4208,8 @@
       "PAYMENT_FAILED": "Paiement non abouti",
       "PAYMENT_UNMATCHED": "Paiement reçu pour une commande qui ne pouvait plus être payée",
       "PAYMENT_DUPLICATE_CONFIRMED": "Nouvelle demande confirmée par le lecteur",
+      "MONEY_OUT_STOPPED": "Envois d’argent arrêtés",
+      "MONEY_OUT_RESTARTED": "Envois d’argent relancés",
       "PAYOUT_NUMBER_SET": "Numéro de versement enregistré",
       "PAYOUT_NUMBER_CHANGED": "Changement de numéro de versement",
       "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",

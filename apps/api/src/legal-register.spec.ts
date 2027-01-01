@@ -17,6 +17,7 @@ const NO_PERSONAL_DATA = [
   'DeliveryZone',
   'EditionCover',
   'IsbnFacts',
+  'MoneyOutGate',
   'PickupHours',
   'RequestAnswer',
   'RequestVisit',

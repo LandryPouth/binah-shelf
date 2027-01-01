@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
-import { SitemapPageDto, SitemapQueryDto } from '../common/sitemap/sitemap.dto.js';
+import { BookSitemapPageDto, SitemapQueryDto } from '../common/sitemap/sitemap.dto.js';
 import { SitemapBooksService } from './sitemap-books.service.js';
 
 /** Public, throttled like every route (global guard): the slugs the web's `/sitemap.xml` lists (story 14-06). */
@@ -11,9 +11,9 @@ export class SitemapBooksController {
   constructor(private readonly books: SitemapBooksService) {}
 
   @Get('books')
-  @ApiOkResponse({ type: SitemapPageDto })
+  @ApiOkResponse({ type: BookSitemapPageDto })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: '`VALIDATION_FAILED`: a cursor that is not a slug, or an unknown field' })
-  list(@Query() query: SitemapQueryDto): Promise<SitemapPageDto> {
+  list(@Query() query: SitemapQueryDto): Promise<BookSitemapPageDto> {
     return this.books.page(query.cursor);
   }
 }

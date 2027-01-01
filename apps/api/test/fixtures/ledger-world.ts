@@ -30,10 +30,12 @@ async function transactionsOf(db: Pick<PrismaService, 'ledgerTransaction' | 'pro
 export async function expectLedger(prisma: PrismaService, orderIds: string[]): Promise<{ successes: number }> {
   const orders = await prisma.order.findMany({ where: { id: { in: orderIds } }, select: { id: true, storeId: true, booksXaf: true, deliveryFeeXaf: true, buyerFeeXaf: true, shopFeeXaf: true } });
   expect(orders.length, 'every order to check exists').toBe(new Set(orderIds).size);
-  const successes = await prisma.providerOperation.findMany({
+  const collections = await prisma.providerOperation.findMany({
     where: { kind: 'COLLECT', state: 'SUCCEEDED', intent: { orderId: { in: orderIds } } },
     select: { id: true, orderOutcome: true, intent: { select: { orderId: true, amountXaf: true } } },
   });
+  // Every collection has its intent; money going out has none (story 08-14, a CHECK).
+  const successes = collections.map((collection) => ({ ...collection, intent: collection.intent! }));
   const escrows = await prisma.orderEscrow.findMany({ where: { orderId: { in: orderIds } } });
   const transactions = await transactionsOf(prisma, orderIds);
   const released = orders.filter((order) => escrows.some((escrow) => escrow.orderId === order.id && escrow.closedAs === 'RELEASED'));

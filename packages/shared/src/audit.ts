@@ -51,6 +51,9 @@ export const AUDIT_KINDS = {
   PAYMENT_UNMATCHED: "payments",
   // A reader who confirmed a request identical to an earlier one (story 08-11).
   PAYMENT_DUPLICATE_CONFIRMED: "payments",
+  // The money going out stopped for everyone, and restarted by the owner (story 08-14).
+  MONEY_OUT_STOPPED: "payments",
+  MONEY_OUT_RESTARTED: "payments",
   // A shop's payout number: first set, a change confirmed, the admin's decision, a change cancelled.
   PAYOUT_NUMBER_SET: "payments",
   PAYOUT_NUMBER_CHANGED: "payments",

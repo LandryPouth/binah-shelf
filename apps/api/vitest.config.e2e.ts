@@ -65,6 +65,9 @@ export default defineConfig({
       // Never MMGate from a test, even with MMGATE_API_TOKEN in apps/api/.env (story 08-01): the simulated provider.
       PAYMENT_PROVIDER: 'simulated',
       MMGATE_API_TOKEN: '',
+      // The money going out as its defaults say (story 08-14), whatever apps/api/.env holds.
+      MONEY_OUT: '',
+      MONEY_OUT_DAILY_MAX_XAF: '',
       MMGATE_V1_USER: '',
       MMGATE_V1_PASSWORD: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.

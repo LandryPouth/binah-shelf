@@ -67,4 +67,4 @@ export {
   shopArrivals,
   type ShopArrivals,
 } from '../reader-home-read.js';
-export { BookCardDto } from '../search.dto.js';
+export { BookCardDto, PageLangQueryDto, type PageLanguage } from '../search.dto.js';

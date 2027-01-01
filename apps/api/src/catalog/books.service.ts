@@ -8,8 +8,8 @@ import type { EditionLabelDto } from './edition-label.dto.js';
 import { type BookCardRow, bookCards } from './book-cards.js';
 import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhotos } from './in-stock-copies.js';
-import type { BookCardDto } from './search.dto.js';
-import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
+import type { BookCardDto, PageLanguage } from './search.dto.js';
+import { allowedPhotoUrl, stoppedByTimeout, toSearchCard } from './search.service.js';
 import { BOOK_SUMMARY, ContentTranslation, LISTING_DESCRIPTION, NO_AUTHOR, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
 import { bookTitles } from './title-aliases/title-aliases.js';
 import { type Printing, printingsOfSlug } from './works.js';
@@ -67,7 +67,7 @@ export class BooksService {
   /** How long a rayon's rail is reused in this process (the home's 60 s); overridable by a test. */
   railMaxAgeMs = HOME_MAX_AGE_S * 1000;
 
-  private rails = new Map<Rayon, { until: number; value: Promise<BookCardDto[]> }>();
+  private rails = new Map<`${Rayon}:${PageLanguage}`, { until: number; value: Promise<BookCardDto[]> }>();
   private readonly logger = new Logger(BooksService.name);
 
   constructor(
@@ -101,7 +101,7 @@ export class BooksService {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
       this.offers(bookId),
-      head.rayon ? this.sameRayon(printings.map((p) => p.slug), head.rayon) : [],
+      head.rayon ? this.sameRayon(printings.map((p) => p.slug), head.rayon, locale) : [],
     ]);
     // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
     // Each description in the reader's language (story 12-04): never throws, the original on any failure.
@@ -115,7 +115,7 @@ export class BooksService {
       bookTitles(this.prisma, bookId),
     ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
-    const header = await this.picture(offers, editions, photos);
+    const header = await this.picture(offers, editions, photos, head.language);
     const among = new Set(offers.map((o) => o.editionId));
     const label = labelled ? labeller(editions.filter((e) => among.has(e.id))) : () => ({});
     return {
@@ -165,17 +165,24 @@ export class BooksService {
 
   /**
    * The header picture (story 15-01, the card rule of `cardPicture`, over the offers): the FOUND
-   * cover of the cheapest offer's edition that has one, credited to Open Library; else the
-   * cheapest offer's main photo; else none (the web draws a cover).
+   * cover of the cheapest offer's edition that has one, the offers in `language` (the title's) first
+   * (story 15-14, as every card), credited to Open Library; else the cheapest offer's main photo;
+   * else none (the web draws a cover).
    */
-  private async picture(offers: BookOffer[], editions: Edition[], photos: Map<string, { photos: string[] }>): Promise<Pick<BookPageDto, 'picture' | 'coverCredit'>> {
+  private async picture(
+    offers: BookOffer[],
+    editions: Edition[],
+    photos: Map<string, { photos: string[] }>,
+    language: string | null,
+  ): Promise<Pick<BookPageDto, 'picture' | 'coverCredit'>> {
     const isbnOf = new Map(editions.map((e) => [e.id, e.isbn]));
     const isbns = [...new Set(offers.map((o) => isbnOf.get(o.editionId)).filter((isbn): isbn is string => !!isbn))];
     const covers = isbns.length
       ? await this.prisma.editionCover.findMany({ where: { isbn: { in: isbns }, status: 'FOUND' }, select: { isbn: true, url: true } })
       : [];
     const urlOf = new Map(covers.map((c) => [c.isbn, allowedPhotoUrl(c.url)]));
-    for (const offer of offers) {
+    // Already cheapest first: the sort keeps that order within each of the two groups.
+    for (const offer of [...offers].sort((a, b) => Number(b.language === language) - Number(a.language === language))) {
       const isbn = isbnOf.get(offer.editionId);
       const url = isbn ? urlOf.get(isbn) : null;
       if (isbn && url) return { picture: url, coverCredit: { editionId: offer.editionId, openLibraryUrl: `https://openlibrary.org/isbn/${isbn}` } };
@@ -217,42 +224,44 @@ export class BooksService {
 
   /**
    * « Du même rayon » for the book whose printings are at `slugs`: the rayon's rail without any of them (story 15-11), at most 8. The
-   * rail is the same for every book of the rayon, so it is read once per 60 s per rayon (a burst
+   * rail is the same for every book of the rayon and language, so it is read once per 60 s per rayon and language (a burst
    * of book pages costs the database one read), under the home's time limit. The rail is extra:
    * a read that fails or stops at that limit leaves it out (logged), the page itself still
    * answers, and the rayon is not asked again for 10 s.
    */
-  private async sameRayon(slugs: string[], rayon: Rayon): Promise<BookCardDto[]> {
+  private async sameRayon(slugs: string[], rayon: Rayon, lang: PageLanguage): Promise<BookCardDto[]> {
     const now = Date.now();
-    let memo = this.rails.get(rayon);
+    const key = `${rayon}:${lang}` as const;
+    let memo = this.rails.get(key);
     if (!memo || now >= memo.until) {
       const fresh: { until: number; value: Promise<BookCardDto[]> } = { until: now + this.railMaxAgeMs, value: Promise.resolve([]) };
-      fresh.value = this.readRail(rayon).catch((error: unknown) => {
+      fresh.value = this.readRail(rayon, lang).catch((error: unknown) => {
         this.logger.warn(`Rail « ${rayon} » left out: ${stoppedByTimeout(error) ? 'stopped at its time limit' : String(error)}`);
         fresh.until = Date.now() + RAIL_RETRY_MS;
         return [];
       });
       memo = fresh;
-      this.rails.set(rayon, fresh);
+      this.rails.set(key, fresh);
     }
     return (await memo.value).filter((item) => !slugs.includes(item.slug)).slice(0, SAME_RAYON_MAX);
   }
 
   /**
-   * Books of `rayon` in stock as cards (story 04-10, A4: the same card as the search), each
-   * counted over all its copies in stock; the newest copy first. A few more than the rail shows, so
-   * leaving out the page's own printings still fills it.
+   * Books of `rayon` (the work's, story 15-14) in stock as cards (story 04-10, A4: the same card as
+   * the search), each counted over all its copies in stock; the newest copy first. Two more than the
+   * rail shows, so leaving out the page's own book still fills it, even from a rail kept from before
+   * two titles were joined, where the page's book is still two cards.
    */
-  private async readRail(rayon: Rayon): Promise<BookCardDto[]> {
+  private async readRail(rayon: Rayon, lang: PageLanguage): Promise<BookCardDto[]> {
     // The limit and the read in one transaction (`SET LOCAL` lasts until its end), sent as a batch.
     const [, rows] = await this.prisma.$transaction([
       this.prisma.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`,
-      this.railQuery(rayon),
+      this.railQuery(rayon, lang),
     ]);
-    return rows.map(toCard);
+    return rows.map((row) => toSearchCard(row, lang));
   }
 
-  private railQuery(rayon: Rayon) {
-    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`b."rayon" = ${rayon}::"Rayon"`, SAME_RAYON_MAX + 3));
+  private railQuery(rayon: Rayon, lang: PageLanguage) {
+    return this.prisma.$queryRaw<BookCardRow[]>(bookCards(Prisma.sql`s."rayon" = ${rayon}::"Rayon"`, SAME_RAYON_MAX + 2, lang));
   }
 }

@@ -7,6 +7,7 @@ import { BooksService } from '../src/catalog/books.service.js';
 import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 describe('GET /v1/books/:slug', () => {
   let app: INestApplication;
@@ -395,6 +396,87 @@ describe('GET /v1/books/:slug', () => {
         expect(res.body.offers[0].listingId).toBe(f.listings.x);
       } finally {
         broken.mockRestore();
+      }
+    });
+  });
+
+  describe('a book once (story 15-14)', () => {
+    const world = pairWorld('e2e-books-once-', () => app.get(PrismaService));
+    afterEach(() => world.cleanUp());
+
+    const page = async (slug: string, lang: 'fr' | 'en') =>
+      (await request(app.getHttpServer()).get(`/v1/books/${slug}`).set('Accept-Language', lang).expect(200)).body as { picture: string | null; coverCredit: { editionId: string } | null };
+
+    it('criterion 7: the picture at the top is the cover of the language of the page’s title, credited to its edition', async () => {
+      const { fr, en } = await world.pair();
+      for (const slug of [fr.slug, en.slug]) {
+        expect(await page(slug, 'fr')).toMatchObject({ picture: fr.cover, coverCredit: { editionId: fr.editionId } });
+        expect(await page(slug, 'en')).toMatchObject({ picture: en.cover, coverCredit: { editionId: en.editionId } });
+      }
+    });
+
+    it('criterion 7: no cover for the title’s edition, then the other language’s', async () => {
+      const { fr, en } = await world.pair({ frCover: false });
+      expect(await page(fr.slug, 'fr')).toMatchObject({ picture: en.cover, coverCredit: { editionId: en.editionId } });
+    });
+
+    const later = () => new Date(Date.now() + 3_600_000);
+    const rail = async (slug: string, lang: 'fr' | 'en') =>
+      (await request(app.getHttpServer()).get(`/v1/books/${slug}`).set('Accept-Language', lang).expect(200)).body.sameRayon as Array<{ slug: string; photoUrl: string | null }>;
+    /** 8 other books of the rayon, newer than the seed's; answers the first, whose page is read. */
+    async function neighbours() {
+      const shop = await world.shop('Rayon');
+      const made = [];
+      for (let i = 0; i < 8; i++) {
+        const book = await world.printing(`Voisin ${i} ${Date.now()}`, `Auteur Voisin ${i}`, 'fr', { rayon: 'BD_MANGAS', cover: false });
+        await world.copy(book, shop.id, 3000, { createdAt: new Date(Date.now() + 60_000) });
+        made.push(book);
+      }
+      return made[0]!;
+    }
+
+    it('criterion 4: « Du même rayon » has the pair once and 8 books, and never on the pair’s own page', async () => {
+      app.get(BooksService).railMaxAgeMs = 0;
+      const pair = await world.pair({ rayon: 'BD_MANGAS', createdAt: later() });
+      const other = await neighbours();
+      for (const [lang, own, not] of [['fr', pair.fr, pair.en], ['en', pair.en, pair.fr]] as const) {
+        const cards = await rail(other.slug, lang);
+        expect(cards).toHaveLength(8);
+        expect(cards[0]).toMatchObject({ slug: own.slug, photoUrl: own.cover });
+        expect(cards.map((c) => c.slug)).not.toContain(not.slug);
+        for (const slug of [pair.fr.slug, pair.en.slug]) {
+          const ownRail = await rail(slug, lang);
+          expect(ownRail).toHaveLength(8);
+          expect(ownRail.map((c) => c.slug)).not.toContain(pair.fr.slug);
+          expect(ownRail.map((c) => c.slug)).not.toContain(pair.en.slug);
+        }
+      }
+    });
+
+    it('criteria 4 and 11: a rail kept from before a join lists neither title on the pair’s page; the join shows after 60 s', async () => {
+      const books = app.get(BooksService);
+      books.railMaxAgeMs = 60_000;
+      const pair = await world.pair({ linked: false, rayon: 'BD_MANGAS', createdAt: later() });
+      const other = await neighbours();
+      const start = Date.now() + 10 * 60_000;
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+      try {
+        const mine = async () => (await rail(other.slug, 'fr')).map((c) => c.slug).filter((s) => s === pair.fr.slug || s === pair.en.slug);
+        expect(await mine()).toHaveLength(2);
+        await world.join(pair.fr, pair.en);
+        const ownRail = await rail(pair.fr.slug, 'fr');
+        expect(ownRail).toHaveLength(8);
+        expect(ownRail.map((c) => c.slug)).not.toContain(pair.fr.slug);
+        expect(ownRail.map((c) => c.slug)).not.toContain(pair.en.slug);
+        clock.mockReturnValue(start + 59_000);
+        expect(await mine()).toHaveLength(2);
+        clock.mockReturnValue(start + 60_000);
+        expect(await mine()).toEqual([pair.fr.slug]);
+        // The French rail is kept: the English page does not read it.
+        expect((await rail(other.slug, 'en')).map((c) => c.slug).filter((s) => s === pair.fr.slug || s === pair.en.slug)).toEqual([pair.en.slug]);
+      } finally {
+        clock.mockRestore();
+        books.railMaxAgeMs = HOME_MAX_AGE_S * 1000;
       }
     });
   });

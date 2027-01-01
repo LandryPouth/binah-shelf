@@ -1,0 +1,86 @@
+{
+  "generatedAt": "2027-01-01T10:33:11.617Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-14-a-book-once-on-the-shelves",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2027-01-01T10:33:11.618Z",
+    "git": {
+      "commit": "5798c233fa79b7b74f789b8be81500782313641b",
+      "shortCommit": "5798c23",
+      "branch": "story-15-14-a-book-once-on-the-shelves",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "ff61b55ae67ab0496a6880c7d54a997fbcb279af"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-14-a-book-once-on-the-shelves",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "8c32aa8a3c11f41a3a570fd53bf077e6c0fa69ad",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [
+    "epics/epic-15-book-titles-and-covers/story-15-14-a-book-once-on-the-shelves/spec.md",
+    "epics/epic-15-book-titles-and-covers/story-15-14-a-book-once-on-the-shelves/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      },
+      {
+        "code": "missing_rollback_notes",
+        "message": "the tasks.md ## Result should include rollback notes",
+        "file": "epics/epic-15-book-titles-and-covers/story-15-14-a-book-once-on-the-shelves/tasks.md"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
