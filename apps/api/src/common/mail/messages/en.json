@@ -63,5 +63,10 @@
     "subject": "Your payout number is blocked",
     "line": "Binah Shelf blocked the payout number {number} of {shop}: nothing will be paid to it for this shop. Open your payouts to read why. A question? Reply to this email.",
     "button": "See my payouts"
+  },
+  "lateOrders": {
+    "subject": "Paid orders not handed over yet: {count}",
+    "line": "Paid 7 days ago or more and not handed over yet: {refs}. Their money stays held: nothing is paid out or refunded on its own.",
+    "button": "See the orders"
   }
 }

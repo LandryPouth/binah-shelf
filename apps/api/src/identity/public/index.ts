@@ -43,3 +43,5 @@ export { RoleGrants, ROLE_RANK, type RoleChange } from './role-grants.js';
 export { RoleGrantsModule } from './role-grants.module.js';
 // The site language of an `Accept-Language` (story 12-01), for a module that records the language a user wrote in (story 12-04).
 export { localeOfAcceptLanguage, type UserLocale } from '../locale.js';
+// Story 08-13: the owners' addresses, for the orders not handed over after 7 days.
+export { adminContacts, type AdminContact } from './admin-contacts.js';

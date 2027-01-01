@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2027-01-01T13:43:46.943Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-13-escrow-release",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2027-01-01T13:43:46.943Z",
+    "git": {
+      "commit": "b1b70c4df62c78547e349e1f5fb7799a3b2c0d84",
+      "shortCommit": "b1b70c4",
+      "branch": "story-08-13-escrow-release",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "fb9a75fa5028826dde97d5ac9c5f221e73b66426"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-13-escrow-release",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "26b6529e53b3855aa1325b4f5da359acac3a8e1e",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/src/payments/escrow-parts.spec.ts",
+      "apps/api/src/payments/escrow-parts.ts",
+      "apps/api/src/payments/escrow-release.service.ts",
+      "apps/api/src/payments/escrow-rule.spec.ts",
+      "apps/api/src/payments/escrow-rule.ts",
+      "apps/api/src/payments/escrow-view.service.ts",
+      "apps/api/src/payments/escrow.controller.ts",
+      "apps/api/src/payments/escrow.dto.ts",
+      "apps/api/src/payments/late-orders.module.ts",
+      "apps/api/src/payments/late-orders.service.ts",
+      "apps/api/src/payments/payments.boot.spec.ts",
+      "apps/api/src/payments/payments.module.ts",
+      "apps/api/src/payments/public/index.ts",
+      "apps/api/src/payments/seller-escrow.controller.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/src/payments/escrow-parts.spec.ts, apps/api/src/payments/escrow-parts.ts, apps/api/src/payments/escrow-release.service.ts, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "No migration. Reverting the code leaves the money held still held and the money released still released; the ledger stays right. To stop releases without a revert: `ESCROW_RELEASE_ENABLED=false`, restart (the 7-day alert goes on). A revert keeps the two journal codes of lines already written, which the journal then shows as their raw code.",
+  "remainingRisks": []
+}

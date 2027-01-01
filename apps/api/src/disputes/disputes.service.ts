@@ -513,7 +513,7 @@ const alreadySettled = () =>
  * owner's decision (09-05). One refund per order, never two outcomes on the same books. A settlement
  * without refund (NO_REFUND) leaves the window to the reader: another souci may still be said.
  */
-const SETTLED_FOR_GOOD = {
+export const SETTLED_FOR_GOOD = {
   OR: [{ status: 'DECIDED' }, { status: 'RESOLVED', outcome: { in: ['REFUND_ALL', 'REFUND_ITEMS'] } }],
 } as const satisfies Prisma.DisputeWhereInput;
 

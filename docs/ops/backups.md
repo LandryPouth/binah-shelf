@@ -140,8 +140,13 @@ Il faut `psql` et `pg_restore` (version de la base ou plus récente), `age`, la 
 **L'argent qui sort, avant tout le reste (story 08-14).** Une base restaurée ne connaît pas les
 envois partis depuis la sauvegarde : elle les croit à faire et les **renverrait**. Avant de
 restaurer quoi que ce soit (la sauvegarde ci-dessous, ou un retour à un instant passé chez Neon),
-retirer `MONEY_OUT` du service de l'API sur Render et attendre le redéploiement. Il ne revient qu'à
-l'étape 7.
+retirer `MONEY_OUT` du service de l'API sur Render, y poser `ESCROW_RELEASE_ENABLED=false` et
+attendre le redéploiement. Les deux ne reviennent qu'à l'étape 7.
+
+**Les libérations du séquestre (story 08-13) ne s'arrêtent pas avec `MONEY_OUT`.** Une base restaurée
+ne connaît pas les litiges ouverts depuis la sauvegarde : 24 h après la remise, elle libérerait leur
+argent, et une libération ne se reprend pas. `ESCROW_RELEASE_ENABLED=false` laisse l'argent retenu
+(l'alerte des 7 jours continue).
 
 1. Créer une base vide et copier sa chaîne directe.
    - Le projet Neon existe encore : *Databases → New database*.
@@ -203,6 +208,10 @@ l'étape 7.
    peut repartir, **ne pas remettre `MONEY_OUT` et ne pas relancer** (inscrire un résultat à la
    main arrive avec la story 08-09). Une fois chaque envoi expliqué : remettre `MONEY_OUT=on` (s'il
    l'était avant), puis relancer ([runbook.md](runbook.md), « L'argent ne sort plus »).
+   `ESCROW_RELEASE_ENABLED` : ne le remettre à `true` (ou le retirer) qu'une fois vérifiés les
+   litiges ouverts depuis la sauvegarde (dans l'ancienne base si elle répond, sinon auprès des
+   lecteurs et des boutiques) ; tant que l'un d'eux manque à la base restaurée et n'est pas réglé,
+   le laisser à `false`.
 8. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
    sauvegarde n'est pas dans la nouvelle : au pire une journée.
 
@@ -219,9 +228,10 @@ Neon sait aussi revenir à un instant passé (*Restore* / branche à une date), 
 dépend de l'offre : la vérifier dans la console. C'est le premier recours après une erreur
 récente ; la sauvegarde chiffrée sert quand le compte ou le projet lui-même est perdu.
 
-Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis : retirer
-`MONEY_OUT` **avant**, puis, avant de le remettre, l'arrêt de l'étape 3 sur la base revenue et la
-comparaison de l'étape 7.
+Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis, et les litiges
+ouverts depuis : retirer `MONEY_OUT` et poser `ESCROW_RELEASE_ENABLED=false` **avant**, puis, avant de
+les remettre, l'arrêt de l'étape 3 sur la base revenue, et la comparaison et la vérification des
+litiges de l'étape 7.
 
 L'étape 3 se sert de deux variables que seule l'autre voie avait posées. Ici, dans bash, donner
 d'abord la chaîne de la base revenue, sans mot de passe, et son mot de passe, ligne par ligne :

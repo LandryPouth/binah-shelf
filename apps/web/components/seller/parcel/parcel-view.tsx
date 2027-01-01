@@ -12,9 +12,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useHandoverWords } from "@/components/orders/handover-words";
 import { OrderTimeline } from "@/components/orders/order-timeline";
+import { ShopEscrowLine } from "@/components/orders/escrow-line";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link } from "@/i18n/navigation";
+import type { OrderEscrow } from "@/lib/escrow";
 import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
@@ -31,7 +33,7 @@ import { HandoverEntry } from "./handover-entry";
  * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
  * `children`: the order's « Litige » (story 09-04), shown under the timeline.
  */
-export function ParcelView({ parcel: initial, readOnly = false, children }: { parcel: SellerParcel; readOnly?: boolean; children?: React.ReactNode }) {
+export function ParcelView({ parcel: initial, escrow = null, readOnly = false, children }: { parcel: SellerParcel; escrow?: OrderEscrow | null; readOnly?: boolean; children?: React.ReactNode }) {
   const t = useTranslations("sellerParcel");
   const refresh = useRefreshWithLoading();
   const trackLoading = useTrackLoading();
@@ -145,7 +147,7 @@ export function ParcelView({ parcel: initial, readOnly = false, children }: { pa
 
         <aside className="grid gap-6">
           <Buyer parcel={parcel} />
-          <Money parcel={parcel} />
+          <Money parcel={parcel} escrow={escrow} />
         </aside>
       </div>
     </div>
@@ -236,7 +238,7 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
   );
 }
 
-function Money({ parcel }: { parcel: SellerParcel }) {
+function Money({ parcel, escrow }: { parcel: SellerParcel; escrow: OrderEscrow | null }) {
   const t = useTranslations("sellerParcel");
   const price = useFormat().price;
   const { booksXaf, deliveryFeeXaf, shopFeeXaf, payoutXaf } = parcel.money;
@@ -260,6 +262,7 @@ function Money({ parcel }: { parcel: SellerParcel }) {
         <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
         <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
       </dl>
+      <ShopEscrowLine escrow={escrow} />
     </section>
   );
 }

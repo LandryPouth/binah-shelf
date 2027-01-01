@@ -1568,6 +1568,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{ref}/escrow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EscrowController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/escrow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEscrowController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-verifications": {
         parameters: {
             query?: never;
@@ -2729,6 +2761,38 @@ export interface paths {
         };
         get: operations["AdminPricingController_read"];
         put: operations["AdminPricingController_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/escrow/late": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminEscrowController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/escrow/late/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminEscrowController_count"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5578,6 +5642,34 @@ export interface components {
             /** @description true: « Oui, c’est mon compte »; false: « Non » */
             confirm: boolean;
         };
+        /**
+         * @description HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked
+         * @enum {string}
+         */
+        EscrowState: "HELD" | "HELD_STOPPED" | "RELEASING" | "HELD_DISPUTE" | "HELD_REFUND" | "RELEASED" | "REFUNDED";
+        OrderEscrowDto: {
+            /** @description HELD_STOPPED: handed over, but releases are off, the amount held is not the expected one, or its time passed more than 1 h ago; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked */
+            state: components["schemas"]["EscrowState"];
+            /**
+             * Format: date-time
+             * @description HELD after the handover only: the money may be released from this time, still ahead
+             */
+            releasesFrom: string | null;
+            /**
+             * Format: date-time
+             * @description HELD or HELD_STOPPED only: a problem can be reported until this time; null once it cannot
+             */
+            disputeUntil: string | null;
+            /**
+             * Format: date-time
+             * @description RELEASED or REFUNDED only
+             */
+            closedAt: string | null;
+        };
+        OrderEscrowViewDto: {
+            /** @description null: the platform does not follow this order’s money (not paid, or paid before it did) */
+            escrow: components["schemas"]["OrderEscrowDto"] | null;
+        };
         VerifiedPhoneDto: {
             /**
              * @description E.164, sent with the application.
@@ -7267,6 +7359,27 @@ export interface components {
              * @description The `id` the form read; null while the env values apply
              */
             basedOnId: string | null;
+        };
+        LateOrderDto: {
+            /** @example BNH-1612-0042 */
+            ref: string;
+            shopName: string;
+            /** Format: date-time */
+            paidAt: string;
+            /** @description Whole CFA francs held for the order, from the ledger */
+            heldXaf: number;
+            /** @description A dispute is open on the order */
+            disputeOpen: boolean;
+        };
+        LateOrderListDto: {
+            /** @description Every such order, past the rows sent */
+            total: number;
+            /** @description The oldest payment first, at most 100 */
+            orders: components["schemas"]["LateOrderDto"][];
+        };
+        LateOrderCountDto: {
+            /** @description Every paid order not handed over after 7 days, its money held */
+            total: number;
         };
     };
     responses: never;
@@ -12875,6 +12988,99 @@ export interface operations {
             };
         };
     };
+    EscrowController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held, held for a dispute or a refund due, released or refunded; no amount */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEscrowViewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEscrowController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As the reader’s route; a suspended shop still reads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEscrowViewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     PhoneVerificationController_mine: {
         parameters: {
             query?: never;
@@ -17305,6 +17511,82 @@ export interface operations {
             };
             /** @description PRICING_STALE: the rates changed since `basedOnId` was read (`details`: as the GET, the rates of now); PRICING_UNCHANGED: these are the current rates. Nothing written */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminEscrowController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The paid orders not handed over after 7 days, with the money held for each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateOrderListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminEscrowController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same orders, counted: the desk's « N commandes payées, pas encore remises » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateOrderCountDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
