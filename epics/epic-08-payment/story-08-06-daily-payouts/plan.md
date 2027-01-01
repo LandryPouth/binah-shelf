@@ -137,6 +137,22 @@ The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` �
 - 500 F exactly is paid (decision 6: minimum 500), against the old « ≤ 500 ».
 - 09-06's payout half is absorbed here.
 
+Found while building (01/01/2027), against the merged code of 08-14:
+
+- `roomXaf(db, now, limitXaf)`: the batch passes 90 % of the day's limit, rounded down. Same figure as above.
+- 08-14 can also hold for `ABOVE_DAILY_LIMIT`, and gives `UNKNOWN` for a mismatched answer: the hook writes `HELD` or `UNKNOWN` from what it is told.
+- **For 08-19:** `Disbursements.resume` calls no hook. « Relancer » must set the `Payout` back to `QUEUED` in the same transaction, else `maySend` refuses and it is held again.
+- `maySend` compares the amount too.
+- `shopsWithAtLeast` is new in `ledger/public`: payments reads the ledger only through it.
+- A pass also checks the database's Douala hour (10:00 to 11:59). The pause is read once, at the start of a pass: a gate stopped in the middle leaves the remaining shops queued, not sent.
+- The journal lines carry `cause` (not `reason`), as `MONEY_OUT_STOPPED` does. A deleted owner gets no message.
+- `ErrorContext` gains `storeId`, so a failed shop is named in the alert and two shops are not one report.
+- « Mon argent » keeps the page's title « Votre argent »; « Prochain versement » is its section, so 08-10 can put its list under it. English writes « 500 FCFA », as its other prices. The « rest leaves the next day » line takes its figure from the payout.
+- `.dependency-cruiser.cjs`: the payouts' e2e world may import the WhatsApp sender's port, as the other e2e files that read messages.
+
+Assumptions (owner absent, 01/01/2027), nothing irreversible built on them: a shop's first number is paid at once (the 72 h live in 08-05); one payout per shop per day, 500 000 F at most; a shop suspended for good keeps its money until reinstated.
+
+
 ## Two stories at once (08-07)
 
 08-06 and 08-07 can be coded at the same time; either merges first. Neither calls the other.
@@ -228,7 +244,26 @@ The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` �
 
 ## Acceptance Traceability
 
-(one line per criterion, filled by the implementer)
+1. `apps/api/test/payouts.e2e-spec.ts::criterion 1: P1, one payout of 14 000 F…` and `::criterion 1: P2…`
+2. `apps/api/test/payouts.e2e-spec.ts::criterion 2: P5, only 500 and 501 leave…`
+3. `apps/api/test/payouts.e2e-spec.ts::criterion 3: P3, a 311 sends 14 000 F in three parts…`
+4. `apps/api/test/payouts.e2e-spec.ts::criterion 4: a 403 gives the money back…`, `::criteria 4 and 5: a 310…`, `::criterion 4: P4…`
+5. `apps/api/test/payouts.e2e-spec.ts::criteria 4 and 5: a 310 holds the number back until it changes or is cleared…`
+6. `apps/api/test/payouts.e2e-spec.ts::criterion 6: P7, a shop owing 3 000 F…`
+7. `apps/api/test/payouts.e2e-spec.ts::criterion 7: P6…`
+8. `apps/api/test/payouts.e2e-spec.ts::criterion 8: two passes at once…`
+9. `apps/api/test/payouts.e2e-spec.ts::criterion 9: …` (five tests: P9, the order, P10, queued, P11)
+10. `apps/api/test/payouts.e2e-spec.ts::criterion 10: …` (the three pauses, then the restart)
+11. `apps/api/test/payouts.e2e-spec.ts::criterion 11: a %s with three payouts queued…` (305 and 307)
+12. `apps/api/test/payouts.e2e-spec.ts::criterion 12: …` (before the batch, the change not due, between the queue and the call)
+13. `apps/api/test/payouts.e2e-spec.ts::criterion 13: one order released and one still held…`
+14. `apps/api/test/payouts-races.e2e-spec.ts` (every test of the file)
+15. `apps/api/test/payouts.e2e-spec.ts::criterion 15: …` (two tests); the payout term of `expectLedger` (`apps/api/test/fixtures/ledger-world.ts`)
+16. `apps/api/test/payouts.e2e-spec.ts::criterion 16: …` (a shop that fails, a crash inside the hook); before the send and during it: `::criterion 8`
+17. `apps/api/test/migrations/payouts.e2e-spec.ts`
+18. `apps/api/test/payouts.e2e-spec.ts::criterion 18: …` (two tests)
+19. `apps/web/__tests__/next-payout.test.tsx` (every state, both languages). Widths and no overflow: browser only, outside verify (tasks.md, Result)
+20. `apps/api/test/payouts.e2e-spec.ts::criterion 20: no route queues a payout…`
 
 ## Commands
 

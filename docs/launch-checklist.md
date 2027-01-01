@@ -142,7 +142,10 @@ main :
 
 #### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
 
+- [ ] (before: deploy) Answer: must a shop's first payout number also wait 72 h? It changes 08-05 only.
 - [ ] (before: deploy) MMGate ceiling of « binah-api » raised to the expected daily payouts; balance topped up.
+- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too (thirteen or none).
+- [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too. The whole list is in ORDER.md.
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 
@@ -429,6 +432,11 @@ main :
 - [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
 - [ ] (later) Compare « Versements » at 390 and 1440 px with board Vendeur-reglages(-mobile) (AC7): no test proves the match, and the spec’s 72 h rules already differ from the board.
 - [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
+
+#### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
+
+- [ ] (before: later) Say what happens to the money of a shop that stays suspended for good (proposed: you pay it by hand, and 08-18 records it).
+- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`).
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 

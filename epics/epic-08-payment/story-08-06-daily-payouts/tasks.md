@@ -1,44 +1,73 @@
 # Tasks — Story 08-06
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] 08-04, 08-05 and 08-14 landed; read spec.md, plan.md, 08-14's « Doors », 08-04's « Numbers » and lock orders, the comment of `payoutNumberReady`
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] 08-04, 08-05 and 08-14 landed; read spec.md, plan.md, 08-14's « Doors », 08-04's « Numbers » and lock orders, the comment of `payoutNumberReady`
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
 Tests first in each step.
 
-- [ ] 1. `payout-rule.spec.ts`, then the rule: amount, room share, states of the shop's view, next 10:00 (pure)
-- [ ] 2. `test/migrations/payouts.e2e-spec.ts` (criterion 17), then the schema, both migrations, both rollbacks
-- [ ] 3. `payableNumberNow` beside `payoutNumberReady`, on one query; 08-05's tests pass unchanged
-- [ ] 4. `roomXaf`, tested with both kinds
-- [ ] 5. `expectLedger` gets its payout term; criteria 1, 3, 4, 6, 15; then the hook, registered in `PaymentsModule.onModuleInit`
-- [ ] 6. Criteria 2, 5, 7 to 13, 16, 20; then the batch (cron key 19, `PAYOUT_BATCH_ENABLED`)
-- [ ] 7. Criterion 14: the races
-- [ ] 8. The two messages and the three journal codes (API, shared, `messages/*.json`)
-- [ ] 9. Criterion 18, then the route; `heavy pnpm run generate:api`
-- [ ] 10. Web: « Prochain versement », every text of « Screens »
-- [ ] 11. The mutations of the Test Plan, noted in Result
-- [ ] 12. Docs: `.env.example`, `docs/deployment.md`, runbook (held payout, refused number), legal register; `business-rules.md` A9 names 08-06; 09-06 marked absorbed
+- [x] 1. `payout-rule.spec.ts`, then the rule: amount, room share, states of the shop's view, next 10:00 (pure)
+- [x] 2. `test/migrations/payouts.e2e-spec.ts` (criterion 17), then the schema, both migrations, both rollbacks
+- [x] 3. `payableNumberNow` beside `payoutNumberReady`, on one query; 08-05's tests pass unchanged
+- [x] 4. `roomXaf`, tested with both kinds
+- [x] 5. `expectLedger` gets its payout term; criteria 1, 3, 4, 6, 15; then the hook, registered in `PaymentsModule.onModuleInit`
+- [x] 6. Criteria 2, 5, 7 to 13, 16, 20; then the batch (cron key 19, `PAYOUT_BATCH_ENABLED`)
+- [x] 7. Criterion 14: the races
+- [x] 8. The two messages and the three journal codes (API, shared, `messages/*.json`)
+- [x] 9. Criterion 18, then the route; `heavy pnpm run generate:api`
+- [x] 10. Web: « Prochain versement », every text of « Screens »
+- [x] 11. The mutations of the Test Plan, noted in Result
+- [x] 12. Docs: `.env.example`, `docs/deployment.md`, runbook (held payout, refused number), legal register; `business-rules.md` A9 names 08-06; 09-06 marked absorbed
 
 One e2e file at a time through `binah-heavy`.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
-- [ ] If 08-07 merged first: the table « Two stories at once » of plan.md
+- [ ] Commands green via `heavy` (one verify at close: not run here, left to the close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
+- [x] 08-07 not merged here, nothing to do. If 08-07 merged first: the table « Two stories at once » of plan.md
 
 ## Human to-do
 
 - [ ] (before: deploy) Answer: must a shop's first payout number also wait 72 h? It changes 08-05 only.
 - [ ] (before: deploy) MMGate ceiling of « binah-api » raised to the expected daily payouts; balance topped up.
-- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables.
+- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too (thirteen or none).
 - [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too. The whole list is in ORDER.md.
 - [ ] (before: later) Say what happens to the money of a shop that stays suspended for good (proposed: you pay it by hand, and 08-18 records it).
+- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`).
 
 ## Result
 
+Built on 01/01/2027, simulated provider only, `MONEY_OUT` off by default. Commits: `git log 12d0bd7f..` on `story-08-06-daily-payouts`. Story not closed: no verify, no review, no evidence.
+
+### Done
+
+- Tables and enum `Payout`, two migrations (`20270101100000`, `20270101100100`), two rollbacks, the database's own guards.
+- The 10:00 batch (cron key 19, `PAYOUT_BATCH_ENABLED`), the `SHOP` hook (`maySend`, `settled`), `roomXaf`, `payableNumberNow`, the two WhatsApp messages, three journal codes, `GET /v1/seller/payouts/next`.
+- « Mon argent » : the « Prochain versement » section, French and English.
+- Docs: `.env.example`, `deployment.md`, runbook, register of processing, rule A9. 09-06 was already marked absorbed.
+
+### Tests run (no full suite, no `ai-flow verify`)
+
+- `payouts.e2e` 38, `payouts-races.e2e` 12, `migrations/payouts.e2e` 5.
+- 08-04, 08-05, 08-14 and payment e2e (10 files, 343 tests): `ledger`, `payout-number`, `disbursements` (4 files), `payments` (3 files), `service-fees`.
+- API unit tests (`vitest run src`): 1936, of which 2 failed on the register and the deployment doc before those docs were written; both files pass since. Payments, ledger, common, admin, notifications and register again after the last edit: 62 files, 1189 tests.
+- Web: 12 files, 225 tests (`next-payout.test.tsx` among them).
+- Typecheck and lint of `api` and `web`, typecheck of `shared`, `lint:deps`, message, token, native-element, project-name and pinned-action checks: green.
+- `ai-flow harness preflight --story`: risk medium, recommends STANDARD; the story stays STRICT.
+
+### Mutations of the Test Plan (throwaway copy): each failed a test
+
+`payoutNumberReady` called second; balance read before the shop's lock; day's unique index dropped; `Payout_one_unfinished` dropped; `PAYOUT_RETURNED` for the whole amount; `maySend` always yes; ledger origin set to the payout's id; room without the other kind; room with the held ones; `unpaidXaf` for `paidXaf`; number compared by its digits only.
+
+### Browser (outside verify)
+
+Own database `binah_s0806_browser`, demo bookseller of Bastos, Playwright on the installed Chromium 1259: the 15 states of « Screens » in `/fr` and `/en` at 390 and 1440 px (60 views), each with its text, no horizontal overflow. The money was released, queued and sent through the services and the simulated provider by a scratch script, not by clicking through pay and hand-over. One console error, a 404 on the home page after sign-in, not on « Mon argent ».
+
 ### Rollback Notes
+
+Plan.md « Rollback »: `PAYOUT_BATCH_ENABLED=false`, wait for no unfinished `SHOP` disbursement, revert the code, then `prisma/rollbacks/20270101100000_payouts.down.sql` (refuses if a row exists). The notification values stay.
