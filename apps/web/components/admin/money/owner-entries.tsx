@@ -4,7 +4,7 @@ import type { OwnerEntries, OwnerEntry } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
@@ -29,23 +29,43 @@ export function OwnerEntriesPanel({ initial }: { initial: OwnerEntries }) {
   const [form, setForm] = useState<EntryKind | null>(null);
   const [open, setOpen] = useState<OwnerEntry | null>(null);
   const [loading, setLoading] = useState(false);
+  /** The list could not be read again: what is shown may miss a line. */
+  const [stale, setStale] = useState(false);
+  /** Which list is the latest: a read answered after a newer one is dropped. */
+  const version = useRef(0);
 
   function close() {
     setForm(null);
     setOpen(null);
   }
 
-  function recorded(next: OwnerEntries) {
+  function show(next: OwnerEntries) {
+    version.current += 1;
+    setStale(false);
     setEntries(next);
+  }
+
+  function recorded(next: OwnerEntries) {
+    show(next);
     close();
   }
 
-  /** The list moved under the form, or the session is gone: read it again (the gate answers for the latter). */
+  /** The first page again. When it cannot be read the page says so, and the gate answers if the session is gone. */
   async function reread() {
-    close();
+    const asked = ++version.current;
     const answer = await readOwnerEntries();
-    if (answer.ok) setEntries(answer.data);
-    else router.refresh();
+    if (asked !== version.current) return;
+    if (answer.ok) show(answer.data);
+    else {
+      setStale(true);
+      router.refresh();
+    }
+  }
+
+  /** The list moved under the form, or the session is gone. */
+  function gone() {
+    close();
+    void reread();
   }
 
   async function older() {
@@ -77,6 +97,17 @@ export function OwnerEntriesPanel({ initial }: { initial: OwnerEntries }) {
           </Button>
         </div>
       </div>
+
+      {stale ? (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert" className="text-[14.5px] text-danger">
+            {t("stale")}
+          </p>
+          <Button type="button" variant="outline" className="h-11 px-5" onClick={() => void reread()}>
+            {t("reread")}
+          </Button>
+        </div>
+      ) : null}
 
       {entries.items.length === 0 ? (
         <p className="border-t-2 border-ink pt-5 text-[15px] text-muted">{t("empty")}</p>
@@ -112,9 +143,26 @@ export function OwnerEntriesPanel({ initial }: { initial: OwnerEntries }) {
       ) : null}
 
       {form ? (
-        <EntryForm kind={form} lastOverDay={entries.lastOverDay} feesNotRecordedSince={entries.feesNotRecordedSince} onRecorded={recorded} onGone={reread} onClose={close} />
+        <EntryForm
+          kind={form}
+          lastOverDay={entries.lastOverDay}
+          feesNotRecordedSince={entries.feesNotRecordedSince}
+          onRecorded={recorded}
+          onGone={gone}
+          onUnanswered={() => void reread()}
+          onClose={close}
+        />
       ) : null}
-      {open ? <EntryDetail entry={open} onRecorded={recorded} onGone={reread} onClose={close} /> : null}
+      {open ? (
+        <EntryDetail
+          // The line as the list reads it now: undone meanwhile, its sheet says so.
+          entry={entries.items.find((item) => item.id === open.id) ?? open}
+          onRecorded={recorded}
+          onGone={gone}
+          onUnanswered={() => void reread()}
+          onClose={close}
+        />
+      ) : null}
     </div>
   );
 }

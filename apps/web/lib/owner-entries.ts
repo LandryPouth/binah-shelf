@@ -7,7 +7,7 @@ import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-
  */
 
 export const ENTRY_AMOUNT_MAX = 100_000_000;
-/** The days a fee's form offers, and the most the API compares with the rates at once. */
+/** The most days one fee covers, and the days its form offers at least. */
 export const FEE_DAYS = 92;
 
 /** What the owner typed, in whole francs: « 3 000 », « 3000 » and, in English, « 3,000 »; anything else is null. */
@@ -17,10 +17,16 @@ export function readAmount(text: string, locale: string): number | null {
   return amount >= 1 && amount <= ENTRY_AMOUNT_MAX ? amount : null;
 }
 
-/** The days a fee may cover, newest first: `lastOverDay` and the ones before. */
-export function feeDays(lastOverDay: string): string[] {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The days a fee may cover, newest first: `lastOverDay` and the ones before, 92 of them, or more to reach
+ * `uncoveredSince`, the first day no fee covers, so an old hole can be recorded.
+ */
+export function feeDays(lastOverDay: string, uncoveredSince?: string | null): string[] {
   const last = Date.parse(`${lastOverDay}T00:00:00Z`);
-  return Array.from({ length: FEE_DAYS }, (_, i) => new Date(last - i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const toHole = uncoveredSince ? (last - Date.parse(`${uncoveredSince}T00:00:00Z`)) / DAY_MS + 1 : 0;
+  return Array.from({ length: Math.max(FEE_DAYS, toHole) }, (_, i) => new Date(last - i * DAY_MS).toISOString().slice(0, 10));
 }
 
 export type OwnerEntriesRead = { kind: "refused" } | { kind: "ready"; entries: OwnerEntries };

@@ -114,6 +114,16 @@ describe("the amount typed and the days offered", () => {
     expect(days.slice(0, 2)).toEqual(["2026-03-01", "2026-02-28"]);
     expect(days.at(-1)).toBe("2025-11-30");
   });
+
+  it("offers older days too, back to the first one no fee covers", () => {
+    const days = feeDays("2026-03-01", "2025-09-01");
+    expect(days[0]).toBe("2026-03-01");
+    expect(days.at(-1)).toBe("2025-09-01");
+    expect(days).toHaveLength(182);
+    // A hole inside the 92 days changes nothing.
+    expect(feeDays("2026-03-01", "2026-02-01")).toHaveLength(92);
+    expect(feeDays("2026-03-01", null)).toHaveLength(92);
+  });
 });
 
 describe("/admin/money/entries (story 08-16)", () => {
@@ -401,5 +411,109 @@ describe("/admin/money/entries (story 08-16)", () => {
     await show();
     open("Enregistrer un retrait");
     expect(dialog()).toHaveAttribute("data-overlay-mode", "drawer");
+  });
+
+  const STALE = "La liste n’a pas pu être relue : elle n’est peut-être pas à jour.";
+  const reads = () => calls.filter((call) => call.method === "GET" && call.url === "/api/v1/admin/money/entries");
+  /** The overlay closed as Escape, the backdrop or the drawer's handle close it. */
+  const dismiss = () => fireEvent.click(dialog().querySelector("[data-slot=overlay-close]") as HTMLElement);
+  /** A withdrawal sent, its answer lost. */
+  async function lostWithdrawal() {
+    await toConfirmation();
+    replies.push("lost");
+    press("Enregistrer");
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(footer().getByRole("button", { name: "Retour" })).toBeEnabled());
+  }
+
+  it("after a lost answer, « Retour » then closing each read the list again: the line written shows", async () => {
+    await show();
+    await lostWithdrawal();
+    expect(reads()).toHaveLength(0);
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow()] });
+    press("Retour");
+    await waitFor(() => expect(screen.getAllByRole("listitem", { hidden: true })).toHaveLength(1));
+    expect(reads()).toHaveLength(1);
+    expect(within(dialog()).getByLabelText(AMOUNT)).toHaveValue("3 000");
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow(), row()] });
+    press("Annuler");
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(reads()).toHaveLength(2);
+    expect(screen.queryByText(STALE)).toBeNull();
+  });
+
+  it("after a lost answer, dismissing the confirmation reads the list again", async () => {
+    await show();
+    await lostWithdrawal();
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow()] });
+    dismiss();
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("a list that cannot be read again says so, until « Relire » reads it", async () => {
+    await show();
+    await lostWithdrawal();
+    replies.push("lost");
+    dismiss();
+    expect(await screen.findByText(STALE)).toHaveAttribute("role", "alert");
+    expect(refresh).toHaveBeenCalled();
+    replies.push("lost");
+    fireEvent.click(screen.getByRole("button", { name: "Relire" }));
+    await waitFor(() => expect(reads()).toHaveLength(2));
+    expect(screen.getByText(STALE)).toBeInTheDocument();
+    reply({ ...EMPTY, yourShareXaf: 708, items: [withdrawalRow()] });
+    fireEvent.click(await screen.findByRole("button", { name: "Relire" }));
+    await waitFor(() => expect(screen.queryByText(STALE)).toBeNull());
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("without a lost answer, « Retour » and closing read nothing", async () => {
+    await show();
+    await toConfirmation();
+    press("Retour");
+    press("Annuler");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reads()).toHaveLength(0);
+  });
+
+  it("an undo whose answer is lost: « Retour » reads the list and the sheet shows the line undone", async () => {
+    await show({ ...EMPTY, items: [withdrawalRow()] });
+    open("Détail");
+    press("Annuler cette ligne");
+    type("Pourquoi", "tapée par erreur");
+    replies.push("lost");
+    press("Annuler cette ligne");
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(footer().getByRole("button", { name: "Retour" })).toBeEnabled());
+    const undone = { ...EMPTY, items: [withdrawalRow({ undoneAt: "2027-01-01T09:00:00.000Z" })] };
+    reply(undone);
+    press("Retour");
+    expect(await within(dialog()).findByText(/^Annulé le/)).toBeInTheDocument();
+    expect(footer().queryByRole("button", { name: "Annuler cette ligne" })).toBeNull();
+    reply(undone);
+    press("Fermer");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reads()).toHaveLength(2);
+  });
+
+  it("a fee's form offers the days back to the first one not recorded, 92 at most at a time", async () => {
+    // 1 September to 31 December 2026: 122 days.
+    await show({ ...EMPTY, feesNotRecordedSince: "2026-09-01" });
+    open("Enregistrer des frais");
+    await pick("Du", /^1(er)?\ssept\.\s2026$/);
+    await pick("Au", /^2\sdéc\.\s2026$/);
+    type(FEE_AMOUNT, "1362");
+    type("Pourquoi", "relevé du tableau de bord");
+    press("Continuer");
+    expect(within(dialog()).getByRole("alert").textContent).toBe("Choisissez 92 jours au plus.");
+    expect(calls).toHaveLength(0);
+    // 92 days, both included.
+    await pick("Au", /^1(er)?\sdéc\.\s2026$/);
+    reply(preview(5070, 3708));
+    press("Continuer");
+    await screen.findByRole("heading", { name: /de frais \?$/ });
+    expect(calls[0]!.url).toBe("/api/v1/admin/money/entries/preview?kind=FEE&amountXaf=1362&from=2026-09-01&to=2026-12-01");
   });
 });

@@ -4282,6 +4282,7 @@
       "handedOverAt": "Handed over on",
       "amountXaf": "Amount (FCFA)",
       "yourShareXaf": "Yours (FCFA)",
+      "kind": "Operation",
       "operator": "Operator",
       "cause": "Cause",
       "orderOutcome": "Order",
@@ -4292,6 +4293,10 @@
       "buyerShareBps": "Part paid by the reader"
     },
     "values": {
+      "kind": {
+        "FEE": "MMGate fees",
+        "WITHDRAWAL": "Withdrawal"
+      },
       "status": {
         "DRAFT": "Draft",
         "PENDING": "Pending",
@@ -4924,6 +4929,8 @@
     "empty": "Nothing recorded yet.",
     "older": "Older",
     "olderFailed": "The older lines could not be loaded. Try again.",
+    "stale": "The list could not be read again: it may be out of date.",
+    "reread": "Read again",
     "form": {
       "feeTitle": "Record fees",
       "withdrawalTitle": "Record a withdrawal",
@@ -4940,6 +4947,7 @@
       "amountInvalid": "Type a whole number of francs, from 1 to {max}.",
       "daysMissing": "Choose the first and the last day.",
       "daysBackwards": "The last day comes before the first.",
+      "daysTooMany": "Choose {max} days at most.",
       "recordFirst": "Record it here before you do it at MMGate.",
       "feesLate": "MMGate fees have not been recorded since {date}. Do it first: you may have less left.",
       "cancel": "Cancel",

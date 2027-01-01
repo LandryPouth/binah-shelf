@@ -44,7 +44,20 @@ export function useActorLabel() {
  * « Annuler cette ligne », a second step with its own reason. A line undone, or undoing one, has no
  * such button. Mounted for one line: the undo's id is chosen once and sent again by a retry.
  */
-export function EntryDetail({ entry, onRecorded, onGone, onClose }: { entry: OwnerEntry; onRecorded: (entries: OwnerEntries) => void; onGone: () => void; onClose: () => void }) {
+export function EntryDetail({
+  entry,
+  onRecorded,
+  onGone,
+  onUnanswered,
+  onClose,
+}: {
+  entry: OwnerEntry;
+  onRecorded: (entries: OwnerEntries) => void;
+  onGone: () => void;
+  /** An undo got no answer and the sheet steps back or closes: read the list again. */
+  onUnanswered: () => void;
+  onClose: () => void;
+}) {
   const t = useTranslations("ownerEntries");
   const format = useFormat();
   const label = useEntryLabel();
@@ -76,6 +89,18 @@ export function EntryDetail({ entry, onRecorded, onGone, onClose }: { entry: Own
 
   const amount = format.price(entry.amountXaf);
   const undoable = !entry.undoneAt && !entry.reversesId;
+  /** The undo got no answer: it may be written. */
+  const lost = useRef(false);
+
+  function back() {
+    if (lost.current) onUnanswered();
+    setUndoing(false);
+  }
+
+  function close() {
+    if (lost.current) onUnanswered();
+    onClose();
+  }
 
   async function undo() {
     if (pending) return;
@@ -95,19 +120,22 @@ export function EntryDetail({ entry, onRecorded, onGone, onClose }: { entry: Own
     else if (outcome.error === "refused") {
       toast.error(outcomeText(outcome.refusal));
       onGone();
-    } else toast.error(outcome.error === "unanswered" ? t("unanswered") : t("failed"));
+    } else {
+      if (outcome.error === "unanswered") lost.current = true;
+      toast.error(outcome.error === "unanswered" ? t("unanswered") : t("failed"));
+    }
   }
 
   return (
     <Overlay
       open
-      onOpenChange={(isOpen) => (isOpen || pending ? undefined : onClose())}
+      onOpenChange={(isOpen) => (isOpen || pending ? undefined : close())}
       title={undoing ? t("undo.title", { amount }) : label(entry)}
       closeLabel={t("row.close")}
       footer={
         undoing ? (
           <>
-            <Button key="back" type="button" variant="outline" disabled={pending} onClick={(event) => once(event, () => setUndoing(false))}>
+            <Button key="back" type="button" variant="outline" disabled={pending} onClick={(event) => once(event, back)}>
               {t("confirm.back")}
             </Button>
             <Button key="undo" type="button" disabled={pending} aria-busy={pending || undefined} onClick={(event) => once(event, undo)}>
@@ -116,7 +144,7 @@ export function EntryDetail({ entry, onRecorded, onGone, onClose }: { entry: Own
           </>
         ) : (
           <>
-            <Button key="close" type="button" variant="outline" onClick={onClose}>
+            <Button key="close" type="button" variant="outline" onClick={close}>
               {t("row.close")}
             </Button>
             {undoable ? (

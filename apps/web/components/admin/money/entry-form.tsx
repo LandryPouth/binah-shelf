@@ -11,13 +11,13 @@ import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { pricingReasonError, tidyPricingReason } from "@/lib/admin-pricing";
 import { useFormat } from "@/lib/format";
-import { ENTRY_AMOUNT_MAX, type EntryDraft, type EntryRefusal, feeDays, previewEntry, readAmount, recordEntry } from "@/lib/owner-entries";
+import { ENTRY_AMOUNT_MAX, type EntryDraft, type EntryRefusal, FEE_DAYS, feeDays, previewEntry, readAmount, recordEntry } from "@/lib/owner-entries";
 import { fieldLabelClass, once, ReasonField } from "./fields";
 import { useOutcomeText } from "./outcome-text";
 
 export type EntryKind = EntryDraft["kind"];
 
-type Errors = { days?: "daysMissing" | "daysBackwards"; amount?: boolean; reason?: "length" | "hidden" };
+type Errors = { days?: "daysMissing" | "daysBackwards" | "daysTooMany"; amount?: boolean; reason?: "length" | "hidden" };
 
 /**
  * « Enregistrer des frais » and « Enregistrer un retrait » (story 08-16): a form, then its
@@ -31,6 +31,7 @@ export function EntryForm({
   feesNotRecordedSince,
   onRecorded,
   onGone,
+  onUnanswered,
   onClose,
 }: {
   kind: EntryKind;
@@ -40,6 +41,8 @@ export function EntryForm({
   onRecorded: (entries: OwnerEntries) => void;
   /** The form cannot go on: signed out, or the list moved under it. */
   onGone: () => void;
+  /** An answer was lost and the form steps back or closes: the list may be stale, read it again. */
+  onUnanswered: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations("ownerEntries");
@@ -49,7 +52,7 @@ export function EntryForm({
   const amountField = useRef<HTMLInputElement>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const [entryId] = useState(() => crypto.randomUUID());
-  const [days] = useState(() => feeDays(lastOverDay));
+  const [days] = useState(() => feeDays(lastOverDay, feesNotRecordedSince));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
@@ -61,17 +64,26 @@ export function EntryForm({
   const [same, setSame] = useState(false);
   const [pending, setPending] = useState(false);
   const fee = kind === "FEE";
+  /** A write got no answer: its line may be written. */
+  const lost = useRef(false);
 
   function back() {
+    if (lost.current) onUnanswered();
     setSame(false);
     setConfirm(null);
+  }
+
+  function close() {
+    if (lost.current) onUnanswered();
+    onClose();
   }
 
   async function next() {
     if (pending) return;
     const typed = readAmount(amount, format.locale);
     const found: Errors = {
-      days: !fee ? undefined : !from || !to ? "daysMissing" : from > to ? "daysBackwards" : undefined,
+      // `days` runs newest first, one a day.
+      days: !fee ? undefined : !from || !to ? "daysMissing" : from > to ? "daysBackwards" : days.indexOf(from) - days.indexOf(to) >= FEE_DAYS ? "daysTooMany" : undefined,
       amount: typed === null,
       reason: pricingReasonError(reason) ?? undefined,
     };
@@ -106,6 +118,7 @@ export function EntryForm({
       return;
     }
     if (outcome.error !== "refused") {
+      if (outcome.error === "unanswered") lost.current = true;
       if (outcome.error === "signedOut") onGone();
       else toast.error(outcome.error === "unanswered" ? t("unanswered") : t("failed"));
       return;
@@ -156,7 +169,7 @@ export function EntryForm({
   return (
     <Overlay
       open
-      onOpenChange={(isOpen) => (isOpen || pending ? undefined : onClose())}
+      onOpenChange={(isOpen) => (isOpen || pending ? undefined : close())}
       title={confirm ? confirmTitle : formTitle}
       closeLabel={t("form.cancel")}
       footer={
@@ -171,7 +184,7 @@ export function EntryForm({
           </>
         ) : (
           <>
-            <Button key="cancel" type="button" variant="outline" disabled={pending} onClick={onClose}>
+            <Button key="cancel" type="button" variant="outline" disabled={pending} onClick={close}>
               {t("form.cancel")}
             </Button>
             <Button key="next" type="button" disabled={pending} aria-busy={pending || undefined} onClick={(event) => once(event, next)}>
@@ -214,7 +227,7 @@ export function EntryForm({
               </div>
               {errors.days ? (
                 <p role="alert" className="mt-1.5 text-[13px] text-danger">
-                  {t(`form.${errors.days}`)}
+                  {t(`form.${errors.days}`, { max: FEE_DAYS })}
                 </p>
               ) : null}
             </div>

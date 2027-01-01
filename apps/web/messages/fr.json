@@ -4282,6 +4282,7 @@
       "handedOverAt": "Remis le",
       "amountXaf": "Montant (F)",
       "yourShareXaf": "À vous (F)",
+      "kind": "Opération",
       "operator": "Opérateur",
       "cause": "Cause",
       "orderOutcome": "Commande",
@@ -4292,6 +4293,10 @@
       "buyerShareBps": "Part payée par le lecteur"
     },
     "values": {
+      "kind": {
+        "FEE": "Frais MMGate",
+        "WITHDRAWAL": "Retrait"
+      },
       "status": {
         "DRAFT": "Brouillon",
         "PENDING": "En attente",
@@ -4924,6 +4929,8 @@
     "empty": "Rien d’enregistré pour l’instant.",
     "older": "Plus ancien",
     "olderFailed": "Les lignes plus anciennes n’ont pas pu être chargées. Réessayez.",
+    "stale": "La liste n’a pas pu être relue : elle n’est peut-être pas à jour.",
+    "reread": "Relire",
     "form": {
       "feeTitle": "Enregistrer des frais",
       "withdrawalTitle": "Enregistrer un retrait",
@@ -4940,6 +4947,7 @@
       "amountInvalid": "Tapez un nombre entier de francs, de 1 à {max}.",
       "daysMissing": "Choisissez le premier et le dernier jour.",
       "daysBackwards": "Le dernier jour vient avant le premier.",
+      "daysTooMany": "Choisissez {max} jours au plus.",
       "recordFirst": "Enregistrez-le ici avant de le faire chez MMGate.",
       "feesLate": "Les frais MMGate ne sont pas enregistrés depuis le {date}. Faites-le d’abord : il vous reste peut-être moins.",
       "cancel": "Annuler",
