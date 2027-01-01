@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../../common/errors/api-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { BookTitleAliasKind, BookTitleAliasSource } from '../../generated/prisma/enums.js';
-import { booksOfWork, lockWorks } from '../works.js';
+import { booksOfWork, lockWorks, sameWork } from '../works.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -11,15 +11,17 @@ type Tx = Prisma.TransactionClient;
  * language, so a translation sold under another title is another book: an alias names the title
  * a book was published under elsewhere, never a machine translation. Every live alias (no
  * `removedAt`) is published at once; its source sets its weight in the search (`search.service.ts`).
- * A removed alias is a tombstone: nothing writes it again. Since story 15-11 it holds for every
- * printing of the book's work (one title and author in several languages), and the book's page shows
- * the titles of all of them.
+ * A removed alias is a tombstone: nothing but the owner's join writes it again. Since story 15-11 it
+ * holds for every printing of the book's work (one title and author in several languages), and the
+ * book's page shows the titles of all of them.
  * Since story 15-12 a sure link between a French and an English title also makes their two books one
  * work (the database pairs them, migration 20261231213200_one_book_two_titles); removing such a
- * title separates them for good.
+ * title separates them, until the owner joins them again.
  *
- * Everything here runs inside the caller's transaction. `createAlias` is the one entry point every
+ * Everything here runs inside the caller's transaction. `createAlias` is the entry point every
  * source writes through: the seller's field (story 15-03), and the open-data job of story 15-05.
+ * The owner's link between two titles (story 15-16, `linkTitles`) writes its own rows: it alone
+ * lifts a removal.
  */
 
 /** The open sources: they always name the record they read (CHECK BookTitleAlias_open_source_ref). */
@@ -401,7 +403,8 @@ export type AliasRemoval = { id: string; bookId: string; title: string; language
  * `removedBy`), and so does the reverse alias of the book it linked (the one linked back, or else
  * that printing's own title in its language there, kept linked to a third book by an older match:
  * review round 4). When the catalogue has printings of that title, the two titles are also separated
- * for good (`separateTitles`, story 15-12). All in the caller's transaction, the work's key first.
+ * (`separateTitles`, story 15-12), until the owner joins them again (`linkTitles`). All in the
+ * caller's transaction, the work's key first.
  * Answers what was removed (for the journal: the alias asked, its reverse, and the `others`) and the
  * printings of the two titles when they stop being one book (`separated`), or null when there is no
  * live alias `aliasId`.
@@ -501,6 +504,178 @@ async function separateTitles(tx: Tx, alias: AliasRemoval, removedAt: Date, admi
       SET "removedAt" = EXCLUDED."removedAt", "removedBy" = EXCLUDED."removedBy"
       WHERE "BookTitleAlias"."removedAt" IS NULL`;
   }
+}
+
+export const titlesNotLinkable = () => new ApiError(HttpStatus.CONFLICT, 'TITLES_NOT_LINKABLE', 'Ces deux titres ne peuvent pas être réunis.');
+export const titleAlreadyJoined = () =>
+  new ApiError(HttpStatus.CONFLICT, 'TITLE_ALREADY_JOINED', 'Un de ces titres est déjà réuni avec un autre : retirez-le d’abord.');
+
+const bookNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
+
+/** The two languages of a pair (story 15-12). */
+const isPaired = (language: string | null): language is 'fr' | 'en' => language === 'fr' || language === 'en';
+
+type Titled = { id: string; title: string; language: string | null; workKey: string | null; workAuthor: string | null; workId: string };
+
+/**
+ * The printing at `slug`, as the owner's join reads it. One in neither French nor English stands for its
+ * title's oldest printing in one of them, when there is one: the English page of a French title whose
+ * oldest printing has no language is at that printing's address.
+ */
+async function printingAt(tx: Pick<Tx, '$queryRaw'>, slug: string): Promise<Titled> {
+  const [row] = await tx.$queryRaw<Titled[]>`
+    SELECT p."id", p."title", p."language", p."workKey", p."workAuthor", p."workId"
+    FROM "Book" b
+    JOIN "Book" p ON p."id" = b."id" OR (p."workKey" = b."workKey" AND p."language" IN ('fr', 'en'))
+    WHERE b."slug" = ${slug}
+    ORDER BY (p."id" = b."id" AND b."language" IN ('fr', 'en')) IS TRUE DESC, (p."language" IN ('fr', 'en')) IS TRUE DESC, p."createdAt", p."id"
+    LIMIT 1`;
+  if (!row) throw bookNotFound();
+  return row;
+}
+
+/**
+ * The title rows of the alias table `t` on the printings `p` of the author of `a` that join the keys
+ * of `a` and `b`, in either direction: `named` is the key the row's title names.
+ */
+const betweenTitles = (a: Titled, b: Titled) => {
+  const named = Prisma.sql`public.binah_work_key(t."title", p."author")`;
+  return Prisma.sql`t."bookId" = p."id" AND p."workAuthor" = ${a.workAuthor}
+    AND p."workKey" IN (${a.workKey}, ${b.workKey}) AND ${named} = CASE WHEN p."workKey" = ${a.workKey} THEN ${b.workKey} ELSE ${a.workKey} END`;
+};
+
+/**
+ * The ids of the owner's other live links of the titles of `a` and `b`, which joining the two takes
+ * away: a row on one of their printings naming neither, and a row elsewhere that points at one of
+ * their printings, whatever its own book's author, or their title, was corrected to since (corrected
+ * back, the older link would take the place again). Not a row elsewhere whose title still names
+ * another title of their author: that title's link.
+ */
+function otherOwnerLinks(a: Titled, b: Titled): Prisma.Sql {
+  const two = Prisma.sql`(${a.workKey}, ${b.workKey})`;
+  const live = Prisma.sql`t."source" = 'OWNER' AND t."removedAt" IS NULL`;
+  return Prisma.sql`
+    SELECT t."id" FROM "Book" p JOIN "BookTitleAlias" t ON t."bookId" = p."id"
+    WHERE p."workAuthor" = ${a.workAuthor} AND ${live}
+      AND (p."workKey" IN ${two}) <> (public.binah_work_key(t."title", p."author") IN ${two})
+    UNION
+    SELECT t."id" FROM "Book" l JOIN "BookTitleAlias" t ON t."linkedBookId" = l."id" JOIN "Book" p ON p."id" = t."bookId"
+    WHERE l."workAuthor" = ${a.workAuthor} AND l."workKey" IN ${two} AND ${live} AND (p."workKey" IN ${two}) IS NOT TRUE
+      AND NOT EXISTS (SELECT 1 FROM "Book" n WHERE n."workKey" = public.binah_work_key(t."title", l."author") AND n."workKey" NOT IN ${two})`;
+}
+
+/** Whether the two are one book, held by a live title of the owner's that counts (story 15-12's pair rule). */
+async function joinedByOwner(tx: Tx, a: Titled, b: Titled): Promise<boolean> {
+  if (a.workId !== b.workId || a.workKey === b.workKey) return false;
+  const [row] = await tx.$queryRaw<Array<{ joined: boolean }>>`
+    SELECT EXISTS (SELECT 1 FROM "BookTitleAlias" t, "Book" p
+      WHERE ${betweenTitles(a, b)} AND t."removedAt" IS NULL AND t."source" = 'OWNER'
+        AND p."language" IN ('fr', 'en') AND t."language" IN ('fr', 'en') AND t."language" <> p."language") AS "joined"`;
+  return row!.joined;
+}
+
+export type TitleLink = {
+  /** The alias of the first printing, and of the second: the journal's subject and its reverse. */
+  aliasId: string;
+  reverseId: string;
+  book: { id: string; title: string };
+  linked: { id: string; title: string };
+  /** The removed rows between the two titles that the link lifted. */
+  removalsLifted: string[];
+  /** The owner's earlier links of either title to a third one, taken away. */
+  earlierLinksRemoved: string[];
+};
+
+/**
+ * « Réunir avec un autre titre » (story 15-16): the owner's link between the printings at `slug` and
+ * `otherSlug`, sure alone. In the caller's transaction, the work's key first (the one lock order).
+ * Null when the owner joined them already: nothing is written. Else 409 for what 15-12's rule refuses
+ * whoever links (one compared author, a French and an English title, two titles, one partner each;
+ * volumes and numbers are the owner's to judge); then every removal between the two titles is lifted,
+ * the owner's other links of either are taken away (`otherOwnerLinks`: an older one would take the
+ * place back once its title counts again), and each printing gets the other's title from `OWNER`.
+ * The database's pair rule has the last word: 409 when it does not make them one book.
+ */
+export async function linkTitles(tx: Tx, slug: string, otherSlug: string): Promise<TitleLink | null> {
+  const seen = [await printingAt(tx, slug), await printingAt(tx, otherSlug)] as const;
+  // With the keys of the books an earlier link of the owner's is written on: a third book may be another
+  // author's by now, and its key is never taken after a row of it (the one lock order).
+  const third = await tx.$queryRaw<Array<{ bookId: string }>>`
+    SELECT DISTINCT "bookId" FROM "BookTitleAlias" WHERE "id" IN (${otherOwnerLinks(...seen)})`;
+  await lockWorks(tx, [...seen.map((book) => book.id), ...third.map((row) => row.bookId)]);
+  // Read again, their keys held: an author or a title may have been corrected while they were waited for.
+  const [a, b] = [await printingAt(tx, slug), await printingAt(tx, otherSlug)];
+  if (await joinedByOwner(tx, a, b)) return null;
+  if (!a.workAuthor || a.workAuthor !== b.workAuthor || !isPaired(a.language) || !isPaired(b.language) || a.language === b.language || a.workKey === b.workKey)
+    throw titlesNotLinkable();
+  const [partner] = await tx.$queryRaw<Array<{ taken: boolean }>>`
+    SELECT EXISTS (SELECT 1 FROM "Book" mine JOIN "Book" p ON p."workId" = mine."workId"
+      WHERE mine."workAuthor" = ${a.workAuthor} AND mine."workKey" IN (${a.workKey}, ${b.workKey})
+        AND p."workKey" NOT IN (${a.workKey}, ${b.workKey})) AS "taken"`;
+  if (partner!.taken) throw titleAlreadyJoined();
+
+  const removed = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT t."id" FROM "BookTitleAlias" t, "Book" p
+    WHERE ${betweenTitles(a, b)} AND t."removedAt" IS NOT NULL AND t."language" IN ('fr', 'en')
+    ORDER BY t."id"
+    FOR UPDATE OF t`;
+  const earlier = await tx.$queryRaw<Array<{ id: string }>>`
+    DELETE FROM "BookTitleAlias" WHERE "id" IN (${otherOwnerLinks(a, b)}) AND "source" = 'OWNER' AND "removedAt" IS NULL
+    RETURNING "id"`;
+  const ids: string[] = [];
+  for (const [own, other] of [[a, b], [b, a]] as const) {
+    // A row already there (a shop's, a source's, a removed one) becomes the owner's.
+    const [row] = await tx.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "kind", "source", "linkedBookId", "createdAt")
+      VALUES (gen_random_uuid(), ${own.id}::uuid, ${other.title}, ${other.language}, 'TRANSLATION', 'OWNER', ${other.id}::uuid, ${new Date()})
+      ON CONFLICT ("bookId", "language", "searchTitle") DO UPDATE
+      SET "source" = EXCLUDED."source", "sourceRef" = NULL, "removedAt" = NULL, "removedBy" = NULL,
+          "createdAt" = EXCLUDED."createdAt", "linkedBookId" = EXCLUDED."linkedBookId"
+      RETURNING "id"`;
+    ids.push(row!.id);
+  }
+  // The other printings' removed rows (15-12 writes one per printing): gone, the two above lifted.
+  if (removed.length > 0)
+    await tx.$executeRaw`DELETE FROM "BookTitleAlias" WHERE "id" = ANY (${removed.map((row) => row.id)}::uuid[]) AND "removedAt" IS NOT NULL`;
+  if (!(await sameWork(tx, a.id, b.id))) throw titlesNotLinkable();
+  return {
+    aliasId: ids[0]!,
+    reverseId: ids[1]!,
+    book: { id: a.id, title: a.title },
+    linked: { id: b.id, title: b.title },
+    removalsLifted: removed.map((row) => row.id),
+    earlierLinksRemoved: earlier.map((row) => row.id),
+  };
+}
+
+export type TitleCandidates = {
+  title: string;
+  language: string | null;
+  items: Array<{ slug: string; title: string; author: string; joinedWith: string | null }>;
+};
+
+/**
+ * The list of « Réunir avec un autre titre » for the printing at `slug` (story 15-16): the titles of
+ * its compared author in the other of French and English, its own work left out, one line per title
+ * (its oldest printing in that language), by title; no limit. `joinedWith`: the title already joined
+ * to it. Empty when the author names nobody, or the printing is in neither language.
+ */
+export async function titleCandidates(db: Pick<Tx, '$queryRaw'>, slug: string): Promise<TitleCandidates> {
+  const me = await printingAt(db, slug);
+  const items =
+    me.workAuthor && isPaired(me.language)
+      ? await db.$queryRaw<TitleCandidates['items']>`
+          WITH theirs AS (
+            SELECT DISTINCT ON ("workKey") "slug", "title", "author", "searchTitle", "workKey", "workId" FROM "Book"
+            WHERE "workAuthor" = ${me.workAuthor} AND "workId" <> ${me.workId}::uuid AND "language" = ${me.language === 'fr' ? 'en' : 'fr'}
+            ORDER BY "workKey", "createdAt", "id"
+          )
+          SELECT t."slug", t."title", t."author",
+            (SELECT p."title" FROM "Book" p WHERE p."workId" = t."workId" AND p."workKey" <> t."workKey" ORDER BY p."createdAt", p."id" LIMIT 1) AS "joinedWith"
+          FROM theirs t
+          ORDER BY t."searchTitle", t."slug"`
+      : [];
+  return { title: me.title, language: me.language, items };
 }
 
 /** How many titles the form offers under the field. */

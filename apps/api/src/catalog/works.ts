@@ -43,13 +43,15 @@ export type Printing = {
   rayon: Rayon | null;
   /** The key of its title and author (story 15-12: a work can hold two titles). */
   workKey: string | null;
+  /** The compared author; null: it names nobody. */
+  workAuthor: string | null;
   summary: string | null;
   summaryLang: Locale | null;
 };
 
 /** Every printing of the work of the book at `/books/{slug}`, the oldest first; none for an unknown address. */
 export function printingsOfSlug(slug: string): Prisma.Sql {
-  return Prisma.sql`SELECT p."id", p."slug", p."title", p."author", p."language", p."workRayon" AS "rayon", p."workKey", p."summary", p."summaryLang"
+  return Prisma.sql`SELECT p."id", p."slug", p."title", p."author", p."language", p."workRayon" AS "rayon", p."workKey", p."workAuthor", p."summary", p."summaryLang"
     FROM "Book" b JOIN "Book" p ON p."workId" = b."workId" WHERE b."slug" = ${slug}
     ORDER BY p."createdAt", p."id"`;
 }

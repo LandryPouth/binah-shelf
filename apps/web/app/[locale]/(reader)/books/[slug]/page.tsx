@@ -190,11 +190,12 @@ function BookView({
               {book.language ? <span className="rounded-full px-3 py-1 text-[13px] text-ink-2 ring-1 ring-line-strong ring-inset">{languageName(book.language)}</span> : null}
             </p>
           ) : null}
-          <h1 className="mt-3 font-serif text-[38px] leading-[0.98] tracking-[-0.02em] text-balance text-ink desktop:mt-4.5 desktop:text-[clamp(52px,6vw,88px)] desktop:leading-[0.92] desktop:tracking-[-0.025em]">
+          {/* Takes the focus when the admin's last title goes (`BookTitles`). */}
+          <h1 tabIndex={-1} className={cn("mt-3 rounded-sm font-serif text-[38px] leading-[0.98] tracking-[-0.02em] text-balance text-ink desktop:mt-4.5 desktop:text-[clamp(52px,6vw,88px)] desktop:leading-[0.92] desktop:tracking-[-0.025em]", focusRing)}>
             {book.title}
           </h1>
           <p className="mt-1.5 text-muted desktop:mt-2.5 desktop:text-lg desktop:text-ink">{book.author}</p>
-          <BookTitles titles={book.otherTitles} admin={admin} />
+          <BookTitles titles={book.otherTitles} admin={admin} join={book.joinable ? { slug: book.slug, author: book.author } : null} />
           {cheapest ? <OffersCount book={shown} className="mt-3 desktop:mt-4.5" /> : null}
 
           {book.summary ? (

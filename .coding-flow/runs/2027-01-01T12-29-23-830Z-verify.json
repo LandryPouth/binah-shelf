@@ -1,0 +1,266 @@
+{
+  "generatedAt": "2027-01-01T12:29:23.830Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles",
+  "provenance": {
+    "capturedAt": "2027-01-01T12:29:21.806Z",
+    "git": {
+      "commit": "6ad4e8e95b6f0a89883359f403c64bfa7ef29277",
+      "shortCommit": "6ad4e8e",
+      "branch": "story-15-16-the-owner-joins-two-titles",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "5f5450bba470ed2543f1f8eff91b308afa444e22"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-16-the-owner-joins-two-titles",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "c3afeda6c34579605c4fe321a3eb0078e7609f61",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "becc35c31fb0e7f7bc86469930d4ee595d1c77e505038754046e49b1e669109b"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "12d0bd7f0c0cea0bcbe9cdcc71af25e42c0abac6",
+    "source": "default",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "12 test file(s) strengthened alongside 25 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20270101000100_owner_link_any_volume/migration.sql",
+      "apps/api/prisma/rollbacks/20270101000100_owner_link_any_volume.down.sql",
+      "apps/api/src/admin/journal-kinds.ts",
+      "apps/api/src/catalog/book-page.dto.ts",
+      "apps/api/src/catalog/books.service.ts",
+      "apps/api/src/catalog/public/index.ts",
+      "apps/api/src/catalog/title-aliases/title-alias.dto.ts",
+      "apps/api/src/catalog/title-aliases/title-aliases.ts",
+      "apps/api/src/catalog/works.ts",
+      "apps/api/src/common/errors/error-codes.ts",
+      "apps/api/src/listings/listings.module.ts",
+      "apps/api/src/listings/title-alias-removal.controller.ts",
+      "apps/api/src/listings/title-links.controller.ts",
+      "apps/api/test/books.e2e-spec.ts",
+      "apps/api/test/fixtures/stock-summary.ts",
+      "apps/api/test/migrations/one-book-two-titles.e2e-spec.ts",
+      "apps/api/test/one-book-two-titles.e2e-spec.ts",
+      "apps/api/test/title-aliases.e2e-spec.ts",
+      "apps/api/test/title-links.e2e-spec.ts",
+      "apps/api/test/works.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/books-client.test.ts",
+      "apps/web/__tests__/json-ld.test.tsx",
+      "apps/web/__tests__/seo-metadata.test.ts",
+      "apps/web/__tests__/title-aliases.test.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/page.tsx",
+      "apps/web/components/catalog/book-titles.tsx",
+      "apps/web/components/catalog/join-titles.tsx",
+      "apps/web/lib/session-client.ts",
+      "apps/web/lib/title-aliases.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/spec.md",
+      "epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/tasks.md",
+      "epics/epic-15-book-titles-and-covers/story-15-16-the-owner-joins-two-titles/plan.md",
+      "epics/epic-15-book-titles-and-covers/story-15-16-the-owner-joins-two-titles/spec.md",
+      "epics/epic-15-book-titles-and-covers/story-15-16-the-owner-joins-two-titles/tasks.md",
+      "packages/openapi-client/src/index.ts",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/audit.ts",
+      "packages/shared/src/errors.ts"
+    ],
+    "testFiles": [
+      "apps/api/test/books.e2e-spec.ts",
+      "apps/api/test/fixtures/stock-summary.ts",
+      "apps/api/test/migrations/one-book-two-titles.e2e-spec.ts",
+      "apps/api/test/one-book-two-titles.e2e-spec.ts",
+      "apps/api/test/title-aliases.e2e-spec.ts",
+      "apps/api/test/title-links.e2e-spec.ts",
+      "apps/api/test/works.e2e-spec.ts",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/books-client.test.ts",
+      "apps/web/__tests__/json-ld.test.tsx",
+      "apps/web/__tests__/seo-metadata.test.ts",
+      "apps/web/__tests__/title-aliases.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 9,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [
+        "4. Given a book by another author, « Collectif », in the same language, of another volume, or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given an unknown address, then 404 on both routes; given two titles the owner already joined, then 204, nothing written and no journal line; given two titles joined by two shops or an open source, then 204, the owner's link written and journaled, and a later third link changes nothing. → 4. Given a book by another author, « Collectif », in the same language, or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given an unknown address, then 404 on both routes; given two titles the owner already joined, then 204, nothing written and no journal line; given two titles joined by two shops or an open source, then 204, the owner's link written and journaled, and a later third link changes nothing.",
+        "7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title, all of them when one author's name has 500; the book's own work is not in it (« Deep Work » in French and in English); the volumes and numbers that 15-12's criterion 5 refuses are not in it, those it accepts are; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence; while the list loads, and when it fails, it says so; on a German, unknown-language or « Collectif » book the button is not shown. → 7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title, all of them when one author's name has 500; the book's own work is not in it (« Deep Work » in French and in English); the titles that 15-12's criterion 5 keeps apart for their volume or numbers are in it and the owner can join them, as those it accepts; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence; while the list loads, and when it fails, it says so; on a German, unknown-language or « Collectif » book the button is not shown."
+      ],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "12d0bd7f0c0cea0bcbe9cdcc71af25e42c0abac6",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1103,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "ev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs ccbce0d40a7a80aa\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs afe741fb7f93a670\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs 70bf87ed702e3700\n@binah/ui:typecheck: cache hit, replaying logs 6532532bdc5ce0ea\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:build: cache hit, replaying logs d7b87069c95489b9\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs 2c0eec8cdc270ef0\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:build: cache hit, replaying logs 0ecfa1d966ac0fd2\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs 7a95d32a57ce0465\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs cea039e47cabd81f\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 7a6b648e4ebe3c03\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 21d17294a3629356\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    166ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1579221,
+      "cache": "partial",
+      "cached": 4,
+      "total": 11,
+      "stdoutTail": "inventory internals (story 11-06), naming the rule\nok 173 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 833.310402\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 174 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 872.354874\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 175 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 552.514709\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 176 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 555.723299\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports listings internals (story 11-07), naming the rule\nok 177 - lint:deps fails when home imports listings internals (story 11-07), naming the rule\n  ---\n  duration_ms: 623.047835\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports orders internals (story 11-07), naming the rule\nok 178 - lint:deps fails when home imports orders internals (story 11-07), naming the rule\n  ---\n  duration_ms: 674.388897\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\nok 179 - lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\n  ---\n  duration_ms: 539.587876\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home internals (story 11-07), naming the rule\nok 180 - lint:deps fails when a module imports home internals (story 11-07), naming the rule\n  ---\n  duration_ms: 467.563988\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 181 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 425.710571\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 182 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 433.112873\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 183 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 458.644469\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 184 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 465.724606\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 185 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1003.437602\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 186 - lint:deps passes on the real tree\n  ---\n  duration_ms: 5307.515633\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 187 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 224.164098\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 188 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 179.76743\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 189 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 170.326408\n  type: 'test'\n  ...\n1..189\n# tests 189\n# suites 0\n# pass 189\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 23233.704087\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6204,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "re 'compare' argument.\n@binah/api:lint:      ,-[test/works.e2e-spec.ts:887:25]\n@binah/api:lint:  886 |         // Held on both books: the old title's and the corrected one's (a held copy could not be moved).\n@binah/api:lint:  887 |         const heldIds = [stays.id, fixed.id].sort();\n@binah/api:lint:      :                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  888 |         const before = [await bookOfListing(moved.id), await bookOfListing(stays.id), await bookOfListing(draft.id), await bookOfListing(fixed.id)];\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/works.e2e-spec.ts:910:14]\n@binah/api:lint:  909 |       // Every write went through (moved 200, created and held 201, corrected and deleted 204).\n@binah/api:lint:  910 |       expect([...statuses].sort()).toEqual([200, 201, 204]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  911 |     });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:367:12]\n@binah/api:lint:  366 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  367 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  368 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:964:16]\n@binah/api:lint:  963 | \n@binah/api:lint:  964 |         expect((await rows(pair.author)).filter((row) => row.removedAt === null).map((row) => [row.bookId, row.source]).sort(), by).toEqual(\n@binah/api:lint:      :                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  965 |           [[pair.fr.id, 'OWNER'], [pair.en.id, 'OWNER']].sort(),\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:965:11]\n@binah/api:lint:  964 |         expect((await rows(pair.author)).filter((row) => row.removedAt === null).map((row) => [row.bookId, row.source]).sort(), by).toEqual(\n@binah/api:lint:  965 |           [[pair.fr.id, 'OWNER'], [pair.en.id, 'OWNER']].sort(),\n@binah/api:lint:      :           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  966 |         );\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:       ,-[test/title-aliases.e2e-spec.ts:1107:16]\n@binah/api:lint:  1106 | function isbn13(prefix12: string): string {\n@binah/api:lint:  1107 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:       :                ^^^^^^^^^^^\n@binah/api:lint:  1108 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:       `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint: Found 66 warnings and 0 errors.\n@binah/api:lint: Finished in 15.0s on 856 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    59ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4617,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-16-the-owner-joins-two-titles\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (2021 modules, 8936 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

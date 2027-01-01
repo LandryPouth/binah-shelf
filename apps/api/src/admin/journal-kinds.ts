@@ -25,6 +25,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   EDITION_COVER_REMOVED: 'moderation',
   // A wrong title link the owner takes down (story 15-03).
   TITLE_ALIAS_REMOVED: 'moderation',
+  // Two titles the owner joins (story 15-16).
+  TITLE_ALIAS_ADDED: 'moderation',
   // A parcel handed over with the reader's code (story 09-01).
   ORDER_HANDED_OVER: 'orders',
   // A new handover code asked by the reader, and a handover the owner confirmed by hand (story 09-03).

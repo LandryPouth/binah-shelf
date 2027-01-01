@@ -10,12 +10,14 @@ import { pgRun, recomputedSummary, recomputedWorks, storedSummary, storedWorks }
  * and 20261231213200_one_book_two_titles (story 15-12): the titles a sure link already pairs are
  * joined (a draft's title is no vote), the editions never looked up are queued,
  * the rollback gives back 15-11's functions word for word (an `OWNER` title becomes a catalogue
- * match), and they apply again. Under writes they wait their turn; a reader is never blocked. On a
+ * match), and they apply again. Under writes they wait their turn; a reader is never blocked. Then
+ * 20270101000100_owner_link_any_volume (story 15-16): the owner's link alone skips the volume rule. On a
  * scratch database of its own (`<test db>_pairs_migration_test`), a fresh one per test.
  */
 const ENUM = '20261231213000_title_alias_source_owner';
 const COLUMNS = '20261231213100_title_vouchers_and_found_books';
 const MIGRATION = '20261231213200_one_book_two_titles';
+const ANY_VOLUME = '20270101000100_owner_link_any_volume';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const rollbackFile = (name: string) => `${PRISMA_DIR}rollbacks/${name}.down.sql`;
@@ -236,6 +238,44 @@ describe(`migration ${MIGRATION}`, () => {
     // And it applies again, from the data as it is.
     await up();
     expect(await storedWorks(run, BOOK_IDS)).toEqual(applied);
+  });
+
+  it(`${ANY_VOLUME}: the owner’s link joins two volumes, a source’s never; its rollback gives back 15-12’s function word for word; it applies again`, async () => {
+    const run = pgRun(db);
+    const [tome, volume] = [id(2, 30), id(2, 31)];
+    for (const [bookId, slug, title, language] of [[tome, 'tome', 'La Saga, tome 1', 'fr'], [volume, 'volume', 'The Saga, volume 2', 'en']]) {
+      await db.query(`INSERT INTO "Book" ("id", "slug", "title", "author", "language", "rayon", "updatedAt") VALUES ($1, $2, $3, 'Mongo Beti', $4, 'ROMANS', now())`, [bookId, slug, title, language]);
+    }
+    const works = async () => {
+      const { rows } = await db.query<{ workId: string }>(`SELECT "workId" FROM "Book" WHERE "id" = ANY ($1::uuid[])`, [[tome, volume]]);
+      return new Set(rows.map((row) => row.workId)).size;
+    };
+    /** The recomputation states the rule with the migration applied. */
+    const recomputed = async () => expect(await storedWorks(run, [tome, volume])).toEqual(await recomputedWorks(run, [tome, volume]));
+    await up();
+    const before12 = await code();
+    await db.query(`INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source", "sourceRef") VALUES (gen_random_uuid(), $1, 'The Saga, volume 2', 'en', 'OPEN_LIBRARY', '/books/OL1M')`, [tome]);
+    await db.query(`INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source") VALUES (gen_random_uuid(), $1, 'La Saga, tome 1', 'fr', 'OWNER')`, [volume]);
+    expect(await works(), 'before: nobody joins two volumes').toBe(2);
+
+    await db.query(PRISMA_MIGRATIONS_TABLE);
+    await db.query(`INSERT INTO "_prisma_migrations" ("id", "checksum", "finished_at", "migration_name", "applied_steps_count") VALUES (gen_random_uuid()::text, 'stub', now(), $1, 1)`, [ANY_VOLUME]);
+    await db.query(migrationSql(ANY_VOLUME));
+    expect(await works(), 'the migration regroups the owner’s').toBe(1);
+    await recomputed();
+
+    await db.query(readFileSync(rollbackFile(ANY_VOLUME), 'utf8'));
+    expect(await code()).toEqual(before12);
+    expect(await works(), 'rolled back').toBe(2);
+    expect((await db.query(`SELECT "migration_name" FROM "_prisma_migrations"`)).rows).toEqual([]);
+
+    await db.query(migrationSql(ANY_VOLUME));
+    expect(await works(), 'applied again').toBe(1);
+    await recomputed();
+    // The owner's row gone, the source's alone does not hold the two volumes.
+    await db.query(`DELETE FROM "BookTitleAlias" WHERE "bookId" = $1`, [volume]);
+    expect(await works()).toBe(2);
+    await recomputed();
   });
 
   it('the columns’ rollback refuses to run while the pair functions read "publishedAt", with a plain psql too', async () => {
