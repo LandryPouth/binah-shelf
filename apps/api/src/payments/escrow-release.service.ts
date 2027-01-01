@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { databaseNow } from './database-clock.js';
 import { escrowParts } from './escrow-parts.js';
 import { escrowReleaseConfig, type ReleaseVerdict, releaseVerdict } from './escrow-rule.js';
+import { LateOrders } from './late-orders.service.js';
 
 /** The job's name in the scheduler. */
 export const ESCROW_RELEASE_JOB = 'escrow-release';
@@ -38,13 +39,24 @@ export class EscrowRelease {
     private readonly audit: AuditService,
     private readonly ledger: Ledger,
     private readonly reporter: ErrorReporter,
+    private readonly lateOrders: LateOrders,
   ) {}
 
   // Not scheduled in tests, as the payment poll: every e2e app would release the shared database's money.
   @Cron('0 */10 * * * *', { name: ESCROW_RELEASE_JOB, disabled: process.env.NODE_ENV === 'test' })
   async run(): Promise<CronRun<number> | { status: 'failed' }> {
     try {
-      return await withCronLock(this.prisma, CRON_LOCK.ESCROW_RELEASE, () => this.releaseDue(), { minHoldMs: MIN_HOLD_MS });
+      return await withCronLock(
+        this.prisma,
+        CRON_LOCK.ESCROW_RELEASE,
+        async () => {
+          const released = await this.releaseDue();
+          // The 7-day alert goes on even with the releases switched off: it moves no money.
+          await this.lateOrders.alert();
+          return released;
+        },
+        { minHoldMs: MIN_HOLD_MS },
+      );
     } catch (error) {
       // `withCronLock` reported it; the next run goes through them all again.
       this.logger.error(`Escrow release failed: ${error instanceof Error ? error.name : typeof error}`);

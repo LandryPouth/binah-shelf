@@ -5,8 +5,11 @@ import { LedgerModule } from '../ledger/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
+import { EscrowController } from './escrow.controller.js';
 import { EscrowRelease } from './escrow-release.service.js';
+import { EscrowViews } from './escrow-view.service.js';
 import { forgetPayoutNumbers, lockPayoutNumbers } from './forget-payout-numbers.js';
+import { LateOrdersModule } from './late-orders.module.js';
 import { OperationBook } from './operation-book.js';
 import { OwnerPayoutNumbers } from './owner-payout-numbers.service.js';
 import { PayingNumberLimit } from './paying-number-limit.js';
@@ -19,6 +22,7 @@ import { PayoutCancelLimit } from './payout-cancel-limit.js';
 import { PayoutHolderChecks } from './payout-holder-checks.service.js';
 import { PayoutNumberNotices } from './payout-number-notices.js';
 import { PayoutNumberOwnerModule } from './payout-number-owner.module.js';
+import { SellerEscrowController } from './seller-escrow.controller.js';
 import { SellerPayoutNumberController } from './payout-numbers.controller.js';
 import { PayoutNumbers } from './payout-numbers.service.js';
 import { createHolderNames, HOLDER_NAMES } from './provider/holder-names.js';
@@ -43,8 +47,8 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
-  controllers: [PaymentsController, SellerPayoutNumberController],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule],
+  controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController],
   providers: [
     PaymentsService,
     PayingNumberLimit,
@@ -52,6 +56,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
     PaymentSettlement,
     PaymentPoller,
     EscrowRelease,
+    EscrowViews,
     { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() },
     PayoutNumbers,
     PayoutCancelLimit,

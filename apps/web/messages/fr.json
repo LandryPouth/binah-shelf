@@ -4192,7 +4192,7 @@
       "PAYMENT_UNMATCHED": "Paiement reçu pour une commande qui ne pouvait plus être payée",
       "PAYMENT_DUPLICATE_CONFIRMED": "Nouvelle demande confirmée par le lecteur",
       "ESCROW_RELEASED": "Argent libéré pour la boutique",
-      "ORDER_NOT_HANDED_OVER_7D": "Commande non remise après 7 jours",
+      "ORDER_NOT_HANDED_OVER_SEVEN_DAYS": "Commande non remise après 7 jours",
       "PAYOUT_NUMBER_SET": "Numéro de versement enregistré",
       "PAYOUT_NUMBER_CHANGED": "Changement de numéro de versement",
       "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",

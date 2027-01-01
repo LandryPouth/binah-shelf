@@ -17,3 +17,7 @@ export { HOLDER_NAMES, type HolderNames } from '../provider/holder-names.js';
 export { PayoutHolderChecks } from '../payout-holder-checks.service.js';
 // Story 08-13: the job that releases the money held, for its e2e (it runs it at a chosen time).
 export { ESCROW_RELEASE_JOB, EscrowRelease } from '../escrow-release.service.js';
+// Story 08-13: the orders not handed over after 7 days, for the admin desk, and their DTO.
+export { LateOrdersModule } from '../late-orders.module.js';
+export { LateOrders } from '../late-orders.service.js';
+export { LateOrderListDto } from '../escrow.dto.js';

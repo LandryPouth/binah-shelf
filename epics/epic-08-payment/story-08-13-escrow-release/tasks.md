@@ -14,8 +14,8 @@ Tests first in each step.
 - [x] 1. `escrow-parts.spec.ts` and `escrow-rule.spec.ts`, then both files (pure)
 - [x] 2. `openOn` in `disputes/public`, the facts in `orders/escrow-facts.ts`; `expectLedger` gets its release term
 - [x] 3. `test/escrow.e2e-spec.ts`, AC 1 to 7, 9, 10, 12; then the job (`ESCROW_RELEASE_HOURS`, `ESCROW_RELEASE_ENABLED`, cron key 17), the journal kind (API and shared)
-- [ ] 4. AC 8; then `adminContacts`, the alert, the email in both languages, the admin's route
-- [ ] 5. AC 11; then the two escrow routes; `heavy pnpm run generate:api`
+- [x] 4. AC 8; then `adminContacts`, the alert, the email in both languages, the admin's route
+- [x] 5. AC 11; then the two escrow routes; `heavy pnpm run generate:api`
 - [ ] 6. Web: the reader's line, the shop's line, the desk's sentence and list; every text of « Screens »
 - [ ] 7. The mutations of the Test Plan, noted in Result
 - [ ] 8. Docs: `docs/deployment.md` and `.env.example` (two variables); `docs/product/business-rules.md` A8 names 08-04 and 08-13

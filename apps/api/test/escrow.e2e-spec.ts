@@ -5,15 +5,19 @@ import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AuditService } from '../src/audit/public/index.js';
+import { mailRetry } from '../src/common/mail/deliver-later.js';
+import { MailSender } from '../src/common/mail/mail-sender.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { DisputesService, OwnerDisputes } from '../src/disputes/public/index.js';
 import { balanceOf, credit, debit, Ledger } from '../src/ledger/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
-import { databaseNow, EscrowRelease, PaymentPoller } from '../src/payments/public/index.js';
+import { databaseNow, EscrowRelease, LateOrders, PaymentPoller } from '../src/payments/public/index.js';
 import { Pricing } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
+import { FakeMailSender } from './identity/account-email-helpers.js';
 import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'escrow-e2e-';
@@ -46,6 +50,7 @@ describe('the release of the escrow (story 08-13), through the simulated provide
   let ledger: Ledger;
   let audit: AuditService;
   const captured = vi.fn();
+  const mails = new FakeMailSender();
   let rates = N1;
   const world = cartWorld(PREFIX, () => app, () => prisma);
   const { http } = world;
@@ -58,6 +63,8 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ErrorReporter)
       .useValue({ capture: captured })
+      .overrideProvider(MailSender)
+      .useValue(mails)
       .overrideProvider(Pricing)
       .useValue({ current: async () => rates })
       .compile();
@@ -75,6 +82,8 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     vi.restoreAllMocks();
     captured.mockReset();
     rates = N1;
+    mails.failing = false;
+    mails.sent.length = 0;
     await app.get(OrderPayments).settled();
     const ids = scenario.splice(0);
     if (ids.length > 0) await expectLedger(prisma, ids);
@@ -630,4 +639,193 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     await release.releaseDue();
     await releasedOnce(broken, 15_690, 1_690, 14_000);
   });
+
+  /** Paid `days` days ago, as the payment's confirmation would have written it. */
+  async function paidSince(o: Order, days: number, extra = MINUTE) {
+    await prisma.order.update({ where: { id: o.id }, data: { paidAt: new Date((await dbNow()).getTime() - days * DAY - extra) } });
+  }
+  /** The emails about late orders sent to one of `accounts`. */
+  async function lateMails(...accounts: Array<{ id: string }>) {
+    const users = await prisma.user.findMany({ where: { id: { in: accounts.map((a) => a.id) } }, select: { email: true } });
+    return mails.sent.filter((m) => users.some((u) => u.email === m.to) && m.link.endsWith('/admin/orders'));
+  }
+  const alerted = (o: Order) => journal(o.id, 'ORDER_NOT_HANDED_OVER_SEVEN_DAYS');
+  async function lateRows(cookie: string, orders: Order[]) {
+    const { body } = await http().get('/v1/admin/escrow/late').set('Cookie', cookie).expect(200);
+    const refs = orders.map((o) => o.ref);
+    return (body.orders as Array<{ ref: string }>).filter((row) => refs.includes(row.ref));
+  }
+  async function deskAdmin(label: string) {
+    const account = await admin(label);
+    await proveSecondFactor(prisma, account.id);
+    return account;
+  }
+
+  it('AC 8: paid 7 days ago and not handed over, the job run 3 times: one journal line each, one email per admin naming them all, in the guichet’s list, nothing released', async () => {
+    const [ready, waiting, recent] = (await paid([['ac8-ready'], ['ac8-waiting'], ['ac8-recent']])) as [Order, Order, Order];
+    const french = await deskAdmin('ac8-fr');
+    const english = await admin('ac8-en');
+    await prisma.user.update({ where: { id: english.id }, data: { locale: 'en' } });
+    const unconfirmed = await admin('ac8-unconfirmed');
+    await prisma.user.update({ where: { id: unconfirmed.id }, data: { emailVerifiedAt: null } });
+
+    await paidSince(waiting, 7);
+    await paidSince(ready, 9);
+    await readySince4Days(ready);
+    await http().post(`/v1/orders/${ready.ref}/dispute`).set('Cookie', ready.reader.cookie).send({ reason: 'NOT_HANDED_OVER', text: TEXT }).expect(201);
+    // One minute short of its 7 days.
+    await paidSince(recent, 7, -MINUTE);
+    mails.sent.length = 0;
+
+    for (let run = 0; run < 3; run++) expect((await release.run()).status).toBe('ran');
+    await app.get(OrderPayments).settled();
+
+    for (const o of [ready, waiting]) {
+      expect(await alerted(o)).toBe(1);
+      expect((await escrowOf(o.id)).lateAlertAt).not.toBeNull();
+      await kept(o);
+    }
+    expect(await alerted(recent)).toBe(0);
+    expect((await escrowOf(recent.id)).lateAlertAt).toBeNull();
+
+    const [toFrench, toEnglish] = [await lateMails(french), await lateMails(english)];
+    expect(toFrench).toHaveLength(1);
+    expect(toEnglish).toHaveLength(1);
+    expect(await lateMails(unconfirmed)).toEqual([]);
+    for (const mail of [...toFrench, ...toEnglish]) {
+      expect(mail.text).toContain(`${ready.ref}, ${waiting.ref}`);
+      expect(mail.text).not.toContain(recent.ref);
+    }
+    expect(toFrench[0]).toMatchObject({ locale: 'fr', subject: 'Commandes payées, pas encore remises : 2', link: expect.stringMatching(/\/fr\/admin\/orders$/) });
+    expect(toEnglish[0]).toMatchObject({ locale: 'en', subject: 'Paid orders not handed over yet: 2', link: expect.stringMatching(/\/en\/admin\/orders$/) });
+
+    const rows = await lateRows(french.cookie, [ready, waiting, recent]);
+    const shops = await prisma.store.findMany({ where: { id: { in: [ready.storeId, waiting.storeId] } }, select: { id: true, name: true } });
+    const nameOf = (o: Order) => shops.find((s) => s.id === o.storeId)!.name;
+    // The oldest payment first.
+    expect(rows).toEqual([
+      { ref: ready.ref, shopName: nameOf(ready), paidAt: expect.any(String), heldXaf: 15_690, disputeOpen: true },
+      { ref: waiting.ref, shopName: nameOf(waiting), paidAt: expect.any(String), heldXaf: 15_690, disputeOpen: false },
+    ]);
+
+    // Closed by a refund (08-07): it leaves the list.
+    await prisma.orderEscrow.update({ where: { orderId: waiting.id }, data: { closedAt: new Date(), closedAs: 'REFUNDED' } });
+    expect((await lateRows(french.cookie, [ready, waiting])).map((r) => r.ref)).toEqual([ready.ref]);
+    await prisma.orderEscrow.update({ where: { orderId: waiting.id }, data: { closedAt: null, closedAs: null } });
+
+    // Handed over: it leaves the list and follows the 24 h.
+    await handOver(waiting, DUE);
+    expect((await lateRows(french.cookie, [ready, waiting])).map((r) => r.ref)).toEqual([ready.ref]);
+    await release.releaseDue();
+    await releasedOnce(waiting, 15_690, 1_690, 14_000);
+  }, 60_000);
+
+  it('AC 8: an email that fails is not sent again; the list remains', async () => {
+    const o = await one('ac8-mail');
+    const owner = await deskAdmin('ac8-mail');
+    await paidSince(o, 8);
+    mails.sent.length = 0;
+    mails.failing = true;
+    const delayMs = mailRetry.delayMs;
+    mailRetry.delayMs = 0;
+    await app.get(LateOrders).alert();
+    await app.get(OrderPayments).settled();
+    await wait(200);
+    mails.failing = false;
+    mailRetry.delayMs = delayMs;
+    await app.get(LateOrders).alert();
+    await app.get(OrderPayments).settled();
+    await wait(200);
+    expect(await lateMails(owner)).toEqual([]);
+    expect(await alerted(o)).toBe(1);
+    expect((await lateRows(owner.cookie, [o])).map((r) => r.ref)).toEqual([o.ref]);
+  });
+
+  it('AC 8: the alert goes on with the releases switched off', async () => {
+    const o = await one('ac8-off');
+    await paidSince(o, 8);
+    const due = await one('ac8-off-due');
+    await handOver(due, DUE);
+    const saved = process.env.ESCROW_RELEASE_ENABLED;
+    process.env.ESCROW_RELEASE_ENABLED = 'false';
+    try {
+      const off = new EscrowRelease(prisma, audit, ledger, { capture: captured } as never, app.get(LateOrders));
+      expect((await off.run()).status).toBe('ran');
+      await app.get(OrderPayments).settled();
+    } finally {
+      if (saved === undefined) delete process.env.ESCROW_RELEASE_ENABLED;
+      else process.env.ESCROW_RELEASE_ENABLED = saved;
+    }
+    await kept(due);
+    expect(await alerted(o)).toBe(1);
+  }, 30_000);
+
+  const buyerReads = (o: Order, cookie = o.reader.cookie) => http().get(`/v1/orders/${o.ref}/escrow`).set('Cookie', cookie);
+  const shopReads = (o: Order, cookie = o.owner.cookie) => http().get(`/v1/seller/orders/${o.ref}/escrow`).set('Cookie', cookie);
+  /** Both routes answer the same: the state, and no amount. */
+  async function says(o: Order, state: string, releasesFrom: Date | null = null, closedAt: Date | null = null) {
+    const expected = { escrow: { state, releasesFrom: releasesFrom?.toISOString() ?? null, closedAt: closedAt?.toISOString() ?? null } };
+    expect((await buyerReads(o).expect(200)).body).toEqual(expected);
+    expect((await shopReads(o).expect(200)).body).toEqual(expected);
+  }
+
+  it('AC 11: the escrow of an order says where its money stands to its buyer and its shop: held, dispute, refund due, released, refunded', async () => {
+    const [o, other, refunded] = (await paid([['ac11-states'], ['ac11-dispute'], ['ac11-refunded']])) as [Order, Order, Order];
+    await says(o, 'HELD');
+    const handedOverAt = await handOver(o, 2 * HOUR);
+    await says(o, 'HELD', new Date(handedOverAt.getTime() + 24 * HOUR));
+
+    await disputed(other);
+    await says(other, 'HELD_DISPUTE');
+    await shopRefunds(other);
+    await says(other, 'HELD_REFUND');
+    await bookRefund(other, 4_520);
+    // Booked: nothing is owed, the rest waits for its time.
+    await says(other, 'HELD', new Date((await orderRow(other.id)).handedOverAt!.getTime() + 24 * HOUR));
+
+    await handOver(o, DUE);
+    await release.releaseDue();
+    await says(o, 'RELEASED', null, (await escrowOf(o.id)).closedAt);
+
+    const closedAt = new Date();
+    await prisma.orderEscrow.update({ where: { orderId: refunded.id }, data: { closedAt, closedAs: 'REFUNDED' } });
+    await says(refunded, 'REFUNDED', null, closedAt);
+    await prisma.orderEscrow.update({ where: { orderId: refunded.id }, data: { closedAt: null, closedAs: null } });
+  });
+
+  it('AC 11: a payment the platform does not follow answers null', async () => {
+    const o = await order('ac11-unpaid');
+    expect((await buyerReads(o).expect(200)).body).toEqual({ escrow: null });
+    // Not paid: its shop does not see it.
+    await shopReads(o).expect(404);
+    await prisma.order.update({ where: { id: o.id }, data: { status: 'PAID', paidAt: new Date() } });
+    expect((await buyerReads(o).expect(200)).body).toEqual({ escrow: null });
+    expect((await shopReads(o).expect(200)).body).toEqual({ escrow: null });
+  });
+
+  it('AC 11: another reader, another shop or no session is refused; the admin route is a 404 to a reader and a seller', async () => {
+    const o = await one('ac11-refused');
+    const stranger = await world.reader('ac11-stranger');
+    const otherShop = await shop('ac11-other');
+    const notFound = (res: { body: { error?: { code?: string } } }) => expect(res.body.error?.code).toBe('ORDER_NOT_FOUND');
+
+    notFound(await buyerReads(o, stranger.cookie).expect(404));
+    notFound(await buyerReads(o, o.owner.cookie).expect(404));
+    notFound(await shopReads(o, otherShop.owner.cookie).expect(404));
+    // A reader is not a seller: the refusal of every seller route, whatever the ref.
+    await shopReads(o, o.reader.cookie).expect(403);
+    await http().get(`/v1/orders/${o.ref}/escrow`).expect(401);
+    await http().get(`/v1/seller/orders/${o.ref}/escrow`).expect(401);
+    notFound(await http().get('/v1/orders/BNH-0000-0000/escrow').set('Cookie', o.reader.cookie).expect(404));
+
+    // The guichet answers 404 to anyone else, signed out included (story 10-07).
+    await http().get('/v1/admin/escrow/late').expect(404);
+    await http().get('/v1/admin/escrow/late').set('Cookie', o.reader.cookie).expect(404);
+    await http().get('/v1/admin/escrow/late').set('Cookie', o.owner.cookie).expect(404);
+
+    // A suspended shop still reads where its money stands.
+    await prisma.store.update({ where: { id: o.storeId }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    await shopReads(o).expect(200);
+  });
 });
+

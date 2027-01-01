@@ -6936,6 +6936,116 @@
         ]
       }
     },
+    "/v1/orders/{ref}/escrow": {
+      "get": {
+        "operationId": "EscrowController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Held, held for a dispute or a refund due, released or refunded; no amount",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEscrowViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/escrow": {
+      "get": {
+        "operationId": "SellerEscrowController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As the reader’s route; a suspended shop still reads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEscrowViewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -12214,6 +12324,47 @@
           },
           "409": {
             "description": "PRICING_STALE: the rates changed since `basedOnId` was read (`details`: as the GET, the rates of now); PRICING_UNCHANGED: these are the current rates. Nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/escrow/late": {
+      "get": {
+        "operationId": "AdminEscrowController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The paid orders not handed over after 7 days, with the money held for each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateOrderListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19940,6 +20091,65 @@
           "confirm"
         ]
       },
+      "EscrowState": {
+        "type": "string",
+        "enum": [
+          "HELD",
+          "HELD_DISPUTE",
+          "HELD_REFUND",
+          "RELEASED",
+          "REFUNDED"
+        ],
+        "description": "HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked"
+      },
+      "OrderEscrowDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EscrowState"
+              }
+            ]
+          },
+          "releasesFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "HELD after the handover only: the money may be released from this time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "RELEASED or REFUNDED only"
+          }
+        },
+        "required": [
+          "state",
+          "releasesFrom",
+          "closedAt"
+        ]
+      },
+      "OrderEscrowViewDto": {
+        "type": "object",
+        "properties": {
+          "escrow": {
+            "nullable": true,
+            "description": "null: the platform does not follow this order’s money (not paid, or paid before it did)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderEscrowDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "escrow"
+        ]
+      },
       "VerifiedPhoneDto": {
         "type": "object",
         "properties": {
@@ -24750,6 +24960,57 @@
           "buyerShareBps",
           "reason",
           "basedOnId"
+        ]
+      },
+      "LateOrderDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-1612-0042"
+          },
+          "shopName": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "heldXaf": {
+            "type": "number",
+            "description": "Whole CFA francs held for the order, from the ledger"
+          },
+          "disputeOpen": {
+            "type": "boolean",
+            "description": "A dispute is open on the order"
+          }
+        },
+        "required": [
+          "ref",
+          "shopName",
+          "paidAt",
+          "heldXaf",
+          "disputeOpen"
+        ]
+      },
+      "LateOrderListDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Every such order, past the rows sent"
+          },
+          "orders": {
+            "description": "The oldest payment first, at most 100",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LateOrderDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "orders"
         ]
       }
     }
