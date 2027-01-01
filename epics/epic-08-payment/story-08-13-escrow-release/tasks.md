@@ -76,7 +76,14 @@ Left open:
 
 - No full suite, no `verify`, no review, no evidence.
 - 08-07: an order whose books are all refunded with nothing left held stays open here (neither released nor reported) until 08-07 closes it.
-- With `ESCROW_RELEASE_HOURS` above 24, the reader's « D’ici là, vous pouvez signaler un souci » says more than 09-04's 24 h window allows.
+
+Review round 1 (PASS, findings and fixes in plan.md « Review findings »), 01/01/2027, targeted only:
+
+- e2e on a fresh database: escrow, disputes, disputes-admin 61 of 61; privileged-routes and roles 15 of 15.
+- unit: API `src/payments`, `src/disputes`, `src/orders`, roles coverage 481 of 481; web 16 files, 222 of 222 (escrow line, late orders, admin orders and neighbours).
+- `typecheck` and `lint` (API, web; no error), `CI=true lint:deps`, `generate:api`.
+- Red first: 5 e2e and 8 web cases on the old code. Red by mutation: `hours: 24` in the job; no tie-break in the page cursor.
+- Not checked: no browser pass over the new lines (« en cours de versement », held with no date, two times), no full suite, no `verify`, no evidence.
 
 ### Rollback Notes
 

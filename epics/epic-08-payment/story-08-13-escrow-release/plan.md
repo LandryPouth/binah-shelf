@@ -3,6 +3,7 @@
 ## Implementation Context
 
 Files, API (`apps/api`):
+- review round 1: `escrow-view.service.ts` reads `settledForGood` and `handoverWindowEnd` (`disputes/public`), `notHandedOverIds` (`orders/public`) serves the count;
 - new `src/payments/{escrow-release.service,escrow-rule,escrow-parts,late-orders.service,escrow.controller,seller-escrow.controller,escrow.dto}.ts` (+ specs); `payments.module.ts`, `public/index.ts`;
 - `src/disputes/dispute-outcome.ts` (`openOn`), `public/index.ts`;
 - `src/orders/escrow-facts.ts` (08-04's file: status, `handedOverAt`, `paidAt`, amounts, parties);
@@ -45,6 +46,11 @@ A crash at any step leaves the order held and whole; the next run takes it again
 
 The parts already refunded are `refundedFees(order, 0, refundedBooksXaf)`: it counts on the running total, so one call gives the sum of all earlier refunds. Shop = books kept + delivery − (shop's fee − its refunded part). Revenue = both fees less their refunded parts. Expected in escrow = shop + revenue. Unit test: L5 to L8, L11, L13, then 500 random orders and splits where refunds + parts = what the reader paid.
 
+### Contract for 08-07
+
+- **A refund of everything that also gives back the delivery** leaves 0 F held, while `escrowParts` still expects the delivery fee for the shop: 08-07 closes the escrow as `REFUNDED` (`closedAt`, `closedAs`) in the same transaction as its booking. Left open, the job reads `MISMATCH` at every run and tells the owner each time.
+- **« Pour vous »** on the shop's parcel (`parcel-view.tsx`) still shows the full payout after a partial refund: 08-07 shows what is really due (`escrowParts(order, refundedBooksXaf).shopXaf`).
+
 ### Which refunds hold the money
 
 One refund per order at most comes from a dispute (09-04, `SETTLED_FOR_GOOD`), so « a refund outcome and `refundBookedAt` null » is exact. Until 08-07 lands, such an order stays held: safe, and visible in the page's text.
@@ -72,6 +78,10 @@ What differs from the plan of 31/12, found on the code of 08-04 and 08-05 (01/01
 - `ESCROW_RELEASE_HOURS` is a whole number from 24 to 720. `ESCROW_RELEASE_ENABLED=false` stops the releases only: the 7-day alert goes on.
 - The admin desk imports `LateOrdersModule`, controller-free, not `PaymentsModule` (rule C3 counts every module the admin space imports as admin).
 - The list is capped at 100 rows, the oldest first, with the total; past it, one more line « Et N autres, plus récentes. » (not in « Screens »).
+- Review round 1. The view answers only what holds now: `disputeUntil` (handover + 24 h, `disputes`' own window, on the API's clock that judges an opening; null once past or settled for good) is apart from `releasesFrom` (handover + `ESCROW_RELEASE_HOURS`, null once past, on the database's clock).
+- Two states more than the five of 31/12: `RELEASING` (its time has passed and the job takes it) and `HELD_STOPPED` (handed over, but releases are off or the amount held is not the expected one: no date). The spec says nothing is released in either case and promises no retry date, so the line says only that the money is held. An order not handed over stays `HELD`, « jusqu’à la remise », true in every case.
+- An order whose release fails at every run reads `RELEASING` until it passes; `ESCROW_RELEASE_FAILED` reports it.
+- The desk's home reads `GET /v1/admin/escrow/late/count` (two queries); « Commandes » keeps the list. A failed read of either shows the page without it.
 - A seller's route follows the parcel page: an order not paid is a 404. A reader gets 403 from the seller's role guard, whatever the ref; the admin's route is a 404 to anyone else, signed out included (story 10-07).
 - Dates that stand alone carry their year (« le 17 déc. 2026. »): the short day ends with a full stop, which doubled the sentence's. « jusqu’au {date} à {time} » keeps the short day.
 
@@ -83,11 +93,17 @@ What differs from the plan of 31/12, found on the code of 08-04 and 08-05 (01/01
 |---|---|---|---|
 | Reader's order, under the total | held, before the handover | Votre paiement est gardé jusqu’à la remise. | Your payment is held until the handover. |
 | | held, after | Votre paiement est gardé jusqu’au {date} à {time}. D’ici là, vous pouvez signaler un souci. | Your payment is held until {date} at {time}. Until then, you can report a problem. |
+| | held, after, no report to offer | Votre paiement est gardé jusqu’au {date} à {time}. | Your payment is held until {date} at {time}. |
+| | release later than the dispute window | … jusqu’au {date} à {time}. Vous pouvez signaler un souci jusqu’au {date} à {time}. | … until {date} at {time}. You can report a problem until {date} at {time}. |
+| | its time passed | Votre paiement est en cours de versement à la boutique. | Your payment is on its way to the bookshop. |
+| | releases off or wrong amount, after the handover | Votre paiement est gardé. (+ « Vous pouvez signaler un souci jusqu’au … » while the window is open) | Your payment is held. (+ the same) |
 | | dispute open | Votre paiement est gardé pendant le litige. | Your payment is held during the dispute. |
 | | refund owed | Votre paiement est gardé : un remboursement vous est dû. | Your payment is held: a refund is due to you. |
 | | released | Paiement versé au compte de la boutique le {date}. | Payment credited to the bookshop on {date}. |
 | Shop's parcel, « L’argent », under « Pour vous » | held, before | Gardé par Binah Shelf jusqu’à la remise. | Held by Binah Shelf until the handover. |
 | | held, after | Disponible à partir du {date} à {time}, sauf litige. | Available from {date} at {time}, unless there is a dispute. |
+| | its time passed | En cours de versement. | On its way to you. |
+| | releases off or wrong amount, after the handover | Gardé par Binah Shelf. | Held by Binah Shelf. |
 | | dispute open | Gardé pendant le litige. | Held during the dispute. |
 | | refund owed | Gardé : un remboursement est dû au lecteur. | Held: a refund is due to the reader. |
 | | released | Disponible depuis le {date}. | Available since {date}. |
@@ -130,6 +146,8 @@ Names after `::` are the start of the test's title.
 12. `apps/api/test/escrow.e2e-spec.ts`: `expectLedger` after each test, on its orders (`apps/api/test/fixtures/ledger-world.ts`).
 13. `apps/web/__tests__/order-escrow.test.tsx`, `admin-late-orders.test.tsx`; the browser check in `tasks.md` « Result ».
 
+Review round 1, in `apps/api/test/escrow.e2e-spec.ts`: `::with ESCROW_RELEASE_HOURS at 48` (P2-1, P2-4), `::once a dispute is settled for good` (P2-2), `::past its time the view says` (P3-3), `::two orders held at the same instant` (P3-1), AC 8 and AC 11 (P3-2, the count route). P2-3 and P3-2 on the web: `apps/web/__tests__/admin-late-orders.test.tsx`.
+
 Edge: `ESCROW_RELEASE_HOURS` below 24 stops the API: `apps/api/src/payments/payments.boot.spec.ts`, `escrow-rule.spec.ts`.
 
 ## Commands
@@ -143,3 +161,19 @@ pnpm run test
 ## Rollback
 
 Revert: no migration. The money still held stays held, the money released stays released, and the ledger stays right. To stop releases without a revert: `ESCROW_RELEASE_ENABLED=false`, restart.
+
+## Review findings
+
+### Round 1 — PASS
+
+Story base `8c32aa8a`, head `49a23f30`. Four P2, some P3.
+
+- [x] P2-1 With `ESCROW_RELEASE_HOURS` above 24 the reader is told a problem can be reported until handover + N h, while the dispute window is 24 h. Fixed: the view gives `disputeUntil` apart from `releasesFrom`; two times in the line when they differ.
+- [x] P2-2 The same sentence shows after a dispute already decided, when an opening answers `DISPUTE_ALREADY_SETTLED`. Fixed: `settledForGood` (`disputes/public`); `disputeUntil` is then null and the line has no report sentence.
+- [x] P2-3 A failed read of `/v1/admin/escrow/late` takes down the desk's home and « Commandes ». Fixed: both show without the sentence or list; a refused access still gives no page.
+- [x] P2-4 The job's use of `ESCROW_RELEASE_HOURS` is untested (`hours: 24` stays green). Fixed: an e2e at 48 h, job and view; red with `hours: 24`.
+- [x] P3-1 The tie-break of the scan's page cursor is untested. Fixed: two orders held at one instant across a page; red without the tie-break.
+- [x] P3-2 The desk's home reads the whole late list (up to 200 more queries) to show a count. Fixed: `GET /v1/admin/escrow/late/count`, two queries.
+- [x] P3-3 Past `releasesFrom` the line shows a past time; releases off or a wrong amount still promise a time. Fixed: states `RELEASING` and `HELD_STOPPED` (see Decisions).
+- [~] P3-4 `DisputesService` is exported by `disputes/public` for the e2e only. Set aside: a test importing the service file fails `lint:deps` (`disputes-public-only`, which covers `apps/api/test`), tried.
+- [x] P3-5 The contract for 08-07 says nothing of a refund of everything with delivery, nor of « Pour vous » after a partial refund. Fixed: « Contract for 08-07 » under Design.

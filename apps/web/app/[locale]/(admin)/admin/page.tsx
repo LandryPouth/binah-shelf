@@ -9,7 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { getOwnerDisputeCount } from "@/lib/admin-disputes";
 import { getOwnerPayoutNumbers } from "@/lib/admin-payouts";
 import { visitorApi } from "@/lib/api";
-import { getLateOrders } from "@/lib/escrow";
+import { getLateOrderCount } from "@/lib/escrow";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
@@ -43,7 +43,7 @@ export default async function AdminPage() {
   // Story 09-05: « N litiges à trancher », linked to « Litiges ».
   const disputeCount = (await getOwnerDisputeCount(client)) ?? 0;
   // Story 08-13: « N commandes payées, pas encore remises après 7 jours », linked to « Commandes ».
-  const lateCount = (await getLateOrders(client))?.total ?? 0;
+  const lateCount = (await getLateOrderCount(client)) ?? 0;
   // Story 08-05: the payout numbers a shop could not confirm alone.
   const payouts = await getOwnerPayoutNumbers(client);
   const { shops } = pending;

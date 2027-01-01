@@ -71,8 +71,8 @@ const parcelOf = (): SellerParcel => {
   return { ...parcel, timeline: timelineOf(parcel as SellerParcel) };
 };
 
-type Escrow = { state: string; releasesFrom: string | null; closedAt: string | null } | null;
-const held = (state: string, over: Partial<NonNullable<Escrow>> = {}): Escrow => ({ state, releasesFrom: null, closedAt: null, ...over });
+type Escrow = { state: string; releasesFrom: string | null; disputeUntil: string | null; closedAt: string | null } | null;
+const held = (state: string, over: Partial<NonNullable<Escrow>> = {}): Escrow => ({ state, releasesFrom: null, disputeUntil: null, closedAt: null, ...over });
 
 let current: Order;
 let escrow: { status: number; body?: { escrow: Escrow } } | "network";
@@ -111,6 +111,7 @@ beforeEach(() => {
 });
 
 const AT = "2026-12-17T14:04:00.000Z";
+const LATER = "2026-12-18T14:04:00.000Z";
 const SCREENS: Array<[name: string, escrow: Escrow, readerFr: string, readerEn: string, shopFr: string, shopEn: string]> = [
   [
     "held before the handover",
@@ -122,11 +123,44 @@ const SCREENS: Array<[name: string, escrow: Escrow, readerFr: string, readerEn: 
   ],
   [
     "held after the handover",
-    held("HELD", { releasesFrom: AT }),
+    held("HELD", { releasesFrom: AT, disputeUntil: AT }),
     "Votre paiement est gardé jusqu’au 17 déc. à 15 h 04. D’ici là, vous pouvez signaler un souci.",
     "Your payment is held until 17 Dec at 15:04. Until then, you can report a problem.",
     "Disponible à partir du 17 déc. à 15 h 04, sauf litige.",
     "Available from 17 Dec at 15:04, unless there is a dispute.",
+  ],
+  [
+    "held after the handover, no report to offer (window over, or a dispute settled for good)",
+    held("HELD", { releasesFrom: AT }),
+    "Votre paiement est gardé jusqu’au 17 déc. à 15 h 04.",
+    "Your payment is held until 17 Dec at 15:04.",
+    "Disponible à partir du 17 déc. à 15 h 04, sauf litige.",
+    "Available from 17 Dec at 15:04, unless there is a dispute.",
+  ],
+  [
+    "a release later than the dispute window",
+    held("HELD", { releasesFrom: LATER, disputeUntil: AT }),
+    "Votre paiement est gardé jusqu’au 18 déc. à 15 h 04. Vous pouvez signaler un souci jusqu’au 17 déc. à 15 h 04.",
+    "Your payment is held until 18 Dec at 15:04. You can report a problem until 17 Dec at 15:04.",
+    "Disponible à partir du 18 déc. à 15 h 04, sauf litige.",
+    "Available from 18 Dec at 15:04, unless there is a dispute.",
+  ],
+  [
+    "the payout under way",
+    held("RELEASING"),
+    "Votre paiement est en cours de versement à la boutique.",
+    "Your payment is on its way to the bookshop.",
+    "En cours de versement.",
+    "On its way to you.",
+  ],
+  ["held, no date to promise", held("HELD_STOPPED"), "Votre paiement est gardé.", "Your payment is held.", "Gardé par Binah Shelf.", "Held by Binah Shelf."],
+  [
+    "held with no date, the dispute window still open",
+    held("HELD_STOPPED", { disputeUntil: AT }),
+    "Votre paiement est gardé. Vous pouvez signaler un souci jusqu’au 17 déc. à 15 h 04.",
+    "Your payment is held. You can report a problem until 17 Dec at 15:04.",
+    "Gardé par Binah Shelf.",
+    "Held by Binah Shelf.",
   ],
   ["dispute", held("HELD_DISPUTE"), "Votre paiement est gardé pendant le litige.", "Your payment is held during the dispute.", "Gardé pendant le litige.", "Held during the dispute."],
   [

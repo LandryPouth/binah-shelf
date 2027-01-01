@@ -12378,6 +12378,47 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/escrow/late/count": {
+      "get": {
+        "operationId": "AdminEscrowController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The same orders, counted: the desk's « N commandes payées, pas encore remises »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateOrderCountDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -20095,18 +20136,20 @@
         "type": "string",
         "enum": [
           "HELD",
+          "HELD_STOPPED",
+          "RELEASING",
           "HELD_DISPUTE",
           "HELD_REFUND",
           "RELEASED",
           "REFUNDED"
         ],
-        "description": "HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked"
+        "description": "HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked"
       },
       "OrderEscrowDto": {
         "type": "object",
         "properties": {
           "state": {
-            "description": "HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked",
+            "description": "HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EscrowState"
@@ -20117,7 +20160,13 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "HELD after the handover only: the money may be released from this time"
+            "description": "HELD after the handover only: the money may be released from this time, still ahead"
+          },
+          "disputeUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "HELD or HELD_STOPPED only: a problem can be reported until this time; null once it cannot"
           },
           "closedAt": {
             "type": "string",
@@ -20129,6 +20178,7 @@
         "required": [
           "state",
           "releasesFrom",
+          "disputeUntil",
           "closedAt"
         ]
       },
@@ -25011,6 +25061,18 @@
         "required": [
           "total",
           "orders"
+        ]
+      },
+      "LateOrderCountDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Every paid order not handed over after 7 days, its money held"
+          }
+        },
+        "required": [
+          "total"
         ]
       }
     }

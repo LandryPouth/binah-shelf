@@ -37,9 +37,14 @@ export function releaseVerdict(facts: ReleaseFacts): ReleaseVerdict {
   if (facts.now.getTime() - facts.handedOverAt.getTime() < facts.hours * HOUR + RELEASE_MARGIN_MS) return 'TOO_EARLY';
   if (facts.disputeOpen) return 'DISPUTE';
   if (facts.refundOwed) return 'REFUND_OWED';
-  if (facts.heldXaf !== facts.expectedXaf) return 'MISMATCH';
+  return amountVerdict(facts.heldXaf, facts.expectedXaf);
+}
+
+/** Whether the money held can be released as it is: the expected amount, and not nothing. */
+export function amountVerdict(heldXaf: number, expectedXaf: number): 'RELEASE' | 'NOTHING_HELD' | 'MISMATCH' {
+  if (heldXaf !== expectedXaf) return 'MISMATCH';
   // All refunded, nothing left: no entry to write. 08-07 closes such an escrow as refunded.
-  return facts.heldXaf === 0 ? 'NOTHING_HELD' : 'RELEASE';
+  return heldXaf === 0 ? 'NOTHING_HELD' : 'RELEASE';
 }
 
 /** Below it a dispute would find its money gone: the reader has 24 h (rule R4). */

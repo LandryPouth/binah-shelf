@@ -1,6 +1,6 @@
 import type { Prisma } from '../generated/prisma/client.js';
 import type { DisputeOutcome, DisputeOutcomeBy } from '../generated/prisma/enums.js';
-import { OPEN_STATUSES } from './disputes.service.js';
+import { OPEN_STATUSES, SETTLED_FOR_GOOD } from './disputes.service.js';
 
 export type DisputeOutcomeOf = { disputeId: string; outcome: DisputeOutcome; refundItemIds: string[]; outcomeBy: DisputeOutcomeBy; resolvedAt: Date };
 
@@ -27,4 +27,9 @@ export async function outcomeOf(db: Pick<Prisma.TransactionClient, 'dispute'>, o
  */
 export async function openOn(db: Pick<Prisma.TransactionClient, 'dispute'>, orderId: string): Promise<boolean> {
   return (await db.dispute.count({ where: { orderId, status: { in: [...OPEN_STATUSES] } } })) > 0;
+}
+
+/** Whether a dispute of the order closed it to new ones: an opening then answers `DISPUTE_ALREADY_SETTLED`. Read only. */
+export async function settledForGood(db: Pick<Prisma.TransactionClient, 'dispute'>, orderId: string): Promise<boolean> {
+  return (await db.dispute.count({ where: { orderId, ...SETTLED_FOR_GOOD } })) > 0;
 }

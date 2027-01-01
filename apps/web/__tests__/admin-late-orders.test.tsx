@@ -24,10 +24,15 @@ vi.mock("next-intl/server", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
-let late: { status: number; data?: unknown };
+let late: { status: number; data?: unknown } | "network";
+const reads: string[] = [];
 const client = {
   GET: async (path: string) => {
-    const answer = path === "/v1/admin/escrow/late" ? late : { status: 200, data: { items: [], total: 0 } };
+    reads.push(path);
+    const count = path === "/v1/admin/escrow/late/count";
+    if ((count || path === "/v1/admin/escrow/late") && late === "network") throw new TypeError("fetch failed");
+    const read = late as { status: number; data?: { total: number } };
+    const answer = count ? { status: read.status, data: read.data && { total: read.data.total } } : path === "/v1/admin/escrow/late" ? read : { status: 200, data: { items: [], total: 0 } };
     return { data: answer.data, response: new Response(null, { status: answer.status }) };
   },
 };
@@ -51,7 +56,10 @@ async function show(Page: () => Promise<ReactNode>, locale: "fr" | "en" = "fr") 
 }
 const list = () => document.querySelector("[data-slot=late-orders]");
 
-beforeEach(() => void (late = answered(ROWS)));
+beforeEach(() => {
+  late = answered(ROWS);
+  reads.length = 0;
+});
 
 describe("the orders not handed over after 7 days (story 08-13)", () => {
   it.each([
@@ -63,6 +71,27 @@ describe("the orders not handed over after 7 days (story 08-13)", () => {
     late = answered(ROWS.slice(0, count));
     await show(DeskPage, locale);
     expect(screen.getByRole("link", { name: sentence })).toHaveAttribute("href", expect.stringMatching(/\/admin\/orders$/));
+  });
+
+  it("the guichet asks for the count alone, never the list", async () => {
+    await show(DeskPage);
+    expect(reads).toContain("/v1/admin/escrow/late/count");
+    expect(reads).not.toContain("/v1/admin/escrow/late");
+  });
+
+  it.each([
+    ["failing", { status: 500 }],
+    ["unreachable", "network"],
+  ] as const)("the read %s: the guichet shows without the sentence, « Commandes » without the list", async (_name, answer) => {
+    late = answer;
+    const desk = await show(DeskPage);
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("après 7 jours");
+    desk.unmount();
+    await show(OrdersPage);
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+    expect(screen.getByRole("textbox")).toBeTruthy();
+    expect(list()).toBeNull();
   });
 
   it("the guichet says nothing when there is none", async () => {

@@ -4,7 +4,9 @@
  * calls `payments`. The owner's view (09-05) adds its reads here.
  */
 export { DisputesModule } from '../disputes.module.js';
-export { type DisputeOutcomeOf, openOn, outcomeOf } from '../dispute-outcome.js';
+export { type DisputeOutcomeOf, openOn, outcomeOf, settledForGood } from '../dispute-outcome.js';
+// Story 08-13: until when a problem can be reported, for the line that says where the money stands.
+export { handoverWindowEnd } from '../dispute-window.js';
 // Story 09-05: the owner's « Litiges » (list, read, decide), for `admin/disputes.controller.ts`.
 export { OwnerDisputes } from '../owner-disputes.service.js';
 export { OwnerDisputesModule } from '../owner-disputes.module.js';

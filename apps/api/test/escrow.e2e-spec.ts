@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -548,7 +549,7 @@ describe('the release of the escrow (story 08-13), through the simulated provide
   });
 
   /** `count` orders whose money is held and stays held, their escrows older than any other: half disputed, half not handed over. */
-  async function frozen(count: number, of: Order) {
+  async function frozen(count: number, of: Order, heldAt?: Date) {
     const model = await prisma.order.findUniqueOrThrow({ where: { id: of.id } });
     const ids = Array.from({ length: count }, () => randomUUID());
     const long = new Date(Date.now() - 2 * DAY);
@@ -580,7 +581,7 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     await prisma.providerOperation.createMany({
       data: operations.map(({ id, intentId }) => ({ id, intentId, kind: 'COLLECT' as const, state: 'SUCCEEDED' as const, idoper: `SIM-frozen-${id}`, settledAt: long, orderOutcome: 'PAID' as const })),
     });
-    await prisma.orderEscrow.createMany({ data: operations.map(({ id, orderId }) => ({ orderId, storeId: model.storeId, operationId: id, heldAt: long })) });
+    await prisma.orderEscrow.createMany({ data: operations.map(({ id, orderId }) => ({ orderId, storeId: model.storeId, operationId: id, heldAt: heldAt ?? long })) });
     return async () => {
       await prisma.orderEscrow.deleteMany({ where: { orderId: { in: ids } } });
       await prisma.providerOperation.deleteMany({ where: { intent: { orderId: { in: ids } } } });
@@ -598,6 +599,20 @@ describe('the release of the escrow (story 08-13), through the simulated provide
       expect(await release.releaseDue()).toBe(1);
       expect(await releasesOf(o.id)).toEqual([entry(o, 15_690, 1_690, 14_000)]);
       expect(codes()).toEqual([]);
+    } finally {
+      await forget();
+    }
+  }, 60_000);
+
+  it('two orders held at the same instant, one on each side of a page of the scan, are both released', async () => {
+    const [first, second] = (await paid([['tie-first'], ['tie-second']])) as [Order, Order];
+    for (const o of [first, second]) await handOver(o, DUE);
+    // 99 escrows older than any other: the first page of 100 ends between the two.
+    const forget = await frozen(99, first, new Date('2000-01-01T00:00:00Z'));
+    try {
+      await prisma.orderEscrow.updateMany({ where: { orderId: { in: [first.id, second.id] } }, data: { heldAt: new Date('2000-01-02T00:00:00Z') } });
+      expect(await release.releaseDue()).toBe(2);
+      for (const o of [first, second]) await releasedOnce(o, 15_690, 1_690, 14_000);
     } finally {
       await forget();
     }
@@ -702,6 +717,11 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     const rows = await lateRows(french.cookie, [ready, waiting, recent]);
     const shops = await prisma.store.findMany({ where: { id: { in: [ready.storeId, waiting.storeId] } }, select: { id: true, name: true } });
     const nameOf = (o: Order) => shops.find((s) => s.id === o.storeId)!.name;
+    // The guichet's count is the list's total.
+    const listed = async () => (await http().get('/v1/admin/escrow/late').set('Cookie', french.cookie).expect(200)).body.total as number;
+    const counted = async () => (await http().get('/v1/admin/escrow/late/count').set('Cookie', french.cookie).expect(200)).body;
+    const total = await listed();
+    expect(await counted()).toEqual({ total });
     // The oldest payment first.
     expect(rows).toEqual([
       { ref: ready.ref, shopName: nameOf(ready), paidAt: expect.any(String), heldXaf: 15_690, disputeOpen: true },
@@ -711,11 +731,13 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     // Closed by a refund (08-07): it leaves the list.
     await prisma.orderEscrow.update({ where: { orderId: waiting.id }, data: { closedAt: new Date(), closedAs: 'REFUNDED' } });
     expect((await lateRows(french.cookie, [ready, waiting])).map((r) => r.ref)).toEqual([ready.ref]);
+    expect(await counted()).toEqual({ total: total - 1 });
     await prisma.orderEscrow.update({ where: { orderId: waiting.id }, data: { closedAt: null, closedAs: null } });
 
     // Handed over: it leaves the list and follows the 24 h.
     await handOver(waiting, DUE);
     expect((await lateRows(french.cookie, [ready, waiting])).map((r) => r.ref)).toEqual([ready.ref]);
+    expect(await counted()).toEqual({ total: total - 1 });
     await release.releaseDue();
     await releasedOnce(waiting, 15_690, 1_690, 14_000);
   }, 60_000);
@@ -763,8 +785,8 @@ describe('the release of the escrow (story 08-13), through the simulated provide
   const buyerReads = (o: Order, cookie = o.reader.cookie) => http().get(`/v1/orders/${o.ref}/escrow`).set('Cookie', cookie);
   const shopReads = (o: Order, cookie = o.owner.cookie) => http().get(`/v1/seller/orders/${o.ref}/escrow`).set('Cookie', cookie);
   /** Both routes answer the same: the state, and no amount. */
-  async function says(o: Order, state: string, releasesFrom: Date | null = null, closedAt: Date | null = null) {
-    const expected = { escrow: { state, releasesFrom: releasesFrom?.toISOString() ?? null, closedAt: closedAt?.toISOString() ?? null } };
+  async function says(o: Order, state: string, releasesFrom: Date | null = null, closedAt: Date | null = null, disputeUntil: Date | null = null) {
+    const expected = { escrow: escrowView(state, releasesFrom, disputeUntil, closedAt) };
     expect((await buyerReads(o).expect(200)).body).toEqual(expected);
     expect((await shopReads(o).expect(200)).body).toEqual(expected);
   }
@@ -773,15 +795,15 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     const [o, other, refunded] = (await paid([['ac11-states'], ['ac11-dispute'], ['ac11-refunded']])) as [Order, Order, Order];
     await says(o, 'HELD');
     const handedOverAt = await handOver(o, 2 * HOUR);
-    await says(o, 'HELD', new Date(handedOverAt.getTime() + 24 * HOUR));
+    await says(o, 'HELD', after(handedOverAt, 24), null, after(handedOverAt, 24));
 
     await disputed(other);
     await says(other, 'HELD_DISPUTE');
     await shopRefunds(other);
     await says(other, 'HELD_REFUND');
     await bookRefund(other, 4_520);
-    // Booked: nothing is owed, the rest waits for its time.
-    await says(other, 'HELD', new Date((await orderRow(other.id)).handedOverAt!.getTime() + 24 * HOUR));
+    // Booked: nothing is owed, the rest waits for its time. A refund closes the order to new disputes.
+    await says(other, 'HELD', after((await orderRow(other.id)).handedOverAt!, 24));
 
     await handOver(o, DUE);
     await release.releaseDue();
@@ -792,6 +814,90 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     await says(refunded, 'REFUNDED', null, closedAt);
     await prisma.orderEscrow.update({ where: { orderId: refunded.id }, data: { closedAt: null, closedAs: null } });
   });
+
+  const after = (from: Date, hours: number) => new Date(from.getTime() + hours * HOUR);
+  const escrowView = (state: string, releasesFrom: Date | null = null, disputeUntil: Date | null = null, closedAt: Date | null = null) => ({
+    state,
+    releasesFrom: releasesFrom?.toISOString() ?? null,
+    disputeUntil: disputeUntil?.toISOString() ?? null,
+    closedAt: closedAt?.toISOString() ?? null,
+  });
+  /** What the buyer's route of `api` answers for the order. */
+  const viewOf = async (o: Order, api: INestApplication = app) => (await request(api.getHttpServer()).get(`/v1/orders/${o.ref}/escrow`).set('Cookie', o.reader.cookie).expect(200)).body.escrow;
+
+  /** Another API on the same database, started with `env`: the release's settings are read at start. */
+  async function apiWith(env: Record<string, string>) {
+    const saved = Object.keys(env).map((key) => [key, process.env[key]] as const);
+    Object.assign(process.env, env);
+    try {
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(ErrorReporter).useValue({ capture: captured }).overrideProvider(MailSender).useValue(mails).compile();
+      const other = configureApp(moduleRef.createNestApplication());
+      await other.init();
+      return other;
+    } finally {
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
+  it('with ESCROW_RELEASE_HOURS at 48, the job keeps the money 48 h and the view gives a dispute its own 24 h', async () => {
+    const o = await one('hours48');
+    const longer = await apiWith({ ESCROW_RELEASE_HOURS: '48' });
+    try {
+      let at = await handOver(o, 2 * HOUR);
+      expect(await viewOf(o, longer)).toEqual(escrowView('HELD', after(at, 48), after(at, 24)));
+      at = await handOver(o, 47 * HOUR);
+      expect(await viewOf(o, longer)).toEqual(escrowView('HELD', after(at, 48)));
+      await longer.get(EscrowRelease).releaseDue();
+      await kept(o);
+      await handOver(o, 48 * HOUR + 5 * MINUTE);
+      expect(await viewOf(o, longer)).toEqual(escrowView('RELEASING'));
+      await longer.get(EscrowRelease).releaseDue();
+      await releasedOnce(o, 15_690, 1_690, 14_000);
+    } finally {
+      await longer.close();
+    }
+  }, 60_000);
+
+  it('once a dispute is settled for good the view offers no report, as the opening refuses one; « résolu » leaves it', async () => {
+    const [decided, resolved] = (await paid([['view-decided'], ['view-resolved']])) as [Order, Order];
+    const id = await disputed(decided);
+    await escalated(id);
+    await decide((await admin('view-decided')).id, id, 'NO_REFUND');
+    await disputed(resolved);
+    await resolve(resolved);
+    expect(await viewOf(decided)).toEqual(escrowView('HELD', after((await orderRow(decided.id)).handedOverAt!, 24)));
+    const refused = await http().post(`/v1/orders/${decided.ref}/dispute`).set('Cookie', decided.reader.cookie).send({ reason: 'MISSING_BOOK', text: TEXT }).expect(409);
+    expect(refused.body.error.code).toBe('DISPUTE_ALREADY_SETTLED');
+    const until = after((await orderRow(resolved.id)).handedOverAt!, 24);
+    expect(await viewOf(resolved)).toEqual(escrowView('HELD', until, until));
+  });
+
+  it('past its time the view says the payout is under way; with releases off or a wrong amount it promises no time', async () => {
+    const [o, waiting] = (await paid([['view-stopped'], ['view-waiting']])) as [Order, Order];
+    await handOver(o, DUE);
+    expect(await viewOf(o)).toEqual(escrowView('RELEASING'));
+    // 500 F more expected than held: the job will not release it.
+    await prisma.order.update({ where: { id: o.id }, data: { deliveryFeeXaf: 1_500, totalXaf: 16_190 } });
+    expect(await viewOf(o)).toEqual(escrowView('HELD_STOPPED'));
+    let at = await handOver(o, 2 * HOUR);
+    expect(await viewOf(o)).toEqual(escrowView('HELD_STOPPED', null, after(at, 24)));
+    await prisma.order.update({ where: { id: o.id }, data: { deliveryFeeXaf: 1_000, totalXaf: 15_690 } });
+
+    const off = await apiWith({ ESCROW_RELEASE_ENABLED: 'false' });
+    try {
+      at = await handOver(o, 2 * HOUR);
+      expect(await viewOf(o, off)).toEqual(escrowView('HELD_STOPPED', null, after(at, 24)));
+      await handOver(o, DUE);
+      expect(await viewOf(o, off)).toEqual(escrowView('HELD_STOPPED'));
+      // Before the handover no time is promised either way.
+      expect(await viewOf(waiting, off)).toEqual(escrowView('HELD'));
+    } finally {
+      await off.close();
+    }
+  }, 60_000);
 
   it('AC 11: a payment the platform does not follow answers null', async () => {
     const o = await order('ac11-unpaid');
@@ -823,6 +929,9 @@ describe('the release of the escrow (story 08-13), through the simulated provide
     await http().get('/v1/admin/escrow/late').expect(404);
     await http().get('/v1/admin/escrow/late').set('Cookie', o.reader.cookie).expect(404);
     await http().get('/v1/admin/escrow/late').set('Cookie', o.owner.cookie).expect(404);
+    await http().get('/v1/admin/escrow/late/count').expect(404);
+    await http().get('/v1/admin/escrow/late/count').set('Cookie', o.reader.cookie).expect(404);
+    await http().get('/v1/admin/escrow/late/count').set('Cookie', o.owner.cookie).expect(404);
 
     // A suspended shop still reads where its money stands.
     await prisma.store.update({ where: { id: o.storeId }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });

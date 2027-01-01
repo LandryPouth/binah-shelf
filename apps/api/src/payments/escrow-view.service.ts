@@ -1,13 +1,17 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
-import { openOn, outcomeOf } from '../disputes/public/index.js';
+import { handoverWindowEnd, openOn, outcomeOf, settledForGood } from '../disputes/public/index.js';
+import { balanceOf } from '../ledger/public/index.js';
 import { type EscrowFacts, escrowFactsByRef } from '../orders/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop } from '../shops/public/index.js';
-import type { OrderEscrowDto, OrderEscrowViewDto } from './escrow.dto.js';
-import { escrowReleaseConfig } from './escrow-rule.js';
+import { databaseNow } from './database-clock.js';
+import type { EscrowState, OrderEscrowDto, OrderEscrowViewDto } from './escrow.dto.js';
+import { escrowParts } from './escrow-parts.js';
+import { amountVerdict, escrowReleaseConfig } from './escrow-rule.js';
 
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
+const stands = (state: EscrowState, over: Partial<OrderEscrowDto> = {}): OrderEscrowDto => ({ state, releasesFrom: null, disputeUntil: null, closedAt: null, ...over });
 
 /**
  * Where an order's money stands (story 08-13), for its buyer and its shop: a state and its dates,
@@ -38,16 +42,33 @@ export class EscrowViews {
     return { escrow: await this.stateOf(order) };
   }
 
-  /** Null: a payment the platform does not follow (not paid, or paid before the ledger). */
+  /**
+   * Null: a payment the platform does not follow (not paid, or paid before the ledger). Only what
+   * holds now is said: no time once it has passed, none when no release is under way.
+   */
   private async stateOf(order: EscrowFacts): Promise<OrderEscrowDto | null> {
+    // The balance before the row: a release committing in between is then read as a closed row.
+    const heldXaf = await balanceOf(this.prisma, 'ESCROW_HELD', { orderId: order.id });
     const escrow = await this.prisma.orderEscrow.findUnique({ where: { orderId: order.id } });
     if (!escrow) return null;
-    const held = { releasesFrom: null, closedAt: null };
-    if (escrow.closedAt) return { state: escrow.closedAs === 'REFUNDED' ? 'REFUNDED' : 'RELEASED', releasesFrom: null, closedAt: escrow.closedAt };
+    if (escrow.closedAt) return stands(escrow.closedAs === 'REFUNDED' ? 'REFUNDED' : 'RELEASED', { closedAt: escrow.closedAt });
     // The open disputes first, then the outcomes: see `openOn`.
-    if (await openOn(this.prisma, order.id)) return { state: 'HELD_DISPUTE', ...held };
-    if (escrow.refundBookedAt === null && (await outcomeOf(this.prisma, order.id)).some((settled) => settled.outcome !== 'NO_REFUND')) return { state: 'HELD_REFUND', ...held };
-    const handedOver = order.status === 'HANDED_OVER' ? order.handedOverAt : null;
-    return { state: 'HELD', releasesFrom: handedOver ? new Date(handedOver.getTime() + this.config.hours * 3_600_000) : null, closedAt: null };
+    if (await openOn(this.prisma, order.id)) return stands('HELD_DISPUTE');
+    if (escrow.refundBookedAt === null && (await outcomeOf(this.prisma, order.id)).some((settled) => settled.outcome !== 'NO_REFUND')) return stands('HELD_REFUND');
+    const handedOverAt = order.status === 'HANDED_OVER' ? order.handedOverAt : null;
+    if (!handedOverAt) return stands('HELD');
+    const disputeUntil = await this.disputeUntil(order.id, handedOverAt);
+    const parts = escrowParts(order, escrow.refundedBooksXaf);
+    if (!this.config.enabled || amountVerdict(heldXaf, parts.shopXaf + parts.revenueXaf) !== 'RELEASE') return stands('HELD_STOPPED', { disputeUntil });
+    const releasesFrom = new Date(handedOverAt.getTime() + this.config.hours * 3_600_000);
+    // The database's clock, as the release's.
+    if (releasesFrom <= (await databaseNow(this.prisma))) return stands('RELEASING');
+    return stands('HELD', { releasesFrom, disputeUntil });
+  }
+
+  /** Until when the reader may still report a problem (the API's clock, which judges an opening); null: no longer. */
+  private async disputeUntil(orderId: string, handedOverAt: Date): Promise<Date | null> {
+    const until = handoverWindowEnd(handedOverAt);
+    return until < new Date() || (await settledForGood(this.prisma, orderId)) ? null : until;
   }
 }

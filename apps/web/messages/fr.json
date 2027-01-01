@@ -2961,6 +2961,10 @@
     "escrow": {
       "held": "Votre paiement est gardé jusqu’à la remise.",
       "until": "Votre paiement est gardé jusqu’au {date} à {time}. D’ici là, vous pouvez signaler un souci.",
+      "untilOnly": "Votre paiement est gardé jusqu’au {date} à {time}.",
+      "report": "Vous pouvez signaler un souci jusqu’au {date} à {time}.",
+      "releasing": "Votre paiement est en cours de versement à la boutique.",
+      "stopped": "Votre paiement est gardé.",
       "dispute": "Votre paiement est gardé pendant le litige.",
       "refund": "Votre paiement est gardé : un remboursement vous est dû.",
       "released": "Paiement versé au compte de la boutique le {date}."
@@ -3431,6 +3435,8 @@
       "escrow": {
         "held": "Gardé par Binah Shelf jusqu’à la remise.",
         "until": "Disponible à partir du {date} à {time}, sauf litige.",
+        "releasing": "En cours de versement.",
+        "stopped": "Gardé par Binah Shelf.",
         "dispute": "Gardé pendant le litige.",
         "refund": "Gardé : un remboursement est dû au lecteur.",
         "released": "Disponible depuis le {date}."

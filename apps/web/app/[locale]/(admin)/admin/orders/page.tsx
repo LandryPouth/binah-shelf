@@ -17,7 +17,7 @@ export default async function AdminOrdersPage() {
   if (await awaitsTerms("admin")) return <TermsPending />;
   // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
   const late = await getLateOrders(await visitorApi());
-  if (!late) return null;
+  if (late.kind === "refused") return null;
   const t = await getTranslations("adminOrders");
   return (
     <section aria-labelledby="admin-orders-title" className="flex flex-col">
@@ -31,7 +31,7 @@ export default async function AdminOrdersPage() {
       <ClientMessages segment="adminOrders">
         <OrderSearch />
       </ClientMessages>
-      <LateOrders list={late} />
+      {late.kind === "ready" ? <LateOrders list={late.list} /> : null}
     </section>
   );
 }

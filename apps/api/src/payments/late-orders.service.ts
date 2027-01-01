@@ -7,10 +7,10 @@ import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { openOn } from '../disputes/public/index.js';
 import { adminContacts } from '../identity/public/index.js';
 import { balanceOf } from '../ledger/public/index.js';
-import { type EscrowFacts, lockEscrowFacts, notHandedOverAmong } from '../orders/public/index.js';
+import { type EscrowFacts, lockEscrowFacts, notHandedOverAmong, notHandedOverIds } from '../orders/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { databaseNow } from './database-clock.js';
-import type { LateOrderListDto } from './escrow.dto.js';
+import type { LateOrderCountDto, LateOrderListDto } from './escrow.dto.js';
 
 /** A paid order is late when it is still not handed over this long after its payment. */
 export const LATE_AFTER_MS = 7 * 24 * 3_600_000;
@@ -32,6 +32,12 @@ export class LateOrders {
     private readonly mail: MailSender,
     private readonly reporter: ErrorReporter,
   ) {}
+
+  /** `GET /v1/admin/escrow/late/count`, for the desk's home: two queries, whatever the money held open. */
+  async count(): Promise<LateOrderCountDto> {
+    const late = await notHandedOverIds(this.prisma, await this.cutoff());
+    return { total: await this.prisma.orderEscrow.count({ where: { closedAt: null, orderId: { in: late } } }) };
+  }
 
   /** `GET /v1/admin/escrow/late`: the late orders now, the oldest payment first. */
   async list(): Promise<LateOrderListDto> {

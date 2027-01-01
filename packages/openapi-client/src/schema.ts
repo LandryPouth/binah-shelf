@@ -2752,6 +2752,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/escrow/late/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminEscrowController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5586,18 +5602,23 @@ export interface components {
             confirm: boolean;
         };
         /**
-         * @description HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked
+         * @description HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked
          * @enum {string}
          */
-        EscrowState: "HELD" | "HELD_DISPUTE" | "HELD_REFUND" | "RELEASED" | "REFUNDED";
+        EscrowState: "HELD" | "HELD_STOPPED" | "RELEASING" | "HELD_DISPUTE" | "HELD_REFUND" | "RELEASED" | "REFUNDED";
         OrderEscrowDto: {
-            /** @description HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked */
+            /** @description HELD_STOPPED: handed over, but releases are off or the amount held is not the expected one; RELEASING: its time has passed, the release is under way; HELD_DISPUTE: a dispute is open; HELD_REFUND: a refund is due to the reader, not yet booked */
             state: components["schemas"]["EscrowState"];
             /**
              * Format: date-time
-             * @description HELD after the handover only: the money may be released from this time
+             * @description HELD after the handover only: the money may be released from this time, still ahead
              */
             releasesFrom: string | null;
+            /**
+             * Format: date-time
+             * @description HELD or HELD_STOPPED only: a problem can be reported until this time; null once it cannot
+             */
+            disputeUntil: string | null;
             /**
              * Format: date-time
              * @description RELEASED or REFUNDED only
@@ -7270,6 +7291,10 @@ export interface components {
             total: number;
             /** @description The oldest payment first, at most 100 */
             orders: components["schemas"]["LateOrderDto"][];
+        };
+        LateOrderCountDto: {
+            /** @description Every paid order not handed over after 7 days, its money held */
+            total: number;
         };
     };
     responses: never;
@@ -17302,6 +17327,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LateOrderListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminEscrowController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same orders, counted: the desk's « N commandes payées, pas encore remises » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateOrderCountDto"];
                 };
             };
             /** @description SECOND_FACTOR_REQUIRED */

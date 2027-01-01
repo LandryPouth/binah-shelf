@@ -22,10 +22,26 @@ export async function readEscrow(client: ApiClient, ref: string, side: EscrowSid
   }
 }
 
-/** `GET /v1/admin/escrow/late`, server side: the orders paid 7 days ago and not handed over; null when the desk's gate refuses. */
-export async function getLateOrders(client: ApiClient): Promise<LateOrderList | null> {
-  const { data, response } = await client.GET("/v1/admin/escrow/late", { cache: "no-store" });
-  if (ADMIN_REFUSALS.has(response.status)) return null;
-  if (!data) throw new Error(`GET /v1/admin/escrow/late failed with status ${response.status}`);
-  return data;
+/** The list of « Commandes »: read, refused by the desk's gate, or not read (the page shows without it). */
+export type LateOrdersRead = { kind: "ready"; list: LateOrderList } | { kind: "refused" } | { kind: "unread" };
+
+/** `GET /v1/admin/escrow/late`, server side: the orders paid 7 days ago and not handed over. A failed read never takes the page down. */
+export async function getLateOrders(client: ApiClient): Promise<LateOrdersRead> {
+  try {
+    const { data, response } = await client.GET("/v1/admin/escrow/late", { cache: "no-store" });
+    if (ADMIN_REFUSALS.has(response.status)) return { kind: "refused" };
+    return data ? { kind: "ready", list: data } : { kind: "unread" };
+  } catch {
+    return { kind: "unread" };
+  }
+}
+
+/** `GET /v1/admin/escrow/late/count`, for the desk's home: how many; null when refused or not read. */
+export async function getLateOrderCount(client: ApiClient): Promise<number | null> {
+  try {
+    const { data } = await client.GET("/v1/admin/escrow/late/count", { cache: "no-store" });
+    return data?.total ?? null;
+  } catch {
+    return null;
+  }
 }

@@ -1162,6 +1162,10 @@
     "escrow": {
       "held": "Your payment is held until the handover.",
       "until": "Your payment is held until {date} at {time}. Until then, you can report a problem.",
+      "untilOnly": "Your payment is held until {date} at {time}.",
+      "report": "You can report a problem until {date} at {time}.",
+      "releasing": "Your payment is on its way to the bookshop.",
+      "stopped": "Your payment is held.",
       "dispute": "Your payment is held during the dispute.",
       "refund": "Your payment is held: a refund is due to you.",
       "released": "Payment credited to the bookshop on {date}."
@@ -3214,6 +3218,8 @@
       "escrow": {
         "held": "Held by Binah Shelf until the handover.",
         "until": "Available from {date} at {time}, unless there is a dispute.",
+        "releasing": "On its way to you.",
+        "stopped": "Held by Binah Shelf.",
         "dispute": "Held during the dispute.",
         "refund": "Held: a refund is due to the reader.",
         "released": "Available since {date}."

@@ -20,4 +20,4 @@ export { ESCROW_RELEASE_JOB, EscrowRelease } from '../escrow-release.service.js'
 // Story 08-13: the orders not handed over after 7 days, for the admin desk, and their DTO.
 export { LateOrdersModule } from '../late-orders.module.js';
 export { LateOrders } from '../late-orders.service.js';
-export { LateOrderListDto } from '../escrow.dto.js';
+export { LateOrderCountDto, LateOrderListDto } from '../escrow.dto.js';
