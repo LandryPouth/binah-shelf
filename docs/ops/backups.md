@@ -203,7 +203,10 @@ l'étape 7.
    peut repartir, **ne pas remettre `MONEY_OUT` et ne pas relancer** (inscrire un résultat à la
    main arrive avec la story 08-09). Une fois chaque envoi expliqué : remettre `MONEY_OUT=on` (s'il
    l'était avant), puis relancer ([runbook.md](runbook.md), « L'argent ne sort plus »).
-8. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
+8. **Obligatoire avant tout retrait** : ne rien retirer chez MMGate avant d'avoir relevé les retraits et les
+   commissions depuis la sauvegarde et de les avoir ressaisis dans « Frais et retraits ». Un retrait
+   refusé (les ventes perdues manquent aussi) : ne rien retirer tant que l'écart n'est pas expliqué.
+9. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
    sauvegarde n'est pas dans la nouvelle : au pire une journée.
 
 ## Conservation et vie privée
@@ -222,6 +225,10 @@ récente ; la sauvegarde chiffrée sert quand le compte ou le projet lui-même e
 Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis : retirer
 `MONEY_OUT` **avant**, puis, avant de le remettre, l'arrêt de l'étape 3 sur la base revenue et la
 comparaison de l'étape 7.
+
+**Obligatoire avant tout retrait**, ici aussi : ne rien retirer chez MMGate avant d'avoir relevé les retraits et les
+commissions depuis la sauvegarde et de les avoir ressaisis dans « Frais et retraits ». Un retrait
+refusé (les ventes perdues manquent aussi) : ne rien retirer tant que l'écart n'est pas expliqué.
 
 L'étape 3 se sert de deux variables que seule l'autre voie avait posées. Ici, dans bash, donner
 d'abord la chaîne de la base revenue, sans mot de passe, et son mot de passe, ligne par ligne :
