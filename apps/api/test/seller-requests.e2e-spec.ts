@@ -10,6 +10,9 @@ import { createWork } from './fixtures/works.js';
 
 const PREFIX = 'seller-req-';
 
+/** 8 random letters for a title: all-digit hex beside « 1 » reads as a phone number, and the API refuses it. */
+const letters = () => randomUUID().slice(0, 8).replace(/\d/g, (d) => 'ghijklmnop'[Number(d)]!);
+
 class SilentMail extends MailSender {
   send(_message: MailMessage): Promise<void> {
     return Promise.resolve();
@@ -300,7 +303,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     const reader = await world.reader('works');
     const page = await world.sellerShop('page-works', 'Page 237', 'YAOUNDE');
     const printing = (title: string, author: string, language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author, language });
-    const tag = randomUUID().slice(0, 8);
+    const tag = letters();
     for (const [asked, offered, i] of [['en', 'fr', 1], ['fr', 'en', 2]] as const) {
       const linkedTo = await printing(`Profondeur ${tag} ${i}`, 'Cal Témoin', asked);
       const other = await printing(`Profondeur ${tag} ${i}`, 'Témoin, Cal', offered);
@@ -334,7 +337,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   it('story 15-11: a « Collectif » book groups with nothing: it is compared exactly, and only its own copy answers', async () => {
     const reader = await world.reader('collectif');
     const page = await world.sellerShop('page-collectif', 'Page 237', 'YAOUNDE');
-    const title = `Mathématiques ${randomUUID().slice(0, 8)}`;
+    const title = `Mathématiques ${letters()}`;
     const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
     const asked = await printing('fr');
     const other = await printing('en');
@@ -358,7 +361,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   it('story 15-11: a « Collectif » title that would join another printing is warned about; what is not warned about answers', async () => {
     const reader = await world.reader('collectif-join');
     const page = await world.sellerShop('page-collectif-join', 'Page 237', 'YAOUNDE');
-    const title = `Sciences ${randomUUID().slice(0, 8)}`;
+    const title = `Sciences ${letters()}`;
     const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
     // The same title and author typed join the oldest: not the printing asked for.
     const oldest = await printing('fr');
@@ -398,7 +401,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   async function askedInFrench(label: string, ...others: string[]) {
     const reader = await world.reader(label);
     const page = await world.sellerShop(`page-${label}`, 'Page 237', 'YAOUNDE');
-    const title = `Physique ${randomUUID().slice(0, 8)}`;
+    const title = `Physique ${letters()}`;
     const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
     const asked = await printing('fr');
     for (const language of others) await printing(language);
@@ -427,7 +430,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   it('story 15-11: spaces left around a tapped suggestion are not another book: the publish tidies them, so does the warning', async () => {
     const reader = await world.reader('collectif-tidy');
     const page = await world.sellerShop('page-collectif-tidy', 'Page 237', 'YAOUNDE');
-    const title = `Histoire ${randomUUID().slice(0, 8)}`;
+    const title = `Histoire ${letters()}`;
     const printing = (language: string, publisher?: string) =>
       createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language }, { publisher });
     // Not the oldest: only the suggestion left as it was joins the printing asked for.

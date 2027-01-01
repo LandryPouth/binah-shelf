@@ -89,7 +89,7 @@ s3 ── s4 ── s13 ───────┴── s8
 - s4 (ledger, money in) starts after s1 and reads s3's fees; everything that moves money builds on it. s13 (release, 7 days, order pages) builds on s4.
 - s14 (money going out) needs only s1. s5 → s6: no payout to an unverified number. s6 and s7 (a refund is a payout) need s14's outbox. s10 reads the ledger.
 - s8 (trust option) needs s13's release rule, s12's « Réglages » and epic 09's disputes (09-04, 09-05) landed; its switch stays « Off » until s15 (the shop's debt). s9 (reconciliation) needs s4.
-- Migrations: s1 (`PaymentIntent`, `ProviderOperation`), s2 (two columns for the code to dial; s11 none), s3 (order rates and fees, old orders filled), s12 (`PricingSetting`), s4 (`LedgerTransaction`, `LedgerEntry`, `OrderEscrow`), s5 (`PayoutNumber`), s6 (`Payout`), s7 (`Refund`, `RefundItem`), s8 (`ShopTrust`, `Store.partner`, switch), s9 (`ReconciliationRun`). Each picks its timestamp when it starts.
+- Migrations: s1 (`PaymentIntent`, `ProviderOperation`), s2 (two columns for the code to dial; s11 none), s3 (order rates and fees, old orders filled), s12 (`PricingSetting`), s4 (`LedgerTransaction`, `LedgerEntry`, `OrderEscrow`), s5 (`PayoutNumber`), s14 (`Disbursement`, `MoneyOutGate`), s6 (`Payout`), s7 (`Refund`, `RefundItem`), s8 (`ShopTrust`, `Store.partner`, switch), s9 (`ReconciliationRun`). Each picks its timestamp when it starts.
 
 ## Boundaries
 
@@ -121,7 +121,7 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 11. [story-08-11-duplicate-payments](story-08-11-duplicate-payments/spec.md) — ETAT 600: the 5-minute wait, another number, « Payer quand même » with confirmation, and the same payment on another of her orders; run right after 08-02 *(STRICT)*
 12. [story-08-12-adjust-rates](story-08-12-adjust-rates/spec.md) — « Réglages »: the commission, the provider's fee and the reader's share, with a reason and a history (folds 10-06); run right after 08-03 *(STRICT)*
 13. [story-08-13-escrow-release](story-08-13-escrow-release/spec.md) — split from 08-04: the release 24 h after the code, the freeze by a dispute or a refund owed, the 7-day alert, the line on the order pages *(STRICT)*
-14. story-08-14-money-going-out — split from 08-06: the disbursement outbox that payouts and refunds send through *(STRICT)*
+14. [story-08-14-money-going-out](story-08-14-money-going-out/spec.md) — the one door money leaves by, for payouts (08-06) and refunds (08-07): written before each call, never resent when unknown, 311 split, 305 / 307 stop, a switch off by default outside development; nothing visible, no route *(STRICT)*
 15. story-08-15-shop-debt — split from 08-07: the shop's debt after a release, deducted from its next payouts *(STRICT)*
 
 ## Context Strategy

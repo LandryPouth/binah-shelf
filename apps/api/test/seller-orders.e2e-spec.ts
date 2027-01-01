@@ -116,7 +116,8 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
     // Nothing more of the buyer than the first name, an initial and a district.
     expect(refs).not.toMatch(/\+237|690123456|Rue de/);
     expect((await http().get('/v1/seller/orders/count').set('Cookie', owner.cookie).expect(200)).body).toEqual({ toAccept: 1, toPrepare: 1, toHandOver: 1, handedOver: 2 });
-  });
+    // Nine orders, each with its own signed-up reader: 13 s alone, past the 20 s default in a full suite.
+  }, 60_000);
 
   it('each row gives its titles’ languages as ordered, null when none (story 15-15, criteria 6 and 8)', async () => {
     const { owner, shop } = await sellerShop('language', 'Kiosque');

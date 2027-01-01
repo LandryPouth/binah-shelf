@@ -158,6 +158,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `MMGATE_V1_USER` | API | oui | oui | vous | unused: the simulated provider names the holder | v1 user of « binah-api » (never the owner’s login): reads a payout number’s holder name (story 08-05). |
 | `MMGATE_V1_PASSWORD` | API | oui | oui | vous | unused: the simulated provider names the holder | Its v1 password: MMGate wants it inside the URL, so it is never logged, traced nor reported. |
 | `MMGATE_BASE_URL` | API | — | — | vous | https://www.mmgate.org/mmgweb | MMGate's base, if MMGate moves it (an https URL). |
+| `MONEY_OUT` | API | — | — | vous | on with the simulated provider in development and tests, off in every other case | on or off: whether payouts and refunds may leave. on in production needs SENTRY_DSN. |
+| `MONEY_OUT_DAILY_MAX_XAF` | API | — | — | vous | 1000000 | Francs that may leave in 24 h, all kinds together; above, everything stops. 1000000 at most, else the API does not start. |
 | `TRANSLATION_DAILY_CHARACTERS` | API | — | — | vous | 200000 | Billed characters a day for the app. |
 | `TRANSLATION_SHOP_DAILY_CHARACTERS` | API | — | — | vous | 20000 | Billed characters a day for one shop. |
 | `TRANSLATION_MONTHLY_CHARACTERS` | API | — | — | vous | 500000 | The month shown on /admin/translation. |
@@ -460,6 +462,12 @@ refuse `PAYMENT_PROVIDER=simulated`. Aucun interrupteur « paiement fermé » n'
 MMGate demande d'abord de le coder. En préview (mode développement), le fournisseur par défaut est
 le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent
 que le paiement n'est pas ouvert : l'ouvrir est un changement de conditions.
+
+L'argent qui sort (reversements, remboursements, story 08-14) a son interrupteur : `MONEY_OUT`.
+**Laisser sans valeur en production** : rien ne part. Ne mettre `on` que sur décision du
+propriétaire, après les essais en argent réel ; il faut alors `SENTRY_DSN`, et la règle d'alerte de
+`docs/ops/alerts.md`. `MONEY_OUT_DAILY_MAX_XAF` : au plus le plafond de l'utilisateur « binah-api », jamais plus de
+1 000 000 ni 0 (l'API refuse de démarrer ; pour ne plus rien envoyer, `MONEY_OUT=off`).
 
 Avant la migration `20261231230000_ledger` (story 08-04, le grand livre) : le paiement est
 fermé. La première requête répond `0` : elle compte les encaissements déjà réussis, que le grand
