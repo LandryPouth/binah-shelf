@@ -270,3 +270,16 @@ pnpm run test
 - **Stop first:** there is no switch for the job itself: `MONEY_OUT=off` stops the sending, refunds go on being booked. Then wait until no `REFUND` disbursement is unfinished.
 - **Code only:** revert. 08-13 goes on holding each order whose refund is owed and not booked: nothing is paid to the wrong person.
 - **Tables:** `prisma/rollbacks/20270101110000_refunds.down.sql`, one `DO` block: refuses if `Refund` has one row, else drops both tables, triggers, functions and types, and removes the `_prisma_migrations` row. The notification value stays.
+
+## Review findings
+
+### Round 1 — FAIL (independent, Sonnet 5.6 high, 01/01/2027; no wrong movement of money found)
+
+- [ ] P2 `docs/launch-checklist.md` lacks this story's three `## Human to-do` lines — fix: `node scripts/launch-checklist.mjs`, commit.
+- [ ] P3 `apps/web/components/cart/order-view.tsx:93` — an order still `PENDING_PAYMENT` whose payment is `REFUND_DUE` shows « Suivre le paiement », which does nothing, and « held until » — fix: neither in that case, web test.
+- [ ] P3 `refunds.service.ts:133`, this plan line 83 — cite `ORDER.md`, which is not in the repository — fix: name the rule itself, or a file that exists.
+- [ ] P3 `messages/*.json` `adminDisputes…money` — « the refund leaves by itself » is false for an Orange number, an unknown number or an amount above the limits — fix: say when it waits for the owner (fr, en).
+- [ ] P3 `refund-sweeps.service.ts:101`, `sendWaiting` — a large `DAILY_LIMIT` refund can be passed for ever by newer small ones — fix: oldest first, and nothing newer goes before it while it could fit in an empty day; one larger than the whole limit never holds the others. Test over several days.
+- [ ] P3 criterion 10 — add the reviewer's probes to the suite: a checkout during a refund, the hook against the job and the release.
+- [ ] P3 proof scan — test removed in `disputes.test.tsx:164`: restore it, or explain under `## Test Exemption`.
+- [~] P3 day's limit not protected on the payout side, `roomLeft` without a lock across two jobs: same safe failure (the gate stops, nothing is lost); 08-06 counts queued refunds and keeps 10 %. « Relancer » of a HELD refund: 08-20.
