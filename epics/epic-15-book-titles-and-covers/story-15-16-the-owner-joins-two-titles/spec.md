@@ -23,7 +23,8 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 - The confirmation names both titles and says that readers who asked for one may be told that the other is available: a message sent cannot be taken back. Then the two are one book at once, for every reader (the live search may show the old answer for 30 s, its cache).
 - The owner's link is sure alone and comes before an open source's and two shops': a later link never takes its place. Nor does an older link of the owner's own, left over from a pair that had ended: joining a title removes the owner's other links of either title.
 - Two titles that two shops or an open source already joined can still be given the owner's link (a list read before they were joined, or the route by hand): it is written and journaled, and it keeps them together. Only when the owner joined them already is nothing written.
-- 15-12's other rules hold: one French and one English printing of the catalogue, the same compared author, volumes that agree, one partner each. A title they refuse is not in the list.
+- 15-12's other rules hold: one French and one English printing of the catalogue, the same compared author, one partner each. A title they refuse is not in the list.
+- The volume and number rule does **not** apply to the owner's link: a title of another volume, or with other numbers, is in the list and can be joined (the owner saw both books).
 - Copies, carts, shelves, holds and orders do not change. Requests follow 15-12's rule for a link that arrives late.
 - It is journaled: « Titres réunis ».
 - Nothing asks the owner to do it: no queue, no page, no reminder.
@@ -36,19 +37,21 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 
 ## Noted by 15-12's review (31/12/2026)
 
-- The owner's link is sure and skips the volume rule: a title of another volume, or with other numbers, is in the list and can be joined. This replaces « volumes that agree » above, « of another volume » in criterion 4 and the volumes and numbers of criterion 7.
+Already written into the rules and criteria above.
+
+- The owner's link is sure and skips the volume and number rule.
 - Lifting a removal clears the removed rows on both books and on every printing of them (15-12 writes one per printing).
-- `createAlias` must lift an existing row to `OWNER`: today an existing row keeps its source unless an open source lifts it.
+- The link must lift an existing alias row to `OWNER`: today an existing row keeps its source unless an open source lifts it.
 
 ## Acceptance Criteria
 
 - [ ] 1. Given « Une vie de boy » and « Houseboy » by Ferdinand Oyono with no link, when the owner picks « Houseboy » in the list on the page of « Une vie de boy » and confirms, then one result, one page and one journal line; the same from the page of « Houseboy ».
 - [ ] 2. Given that link, when Open Library or two shops then link either title to a third one, then nothing changes. Given an earlier link of the owner's between « Une vie de boy » and a third title, ended because that title's language was wrongly corrected, when the owner joins « Houseboy » and the language is corrected back, then « Houseboy » keeps its place.
 - [ ] 3. Given that link and no other sure link of either title, when the owner removes the title, then two results; when the owner joins them again, then one, whoever had given the first link; a request's answer hidden by the removal is listed again (unless that shop answered again), and a request the removal had opened again is found at the next sweep, with one new message to each of its readers.
-- [ ] 4. Given a book by another author, « Collectif », in the same language, of another volume, or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given an unknown address, then 404 on both routes; given two titles the owner already joined, then 204, nothing written and no journal line; given two titles joined by two shops or an open source, then 204, the owner's link written and journaled, and a later third link changes nothing.
+- [ ] 4. Given a book by another author, « Collectif », in the same language, or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given an unknown address, then 404 on both routes; given two titles the owner already joined, then 204, nothing written and no journal line; given two titles joined by two shops or an open source, then 204, the owner's link written and journaled, and a later third link changes nothing.
 - [ ] 5. Given a reader or a seller, then 404 on both routes and the button is not on their page; given an admin without the second factor, then 403 and nothing is written: that admin sees the button, and using it says to confirm the second factor.
 - [ ] 6. Given, at the same instant, two titles joined by the owner, one of them removed, a printing created by a shop, an author corrected and stock held on both, twenty rounds, then no 500, and pairs, groups and summaries equal their recomputation.
-- [ ] 7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title, all of them when one author's name has 500; the book's own work is not in it (« Deep Work » in French and in English); the volumes and numbers that 15-12's criterion 5 refuses are not in it, those it accepts are; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence; while the list loads, and when it fails, it says so; on a German, unknown-language or « Collectif » book the button is not shown.
+- [ ] 7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title, all of them when one author's name has 500; the book's own work is not in it (« Deep Work » in French and in English); the titles that 15-12's criterion 5 keeps apart for their volume or numbers are in it and the owner can join them, as those it accepts; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence; while the list loads, and when it fails, it says so; on a German, unknown-language or « Collectif » book the button is not shown.
 - [ ] 8. Given « Retirer ce titre » on a pair, then the confirmation says that only the owner can join the two titles again, in French and in English.
 - [ ] 9. Browser check at 390 px and 1440 px, on `/fr` and `/en`: join, remove, join again, with the keyboard alone at 1440 px.
 

@@ -9,6 +9,9 @@
 
 ## Decisions
 
+- **The owner's link skips the volume and number rule** (15-12's review, P3-3; 01/01/2027). It replaces « volumes that agree » in the spec's Behaviour, « of another volume » in criterion 4 and the volumes of criterion 7. Step 3 below loses « volumes », and the list has no volume or number filter.
+- **One migration after all**, against « No migration » above: `binah_title_pairs` applied `binah_title_volume` and `binah_title_digits` to every link, the owner's included, so the database would have refused what the spec accepts. `20270101000100_owner_link_any_volume` replaces the function; only a pair whose best link is the owner's skips the two tests. No column, no table lock; rollback in `prisma/rollbacks/`.
+
 ### The link, `linkTitles(tx, slug, otherSlug)`
 
 In the caller's transaction:
