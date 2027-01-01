@@ -52,10 +52,12 @@ Tested, on the story's own database `binah_s0807_test` (targeted files only, no 
 
 Broken on purpose, a test failed each time: shop fee given to the reader, delivery given back in a partial, `refundedFees` without what was refunded before, Orange sent with the switch off, `maySend` not reading the ledger, `closedWhere` without its refund line, escrow left open when nothing is held, `REFUND_SETTLED` under the refund's id, shop row locked `FOR NO KEY UPDATE`. The other mutations of the Test Plan were not run.
 
+Review round 1 (01/01/2027): the seven findings are fixed (plan.md, « Review findings »); develop with 08-16 merged. A refund that waits for the day's room now goes before any newer one (plan.md, « While building »). Run again after it (targeted only, no full suite, no `ai-flow verify`): 13 e2e files (refunds, the refunds, disbursements and owner-entry migrations, disbursements, escrow, payments, owner entries), 352 tests; API unit tests of payments, ledger and config, 551; four web test files, 65; typecheck, lint, `lint:deps`.
+
+Browser (criterion 17), 390 and 1440 px, `/fr` and `/en`, simulated provider, demo data on a database of its own: the reader's order (partial refunded and in progress, whole refunded and in progress, late payment with « Remettre dans le panier »), the shop's parcel (partial, whole not handed over, whole handed over), the dispute's page for the reader and the owner (refunded, in progress, before and just after the decision). Each read its text, no horizontal overflow. Not seen: paid twice and suspended shop (web tests only), and « just after the decision » only at 1440 px in French.
+
 Not done:
 
-- Browser check of criterion 17 (390 and 1440 px, `/fr` and `/en`): not run.
-- Criterion 10: a checkout and the hook against the job have no test of their own.
 - Refund against a payout batch: 08-06 is not merged.
 
 ### Rollback Notes

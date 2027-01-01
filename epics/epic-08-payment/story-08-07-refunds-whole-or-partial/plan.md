@@ -247,14 +247,14 @@ The table of 08-06's plan.md is the one to follow: it lists every shared file. H
 7. `apps/api/test/refunds.e2e-spec.ts`::criterion 7
 8. `apps/api/test/refunds.e2e-spec.ts`::criterion 8; `apps/api/src/payments/refunds/refund-rule.spec.ts`::the number's reasons
 9. `apps/api/test/refunds.e2e-spec.ts`::criterion 9 (already released; release against a refund being written)
-10. `apps/api/test/refunds.e2e-spec.ts`::criterion 10 (suspension; the shop's own write, as « Accepter » and the code; dispute being settled and account deletion). A checkout and the hook against the job have no test of their own
+10. `apps/api/test/refunds.e2e-spec.ts`::criterion 10 (suspension; the shop's own write, as « Accepter » and the code; dispute being settled and account deletion; a checkout; the hook against the job and the release)
 11. `apps/api/test/refunds.e2e-spec.ts`::criteria 3 and 11
 12. `apps/api/test/refunds.e2e-spec.ts`::criterion 12; `expectLedger` (`apps/api/test/fixtures/ledger-world.ts`) after every test
 13. `apps/api/test/refunds.e2e-spec.ts`::criterion 13 (ledger owes less; a crash before the commit and in the hook)
 14. `apps/api/test/migrations/refunds.e2e-spec.ts` (guards and both rollbacks)
 15. `apps/api/test/refunds.e2e-spec.ts`::criterion 15
 16. `apps/api/test/refunds.e2e-spec.ts`::criterion 16
-17. `apps/web/__tests__/order-refunds.test.tsx`, `order-escrow.test.tsx`, `disputes.test.tsx` (texts, both languages). Not seen in a browser: widths and overflow not checked
+17. `apps/web/__tests__/order-refunds.test.tsx`, `order-escrow.test.tsx`, `disputes.test.tsx` (texts, both languages); seen in a browser at 390 and 1440 px, `/fr` and `/en` (tasks.md, « Browser »)
 18. `apps/api/test/refunds.e2e-spec.ts`::criterion 15 (no `POST` on the three routes); the routes are `GET` only
 
 ## Commands
@@ -276,11 +276,11 @@ pnpm run test
 
 ### Round 1 — FAIL (independent, Sonnet 5.6 high, 01/01/2027; no wrong movement of money found)
 
-- [ ] P2 `docs/launch-checklist.md` lacks this story's three `## Human to-do` lines — fix: `node scripts/launch-checklist.mjs`, commit.
-- [ ] P3 `apps/web/components/cart/order-view.tsx:93` — an order still `PENDING_PAYMENT` whose payment is `REFUND_DUE` shows « Suivre le paiement », which does nothing, and « held until » — fix: neither in that case, web test.
-- [ ] P3 `refunds.service.ts:133`, this plan line 83 — cite `ORDER.md`, which is not in the repository — fix: name the rule itself, or a file that exists.
-- [ ] P3 `messages/*.json` `adminDisputes…money` — « the refund leaves by itself » is false for an Orange number, an unknown number or an amount above the limits — fix: say when it waits for the owner (fr, en).
-- [ ] P3 `refund-sweeps.service.ts:101`, `sendWaiting` — a large `DAILY_LIMIT` refund can be passed for ever by newer small ones — fix: oldest first, and nothing newer goes before it while it could fit in an empty day; one larger than the whole limit never holds the others. Test over several days.
-- [ ] P3 criterion 10 — add the reviewer's probes to the suite: a checkout during a refund, the hook against the job and the release.
-- [ ] P3 proof scan — test removed in `disputes.test.tsx:164`: restore it, or explain under `## Test Exemption`.
+- [x] P2 `docs/launch-checklist.md` lacks this story's three `## Human to-do` lines — fix: `node scripts/launch-checklist.mjs`, commit. Done: regenerated with the merge of develop (86c5a930); `node scripts/launch-checklist.mjs` changes nothing.
+- [x] P3 `apps/web/components/cart/order-view.tsx:93` — an order still `PENDING_PAYMENT` whose payment is `REFUND_DUE` shows « Suivre le paiement », which does nothing, and « held until » — fix: neither in that case, web test. Done: `order-refunds.test.tsx` « an order still awaiting payment whose money is given back (in progress / refunded)… ».
+- [x] P3 `refunds.service.ts:133`, this plan line 83 — cite `ORDER.md`, which is not in the repository — fix: name the rule itself, or a file that exists. Done: both name the rule itself (no test: comment and text).
+- [x] P3 `messages/*.json` `adminDisputes…money` — « the refund leaves by itself » is false for an Orange number, an unknown number or an amount above the limits — fix: say when it waits for the owner (fr, en). Done: `admin-disputes.test.tsx` « one dispute: the order's steps… ».
+- [x] P3 `refund-sweeps.service.ts:101`, `sendWaiting` — a large `DAILY_LIMIT` refund can be passed for ever by newer small ones — fix: oldest first, and nothing newer goes before it while it could fit in an empty day; one larger than the whole limit never holds the others. Test over several days. Done: `refunds.e2e-spec.ts` « the day’s limit: the refund that has waited longest goes first… » and « …a refund above the whole of it holds no other ».
+- [x] P3 criterion 10 — add the reviewer's probes to the suite: a checkout during a refund, the hook against the job and the release. Done: `refunds.e2e-spec.ts` « criterion 10: a checkout at the same shop… » and « criterion 10: the job and the release wait for the hook… ».
+- [x] P3 proof scan — test removed in `disputes.test.tsx:164`: restore it, or explain under `## Test Exemption`. Done: explained under `## Test Exemption` (tasks.md).
 - [~] P3 day's limit not protected on the payout side, `roomLeft` without a lock across two jobs: same safe failure (the gate stops, nothing is lost); 08-06 counts queued refunds and keeps 10 %. « Relancer » of a HELD refund: 08-20.
