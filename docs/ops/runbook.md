@@ -129,6 +129,9 @@ la main dans la base.
 rien n'est écrit, la minute suivante réessaie. Si cela revient, la pile dans Sentry et les journaux
 Render (`Refund of order <id> not started: …`) ; `RefundRefused` : le grand livre ne retient pas ce
 que la commande dit (comparer ses écritures à son total).
+La même alerte peut porter sur un remboursement déjà inscrit qui attend (`DAILY_LIMIT` ou
+`ORANGE_NUMBER`) et dont l'envoi échoue à chaque essai : il reste dû et signalé, il est retenté en
+premier chaque minute, et il ne retient plus les plus récents tant que son dernier essai a échoué.
 
 ## WhatsApp
 

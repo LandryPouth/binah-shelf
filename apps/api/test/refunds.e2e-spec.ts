@@ -606,6 +606,47 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     for (const o of [big, small]) expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
   });
 
+  it('the day’s limit: a refund whose sending keeps throwing holds no newer one, and still goes first once it can be sent', async () => {
+    const stuck = await paid('throw-stuck', { prices: [150_000] });
+    const waiting = await paid('throw-waiting');
+    const newer = await paid('throw-newer');
+    await decided(stuck);
+    const day = await dayLeaving(100_000);
+    await sweeps.sweep();
+    const { id } = await onlyRefund(stuck);
+    await decided(waiting);
+    await sweeps.sweep();
+    for (const o of [stuck, waiting]) expect(await onlyRefund(o)).toMatchObject(waitsForRoom);
+    await day.gone();
+
+    const disbursements = app.get(Disbursements);
+    const queue = disbursements.queue.bind(disbursements);
+    const broken = vi.spyOn(disbursements, 'queue').mockImplementation(async (tx, asked) => {
+      if (asked.originId === id) throw new Error('the sending of this one refund fails');
+      return queue(tx, asked);
+    });
+    captured.mockClear();
+    await sweeps.sweep();
+    expect(await onlyRefund(stuck)).toMatchObject(waitsForRoom);
+    expect(await onlyRefund(waiting)).toMatchObject({ status: 'QUEUED', reason: null });
+    expect(reports('REFUND_FAILED_TO_START').map(([, c]) => c.orderId)).toEqual([stuck.id]);
+    // Its alert stays: told to the owner as every waiting one, once a day.
+    await sweeps.sweep(new Date(Date.now() + DAY + HOUR));
+    expect(reports('REFUND_WAITING').map(([, c]) => c.refundId)).toContain(id);
+    // A new one, younger, is not held back either, while the older one goes on failing.
+    await decided(newer);
+    await sweeps.sweep();
+    expect(await onlyRefund(newer)).toMatchObject({ status: 'QUEUED', reason: null });
+    expect(await onlyRefund(stuck)).toMatchObject(waitsForRoom);
+    expect(await prisma.$transaction((tx) => disbursements.roomLeft(tx))).toBeGreaterThanOrEqual(0);
+
+    broken.mockRestore();
+    await sweeps.sweep();
+    expect(await onlyRefund(stuck)).toMatchObject({ status: 'QUEUED', reason: null });
+    await send(20);
+    for (const o of [stuck, waiting, newer]) expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+  });
+
   it('criterion 9: an order already released gets no refund and no entry', async () => {
     const o = await paid('ac9-released');
     await handOver(o, 30 * HOUR);

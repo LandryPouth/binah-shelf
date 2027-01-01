@@ -32,6 +32,12 @@ export class Refunds {
   /** Read at start: a wrong value stops the API, naming the variable. */
   private readonly config = refundConfig();
 
+  /**
+   * The waiting refunds whose last try threw: they hold no newer one until tried again. In memory:
+   * every run tries the waiting ones before anything else, so a restart learns them again at once.
+   */
+  private readonly threw = new Set<string>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -109,9 +115,20 @@ export class Refunds {
 
   /**
    * A refund that waited leaves, the number and the day's room checked again: one for an Orange number
-   * once `REFUND_TO_ORANGE=on`, one above the day's limit once there is room.
+   * once `REFUND_TO_ORANGE=on`, one above the day's limit once there is room. A try that throws is
+   * thrown on, and kept in mind for `room()`.
    */
-  sendWaiting(refundId: string): Promise<boolean> {
+  async sendWaiting(refundId: string): Promise<boolean> {
+    this.threw.delete(refundId);
+    try {
+      return await this.trySendWaiting(refundId);
+    } catch (error) {
+      this.threw.add(refundId);
+      throw error;
+    }
+  }
+
+  private trySendWaiting(refundId: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const found = await tx.refund.findUnique({ where: { id: refundId }, select: { orderId: true } });
       if (!found || !(await this.locked(tx, found.orderId))) return false;
@@ -132,7 +149,8 @@ export class Refunds {
 
   /**
    * The day's room a refund may take: none while an older one waits for room and could fit in an empty
-   * day, or smaller newer ones would pass it for ever. One above the whole limit holds nobody.
+   * day, or smaller newer ones would pass it for ever. One above the whole limit holds nobody, and so
+   * does one whose last try threw.
    * `asking`: the refund that already waits; none for a new one, younger than all.
    */
   private async room(tx: Prisma.TransactionClient, asking?: { id: string; createdAt: Date }): Promise<number> {
@@ -141,6 +159,7 @@ export class Refunds {
         status: 'WAITING_OWNER',
         reason: 'DAILY_LIMIT',
         amountXaf: { lte: this.disbursements.dailyMaxXaf },
+        id: { notIn: [...this.threw] },
         // The order of `sendWaiting`: the date, then the id.
         ...(asking ? { OR: [{ createdAt: { lt: asking.createdAt } }, { createdAt: asking.createdAt, id: { lt: asking.id } }] } : {}),
       },
