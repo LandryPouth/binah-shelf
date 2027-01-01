@@ -1,6 +1,6 @@
 import type { ApiClient } from "@binah/openapi-client";
 import type { MetadataRoute } from "next";
-import { DEFAULT_LOCALE, LOCALES } from "./locale";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "./locale";
 import { routes } from "./navigation";
 import { localeUrl, type SeoEnv } from "./seo";
 import { bookHref } from "./search";
@@ -32,15 +32,17 @@ const STATIC_PAGES: { path: string; changeFrequency: "daily" | "hourly"; priorit
 ];
 
 type Entry = MetadataRoute.Sitemap[number];
-type Read = { slug: string; updatedAt: string };
+/** A book carries its address in each language (story 15-14); an answer cached before does not. */
+type Read = { slug: string; updatedAt: string; addresses?: Record<Locale, string> };
 
-/** `path` once per locale, each naming every language's address (hreflang). */
-function inEveryLocale(path: string, extra: Omit<Entry, "url" | "alternates">, env?: SeoEnv): Entry[] {
+/** `path` once per locale (one path, or each language's own), each naming every language's address (hreflang). */
+function inEveryLocale(path: string | ((locale: Locale) => string), extra: Omit<Entry, "url" | "alternates">, env?: SeoEnv): Entry[] {
+  const url = (locale: Locale) => localeUrl(typeof path === "string" ? path : path(locale), locale, env);
   const languages = {
-    ...Object.fromEntries(LOCALES.map((locale) => [locale, localeUrl(path, locale, env)])),
-    "x-default": localeUrl(path, DEFAULT_LOCALE, env),
+    ...Object.fromEntries(LOCALES.map((locale) => [locale, url(locale)])),
+    "x-default": url(DEFAULT_LOCALE),
   };
-  return LOCALES.map((locale) => ({ url: localeUrl(path, locale, env), alternates: { languages }, ...extra }));
+  return LOCALES.map((locale) => ({ url: url(locale), alternates: { languages }, ...extra }));
 }
 
 /** Rejects once `signal` aborts: a GET that never settles still ends at the deadline. */
@@ -84,15 +86,15 @@ async function readAll(client: ApiClient, kind: "books" | "stores", max: number,
 
 /**
  * `/sitemap.xml` (story 14-06): the home and the search, every book a shop
- * published (`GET /v1/sitemap/books`: in stock, sold out or withdrawn, its page still answers)
- * and every approved shop, each in fr and en with its other language.
+ * published (`GET /v1/sitemap/books`: in stock, sold out or withdrawn, its page still answers),
+ * once each at its address in each language (story 15-14), and every approved shop, each in fr and en with its other language.
  */
 export async function buildSitemap(client: ApiClient, env?: SeoEnv): Promise<MetadataRoute.Sitemap> {
   const signal = AbortSignal.timeout(sitemapDeadline.ms);
   const [books, stores] = await Promise.all([readAll(client, "books", MAX_BOOKS, signal), readAll(client, "stores", MAX_STORES, signal)]);
   return [
     ...STATIC_PAGES.flatMap(({ path, ...extra }) => inEveryLocale(path, extra, env)),
-    ...books.flatMap((book) => inEveryLocale(bookHref(book.slug), { lastModified: book.updatedAt, changeFrequency: "daily", priority: 0.8 }, env)),
+    ...books.flatMap((book) => inEveryLocale((locale) => bookHref(book.addresses?.[locale] ?? book.slug), { lastModified: book.updatedAt, changeFrequency: "daily", priority: 0.8 }, env)),
     ...stores.flatMap((store) => inEveryLocale(storeHref(store.slug), { lastModified: store.updatedAt, changeFrequency: "weekly", priority: 0.7 }, env)),
   ];
 }

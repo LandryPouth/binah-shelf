@@ -9,12 +9,13 @@ import { PhaseTwo } from "@/components/home/phase-two";
 import { Principle } from "@/components/home/principle";
 import { SellerCall } from "@/components/home/seller-call";
 import { getHome } from "@/lib/home";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 
 /** The home's data, or `null` when the API failed (the server log says why). */
 type HomeAnswer = Promise<HomeData | null>;
 
-function loadHome(): HomeAnswer {
-  return getHome().catch((error: unknown) => {
+function loadHome(lang: Locale): HomeAnswer {
+  return getHome(lang).catch((error: unknown) => {
     console.error("home: GET /v1/home failed", error);
     return null;
   });
@@ -27,8 +28,8 @@ function loadHome(): HomeAnswer {
  * call runs, then its data, its drawn fallback for little or no data, or — the API down —
  * the error state in its place (shelf, arrivals, shops). Never an empty box.
  */
-export function PublicHome() {
-  const home = loadHome();
+export function PublicHome({ lang = DEFAULT_LOCALE }: { lang?: Locale }) {
+  const home = loadHome(lang);
   return (
     <>
       <Hero

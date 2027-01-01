@@ -41,13 +41,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (status >= 500) {
       this.logServerError(exception, error.code, status);
-      if (!(exception instanceof ExpectedOutage))
+      if (!(exception instanceof ExpectedOutage)) {
+        // The pattern the router matched, never the URL: none before a route is reached.
+        const route = host.switchToHttp().getRequest<{ route?: { path: string } } | undefined>()?.route?.path;
         this.reporter.capture(exception, {
           source: 'http',
           requestId,
           errorCode: error.code,
           status,
+          ...(route ? { route } : {}),
         });
+      }
     }
 
     const body: ApiErrorBody = { error: { ...error, requestId } };

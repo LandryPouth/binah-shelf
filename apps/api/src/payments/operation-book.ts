@@ -131,7 +131,8 @@ export class OperationBook {
   /** A crash between the `SENDING` row and the provider's answer: nobody knows, so `UNKNOWN`, and the owner is told of each. */
   async giveUpStaleSending(now: Date): Promise<void> {
     const stale = await this.prisma.providerOperation.updateManyAndReturn({
-      where: { state: 'SENDING', createdAt: { lte: new Date(now.getTime() - SENDING_STALE_AFTER_MS) } },
+      // Collections only: a payout's stale call stops the money going out (`DisbursementBook`, story 08-14).
+      where: { kind: 'COLLECT', state: 'SENDING', createdAt: { lte: new Date(now.getTime() - SENDING_STALE_AFTER_MS) } },
       data: { state: 'UNKNOWN', nextPollAt: null, raw: storedAnswer('unreachable') },
       select: { id: true },
     });
@@ -189,10 +190,10 @@ export class OperationBook {
     });
   }
 
-  /** The operation under its intent's lock, then its own. */
+  /** A collection's operation under its intent's lock, then its own; null for a payout's (story 08-14). */
   async lock(tx: Prisma.TransactionClient, operationId: string): Promise<LockedOperation | null> {
     const found = await tx.providerOperation.findUnique({ where: { id: operationId }, select: { intentId: true } });
-    if (!found) return null;
+    if (!found?.intentId) return null;
     await tx.$queryRaw`SELECT "id" FROM "PaymentIntent" WHERE "id" = ${found.intentId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "ProviderOperation" WHERE "id" = ${operationId}::uuid FOR UPDATE`;
     // Read once locked: what another transaction committed meanwhile is seen.
@@ -200,7 +201,9 @@ export class OperationBook {
       where: { id: operationId },
       select: { id: true, intentId: true, state: true, raw: true, createdAt: true, settledAt: true, orderOutcome: true, intent: { select: { orderId: true, amountXaf: true, operator: true, order: { select: { ref: true, status: true, holdExpiresAt: true } } } } },
     });
-    const { intent, ...operation } = row;
+    const { intent, intentId, ...rest } = row;
+    if (!intent || !intentId) return null;
+    const operation = { ...rest, intentId };
     return { ...operation, orderId: intent.orderId, orderRef: intent.order.ref, heldUntil: intent.order.status === 'PENDING_PAYMENT' ? intent.order.holdExpiresAt : null, amountXaf: intent.amountXaf, operator: intent.operator };
   }
 

@@ -189,7 +189,8 @@ export class PaymentsService {
       },
       select: { state: true, createdAt: true, settledAt: true, intent: { select: { order: { select: { ref: true } } } } },
     });
-    const other = otherRequest(rows.map(({ intent, ...row }) => ({ ...row, orderRef: intent.order.ref })), now);
+    // The filter above keeps collections only, which always have their intent (a payout has none, story 08-14).
+    const other = otherRequest(rows.map(({ intent, ...row }) => ({ ...row, orderRef: intent!.order.ref })), now);
     return duplicateRule(own, other);
   }
 

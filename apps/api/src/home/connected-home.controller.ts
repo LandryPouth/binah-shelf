@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, HttpStatus, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -9,6 +9,7 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { PageLangQueryDto } from '../catalog/public/index.js';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
@@ -38,8 +39,9 @@ export class ConnectedHomeController {
   @Get('home')
   @Header('Cache-Control', PRIVATE)
   @ApiOkResponse({ type: ConnectedHomeDto, description: 'The reader’s own home; `Cache-Control: private, no-store`. A block that fails is left out.' })
-  connectedHome(@CurrentUser() user: SessionUser): Promise<ConnectedHomeDto> {
-    return this.home.home(user);
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: a language other than fr or en, or an unknown field' })
+  connectedHome(@CurrentUser() user: SessionUser, @Query() query: PageLangQueryDto): Promise<ConnectedHomeDto> {
+    return this.home.home(user, new Date(), query.lang);
   }
 
   @Put('tastes')

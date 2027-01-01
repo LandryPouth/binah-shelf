@@ -77,6 +77,28 @@ describe("/sitemap.xml (story 14-06)", () => {
     expect(calls).toHaveLength(3);
   });
 
+  it("story 15-14, criterion 9: a book once per language, each at its own address, each naming both; a cached answer without addresses keeps its slug", async () => {
+    const { client: api } = client({
+      "/v1/sitemap/books": [
+        { items: [{ slug: "une-vie-de-boy", updatedAt: at, addresses: { fr: "une-vie-de-boy", en: "houseboy" } }, { slug: "ancien", updatedAt: at }], nextCursor: null },
+      ],
+    } as Record<string, Page[]>);
+    const books = (await buildSitemap(api, ENV)).filter((entry) => entry.url.includes("/books/"));
+    expect(urls(books)).toEqual([
+      "https://binah.example/fr/books/une-vie-de-boy",
+      "https://binah.example/en/books/houseboy",
+      "https://binah.example/fr/books/ancien",
+      "https://binah.example/en/books/ancien",
+    ]);
+    for (const entry of books.slice(0, 2)) {
+      expect(entry.alternates!.languages).toEqual({
+        fr: "https://binah.example/fr/books/une-vie-de-boy",
+        en: "https://binah.example/en/books/houseboy",
+        "x-default": "https://binah.example/fr/books/une-vie-de-boy",
+      });
+    }
+  });
+
   it("api down: the static pages, never an error", async () => {
     const api = { GET: vi.fn().mockRejectedValue(new TypeError("fetch failed")) } as unknown as ApiClient;
     expect(urls(await buildSitemap(api, ENV))).toEqual([

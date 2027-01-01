@@ -81,7 +81,7 @@ export class PaymentPoller {
       UPDATE "ProviderOperation" SET "nextPollAt" = ${new Date(due.getTime() + CLAIM_LEASE_MS + RUN_BUDGET_MS)}
       WHERE "id" = (
         SELECT "id" FROM "ProviderOperation"
-        WHERE "nextPollAt" <= ${due} AND "state" IN ('ACCEPTED', 'PENDING') AND "idoper" IS NOT NULL
+        WHERE "nextPollAt" <= ${due} AND "state" IN ('ACCEPTED', 'PENDING') AND "idoper" IS NOT NULL AND "kind" = 'COLLECT'
         ORDER BY "nextPollAt" FOR UPDATE SKIP LOCKED LIMIT 1)
       RETURNING "id", "idoper", "createdAt"`;
     return row ?? null;

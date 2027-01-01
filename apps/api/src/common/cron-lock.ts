@@ -32,8 +32,10 @@ export const CRON_LOCK = {
   DISPUTE_ESCALATION_SWEEP: 14,
   // Story 08-01's reading of the provider's operations (no webhook, gap G1).
   PAYMENT_POLL: 15,
-  // Story 08-05's holder's name asked again (17 to 22 are reserved for the stories beside it).
+  // Story 08-05's holder's name asked again (17, 19 to 22 are reserved for the stories beside it).
   PAYOUT_HOLDER_CHECK: 16,
+  // Story 08-14's money going out: one call to `disburse` at a time.
+  DISBURSEMENTS: 18,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

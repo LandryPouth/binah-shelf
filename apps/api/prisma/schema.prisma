@@ -2256,8 +2256,15 @@ model PaymentIntent {
 /// @personal
 model ProviderOperation {
   id           String                 @id @default(uuid()) @db.Uuid
-  intentId     String                 @db.Uuid
-  intent       PaymentIntent          @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  /// A collection's parent; a payout has `disbursementId` instead (CHECK ProviderOperation_one_parent).
+  intentId     String?                @db.Uuid
+  intent       PaymentIntent?         @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  /// A payout's parent (story 08-14), with the piece it asked in `amountXaf`: never changed once
+  /// written, and the sum of those not CANCELLED never passes the disbursement's (triggers).
+  disbursementId String?              @db.Uuid
+  disbursement   Disbursement?        @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
+  /// Null for a collection, whose amount is its intent's.
+  amountXaf      Int?
   kind         ProviderOperationKind
   state        ProviderOperationState @default(SENDING)
   /// MMGate's operation id, once inserted.
@@ -2283,8 +2290,88 @@ model ProviderOperation {
 
   @@unique([intentId], map: "ProviderOperation_one_open", where: raw("\"state\" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN')"))
   @@index([intentId, createdAt])
+  /// One payout operation at a time: never a second while one is open, unknown or under review (08-14).
+  @@unique([disbursementId], map: "ProviderOperation_one_open_payout", where: raw("\"state\" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW')"))
+  @@index([disbursementId, createdAt])
   /// The polling job's read: open operations due, oldest first.
   @@index([nextPollAt], map: "ProviderOperation_due_idx", where: raw("\"nextPollAt\" IS NOT NULL"))
+}
+
+/// What money goes out for: a shop's payout (08-06), a reader's refund (08-07).
+enum DisbursementKind {
+  SHOP
+  REFUND
+}
+
+/// Where a disbursement stands (story 08-14). HELD waits for a hand (`resume`, `cancel`); UNKNOWN:
+/// nobody knows whether its money left, never sent again. SUCCEEDED and FAILED are final.
+enum DisbursementStatus {
+  QUEUED
+  IN_PROGRESS
+  UNKNOWN
+  HELD
+  SUCCEEDED
+  FAILED
+}
+
+/// One sum owed to one number, for one origin (story 08-14). Written only by `payments`
+/// (payments-writes.spec.ts). Money record: what was asked never changes (a trigger); the number keeps
+/// its last two digits 30 days after the end.
+/// @personal
+model Disbursement {
+  id          String              @id @default(uuid()) @db.Uuid
+  kind        DisbursementKind
+  /// 08-06's payout, 08-07's refund: no foreign key, it names two tables.
+  originId    String              @db.Uuid
+  /// The FAILED one this pays the rest of, once.
+  retryOfId   String?             @unique @db.Uuid
+  retryOf     Disbursement?       @relation("DisbursementRetry", fields: [retryOfId], references: [id], onDelete: Restrict)
+  retry       Disbursement?       @relation("DisbursementRetry")
+  operator    PaymentOperator
+  /// 9 digits, or masked (`*******32`). Personal data: never logged.
+  msisdn      String
+  /// Whole CFA francs, 1 to 500 000 (CHECK Disbursement_amount_range).
+  amountXaf   Int
+  status      DisbursementStatus  @default(QUEUED)
+  /// A code, when HELD or FAILED.
+  reason      String?
+  /// The last usable capacity a 311 gave: the next piece is at most this.
+  pieceMaxXaf Int?
+  /// QUEUED: not sent before. IN_PROGRESS or UNKNOWN: not ended again before (a hook that threw).
+  nextStepAt  DateTime
+  /// Refusals are counted from here: creation, then the last resume.
+  triesFrom   DateTime
+  /// When the owner was last told it waits; null again at each new status.
+  alertedAt   DateTime?
+  /// What MMGate once answered that was not asked (`amount`, `recipient`, `both`; a CHECK). While it
+  /// is set nothing settles the disbursement and no call leaves for it: the owner's answer (08-09)
+  /// clears it. Never the amount or the number answered.
+  mismatch    String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  settledAt   DateTime?
+  operations  ProviderOperation[]
+
+  @@unique([kind, originId], map: "Disbursement_once_per_origin", where: raw("\"retryOfId\" IS NULL"))
+  @@index([status, nextStepAt])
+  @@index([settledAt])
+}
+
+/// One row: whether money may leave (story 08-14). Missing, it reads as stopped. No personal data: who
+/// restarted it is in the journal.
+model MoneyOutGate {
+  /// Always `MONEY_OUT_GATE_ID` (CHECK MoneyOutGate_single).
+  id        String    @id @db.Uuid
+  stoppedAt DateTime?
+  stopCode  String?
+  /// New at every cause to stop: `restart` takes the one its caller was shown, so a stop nobody saw
+  /// is never lifted.
+  stopId    String?   @db.Uuid
+  /// The disbursement the shown cause came from, to name it in the report. No foreign key.
+  stopDisbursementId String? @db.Uuid
+  /// When what lasts was last reported; null: report it at the next run.
+  alertedAt DateTime?
+  updatedAt DateTime  @updatedAt
 }
 
 /// The accounts of the ledger (story 08-04), all named from the start: 08-06, 08-07, 08-09 and 08-13

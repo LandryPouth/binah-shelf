@@ -137,6 +137,12 @@ base qui a déjà des tables.
 Il faut `psql` et `pg_restore` (version de la base ou plus récente), `age`, la CLI `aws`, ce dépôt
 (à la branche déployée) et la clé privée. Le jeton R2 *Read only* suffit.
 
+**L'argent qui sort, avant tout le reste (story 08-14).** Une base restaurée ne connaît pas les
+envois partis depuis la sauvegarde : elle les croit à faire et les **renverrait**. Avant de
+restaurer quoi que ce soit (la sauvegarde ci-dessous, ou un retour à un instant passé chez Neon),
+retirer `MONEY_OUT` du service de l'API sur Render et attendre le redéploiement. Il ne revient qu'à
+l'étape 7.
+
 1. Créer une base vide et copier sa chaîne directe.
    - Le projet Neon existe encore : *Databases → New database*.
    - **Le projet (ou le compte) Neon est perdu** : créer un nouveau projet (région Frankfurt, même
@@ -171,17 +177,33 @@ Il faut `psql` et `pg_restore` (version de la base ou plus récente), `age`, la 
    ```
    DATABASE_URL="${RESTORE_DATABASE_URL/@/:$PGPASSWORD@}" pnpm --filter @binah/api exec prisma migrate deploy
    ```
-3. Remettre le rôle de sauvegarde (même terminal) : `psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/sql/backup-role.sql`.
+3. **Obligatoire avant de basculer** : arrêter l'envoi d'argent dans la base **neuve** (même
+   terminal, migrations passées). La réponse doit être `UPDATE 1` :
+
+   ```
+   psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+   UPDATE "MoneyOutGate" SET "stoppedAt" = coalesce("stoppedAt", now() AT TIME ZONE 'UTC'),
+     "stopCode" = 'RESTORE', "stopId" = gen_random_uuid(), "stopDisbursementId" = NULL, "alertedAt" = NULL;
+   SQL
+   ```
+4. Remettre le rôle de sauvegarde (même terminal) : `psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/sql/backup-role.sql`.
    Sur un nouveau serveur, le rôle recréé **n'a pas de mot de passe** : lui en donner un (commandes
    du « Rôle de lecture » ci-dessus, avec la chaîne de la base neuve). Puis
    `unset PGPASSWORD BACKUP_AGE_IDENTITY R2_SECRET_ACCESS_KEY`.
-4. Basculer : poser la nouvelle chaîne dans `DATABASE_URL` (Render), redéployer, vérifier
+5. Basculer : poser la nouvelle chaîne dans `DATABASE_URL` (Render), redéployer, vérifier
    `/v1/health`. Mettre à jour `BACKUP_DATABASE_URL` vers la nouvelle base.
-5. Nouvel hôte (projet perdu) : remplacer `PRODUCTION_DB_HOST` (hôte sans `-pooler`) dans le
+6. Nouvel hôte (projet perdu) : remplacer `PRODUCTION_DB_HOST` (hôte sans `-pooler`) dans le
    service de préview sur Render et sur chaque machine qui lance un seed ou un script de
    développement contre une base distante. Sinon la garde protège l'ancien hôte, mort, et plus la
    production.
-6. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
+7. **Obligatoire avant toute relance** : relever chez MMGate tous les envois (versements et
+   remboursements) partis depuis la date et l'heure de la sauvegarde, et les comparer à la base
+   restaurée : chaque `Disbursement` qui n'est ni `SUCCEEDED` ni `FAILED`, et chaque versement ou
+   remboursement que le site pourrait remettre en file. Tant qu'un envoi déjà parti chez MMGate
+   peut repartir, **ne pas remettre `MONEY_OUT` et ne pas relancer** (inscrire un résultat à la
+   main arrive avec la story 08-09). Une fois chaque envoi expliqué : remettre `MONEY_OUT=on` (s'il
+   l'était avant), puis relancer ([runbook.md](runbook.md), « L'argent ne sort plus »).
+8. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
    sauvegarde n'est pas dans la nouvelle : au pire une journée.
 
 ## Conservation et vie privée
@@ -196,3 +218,18 @@ demandés depuis la date de la sauvegarde.
 Neon sait aussi revenir à un instant passé (*Restore* / branche à une date), sur une durée qui
 dépend de l'offre : la vérifier dans la console. C'est le premier recours après une erreur
 récente ; la sauvegarde chiffrée sert quand le compte ou le projet lui-même est perdu.
+
+Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis : retirer
+`MONEY_OUT` **avant**, puis, avant de le remettre, l'arrêt de l'étape 3 sur la base revenue et la
+comparaison de l'étape 7.
+
+L'étape 3 se sert de deux variables que seule l'autre voie avait posées. Ici, dans bash, donner
+d'abord la chaîne de la base revenue, sans mot de passe, et son mot de passe, ligne par ligne :
+
+```
+read -rp 'Chaîne de la base revenue, sans mot de passe : ' RESTORE_DATABASE_URL
+read -rsp 'Son mot de passe : ' PGPASSWORD; echo
+export PGPASSWORD
+```
+
+Puis la commande de l'étape 3, et `unset PGPASSWORD`.

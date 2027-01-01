@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { balanceOf, credit, debit, Ledger, type LedgerLine, type LedgerOrigin } from '../src/ledger/public/index.js';
+import { DisbursementHooks, DisbursementJob, Disbursements } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
@@ -633,5 +634,79 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
     expect(await rows()).toEqual([]);
     await preview({ ...query, to: '2026-04-02' });
     await record(fee(100, '2026-01-01', '2026-04-02'));
+  });
+
+  // Story 08-14's money going out. Its hook here books what 08-06 will (second-wave.md): « under way »
+  // with the row, then « confirmed » or « returned » when the job ends it.
+  it('a payout queued, sent, refused or left unknown with everything stopped changes neither « à vous » nor what is missing; only the cash follows a confirmed one', async () => {
+    const [doors, job] = [app.get(Disbursements), app.get(DisbursementJob)];
+    const shopLines = (debited: 'SHOP_AVAILABLE' | 'PAYOUT_IN_FLIGHT', credited: 'SHOP_AVAILABLE' | 'PAYOUT_IN_FLIGHT' | 'PROVIDER_CASH', storeId: string) => [
+      debit(debited, 14_000, { storeId }),
+      credit(credited, 14_000, credited === 'PROVIDER_CASH' ? {} : { storeId }),
+    ];
+    app.get(DisbursementHooks).register('SHOP', {
+      maySend: async () => true,
+      settled: async (tx, { id, outcome }) => {
+        if (outcome === 'paid') await ledger.post(tx, { origin: { kind: 'PAYOUT_SETTLED', id }, lines: shopLines('PAYOUT_IN_FLIGHT', 'PROVIDER_CASH', shop.id) });
+        if (outcome === 'failed') await ledger.post(tx, { origin: { kind: 'PAYOUT_RETURNED', id }, lines: shopLines('PAYOUT_IN_FLIGHT', 'SHOP_AVAILABLE', shop.id) });
+      },
+    });
+    /** No payout row left and the gate open, for the files that follow on this database. */
+    const clear = async () => {
+      await prisma.providerOperation.deleteMany({ where: { kind: 'DISBURSE' } });
+      await prisma.disbursement.deleteMany();
+      await prisma.moneyOutGate.updateMany({ data: { stoppedAt: null, stopCode: null, stopId: null, stopDisbursementId: null, alertedAt: null } });
+    };
+    await clear();
+    try {
+      // Three orders N1 released and not paid out: 47 070 in cash, 42 000 the shop's, 5 070 ours.
+      for (const o of orders.slice(0, 3)) {
+        await paid(o);
+        await book({ kind: 'ESCROW_RELEASE', id: o.id }, [
+          debit('ESCROW_HELD', 15_690, { orderId: o.id, storeId: o.storeId }),
+          credit('SHOP_AVAILABLE', 14_000, { storeId: o.storeId }),
+          credit('PLATFORM_REVENUE', 1690),
+        ]);
+      }
+      /** What the page and a confirmation read: « à vous », what is missing, the late fees, and the most a withdrawal and a fee may be. */
+      const figures = async () => {
+        const { yourShareXaf, shortXaf, firstUncoveredDay, feesNotRecordedSince } = await page();
+        const tooMuch = await preview({ kind: 'WITHDRAWAL', amountXaf: 100_000 });
+        const aboveCash = await preview({ kind: 'FEE', amountXaf: 100_000, from: dayFromToday(-2), to: dayFromToday(-1) });
+        return { yourShareXaf, shortXaf, firstUncoveredDay, feesNotRecordedSince, mostWithdrawn: tooMuch.refusal.amountXaf, cash: aboveCash.refusal.amountXaf };
+      };
+      const before = await figures();
+      expect(before).toEqual({ yourShareXaf: 5070, shortXaf: 0, firstUncoveredDay: null, feesNotRecordedSince: null, mostWithdrawn: 5070, cash: 47_070 });
+
+      // By the last digit the simulated provider pays (0), refuses the number (8), or never answers (9).
+      const queued: string[] = [];
+      for (const msisdn of ['671730160', '671730168', '671730169']) {
+        queued.push(
+          await prisma.$transaction(async (tx) => {
+            const { id } = await doors.queue(tx, { kind: 'SHOP', originId: randomUUID(), operator: 'MTN', msisdn, amountXaf: 14_000 });
+            await ledger.post(tx, { origin: { kind: 'PAYOUT_QUEUED', id }, lines: shopLines('SHOP_AVAILABLE', 'PAYOUT_IN_FLIGHT', shop.id) });
+            return id;
+          }),
+        );
+      }
+      const statuses = async () => Promise.all(queued.map(async (id) => (await prisma.disbursement.findUniqueOrThrow({ where: { id }, select: { status: true } })).status));
+      expect(await statuses()).toEqual(['QUEUED', 'QUEUED', 'QUEUED']);
+      expect(await figures()).toEqual(before);
+
+      await job.tick();
+      expect(await statuses()).toEqual(['IN_PROGRESS', 'FAILED', 'UNKNOWN']);
+      expect(await doors.gate()).toMatchObject({ stopped: true, stopCode: 'UNKNOWN_ANSWER' });
+      expect(await figures()).toEqual(before);
+
+      // Stopped, what was already sent is still followed: 402, then 400.
+      for (let run = 1; run <= 2; run++) await job.tick((time) => new Date(time.getTime() + run * HOUR));
+      expect(await statuses()).toEqual(['SUCCEEDED', 'FAILED', 'UNKNOWN']);
+      expect(await figures()).toEqual({ ...before, cash: 33_070 });
+
+      // The owner's records do not wait for the money to go out again.
+      expect(await record(withdrawal(5070))).toMatchObject({ yourShareXaf: 0, shortXaf: 0 });
+    } finally {
+      await clear();
+    }
   });
 });

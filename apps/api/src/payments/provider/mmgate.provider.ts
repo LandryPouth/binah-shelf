@@ -32,7 +32,7 @@ export class MmgateProvider implements PaymentProvider {
   }
 
   disburse(request: MoneyRequest): Promise<ProviderAnswer> {
-    return this.call('disburse', 'POST', '/v2/disbursements', { msisdn: request.msisdn, amount: request.amountXaf, partner_ref: request.partnerRef });
+    return this.call('disburse', 'POST', '/v2/disbursements', { msisdn: request.msisdn, amount: request.amountXaf, partner_ref: request.partnerRef }, undefined, {}, request);
   }
 
   status(idoper: string): Promise<ProviderAnswer> {
@@ -43,7 +43,7 @@ export class MmgateProvider implements PaymentProvider {
     return this.call('balance', 'GET', '/v2/balance');
   }
 
-  private async call(route: ProviderRoute, method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, asked?: string, more: Record<string, string> = {}): Promise<ProviderAnswer> {
+  private async call(route: ProviderRoute, method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, asked?: string, more: Record<string, string> = {}, sent?: MoneyRequest): Promise<ProviderAnswer> {
     let text: string;
     try {
       const response = await this.fetcher(`${this.baseUrl.replace(/\/+$/, '')}${path}`, {
@@ -66,6 +66,6 @@ export class MmgateProvider implements PaymentProvider {
     } catch {
       json = null;
     }
-    return normalise(route, json, asked);
+    return normalise(route, json, asked, sent);
   }
 }

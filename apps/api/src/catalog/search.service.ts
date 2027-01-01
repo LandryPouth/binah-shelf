@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { conditionMask, enumBit, enumPosition, keptOffers, keptWorks, languageCounts, pageOffers, pageSummaries, shopsOfOffers, stockGroups } from './book-stock-summary.js';
-import { cardPicture, cardPictureIsCover, copyDetails, countedCopiesOf, cte, type CteName, editionCovers, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
+import { cardPicture, cardPictureIsCover, copyDetails, countedCopiesOf, cte, type CteName, editionCovers, inStockCopies, pageLanguages, shopIdsWhere, topShops } from './in-stock-copies.js';
 import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
   encodeCursor,
@@ -349,21 +349,27 @@ ${withFacets ? Prisma.sql`book_store AS (
         books AS NOT MATERIALIZED (SELECT "workId", "rank", "score", "minPriceXaf", "newestAt" FROM book_rows WHERE "kept")`;
 }
 
-/** Each work's languages among the copies of the CTE `copies` (`workId`, `language`): the card's languages line. */
-function pageLanguages(copies: CteName): Prisma.Sql {
-  return Prisma.sql`page_languages AS (SELECT "workId", array_agg(DISTINCT "language") AS "languages" FROM ${copies} WHERE "language" IS NOT NULL GROUP BY "workId")`;
+/**
+ * The CTE `heads`: the printing each work of the CTE `page` (`workId`) is shown as, the first of
+ * `headLanguages` it has, else its oldest (story 15-11, `workHead`): its title, author and address,
+ * and the language its cover follows (story 15-14). Read once for the page.
+ */
+export function pageHeads(headLanguages: ReadonlyArray<string | null>): Prisma.Sql {
+  return Prisma.sql`heads AS MATERIALIZED (
+          SELECT w."workId", h.* FROM page w CROSS JOIN LATERAL (${workHead(Prisma.sql`w."workId"`, headLanguages)}) h
+        )`;
 }
 
 /**
  * The works of the CTE `page` (from `books`) as cards, in the page order, as one JSON array
- * (`[]` when empty). Title, author and address: of the printing in the first of `headLanguages` the
- * work has, else its oldest (story 15-11, `workHead`). The picture is `cardPicture` (story 15-01):
- * the edition cover of the work's cheapest copy among `copies` that has one (`page_covers`), else
+ * (`[]` when empty). Title, author and address: of the work's printing in `heads` (`pageHeads`). The
+ * picture is `cardPicture` (story 15-01): the edition cover of the work's cheapest copy among
+ * `copies` that has one, those in the title's language first (`page_covers`), else
  * the own picture of its cheapest copy (then the oldest, then by id): only the page's works are
  * read for it. `query` (with its `normalised` words): what says why a work was found, when the title
  * shown is not what was typed (`whyFound`, `found`'s "matchedTitle").
  */
-function pageItems(sort: SearchSort, headLanguages: ReadonlyArray<string | null>, query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+function pageItems(sort: SearchSort, query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
   const words = hasWords(query);
   // The title the work was found by (story 15-03), from `found`, for a work of one printing; of a
   // work of several (story 15-12: perhaps two titles) from `why`; none without a query.
@@ -384,7 +390,7 @@ function pageItems(sort: SearchSort, headLanguages: ReadonlyArray<string | null>
                  'titleLanguage', b."language", 'languages', COALESCE(pl."languages", '{}'), 'matchedAlias', ${alias})
               ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
-            CROSS JOIN LATERAL (${workHead(Prisma.sql`p."workId"`, headLanguages)}) b
+            JOIN heads b ON b."workId" = p."workId"
             JOIN page_shops ps ON ps."workId" = p."workId"${words ? Prisma.sql`
             LEFT JOIN found f ON f."workId" = p."workId"` : Prisma.empty}${query === null ? Prisma.empty : Prisma.sql`
             LEFT JOIN LATERAL (${whyFound(query, normalised)}) why ON TRUE`}
@@ -458,7 +464,7 @@ function pageCtes(kept: Prisma.Sql, size: number): Prisma.Sql {
           LIMIT ${size}
         ),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
-        page_covers AS MATERIALIZED (${editionCovers(cte('page_copies'), 'workId')}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_copies'), cte('heads'))}),
         page_shops AS (SELECT "workId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_copies GROUP BY "workId"),
         ${pageLanguages(cte('page_copies'))}`;
 }
@@ -519,9 +525,9 @@ export function toCard(
   };
 }
 
-/** A card of the search, its languages in order: the page's first, then by code (story 15-11). */
-function toSearchCard(row: CardRow, lang: string | null): BookCardDto {
-  return toCard({ ...row, languages: [...row.languages].sort((a, b) => Number(b === lang) - Number(a === lang) || a.localeCompare(b)) });
+/** A card of one book, its languages in order: the page's first, then by code (story 15-11). */
+export function toSearchCard(row: Parameters<typeof toCard>[0], lang: string | null): BookCardDto {
+  return toCard({ ...row, languages: [...(row.languages ?? [])].sort((a, b) => Number(b === lang) - Number(a === lang) || a.localeCompare(b)) });
 }
 
 /**
@@ -736,7 +742,7 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
                  CASE WHEN ${onRayon} THEN ${conditionBits} ELSE 0 END AS "conditionBits", CASE WHEN ${onRayon} THEN ${cityBits} ELSE 0 END AS "cityBits",
                  "books", ${price ? Prisma.sql`"minPriceXaf"` : Prisma.sql`NULL::int`} AS "priceMin", ${price ? Prisma.sql`"maxPriceXaf"` : Prisma.sql`NULL::int`} AS "priceMax"
           FROM (${stockGroups(scope, price ? onRayon : Prisma.sql`FALSE`)}) g`;
-  const counted = Prisma.sql`page_covers AS MATERIALIZED (${editionCovers(cte('page_counted'), 'workId')}),
+  const counted = Prisma.sql`page_covers AS MATERIALIZED (${editionCovers(cte('page_counted'), cte('heads'))}),
         ${pageLanguages(cte('page_counted'))}`;
   if (city === null && conditions.length === 0) {
     return {
@@ -889,8 +895,9 @@ export class SearchService {
           ORDER BY ${pageOrder(sort)}
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
         ),
+        ${pageHeads([filters.language, lang])},
         ${pageParts}${withFacets ? facetCtes(filters.store, facets) : Prisma.empty}
-        SELECT c."total", ${shops} AS "shops", ${pageItems(sort, [filters.language, lang], query, normalised)} AS "items",
+        SELECT c."total", ${shops} AS "shops", ${pageItems(sort, query, normalised)} AS "items",
                ${withFacets ? FACETS_JSON : Prisma.sql`NULL::json`} AS "facets"
         FROM counts c
       `);
@@ -1001,6 +1008,7 @@ export class SearchService {
         ${flagged([]).cte},
         ${bookCtes([], false, 'relevance')},
         page AS (SELECT * FROM books ORDER BY ${pageOrder('relevance')} LIMIT ${SUGGEST_SIZE}),
+        ${pageHeads([lang])},
         ${pageCtes(Prisma.sql`TRUE`, SUGGEST_SIZE)},
         authors AS (
           -- The match was decided once per printing ("authorMatch"); only its copies are joined back.
@@ -1015,7 +1023,7 @@ export class SearchService {
           ORDER BY "books" DESC, "shops" DESC, "name"
           LIMIT ${SUGGEST_AUTHORS}
         )
-        SELECT (SELECT count(*) FROM books)::int AS "total", ${pageItems('relevance', [lang], query, normalised)} AS "items",
+        SELECT (SELECT count(*) FROM books)::int AS "total", ${pageItems('relevance', query, normalised)} AS "items",
           COALESCE((SELECT json_agg(a ORDER BY a."books" DESC, a."shops" DESC, a."name") FROM authors a), '[]'::json) AS "authors"
       `);
     const row = await this.inTimeLimit(query, statement, { timeoutMs: this.suggestTimeoutMs, authorMatch: true, lang });
