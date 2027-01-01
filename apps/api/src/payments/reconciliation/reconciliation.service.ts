@@ -201,8 +201,19 @@ export class Reconciliation {
     const before = gapsOf(last.gaps);
     // Silent for another reason is another trouble: a refused token is the owner's to fix.
     if (outcome.failure !== null) return outcome.failure !== last.failure || !(sameHoles(unbooked, before.unbooked) && sameHoles(stray, before.stray) && sameHoles(payouts, before.payouts));
-    const now: Trouble = { verdict: outcome.verdict, differenceXaf: outcome.differenceXaf, unbooked, stray, payouts };
-    return !isSameTrouble({ verdict: last.verdict!, differenceXaf: last.differenceXaf!, unbooked: before.unbooked, stray: before.stray, payouts: before.payouts }, now);
+    const now: Trouble = { ...outcome.facts, verdict: outcome.verdict, differenceXaf: outcome.differenceXaf, unbooked, stray, payouts };
+    // A run with a verdict has all its figures (the table's CHECK).
+    const then: Trouble = {
+      verdict: last.verdict!,
+      differenceXaf: last.differenceXaf!,
+      feeMaxXaf: last.feeMaxXaf!,
+      inFlightOutXaf: last.inFlightOutXaf!,
+      inFlightInXaf: last.inFlightInXaf!,
+      unbooked: before.unbooked,
+      stray: before.stray,
+      payouts: before.payouts,
+    };
+    return !isSameTrouble(then, now);
   }
 
   private journal(tx: Prisma.TransactionClient, runId: string, outcome: Outcome & { failure: null }): Promise<void> {

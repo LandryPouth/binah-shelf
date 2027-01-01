@@ -1,4 +1,4 @@
-import { type Figures, feeMaxBps, isSameTrouble, isTrouble, verdictOf } from './reconciliation-rule.js';
+import { type Figures, feeMaxBps, isSameTrouble, isTrouble, type Trouble, verdictOf } from './reconciliation-rule.js';
 
 /** The figures of one row of the story's « Numbers » table. */
 const figures = (cash: number, paid: number, out: number, inn: number, fee: number, solde: number, rounding = 0): Figures => ({
@@ -63,22 +63,68 @@ describe('the verdict of a comparison (story 08-09)', () => {
 
   const list = (...ids: string[]) => ({ count: ids.length, ids });
   const none = list();
+  /** A night as the rule compares it: its difference, M, and the money under way. */
+  const seen = (difference: number, fee = 0, out = 0, inn = 0) => ({ differenceXaf: BigInt(difference), feeMaxXaf: BigInt(fee), inFlightOutXaf: BigInt(out), inFlightInXaf: BigInt(inn) });
+  const drift = (difference: number, fee = 0, out = 0, inn = 0): Trouble => ({ verdict: 'DRIFT', ...seen(difference, fee, out, inn), unbooked: none, stray: none, payouts: none });
 
-  it('the same unexplained difference: same difference and lists; anything else is a new one', () => {
-    const told = { verdict: 'DRIFT', differenceXaf: -2_000n, unbooked: none, stray: list('a'), payouts: none } as const;
+  describe('the same unexplained difference as the last told night (review 2)', () => {
+    // Told: 2 000 F short with 471 F of margin, so 1 529 F at least is missing.
+    const told = drift(-2_000, 471);
+
+    it('what was surely missing then is still within what may be missing tonight, both ends included', () => {
+      // Tonight's least, against the told 1 529: at it, and 1 F past it.
+      expect([isSameTrouble(told, drift(-2_000, 471)), isSameTrouble(told, drift(-2_001, 471))]).toEqual([true, false]);
+      // Tonight's most (with no money under way in, the gap itself): at it, and 1 F short of it.
+      expect([isSameTrouble(told, drift(-1_529, 471)), isSameTrouble(told, drift(-1_528, 471))]).toEqual([true, false]);
+    });
+
+    it('money under way widens tonight’s range: out lowers its least, in raises its most', () => {
+      expect(isSameTrouble(told, drift(-2_500, 471, 500))).toBe(true);
+      expect(isSameTrouble(told, drift(-2_501, 471, 500))).toBe(false);
+      expect(isSameTrouble(told, drift(-1_029, 471, 0, 500))).toBe(true);
+      expect(isSameTrouble(told, drift(-1_028, 471, 0, 500))).toBe(false);
+    });
+
+    it.each([
+      ['fees recorded since, then 1 000 F more lost', drift(-3_256, 1_884), drift(-3_000, 1)],
+      ['money under way in when told, gone since with 10 000 F more', drift(-2_000, 471, 0, 15_690), drift(-12_000, 471)],
+      ['1 F more with the fee recorded', drift(-2_000, 1), drift(-2_001, 1)],
+    ])('is new: %s, though the two ranges touch or overlap', (_, then, tonight) => {
+      expect(isSameTrouble(then, tonight)).toBe(false);
+    });
+
+    it('a loss growing a little each night is said once the least missing passes the told one', () => {
+      // The margin grows with the sales, the loss a little faster.
+      const nights = [drift(-2_100, 671), drift(-2_250, 771), drift(-2_400, 871), drift(-2_401, 871)];
+      expect(nights.map((tonight) => isSameTrouble(told, tonight))).toEqual([true, true, true, false]);
+    });
+
+    it('a surplus stays the same while it may be, and is new once it grows past the told margin', () => {
+      const surplus = drift(50_000, 471);
+      expect(isSameTrouble(surplus, drift(50_000, 471))).toBe(true);
+      expect(isSameTrouble(surplus, drift(49_686, 942))).toBe(true);
+      expect(isSameTrouble(surplus, drift(50_471, 471))).toBe(true);
+      expect(isSameTrouble(surplus, drift(50_472, 471))).toBe(false);
+      // It turns into a loss.
+      expect(isSameTrouble(surplus, drift(-2_000, 471))).toBe(false);
+    });
+  });
+
+  it('other lists or another verdict: a new trouble, the difference the same', () => {
+    const told: Trouble = { ...drift(-2_000), stray: list('a') };
     expect(isSameTrouble(told, { ...told, stray: list('a') })).toBe(true);
-    for (const other of [{ differenceXaf: -2_001n }, { stray: list('a', 'b') }, { unbooked: list('c') }, { payouts: list('d') }, { verdict: 'MATCH' as const }])
+    for (const other of [{ stray: list('a', 'b') }, { unbooked: list('c') }, { payouts: list('d') }, { verdict: 'MATCH' as const }])
       expect(isSameTrouble(told, { ...told, ...other })).toBe(false);
   });
 
   it('one hole replaced by another is a new trouble, though the counts agree; their order says nothing', () => {
-    const told = { verdict: 'MATCH', differenceXaf: 0n, unbooked: list('a', 'b'), stray: none, payouts: none } as const;
+    const told: Trouble = { verdict: 'MATCH', ...seen(0), unbooked: list('a', 'b'), stray: none, payouts: none };
     expect(isSameTrouble(told, { ...told, unbooked: list('b', 'a') })).toBe(true);
     expect(isSameTrouble(told, { ...told, unbooked: list('a', 'c') })).toBe(false);
   });
 
   it('a hole in the entries stays the same trouble while the explained difference moves with each sale', () => {
-    const gap = { verdict: 'FEES', differenceXaf: -471n, unbooked: list('a'), stray: none, payouts: none } as const;
+    const gap: Trouble = { verdict: 'FEES', ...seen(-471, 471), unbooked: list('a'), stray: none, payouts: none };
     expect(isSameTrouble(gap, { ...gap, differenceXaf: -942n })).toBe(true);
     expect(isSameTrouble(gap, { ...gap, verdict: 'MATCH', differenceXaf: 0n })).toBe(true);
     expect(isSameTrouble(gap, { ...gap, unbooked: list('a', 'b') })).toBe(false);

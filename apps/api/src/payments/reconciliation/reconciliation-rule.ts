@@ -45,21 +45,29 @@ export const isTrouble = ({ verdict, gapCount }: { verdict: ReconciliationVerdic
 type Holes = { count: number; ids: readonly string[] };
 
 /** What makes two nights' trouble one and the same. */
-export type Trouble = { verdict: ReconciliationVerdict; differenceXaf: bigint; unbooked: Holes; stray: Holes; payouts: Holes };
+export type Trouble = Pick<Figures, 'feeMaxXaf' | 'inFlightOutXaf' | 'inFlightInXaf'> & { verdict: ReconciliationVerdict; differenceXaf: bigint; unbooked: Holes; stray: Holes; payouts: Holes };
 
 /** The same count and the same ids, in any order: one hole replaced by another is a new one. */
 export const sameHoles = (a: Holes, b: Holes): boolean => a.count === b.count && a.ids.length === b.ids.length && a.ids.every((id) => b.ids.includes(id));
 
-export function isSameTrouble(a: Trouble, b: Trouble): boolean {
+/** What may be missing on a night: at least what no fee nor money going out explains, at most the gap and what is coming in. */
+const missing = ({ differenceXaf, feeMaxXaf, inFlightOutXaf, inFlightInXaf }: Trouble) => ({ least: -differenceXaf - inFlightOutXaf - feeMaxXaf, most: inFlightInXaf - differenceXaf });
+
+/**
+ * Whether `tonight` is the trouble of `told`, the last night the owner was told of. The difference is
+ * compared as a range, since fees not recorded move it with every sale: the same while what was surely
+ * missing then may still be all that is missing tonight. So a loss added since stays unsaid only within
+ * tonight's margin. Two overlapping ranges would not do: a wide told night would hide a new loss.
+ */
+export function isSameTrouble(told: Trouble, tonight: Trouble): boolean {
+  if (!(sameHoles(told.unbooked, tonight.unbooked) && sameHoles(told.stray, tonight.stray) && sameHoles(told.payouts, tonight.payouts))) return false;
   // The difference is the trouble only when nothing explains it. Explained (fees, money under way),
   // it moves with every sale, and a hole in the entries would be said again every night.
-  const unexplained = a.verdict === 'DRIFT' || b.verdict === 'DRIFT';
-  return (
-    sameHoles(a.unbooked, b.unbooked) &&
-    sameHoles(a.stray, b.stray) &&
-    sameHoles(a.payouts, b.payouts) &&
-    (!unexplained || (a.verdict === b.verdict && a.differenceXaf === b.differenceXaf))
-  );
+  if (told.verdict !== 'DRIFT' && tonight.verdict !== 'DRIFT') return true;
+  if (told.verdict !== tonight.verdict) return false;
+  const then = missing(told).least;
+  const now = missing(tonight);
+  return now.least <= then && then <= now.most;
 }
 
 /**

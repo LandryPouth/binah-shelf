@@ -470,6 +470,91 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       expect(await journal()).toHaveLength(1);
     });
 
+    /** The day in Douala, `ago` days before today. */
+    const past = (ago: number) => new Date(Date.now() + 3_600_000 - ago * 86_400_000).toISOString().slice(0, 10);
+    /** A payment received on the day `ago` days ago. */
+    async function saleOn(ago: number, label: string) {
+      const paid = await received(label);
+      await prisma.providerOperation.update({ where: { id: paid.operationId }, data: { settledAt: new Date(`${past(ago)}T10:00:00.000Z`) } });
+    }
+    /** The owner records MMGate's fee of the days `from` to `to` days ago, through 08-16's own service. */
+    async function recordFee(amountXaf: number, from: number, to = from) {
+      const done = await app.get(OwnerEntries).record(adminId, { id: randomUUID(), kind: 'FEE', amountXaf, period: { from: past(from), to: past(to) }, reason: 'Frais lus chez MMGate', confirmed: true });
+      expect(done).toEqual({ outcome: 'recorded' });
+    }
+    /** The night `day` compares `solde`: whether the owner is told of it. */
+    const toldOf = async (solde: number, day: number) => {
+      answers(solde);
+      expect(await night(2, day)).toBe('done');
+      const run = await lastRun();
+      expect(run.verdict).toBe('DRIFT');
+      return run.toldAt !== null;
+    };
+
+    it('says a new loss at once after the fees were recorded (review 2)', async () => {
+      for (const i of [0, 1, 2, 3]) await saleOn(3, `sale-${i}`);
+      // 2 000 F lost, and MMGate's 4 x 314 F not recorded yet.
+      expect(await toldOf(4 * L1 - 1_256 - 2_000, 0)).toBe(true);
+      await recordFee(1_256, 3);
+      expect(await toldOf(4 * L1 - 1_256 - 3_000, 1)).toBe(true);
+    }, 60_000);
+
+    it('says a new loss at once though money was under way in when last told (review 2)', async () => {
+      await received();
+      const waiting = await order('waiting');
+      await asks(waiting);
+      expect(await toldOf(L1 - 2_000, 0)).toBe(true);
+      await prisma.providerOperation.updateMany({ where: { intent: { orderId: waiting.id } }, data: { createdAt: new Date(Date.now() - 49 * 3_600_000) } });
+      expect(await toldOf(L1 - 12_000, 1)).toBe(true);
+    });
+
+    it('says 1 F more once the fee is recorded, and not twice (review 2)', async () => {
+      await saleOn(3, 'sale');
+      await recordFee(314, 3);
+      expect(await toldOf(L1 - 314 - 2_000, 0)).toBe(true);
+      expect(await toldOf(L1 - 314 - 2_001, 1)).toBe(true);
+      expect(await toldOf(L1 - 314 - 2_001, 2)).toBe(false);
+    });
+
+    it('says a loss that shrank below what was surely missing (review 2)', async () => {
+      await received();
+      expect(await toldOf(L1 - 2_000, 0)).toBe(true);
+      // 2 000 less 471 of margin: 1 529 at least was missing.
+      expect(await toldOf(L1 - 1_529, 1)).toBe(false);
+      expect(await toldOf(L1 - 1_528, 2)).toBe(true);
+    });
+
+    it('says a surplus of the owner’s once, and again when it grows (review 2)', async () => {
+      await received();
+      expect(await toldOf(L1 + 50_000, 0)).toBe(true);
+      expect(await toldOf(L1 + 50_000, 1)).toBe(false);
+      // A sale since, MMGate's 314 F taken from it.
+      await received('paid-2');
+      expect(await toldOf(2 * L1 - 314 + 50_000, 2)).toBe(false);
+      expect(await toldOf(2 * L1 - 314 + 100_000, 3)).toBe(true);
+    });
+
+    it('with a sale a day and fees recorded weekly, says one unchanged loss on nights 0, 4, 11 and 18 only (review 2)', async () => {
+      // What MMGate really holds: 5 000 F lost once, then each day a sale less its 314 F of fees.
+      let atMmgate = -5_000;
+      let unrecorded: number[] = [];
+      const nights: number[] = [];
+      for (let day = 0; day < 21; day++) {
+        await saleOn(30 - day, `day-${day}`);
+        atMmgate += L1 - 314;
+        unrecorded.push(30 - day);
+        if (day % 7 === 4) {
+          await recordFee(314 * unrecorded.length, unrecorded[0]!, unrecorded.at(-1)!);
+          unrecorded = [];
+        }
+        if (await toldOf(atMmgate, day)) nights.push(day);
+      }
+      // The first night; the first recording, which leaves less room for fees; then every seventh night,
+      // where the later recordings fall too.
+      expect(nights).toEqual([0, 4, 11, 18]);
+      expect(await told()).toHaveLength(4);
+    }, 240_000);
+
     it('names no phone number, person nor token (AC 15)', async () => {
       const paid = await received();
       answers(13_690);
