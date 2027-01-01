@@ -80,8 +80,8 @@
     "button": "Ouvrir « Argent »"
   },
   "moneyNoAnswer": {
-    "subject": "Argent : MMGate n’a pas répondu cette nuit",
-    "line": "La comparaison de cette nuit avec MMGate n’a pas pu se faire.{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
+    "subject": "{failure, select, moving {Argent : la comparaison de la nuit n’a pas pu se faire} refused {Argent : MMGate a refusé notre accès} invalid {Argent : MMGate n’a pas donné de solde} other {Argent : MMGate n’a pas répondu cette nuit}}",
+    "line": "La comparaison de cette nuit avec MMGate n’a pas pu se faire.{failure, select, moving { L’argent bougeait à chaque lecture.} refused { MMGate a refusé notre accès : le jeton est à vérifier.} invalid { MMGate n’a pas donné de solde.} other { MMGate n’a pas répondu.}}{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
     "button": "Ouvrir « Argent »"
   }
 }

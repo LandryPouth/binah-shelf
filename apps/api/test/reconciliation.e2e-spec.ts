@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { type MockInstance, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { mailRetry } from '../src/common/mail/deliver-later.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { credit, debit, Ledger, type LedgerLine } from '../src/ledger/public/index.js';
@@ -93,6 +94,7 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
   beforeEach(async () => {
     await wipe();
     mails.sent.length = 0;
+    mails.failing = false;
     captured.mockReset();
     answers(0);
   });
@@ -291,6 +293,19 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       expect(await lastRun()).toMatchObject({ verdict: 'IN_FLIGHT', paidNotBookedXaf: 5_000n, inFlightOutXaf: 4_999n, differenceXaf: -4_999n });
     });
 
+    it('stops explaining a difference with a payout under way for 48 hours (review 1)', async () => {
+      await received();
+      const id = await disbursement('IN_PROGRESS', 14_000, [[14_000, 'ACCEPTED']]);
+      await prisma.providerOperation.updateMany({ where: { disbursementId: id }, data: { state: 'UNKNOWN', createdAt: new Date(Date.now() - 47 * 3_600_000) } });
+      answers(L1 - 14_000);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'IN_FLIGHT', inFlightOutXaf: 14_000n });
+      await prisma.providerOperation.updateMany({ where: { disbursementId: id }, data: { createdAt: new Date(Date.now() - 49 * 3_600_000) } });
+      await night(2, 1);
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', inFlightOutXaf: 0n });
+      expect(await told()).toHaveLength(1);
+    });
+
     it('allows money under way in, for 48 hours and no more (AC 3)', async () => {
       await received();
       const waiting = await order('waiting');
@@ -349,6 +364,26 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       answers(13_690);
       await night(2, 9);
       expect(await told()).toHaveLength(3);
+    });
+
+    it('keeps nothing as told when no email leaves, and says it the next night (review 1)', async () => {
+      await received();
+      answers(13_690);
+      const delay = mailRetry.delayMs;
+      mailRetry.delayMs = 0;
+      try {
+        mails.failing = true;
+        expect(await night()).toBe('done');
+        expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', toldAt: null });
+        expect(await journal()).toEqual([]);
+        mails.failing = false;
+        await night(2, 1);
+      } finally {
+        mailRetry.delayMs = delay;
+      }
+      expect(await lastRun()).toMatchObject({ toldAt: expect.any(Date) });
+      expect(await told()).toHaveLength(1);
+      expect(await journal()).toHaveLength(1);
     });
 
     it('names no phone number, person nor token (AC 15)', async () => {
@@ -413,7 +448,7 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
 
     it('tells once that MMGate stayed silent until 08:00, not again the next night (AC 5)', async () => {
       await received();
-      balance.mockImplementation(async () => ({ kind: 'auth', httpStatus: 401 }) as never);
+      balance.mockImplementation(async () => ({ kind: 'unknown', raw: { route: 'balance', etat: null, codeInterpretation: null } }));
       for (const hour of [2, 7]) await night(hour);
       expect(await told()).toEqual([]);
       await night(8);
@@ -424,6 +459,55 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       expect(codes()).toEqual(['RECONCILIATION_NO_ANSWER']);
       // No difference was found: nothing for the journal.
       expect(await journal()).toEqual([]);
+    });
+
+    it('says a refused token apart from an answer that is no balance (review 1)', async () => {
+      balance.mockImplementation(async () => ({ kind: 'auth' }));
+      await night(8);
+      expect(await lastRun()).toMatchObject({ failure: 'REFUSED', verdict: null });
+      const [mail] = await told();
+      expect(mail!.subject).toBe('Argent : MMGate a refusé notre accès');
+    });
+
+    it('tells the silent night when the database’s clock is a little behind at 08:00 (review 1)', async () => {
+      balance.mockImplementation(async () => {
+        throw new ProviderUnreachable('timeout');
+      });
+      // The job fires at 08:00 by the machine's clock: the database may still read 07:59.
+      await night(7, 0, 59);
+      expect(await lastRun()).toMatchObject({ toldAt: expect.any(Date) });
+      expect(await told()).toHaveLength(1);
+    });
+
+    it('never writes over a verdict another try stored meanwhile (review 1)', async () => {
+      await received();
+      balance.mockImplementation(async () => {
+        throw new ProviderUnreachable('timeout');
+      });
+      await night(2);
+      answers(13_690);
+      const day = (await lastRun()).day;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let stored!: () => void;
+      const written = new Promise<void>((resolve) => (stored = resolve));
+      // Another try ends the row but has not committed when this one reads it.
+      const other = prisma.$transaction(
+        async (tx) => {
+          await tx.reconciliationRun.updateMany({ where: { day }, data: { verdict: 'MATCH', failure: null, soldeXaf: 15_690n, cashXaf: 15_690n, paidNotBookedXaf: 0n, inFlightOutXaf: 0n, inFlightInXaf: 0n, feeMaxXaf: 471n, differenceXaf: 0n } });
+          stored();
+          await released;
+        },
+        { timeout: 30_000 },
+      );
+      await written;
+      const mine = night(3);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      release();
+      await other;
+      expect(await mine).toBe('already');
+      expect(await lastRun()).toMatchObject({ verdict: 'MATCH', differenceXaf: 0n, toldAt: null });
+      expect(await told()).toEqual([]);
     });
 
     it('reads everything again when a payment settles between the two reads (AC 6)', async () => {
@@ -464,6 +548,24 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
   });
 
   describe('what does not add up in the entries, whatever the sums', () => {
+    it('tells at once when one hole is replaced by another (review 1)', async () => {
+      const first = await received('first');
+      const second = await received('second');
+      answers(L1 * 2);
+      await unbook(first.operationId);
+      await cashIn(L1);
+      answers(L1 * 2);
+      await night();
+      expect(await told()).toHaveLength(1);
+      // The first is booked again, the second lost: same counts, another payment.
+      await post({ kind: 'COLLECTION', id: first.operationId }, [debit('PROVIDER_CASH', L1), credit('ESCROW_HELD', L1, { orderId: first.id, storeId: first.storeId })]);
+      await unbook(second.operationId);
+      await night(2, 1);
+      expect((await lastRun()).gaps).toMatchObject({ unbooked: { count: 1, ids: [second.operationId] } });
+      expect(await told()).toHaveLength(2);
+    });
+
+
     it('lists a payment received with no entry, and tells it with no difference (AC 7)', async () => {
       const paid = await received();
       await unbook(paid.operationId);

@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, Matches } from 'class-validator';
 
 const VERDICTS = ['MATCH', 'IN_FLIGHT', 'FEES', 'DRIFT'] as const;
-const FAILURES = ['UNREACHABLE', 'NOT_A_BALANCE', 'MOVING'] as const;
+const FAILURES = ['UNREACHABLE', 'REFUSED', 'NOT_A_BALANCE', 'MOVING'] as const;
 
 /** One comparison as « Argent » says it (story 08-09). Whole CFA francs; the amounts are null on a failed one. */
 export class MoneyRunDto {
@@ -10,6 +10,7 @@ export class MoneyRunDto {
   @ApiProperty({ enum: VERDICTS, enumName: 'ReconciliationVerdict', nullable: true }) verdict: (typeof VERDICTS)[number] | null;
   @ApiProperty({ enum: FAILURES, enumName: 'ReconciliationFailure', nullable: true }) failure: (typeof FAILURES)[number] | null;
   @ApiProperty({ description: 'A failed night with no try left (08:00 passed, or an earlier day)' }) final: boolean;
+  @ApiProperty({ description: 'A night comparison older than the last one due: the job has not run since' }) stale: boolean;
   @ApiProperty({ type: Number, nullable: true, description: 'MMGate’s balance, rounded down' }) soldeXaf: number | null;
   @ApiProperty({ type: Number, nullable: true, description: 'What the ledger says MMGate holds' }) cashXaf: number | null;
   @ApiProperty({ type: Number, nullable: true, description: 'Paid by MMGate, not yet written in the ledger' }) paidNotBookedXaf: number | null;

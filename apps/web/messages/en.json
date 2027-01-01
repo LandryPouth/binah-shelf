@@ -2601,7 +2601,8 @@
       "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}",
       "moneyDrift": "MMGate’s money and the ledger do not say the same: a gap of {amount}.",
       "moneyFees": "MMGate fees to record: about {amount}.",
-      "moneySilent": "MMGate has not answered since {date}.",
+      "moneySilent": "{failure, select, moving {No comparison with MMGate since {date}: the money moves while it is read.} refused {MMGate refuses our access: no comparison since {date}.} invalid {MMGate has given no balance since {date}.} other {MMGate has not answered since {date}.}}",
+      "moneyStopped": "The night comparison has not run since {date}.",
       "moneyGaps": "{count, plural, one {# money entry to explain} other {# money entries to explain}}."
     },
     "filters": {
@@ -4313,6 +4314,13 @@
       "operator": "Operator",
       "cause": "Cause",
       "orderOutcome": "Order",
+      "verdict": "Comparison",
+      "differenceXaf": "Gap (FCFA)",
+      "soldeXaf": "At MMGate (FCFA)",
+      "cashXaf": "In the ledger (FCFA)",
+      "unbooked": "Payments received with no entry",
+      "stray": "Entries with no payment",
+      "payouts": "Sendings written wrong",
       "activeFrom": "Active from",
       "outcome": "Decision",
       "commissionRateBps": "Binah Shelf commission",
@@ -4415,6 +4423,12 @@
         "CANCELLED": "Order cancelled",
         "SHOP_SUSPENDED": "Shop suspended",
         "NOT_FOUND": "Order not found"
+      },
+      "verdict": {
+        "MATCH": "The accounts agree",
+        "IN_FLIGHT": "Gap explained by operations under way",
+        "FEES": "Probably MMGate’s fees",
+        "DRIFT": "A gap to explain"
       },
       "outcome": {
         "CONFIRMED": "Confirmed",
@@ -5323,7 +5337,8 @@
       "inFlight": "{when, select, night {Last night, } other {At this comparison, }}a gap of {amount}, explained by operations under way.",
       "fees": "{when, select, night {Last night, } other {At this comparison, }}MMGate had {amount} less than we do. These are probably its fees, not recorded yet.",
       "drift": "A gap to explain: MMGate has {amount} {direction, select, more {more} other {less}} than our ledger.",
-      "failed": "{failure, select, moving {The money was moving during the comparison.} other {{when, select, night {MMGate did not answer last night.} other {MMGate did not answer.}}}} {last, select, some {Last comparison: {date}.} other {No comparison has succeeded yet.}}"
+      "failed": "{failure, select, moving {The money was moving during the comparison.} refused {MMGate refused our access: check the token.} invalid {MMGate did not give a balance.} other {{when, select, night {MMGate did not answer last night.} other {MMGate did not answer.}}}} {last, select, some {Last comparison: {date}.} other {No comparison has succeeded yet.}}",
+      "stale": "There has been no night comparison since {date}."
     },
     "gaps": {
       "unbooked": "{count, plural, one {# payment received with no entry} other {# payments received with no entry}}",

@@ -1,6 +1,6 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@binah/ui/components/accordion";
 import { useTranslations } from "next-intl";
-import type { MoneyRun, MoneyView } from "@/lib/admin-money";
+import { type MoneyRun, type MoneyView, moneyFailure } from "@/lib/admin-money";
 import { useFormat } from "@/lib/format";
 
 export const sectionTitle = "font-mono text-[11.5px] font-medium tracking-[0.05em] text-muted uppercase";
@@ -32,20 +32,22 @@ function Run({ run, when, lastComparedAt }: { run: MoneyRun; when: "night" | "by
   const format = useFormat();
   const date = format.dateTime(run.at);
   const difference = run.differenceXaf ?? 0;
+  // « Cette nuit » is said of the last night due only: an older one reads as any comparison.
+  const told = run.stale ? "byHand" : when;
   const sentence = (() => {
     switch (run.verdict) {
       case "MATCH":
-        return t("run.match", { when, amount: format.price(run.soldeXaf ?? 0) });
+        return t("run.match", { when: told, amount: format.price(run.soldeXaf ?? 0) });
       case "IN_FLIGHT":
-        return t("run.inFlight", { when, amount: format.price(Math.abs(difference)) });
+        return t("run.inFlight", { when: told, amount: format.price(Math.abs(difference)) });
       case "FEES":
-        return t("run.fees", { when, amount: format.price(-difference) });
+        return t("run.fees", { when: told, amount: format.price(-difference) });
       case "DRIFT":
         return t("run.drift", { direction: difference > 0 ? "more" : "less", amount: format.price(Math.abs(difference)) });
       default:
         return t("run.failed", {
-          when,
-          failure: run.failure === "MOVING" ? "moving" : "noAnswer",
+          when: told,
+          failure: moneyFailure(run.failure),
           last: lastComparedAt ? "some" : "none",
           date: lastComparedAt ? format.dateTime(lastComparedAt) : "",
         });
@@ -55,6 +57,7 @@ function Run({ run, when, lastComparedAt }: { run: MoneyRun; when: "night" | "by
   return (
     <div className="flex max-w-[760px] flex-col">
       <p className={sectionTitle}>{t(`run.${when}`, { date })}</p>
+      {run.stale ? <p className="mt-2 text-accent-strong">{t("run.stale", { date })}</p> : null}
       <p className={`mt-2 font-serif text-[22px] leading-snug ${trouble ? "text-accent-strong" : "text-ink"}`}>{sentence}</p>
       {GAPS.map((gap) =>
         run[gap] > 0 ? (

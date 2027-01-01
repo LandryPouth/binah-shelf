@@ -23,11 +23,21 @@ export async function getMoney(client: ApiClient): Promise<MoneyRead> {
   return { kind: "ready", view: view.data, shops: shops.data };
 }
 
+/** Why a comparison has no verdict, as the messages name it. */
+export type MoneyFailure = "moving" | "refused" | "invalid" | "noAnswer";
+
+export function moneyFailure(failure: MoneyRun["failure"]): MoneyFailure {
+  if (failure === "MOVING") return "moving";
+  if (failure === "REFUSED") return "refused";
+  return failure === "NOT_A_BALANCE" ? "invalid" : "noAnswer";
+}
+
 /** What the desk's home says of the money (story 08-09): the night's run, when it wants the owner. A failed read says nothing. */
 export type DeskMoney =
   | { kind: "drift"; amountXaf: number }
   | { kind: "fees"; amountXaf: number }
-  | { kind: "silent"; since: string }
+  | { kind: "silent"; since: string; failure: MoneyFailure }
+  | { kind: "stopped"; since: string }
   | { kind: "gaps"; count: number };
 
 export function deskMoney(view: Pick<MoneyView, "simulated" | "night" | "lastComparedAt"> | undefined): DeskMoney[] {
@@ -37,7 +47,9 @@ export function deskMoney(view: Pick<MoneyView, "simulated" | "night" | "lastCom
   if (night.verdict === "DRIFT") said.push({ kind: "drift", amountXaf: Math.abs(night.differenceXaf ?? 0) });
   // What is missing beyond the money under way.
   if (night.verdict === "FEES") said.push({ kind: "fees", amountXaf: -(night.differenceXaf ?? 0) - (night.inFlightOutXaf ?? 0) });
-  if (night.failure && night.final) said.push({ kind: "silent", since: view.lastComparedAt ?? night.at });
+  // An old night: the job has stopped, whatever that night said.
+  if (night.stale) said.push({ kind: "stopped", since: night.at });
+  else if (night.failure && night.final) said.push({ kind: "silent", since: view.lastComparedAt ?? night.at, failure: moneyFailure(night.failure) });
   const gaps = night.unbooked + night.stray + night.payouts;
   if (gaps > 0) said.push({ kind: "gaps", count: gaps });
   return said;

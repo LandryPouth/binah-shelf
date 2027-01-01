@@ -44,7 +44,7 @@ CREATE UNIQUE INDEX "ReconciliationRun_one_a_night" ON "ReconciliationRun"("day"
 -- and the difference is the one its figures give.
 ALTER TABLE "ReconciliationRun"
   ADD CONSTRAINT "ReconciliationRun_verdict_or_failure" CHECK (("verdict" IS NULL) = ("failure" IS NOT NULL)),
-  ADD CONSTRAINT "ReconciliationRun_failure" CHECK ("failure" IN ('UNREACHABLE', 'NOT_A_BALANCE', 'MOVING')),
+  ADD CONSTRAINT "ReconciliationRun_failure" CHECK ("failure" IN ('UNREACHABLE', 'REFUSED', 'NOT_A_BALANCE', 'MOVING')),
   ADD CONSTRAINT "ReconciliationRun_figures" CHECK (
     "verdict" IS NULL OR num_nonnulls("soldeXaf", "cashXaf", "paidNotBookedXaf", "inFlightOutXaf", "inFlightInXaf", "feeMaxXaf", "differenceXaf") = 7
   ),

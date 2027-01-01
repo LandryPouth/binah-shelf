@@ -236,7 +236,10 @@ describe('« Argent » (story 08-09)', () => {
     expect(mails.sent).toEqual([]);
 
     const { body } = await view().expect(200);
-    expect(body).toMatchObject({ simulated: true, night: { verdict: 'DRIFT' }, byHand: { verdict: 'DRIFT' }, lastComparedAt: expect.any(String) });
+    expect(body).toMatchObject({ simulated: true, night: { verdict: 'DRIFT', stale: true }, byHand: { verdict: 'DRIFT', stale: false }, lastComparedAt: expect.any(String) });
+    // Tonight's is not old.
+    await reconciliation.night();
+    expect((await view().expect(200)).body.night).toMatchObject({ stale: false });
 
     // A minute later, again.
     await prisma.reconciliationRun.updateMany({ where: { kind: 'BY_HAND' }, data: { createdAt: new Date(Date.now() - 61_000) } });

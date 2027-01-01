@@ -44,7 +44,7 @@ vi.mock("@binah/ui/components/slide-row", async (importOriginal) => {
 });
 
 const { default: JournalPage } = await import("@/app/[locale]/(admin)/admin/journal/page");
-const { JournalList, valueLabel } = await import("@/components/admin/journal/journal-list");
+const { JournalList, fieldLabel, valueLabel } = await import("@/components/admin/journal/journal-list");
 const { AdminNavLinks } = await import("@/components/admin/admin-nav-links");
 const { adminNavItems } = await import("@/lib/admin-nav");
 
@@ -297,6 +297,14 @@ describe("/en/admin/journal (story 10-02)", () => {
       const t = createTranslator({ locale, messages: words, namespace: "journal" });
       expect(valueLabel(t as never, "status", "ACTIVE")).toBe(active);
       expect(valueLabel(t as never, "status", "SCHEDULED")).toBe(scheduled);
+    }
+  });
+
+  it("the money comparison's line reads in words, field by field and verdict by verdict, in both languages (08-09, review 1)", () => {
+    for (const [words, locale] of [[messages, "fr"], [en, "en"]] as const) {
+      const t = createTranslator({ locale, messages: words, namespace: "journal" }) as never;
+      for (const field of ["verdict", "differenceXaf", "soldeXaf", "cashXaf", "unbooked", "stray", "payouts"]) expect(fieldLabel(t, field)).not.toBe(field);
+      for (const verdict of ["MATCH", "IN_FLIGHT", "FEES", "DRIFT"]) expect(valueLabel(t, "verdict", verdict)).not.toBe(verdict);
     }
   });
 

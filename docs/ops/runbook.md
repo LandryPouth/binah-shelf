@@ -115,7 +115,9 @@ Chaque nuit à 02:00 (Douala), la tâche 21 compare le solde MMGate à `PROVIDER
 (story 08-09). Elle ne déplace aucun argent et ne corrige rien. L'email, l'alerte Sentry
 `source:payment` (`errorCode` en `RECONCILIATION_…`) et la ligne du « Journal » partent quand le
 problème commence ou change, puis tous les 7 jours tant qu'il reste le même ; « Argent » du guichet
-le dit chaque jour. Avec le fournisseur simulé, la tâche ne tourne pas.
+le dit chaque jour. La comparaison n'est « dite » qu'une fois un email parti : aucun, et la nuit
+suivante la redit. Quand la comparaison de la nuit ne se fait plus, « À traiter » le dit : vérifier
+que l'API tournait entre 02:00 et 08:00. Avec le fournisseur simulé, la tâche ne tourne pas.
 
 **Ne jamais corriger un solde ni une écriture à la main** (règle A5). Comparer d'abord avec le relevé
 MMGate, puis faire corriger la cause dans le code.
@@ -123,11 +125,11 @@ MMGate, puis faire corriger la cause dans le code.
 | Ce que dit la comparaison | Ce que c'est | Quoi faire |
 |---|---|---|
 | `MATCH` | les deux disent la même chose | rien |
-| `IN_FLIGHT` | l'écart tient dans les opérations en cours (entrées de moins de 48 h, sorties) | rien ; revoir le lendemain |
+| `IN_FLIGHT` | l'écart tient dans les opérations en cours, entrées et sorties, de moins de 48 h | rien ; revoir le lendemain |
 | `FEES` | MMGate a moins, d'au plus `RECONCILIATION_FEE_MAX_BPS` de chaque opération réussie : sans doute ses frais, pas encore enregistrés | rien d'urgent (« À traiter », sans email) ; les enregistrer (story 08-16). Cette marge couvre aussi une perte plus petite qu'elle : comparer avec le relevé MMGate de temps en temps |
 | `DRIFT` (`RECONCILIATION_DRIFT`) | rien n'explique l'écart | d'abord votre propre argent : un ajout ou un retrait fait directement chez MMGate ne peut pas encore être enregistré (ajouts et retours : story 08-18 ; retraits : story 08-16) et se lit comme un écart, du même montant, chaque nuit. Sinon, relevé MMGate contre les écritures : un paiement reçu que le site ne connaît pas, un envoi fait à la main, des frais au-dessus de la marge |
 | `RECONCILIATION_GAP` | une écriture manque ou est fausse, même quand les sommes tombent juste | les identifiants sont dans la ligne `ReconciliationRun` (colonne `gaps`) : `unbooked`, paiements reçus sans écriture (`ProviderOperation`) ; `stray`, écritures sans le paiement qu'elles disent (`originId`) ; `payouts`, envois terminés mal écrits (`Disbursement`) |
-| `RECONCILIATION_NO_ANSWER` | pas de solde lu à 02:00 ni à aucun essai jusqu'à 08:00 (`failure` : `UNREACHABLE`, `NOT_A_BALANCE`, ou `MOVING` quand l'argent bougeait à chaque lecture) | MMGate répond-il ? le jeton est-il bon ? « Comparer maintenant » dans « Argent » quand il répond |
+| `RECONCILIATION_NO_ANSWER` | pas de solde lu à 02:00 ni à aucun essai jusqu'à 08:00 (`failure` : `UNREACHABLE`, pas de réponse ; `REFUSED`, MMGate refuse notre jeton ; `NOT_A_BALANCE`, une réponse sans solde ; ou `MOVING` quand l'argent bougeait à chaque lecture) | MMGate répond-il ? sur `REFUSED`, le jeton (`MMGATE_API_TOKEN`) ; « Comparer maintenant » dans « Argent » quand il répond |
 
 La liste `old` (opérations pas terminées après 24 h) n'alerte pas seule. Les comparaisons sont
 gardées 400 jours, la dernière toujours.

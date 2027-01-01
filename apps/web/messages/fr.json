@@ -1111,7 +1111,8 @@
       "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}",
       "moneyDrift": "L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart.",
       "moneyFees": "Frais MMGate à enregistrer : environ {amount}.",
-      "moneySilent": "MMGate ne répond plus depuis {date}.",
+      "moneySilent": "{failure, select, moving {Pas de comparaison avec MMGate depuis {date} : l’argent bouge pendant la lecture.} refused {MMGate refuse notre accès : aucune comparaison depuis {date}.} invalid {MMGate ne donne plus de solde depuis {date}.} other {MMGate ne répond plus depuis {date}.}}",
+      "moneyStopped": "La comparaison de la nuit ne se fait plus depuis {date}.",
       "moneyGaps": "{count, plural, one {# écriture d’argent à comprendre} other {# écritures d’argent à comprendre}}."
     },
     "filters": {
@@ -4313,6 +4314,13 @@
       "operator": "Opérateur",
       "cause": "Cause",
       "orderOutcome": "Commande",
+      "verdict": "Comparaison",
+      "differenceXaf": "Écart (F)",
+      "soldeXaf": "Chez MMGate (F)",
+      "cashXaf": "Dans le grand livre (F)",
+      "unbooked": "Paiements reçus sans écriture",
+      "stray": "Écritures sans paiement",
+      "payouts": "Envois mal écrits",
       "activeFrom": "Actif à partir du",
       "outcome": "Décision",
       "commissionRateBps": "Commission Binah Shelf",
@@ -4415,6 +4423,12 @@
         "CANCELLED": "Commande annulée",
         "SHOP_SUSPENDED": "Boutique suspendue",
         "NOT_FOUND": "Commande introuvable"
+      },
+      "verdict": {
+        "MATCH": "Les comptes concordent",
+        "IN_FLIGHT": "Écart expliqué par des opérations en cours",
+        "FEES": "Sans doute des frais MMGate",
+        "DRIFT": "Écart à comprendre"
       },
       "outcome": {
         "CONFIRMED": "Confirmé",
@@ -5323,7 +5337,8 @@
       "inFlight": "{when, select, night {Cette nuit, } other {À cette comparaison, }}{amount} d’écart, expliqués par des opérations en cours.",
       "fees": "{when, select, night {Cette nuit, } other {À cette comparaison, }}MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés.",
       "drift": "Écart à comprendre : MMGate a {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre.",
-      "failed": "{failure, select, moving {L’argent bougeait pendant la comparaison.} other {{when, select, night {MMGate n’a pas répondu cette nuit.} other {MMGate n’a pas répondu.}}}} {last, select, some {Dernière comparaison : {date}.} other {Aucune comparaison réussie pour l’instant.}}"
+      "failed": "{failure, select, moving {L’argent bougeait pendant la comparaison.} refused {MMGate a refusé notre accès : le jeton est à vérifier.} invalid {MMGate n’a pas donné de solde.} other {{when, select, night {MMGate n’a pas répondu cette nuit.} other {MMGate n’a pas répondu.}}}} {last, select, some {Dernière comparaison : {date}.} other {Aucune comparaison réussie pour l’instant.}}",
+      "stale": "La comparaison de la nuit n’a plus eu lieu depuis le {date}."
     },
     "gaps": {
       "unbooked": "{count, plural, one {# paiement reçu sans écriture} other {# paiements reçus sans écriture}}",

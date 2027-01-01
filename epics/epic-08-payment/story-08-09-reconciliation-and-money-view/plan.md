@@ -4,10 +4,10 @@
 
 API (`apps/api`):
 - migration `20270101010000_reconciliation_run` and its `.down.sql`; `schema.prisma`;
-- new `src/payments/reconciliation/{reconciliation-rule,reconciliation-facts,reconciliation.service,reconciliation-job.service,money-view.service,money-view.dto}.ts` (+ specs); `payments.module.ts` (provides and exports), `public/index.ts`;
+- new `src/payments/reconciliation/{reconciliation-rule,reconciliation-facts,reconciliation.service,reconciliation-job.service,money-view.service,money-view.dto}.ts` (+ specs); `payments.module.ts`, `reconciliation.module.ts` (new), `provider/payment-provider.module.ts` (new), `public/index.ts`;
 - `src/ledger/ledger-reads.ts` (new, reads only): `collectionEntries`, `cashOutOf(ids)`, `shopBalances(after, take)`, `owedByShops` (the sum of the shops' balances below 0); `ledger/public`;
-- new `src/admin/money.controller.ts`, `admin.module.ts`, `journal-kinds.ts`, `journal.presenter.ts` (subject `ReconciliationRun`); `packages/shared/src/audit.ts`;
-- `src/common/cron-lock.ts` (`RECONCILIATION: 21`), `src/common/config/env.ts`, `.env.example` (`RECONCILIATION_FEE_MAX_BPS`, whole, 0 to 1 000, 300 by default); `src/common/mail/messages/{fr,en}.json`; `roles-coverage.spec.ts`; `legal-register.spec.ts` (`NO_PERSONAL_DATA`);
+- new `src/admin/money.controller.ts`, `admin.module.ts`, `journal-kinds.ts`; `packages/shared/src/{audit,errors}.ts`;
+- `src/common/cron-lock.ts` (`RECONCILIATION: 21`), `src/common/config/env.ts`, `.env.example` (`RECONCILIATION_FEE_MAX_BPS`, whole, 0 to 1 000, 300 by default); `src/common/errors/error-codes.ts`; `src/common/mail/{templates,deliver-later}.ts` and `messages/{fr,en}.json`; `legal-register.spec.ts` (`NO_PERSONAL_DATA`);
 - tests `test/reconciliation.e2e-spec.ts`, `test/money-view.e2e-spec.ts`, `test/migrations/reconciliation-run.e2e-spec.ts`; OpenAPI regenerated.
 
 Web (`apps/web`): `app/[locale]/(admin)/admin/money/page.tsx`, `components/admin/money/{money-view,shop-balances,compare-now}.tsx`, `lib/admin-money.ts`, `lib/{admin-nav,navigation}.ts`, `admin/page.tsx` (one sentence), `lib/client-messages.ts`, `messages/{fr,en}.json`.
@@ -139,6 +139,15 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - `PaymentProviderModule` holds the provider, so the desk reads it through `ReconciliationModule` without importing `PaymentsModule` (rule C3).
 - The web reads the run by hand in its own words (« À cette comparaison »): the « Screens » texts say « cette nuit ».
 
+### Taken after review round 1 (01/01/2027)
+
+- Money under way out explains a difference for 48 h, as money under way in: a payout stuck `UNKNOWN` no longer hides a loss of its amount for ever.
+- A night is « told » (`toldAt`, the journal line) once at least one email has left. None (no admin, every send failed): the next night says it again, not the next hour.
+- Troubles are matched on the ids kept (100 a list) and the counts: one hole replaced by another is told at once. Past 100 in a list, a replacement beyond the kept ids is not seen.
+- A refused token is its own failure, `REFUSED` (the migration's CHECK holds it: not merged yet, edited in place).
+- The database's clock may be behind the job's at 08:00: the last try is the one within 5 minutes of it.
+- A night comparison is old once 3 h have passed since the next one was due; the API says it (`stale`), the web does not compute dates.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`. Namespace `adminMoney`.
@@ -229,14 +238,14 @@ Fixed together with the merge of 08-16 (`cbcb063d`).
 
 - [ ] P1 `payments/reconciliation/reconciliation-facts.ts:57-58` — the margin M covers every success for ever: after 100 orders, 40 000 F missing reads `FEES` — fix: leave out of M each success whose settled Douala day is inside a live fee (`OwnerEntry` `kind='FEE'`, not a reversal, not reversed; day between `periodFrom` and `periodTo`). Not « after the last covered day »: 08-16 allows holes. Update the spec sentence.
 - [ ] P2 same lines, `reconciliation-rule.ts:44-45` — no fee margin for a payout in flight: false `DRIFT` — fix: add ceil(bps × amount) of each in-flight `DISBURSE` to M, spec too.
-- [ ] P2 `reconciliation.service.ts:238-246` — journal shows raw keys — fix: `journal.fields.*` and `values.verdict.*` in fr and en, web test.
-- [ ] P3 a stale run reads « Cette nuit », and « À traiter » stays silent when the job has stopped (`money-view.service.ts:29`, `admin-money.ts` `deskMoney`).
-- [ ] P3 `reconciliation.service.ts:172-175` — admins not found or every send failed: not retried, yet `toldAt` is set (7 days of silence).
-- [ ] P3 `:150` — the DB hour slightly behind at 08:00 loses the « no answer » alert.
-- [ ] P3 `MOVING`, `NOT_A_BALANCE` and a refused token all say « MMGate n'a pas répondu ».
-- [ ] P3 a payout stuck `UNKNOWN` lets a loss up to its amount read `IN_FLIGHT` without an email — fix: an age cap, plan corrected.
-- [ ] P3 troubles matched on counts, not ids: one replaced by another is not told for 7 days.
-- [ ] P3 `:163` the row update lacks `verdict: null`.
+- [x] P2 `reconciliation.service.ts:238-246` — journal shows raw keys — fix: `journal.fields.*` and `values.verdict.*` in fr and en, web test. Test: `admin-journal.test.tsx`::the money comparison's line reads in words.
+- [x] P3 a stale run reads « Cette nuit », and « À traiter » stays silent when the job has stopped (`money-view.service.ts:29`, `admin-money.ts` `deskMoney`). Fixed: `stale` from the API, « Argent » and « À traiter » say it. Tests: `admin-money.test.tsx`::never says « Cette nuit » of a night comparison older than the last one due; ::says a job that stopped; `money-view.e2e-spec.ts`::compares once a minute (`stale`).
+- [x] P3 `reconciliation.service.ts:172-175` — admins not found or every send failed: not retried, yet `toldAt` is set (7 days of silence). Fixed: `toldAt` and the journal line only once an email left. Test: `reconciliation.e2e-spec.ts`::keeps nothing as told when no email leaves.
+- [x] P3 `:150` — the DB hour slightly behind at 08:00 loses the « no answer » alert. Fixed: 5 minutes of slack. Test: ::tells the silent night when the database’s clock is a little behind.
+- [x] P3 `MOVING`, `NOT_A_BALANCE` and a refused token all say « MMGate n'a pas répondu ». Fixed: each says its own (page, « À traiter », email, runbook), `REFUSED` added. Tests: ::says a refused token apart; `admin-money.test.tsx`::says why a night has no verdict; ::says a refused access / no balance given / money that never stops moving.
+- [x] P3 a payout stuck `UNKNOWN` lets a loss up to its amount read `IN_FLIGHT` without an email — fix: an age cap, plan corrected. Fixed: 48 h. Test: ::stops explaining a difference with a payout under way for 48 hours.
+- [x] P3 troubles matched on counts, not ids: one replaced by another is not told for 7 days. Fixed: counts and ids. Tests: ::tells at once when one hole is replaced by another; `reconciliation-rule.spec.ts`::one hole replaced by another is a new trouble.
+- [x] P3 `:163` the row update lacks `verdict: null`. Fixed. Test: ::never writes over a verdict another try stored meanwhile.
 - [ ] P3 plan lists files that were not changed; test removed in `admin-ideas.test.tsx` to restore or explain.
 
 Merge list for 08-16:

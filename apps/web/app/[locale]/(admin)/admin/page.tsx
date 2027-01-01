@@ -85,7 +85,9 @@ export default async function AdminPage() {
           <p key={said.kind} className="mt-1 text-muted">
             <Link href={routes.adminMoney} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
               {said.kind === "silent"
-                ? t("brief.moneySilent", { date: format.dateTime(said.since) })
+                ? t("brief.moneySilent", { failure: said.failure, date: format.dateTime(said.since) })
+                : said.kind === "stopped"
+                  ? t("brief.moneyStopped", { date: format.dateTime(said.since) })
                 : said.kind === "gaps"
                   ? t("brief.moneyGaps", { count: said.count })
                   : said.kind === "drift"

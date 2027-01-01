@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import { formatPrice } from '../../common/format.js';
-import { deliverLater } from '../../common/mail/deliver-later.js';
+import { deliver } from '../../common/mail/deliver-later.js';
 import { MailSender } from '../../common/mail/mail-sender.js';
 import { composeMail, type MailRequest, recipientLocale, webLink } from '../../common/mail/templates.js';
 import { ErrorReporter } from '../../common/reporting/error-reporter.js';
@@ -12,13 +12,13 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { databaseNow } from '../database-clock.js';
 import { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from '../provider/payment-provider.js';
 import { type Facts, factsOf, type Gaps, moneyOf, sameMoney } from './reconciliation-facts.js';
-import { feeMaxBps, isSameTrouble, isTrouble, type Trouble, verdictOf } from './reconciliation-rule.js';
+import { feeMaxBps, isSameTrouble, isTrouble, sameHoles, type Trouble, verdictOf } from './reconciliation-rule.js';
 
 /** A test adds an offset to the database's time; the job reads it as it is. */
 export type Clock = (databaseTime: Date) => Date;
 export const DATABASE_CLOCK: Clock = (time) => time;
 
-export type Failure = 'UNREACHABLE' | 'NOT_A_BALANCE' | 'MOVING';
+export type Failure = 'UNREACHABLE' | 'REFUSED' | 'NOT_A_BALANCE' | 'MOVING';
 
 /** What one comparison gave: a verdict with its figures, or why there is none. The lists are ours: kept either way. */
 export type Outcome = { gaps: Gaps } & ({ failure: Failure } | { failure: null; verdict: ReconciliationVerdict; differenceXaf: bigint; soldeXaf: bigint; facts: Facts });
@@ -32,6 +32,8 @@ const READ_AGAIN = 3;
 const DOUALA_MS = 3_600_000;
 /** The last try of a night, in Douala: still failed then, the owner is told. */
 export const LAST_TRY_HOUR = 8;
+/** The job fires by the machine's clock: the database's may read a little before the hour. */
+const CLOCK_SLACK_MS = 5 * 60_000;
 /** The same trouble is said again after this many nights. */
 const REMIND_DAYS = 7;
 const DAY_MS = 24 * 3_600_000;
@@ -102,7 +104,8 @@ export class Reconciliation {
       const soldeXaf = answer.kind === 'solde' ? this.francs(answer.amount) : null;
       if (soldeXaf === null) {
         this.logger.error(`Comparison: the balance read answered ${answer.kind}`);
-        return { failure: 'NOT_A_BALANCE', gaps };
+        // `auth`: our token is refused, which the owner fixes, not MMGate.
+        return { failure: answer.kind === 'auth' ? 'REFUSED' : 'NOT_A_BALANCE', gaps };
       }
       if (sameMoney(facts, await this.snapshot(moneyOf))) return { failure: null, ...verdictOf({ ...facts, soldeXaf }), soldeXaf, facts, gaps };
       if (again === READ_AGAIN) return { failure: 'MOVING', gaps };
@@ -128,24 +131,29 @@ export class Reconciliation {
 
     const outcome = await this.compare(this.pauses.nightMs);
     const at = clock(await databaseNow(this.prisma));
-    const lastTry = doualaHour(now) >= LAST_TRY_HOUR;
+    const lastTry = doualaHour(new Date(now.getTime() + CLOCK_SLACK_MS)) >= LAST_TRY_HOUR;
     const written = await this.prisma.$transaction(async (tx) => {
       // The night's row, as it is now: another try may have ended it meanwhile.
       const row = await tx.reconciliationRun.findFirst({ where: { kind: 'NIGHTLY', day }, select: { id: true, verdict: true, attempts: true, toldAt: true } });
       if (row?.verdict) return null;
       const tell = !this.simulated && !row?.toldAt && (await this.owes(tx, day, outcome, lastTry));
       const data = { ...columnsOf(outcome), updatedAt: at };
-      const { id } = row
-        ? await tx.reconciliationRun.update({ where: { id: row.id }, data: { ...data, attempts: row.attempts + 1 }, select: { id: true } })
-        : await tx.reconciliationRun.create({ data: { ...data, kind: 'NIGHTLY', day, createdAt: at }, select: { id: true } });
-      // A silent MMGate is not a difference found: no journal line for it.
-      if (tell && outcome.failure === null) await this.journal(tx, id, outcome);
-      return { id, tell };
+      if (!row) {
+        const { id } = await tx.reconciliationRun.create({ data: { ...data, kind: 'NIGHTLY', day, createdAt: at }, select: { id: true } });
+        return { id, tell };
+      }
+      // Only while it still has no verdict: one stored since the read above stays as it is.
+      const { count } = await tx.reconciliationRun.updateMany({ where: { id: row.id, verdict: null }, data: { ...data, attempts: row.attempts + 1 } });
+      return count === 1 ? { id: row.id, tell } : null;
     });
     if (!written) return 'already';
-    if (written.tell) {
-      await this.tell(outcome);
-      await this.prisma.reconciliationRun.update({ where: { id: written.id }, data: { toldAt: at, updatedAt: at } });
+    // Told once an email has left: none, and the next night says it.
+    if (written.tell && (await this.tell(outcome))) {
+      await this.prisma.$transaction(async (tx) => {
+        // A silent MMGate is not a difference found: no journal line for it.
+        if (outcome.failure === null) await this.journal(tx, written.id, outcome);
+        await tx.reconciliationRun.update({ where: { id: written.id }, data: { toldAt: at, updatedAt: at } });
+      });
     }
     return outcome.failure === null ? 'done' : 'failed';
   }
@@ -184,11 +192,11 @@ export class Reconciliation {
     // A night since then that was fine: the trouble ended, this one starts. (A silent night says nothing either way.)
     const fine: Prisma.ReconciliationRunWhereInput = silent ? { verdict: { not: null } } : { verdict: { in: ['MATCH', 'IN_FLIGHT', 'FEES'] }, gapCount: 0 };
     if (await tx.reconciliationRun.count({ where: { ...fine, kind: 'NIGHTLY', day: { gt: last.day, lt: day } } })) return true;
-    const gaps = outcome.gaps;
+    const { unbooked, stray, payouts } = outcome.gaps;
     const before = gapsOf(last.gaps);
-    if (outcome.failure !== null) return gapCountOf(gaps) !== last.gapCount;
-    const now: Trouble = { verdict: outcome.verdict, differenceXaf: outcome.differenceXaf, unbooked: gaps.unbooked.count, stray: gaps.stray.count, payouts: gaps.payouts.count };
-    return !isSameTrouble({ verdict: last.verdict!, differenceXaf: last.differenceXaf!, unbooked: before.unbooked.count, stray: before.stray.count, payouts: before.payouts.count }, now);
+    if (outcome.failure !== null) return !(sameHoles(unbooked, before.unbooked) && sameHoles(stray, before.stray) && sameHoles(payouts, before.payouts));
+    const now: Trouble = { verdict: outcome.verdict, differenceXaf: outcome.differenceXaf, unbooked, stray, payouts };
+    return !isSameTrouble({ verdict: last.verdict!, differenceXaf: last.differenceXaf!, unbooked: before.unbooked, stray: before.stray, payouts: before.payouts }, now);
   }
 
   private journal(tx: Prisma.TransactionClient, runId: string, outcome: Outcome & { failure: null }): Promise<void> {
@@ -210,8 +218,11 @@ export class Reconciliation {
     });
   }
 
-  /** The report and one email to each admin with a confirmed address. An email that fails is logged: « À traiter » is what lasts. */
-  private async tell(outcome: Outcome): Promise<void> {
+  /**
+   * The report and one email to each admin with a confirmed address; whether at least one left. An email
+   * that fails is logged: « À traiter » is what lasts.
+   */
+  private async tell(outcome: Outcome): Promise<boolean> {
     const codes = [
       ...(outcome.failure !== null ? ['RECONCILIATION_NO_ANSWER'] : outcome.verdict === 'DRIFT' ? ['RECONCILIATION_DRIFT'] : []),
       ...(gapCountOf(outcome.gaps) > 0 ? ['RECONCILIATION_GAP'] : []),
@@ -222,11 +233,14 @@ export class Reconciliation {
     }
     const admins = await adminContacts(this.prisma);
     if (admins.length === 0) this.logger.warn('No admin with a confirmed address to tell of the comparison');
-    for (const admin of admins) {
-      const locale = recipientLocale(admin.locale);
-      const request: MailRequest = { ...mailOf(outcome, locale), link: webLink('/admin/money', locale) };
-      deliverLater(this.mail, this.logger, () => composeMail(admin.email, locale, request), 'Reconciliation email not delivered', {});
-    }
+    const left = await Promise.all(
+      admins.map((admin) => {
+        const locale = recipientLocale(admin.locale);
+        const request: MailRequest = { ...mailOf(outcome, locale), link: webLink('/admin/money', locale) };
+        return deliver(this.mail, this.logger, () => composeMail(admin.email, locale, request), 'Reconciliation email not delivered', {});
+      }),
+    );
+    return left.includes(true);
   }
 
   private async purge(now: Date): Promise<void> {
@@ -236,10 +250,13 @@ export class Reconciliation {
   }
 }
 
+/** A failure as the messages name it. */
+const FAILURE_WORDS: Record<Failure, string> = { UNREACHABLE: 'noAnswer', REFUSED: 'refused', NOT_A_BALANCE: 'invalid', MOVING: 'moving' };
+
 function mailOf(outcome: Outcome, locale: 'fr' | 'en'): Pick<MailRequest, 'key' | 'params'> {
   const { unbooked, stray, payouts } = outcome.gaps;
   const gaps = { unbooked: unbooked.count, stray: stray.count, payouts: payouts.count };
-  if (outcome.failure !== null) return { key: 'moneyNoAnswer', params: gaps };
+  if (outcome.failure !== null) return { key: 'moneyNoAnswer', params: { ...gaps, failure: FAILURE_WORDS[outcome.failure] } };
   const figures = { solde: formatPrice(locale, Number(outcome.soldeXaf)), cash: formatPrice(locale, Number(outcome.facts.cashXaf - outcome.facts.paidNotBookedXaf)) };
   if (outcome.verdict !== 'DRIFT') return { key: 'moneyGaps', params: { ...figures, ...gaps } };
   const more = outcome.differenceXaf > 0n;

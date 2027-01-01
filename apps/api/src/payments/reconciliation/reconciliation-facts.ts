@@ -26,8 +26,11 @@ export type Facts = Money & { feeMaxXaf: bigint; gaps: Gaps };
 export const IDS_KEPT = 100;
 /** Rows read at a time when a whole table is walked. */
 const PAGE = 1_000;
-/** An Orange code nobody dialed stays « waiting » for ever: past this it explains nothing any more. */
-const IN_FLIGHT_IN_HOURS = 48;
+/**
+ * Money under way explains a difference for this long, and no more: an Orange code nobody dialed stays
+ * « waiting » for ever, and a payout nobody can answer for would hide a loss of its amount without end.
+ */
+const IN_FLIGHT_HOURS = 48;
 const OLD_AFTER_HOURS = 24;
 
 const found = (): Found => ({ count: 0, ids: [] });
@@ -42,11 +45,11 @@ export const sameMoney = (a: Money, b: Money): boolean =>
 /** Our figures, and M: `feeMaxBps` of each operation that succeeded, rounded up one by one. */
 async function figures(tx: Prisma.TransactionClient, feeMaxBps: number): Promise<Money & { feeMaxXaf: bigint }> {
   const now = await databaseNow(tx);
-  const recent = new Date(now.getTime() - IN_FLIGHT_IN_HOURS * 3_600_000);
+  const recent = new Date(now.getTime() - IN_FLIGHT_HOURS * 3_600_000);
   const [row] = await tx.$queryRaw<{ paid: bigint; out: bigint; inn: bigint; fee: bigint }[]>`
     SELECT
       COALESCE(SUM(o."amountXaf") FILTER (WHERE o."kind" = 'DISBURSE' AND o."state" = 'SUCCEEDED' AND d."status" NOT IN ('SUCCEEDED', 'FAILED')), 0)::bigint AS "paid",
-      COALESCE(SUM(o."amountXaf") FILTER (WHERE o."kind" = 'DISBURSE' AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW')), 0)::bigint AS "out",
+      COALESCE(SUM(o."amountXaf") FILTER (WHERE o."kind" = 'DISBURSE' AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW') AND o."createdAt" > ${recent}), 0)::bigint AS "out",
       COALESCE(SUM(i."amountXaf") FILTER (WHERE o."kind" = 'COLLECT' AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW') AND o."createdAt" > ${recent}), 0)::bigint AS "inn",
       -- Fees not booked: every success. 08-16 will leave out the days whose fee is recorded.
       COALESCE(SUM((COALESCE(o."amountXaf", i."amountXaf")::bigint * ${feeMaxBps}::int + 9999) / 10000) FILTER (WHERE o."state" = 'SUCCEEDED'), 0)::bigint AS "fee"

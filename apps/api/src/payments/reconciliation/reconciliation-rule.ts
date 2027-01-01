@@ -39,14 +39,25 @@ export function verdictOf({ cashXaf, paidNotBookedXaf, inFlightOutXaf, inFlightI
 /** What the owner is told of: a difference nothing explains, or a hole in the entries, whatever the sums. */
 export const isTrouble = ({ verdict, gapCount }: { verdict: ReconciliationVerdict; gapCount: number }): boolean => verdict === 'DRIFT' || gapCount > 0;
 
+/** One list of holes as a night keeps it: the real count, and the ids kept. */
+type Holes = { count: number; ids: readonly string[] };
+
 /** What makes two nights' trouble one and the same. */
-export type Trouble = { verdict: ReconciliationVerdict; differenceXaf: bigint; unbooked: number; stray: number; payouts: number };
+export type Trouble = { verdict: ReconciliationVerdict; differenceXaf: bigint; unbooked: Holes; stray: Holes; payouts: Holes };
+
+/** The same count and the same ids, in any order: one hole replaced by another is a new one. */
+export const sameHoles = (a: Holes, b: Holes): boolean => a.count === b.count && a.ids.length === b.ids.length && a.ids.every((id) => b.ids.includes(id));
 
 export function isSameTrouble(a: Trouble, b: Trouble): boolean {
   // The difference is the trouble only when nothing explains it. Explained (fees, money under way),
   // it moves with every sale, and a hole in the entries would be said again every night.
   const unexplained = a.verdict === 'DRIFT' || b.verdict === 'DRIFT';
-  return a.unbooked === b.unbooked && a.stray === b.stray && a.payouts === b.payouts && (!unexplained || (a.verdict === b.verdict && a.differenceXaf === b.differenceXaf));
+  return (
+    sameHoles(a.unbooked, b.unbooked) &&
+    sameHoles(a.stray, b.stray) &&
+    sameHoles(a.payouts, b.payouts) &&
+    (!unexplained || (a.verdict === b.verdict && a.differenceXaf === b.differenceXaf))
+  );
 }
 
 /**

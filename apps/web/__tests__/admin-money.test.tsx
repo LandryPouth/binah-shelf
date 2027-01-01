@@ -34,6 +34,7 @@ const run = (over: Record<string, unknown> = {}) => ({
   verdict: "MATCH",
   failure: null,
   final: false,
+  stale: false,
   soldeXaf: 15_690,
   cashXaf: 15_690,
   paidNotBookedXaf: 0,
@@ -108,6 +109,25 @@ describe("« Argent » (story 08-09)", () => {
     expect(plain(container)).toContain("Aucune comparaison pour l’instant.");
   });
 
+  it.each([
+    ["MOVING", "L’argent bougeait pendant la comparaison."],
+    ["REFUSED", "MMGate a refusé notre accès : le jeton est à vérifier."],
+    ["NOT_A_BALANCE", "MMGate n’a pas donné de solde."],
+    ["UNREACHABLE", "MMGate n’a pas répondu cette nuit."],
+  ])("says why a night has no verdict (%s)", async (failure, sentence) => {
+    api.view = view({ night: run({ verdict: null, failure, final: true, soldeXaf: null, differenceXaf: null }) });
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).toContain(sentence);
+  });
+
+  it("never says « Cette nuit » of a night comparison older than the last one due", async () => {
+    api.view = view({ night: run({ stale: true }) });
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).not.toContain("Cette nuit");
+    expect(plain(container)).toContain("À cette comparaison, MMGate et notre grand livre disent la même chose : 15 690 F.");
+    expect(plain(container)).toContain("La comparaison de la nuit n’a plus eu lieu depuis le ");
+  });
+
   it("shows nothing of money no story writes yet, and the figures on tap", async () => {
     const { container } = await show(MoneyPage);
     const text = plain(container);
@@ -170,6 +190,10 @@ describe("« À traiter » and the money (story 08-09)", () => {
     ["fees", { night: run({ verdict: "FEES", differenceXaf: -5_314, inFlightOutXaf: 5_000 }) }, "Frais MMGate à enregistrer : environ 314 F."],
     ["silence", { night: run({ verdict: null, failure: "UNREACHABLE", final: true }) }, "MMGate ne répond plus depuis "],
     ["entries", { night: run({ unbooked: 1, stray: 2 }) }, "3 écritures d’argent à comprendre."],
+    ["a refused access", { night: run({ verdict: null, failure: "REFUSED", final: true }) }, "MMGate refuse notre accès : aucune comparaison depuis "],
+    ["no balance given", { night: run({ verdict: null, failure: "NOT_A_BALANCE", final: true }) }, "MMGate ne donne plus de solde depuis "],
+    ["money that never stops moving", { night: run({ verdict: null, failure: "MOVING", final: true }) }, "Pas de comparaison avec MMGate depuis "],
+    ["a job that stopped, though the last night added up", { night: run({ stale: true }) }, "La comparaison de la nuit ne se fait plus depuis "],
   ])("says %s and links to « Argent »", async (_, over, sentence) => {
     api.view = view(over);
     await show(DeskPage);

@@ -11,6 +11,9 @@ import { doualaDay, doualaHour, type Failure, gapsOf, LAST_TRY_HOUR, Reconciliat
 /** Shops of one page. */
 export const SHOPS_PAGE = 50;
 
+/** A night's row is written within minutes of 02:00 in Douala: by 05:00, an older one means the job did not run. */
+const DUE_AFTER_MS = 3 * 3_600_000;
+
 /** « Argent » (story 08-09): reads only, but for the comparison the owner asks for. */
 @Injectable()
 export class MoneyView {
@@ -91,6 +94,7 @@ function runOf(run: ReconciliationRun, now: Date): MoneyRunDto {
     verdict: run.verdict,
     failure: run.failure as Failure | null,
     final: run.failure !== null && (run.day < doualaDay(now) || doualaHour(now) >= LAST_TRY_HOUR),
+    stale: run.kind === 'NIGHTLY' && run.day < doualaDay(new Date(now.getTime() - DUE_AFTER_MS)),
     soldeXaf: francs(run.soldeXaf),
     cashXaf: francs(run.cashXaf),
     paidNotBookedXaf: francs(run.paidNotBookedXaf),

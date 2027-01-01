@@ -80,8 +80,8 @@
     "button": "Open « Money »"
   },
   "moneyNoAnswer": {
-    "subject": "Money: MMGate did not answer last night",
-    "line": "Last night’s comparison with MMGate could not be made.{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
+    "subject": "{failure, select, moving {Money: last night’s comparison could not be made} refused {Money: MMGate refused our access} invalid {Money: MMGate did not give a balance} other {Money: MMGate did not answer last night}}",
+    "line": "Last night’s comparison with MMGate could not be made.{failure, select, moving { The money was moving at every read.} refused { MMGate refused our access: check the token.} invalid { MMGate did not give a balance.} other { MMGate did not answer.}}{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
     "button": "Open « Money »"
   }
 }

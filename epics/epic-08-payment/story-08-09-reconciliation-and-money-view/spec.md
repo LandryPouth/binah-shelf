@@ -13,7 +13,7 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 - **SOLDE**: the balance MMGate answers to `GET /v2/balance`, rounded down to a whole franc.
 - **Cash**: `PROVIDER_CASH`, our own count.
 - **Paid, not booked yet** (P): the `SUCCEEDED` payout operations of a disbursement that is not final. The cash leaves our ledger at the disbursement's end only (08-06, 08-07), but it has left MMGate.
-- **In flight, out** (Fo): the amounts of the `DISBURSE` operations in `SENDING`, `ACCEPTED`, `PENDING`, `UNKNOWN`, `REQUIRES_REVIEW`. We do not know whether MMGate has taken them yet.
+- **In flight, out** (Fo): the amounts of the `DISBURSE` operations in `SENDING`, `ACCEPTED`, `PENDING`, `UNKNOWN`, `REQUIRES_REVIEW`, for 48 h after their creation. We do not know whether MMGate has taken them yet. A payout stuck past 48 h explains nothing any more: if MMGate did take it, it reads `DRIFT`.
 - **In flight, in** (Fi): the amounts of the `COLLECT` operations in the same states (the amount is the intent's), for 48 h after their creation. An Orange code nobody dialed stays « waiting » for ever: past 48 h it explains nothing any more.
 - **Difference** (d) = SOLDE − (Cash − P).
 - **Fees not booked** (M): MMGate takes its fee from our balance by itself, and no route says how much. M = the most it can be: `RECONCILIATION_FEE_MAX_BPS` (300 = 3 %) of each `SUCCEEDED` operation, rounded up, settled after the last day covered by a recorded fee (08-16); all of them while none is recorded.
@@ -33,14 +33,15 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 | `FEES` | −(Fo + M) ≤ d < −Fo | a sentence in « À traiter », no email |
 | `DRIFT` | anything else | email, Sentry, journal, « À traiter » |
 
-- MMGate unreachable, an answer that is not a balance, or figures still moving: the run is `FAILED`. It is tried again each hour until 08:00, on the same row. After the 08:00 try, still failed: the owner is told once.
+- MMGate unreachable, our token refused, an answer that is not a balance, or figures still moving: the run is `FAILED`, and says which of the four. It is tried again each hour until 08:00, on the same row. After the 08:00 try (to 5 minutes: the database's clock may be behind the job's), still failed: the owner is told once.
 - The run also lists, whatever the verdict (100 ids kept for each list, and the real count):
   1. every `COLLECT` operation `SUCCEEDED` with no `COLLECTION` entry;
   2. every `COLLECTION` entry whose operation does not exist, is not a `COLLECT`, is not `SUCCEEDED`, is of another order, of another amount, or is held when `orderOutcome` is not `PAID` (or set aside when it is);
   3. every final disbursement whose cash out (`PAYOUT_SETTLED` plus `REFUND_SETTLED` under its id) is not its paid part;
   4. the operations not final for more than 24 h.
 - Lists 1, 2 or 3 not empty: told like a `DRIFT`, whatever the verdict (`RECONCILIATION_GAP`).
-- Told once: one email to each admin with a confirmed address when the trouble starts or changes (another difference, another count), then every 7 days while it is the same. One journal line, `RECONCILIATION_DRIFT`, each time an email leaves. An email that fails is logged; « À traiter » is what lasts.
+- Told once: one email to each admin with a confirmed address when the trouble starts or changes (another difference, another count, another id), then every 7 days while it is the same. One journal line, `RECONCILIATION_DRIFT`, each time an email leaves. An email that fails is logged; « À traiter » is what lasts. No email left at all: the night is not « told », and the next one says it.
+- A night comparison older than the last one due (its row is not there 3 h after 02:00) is said as such: « Argent » no longer says « Cette nuit » of it, and « À traiter » says the night comparison has stopped.
 - With the simulated provider, the nightly job is not scheduled and nobody is told: its balance is invented.
 
 ### « Argent »

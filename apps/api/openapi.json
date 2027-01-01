@@ -25558,6 +25558,7 @@
         "type": "string",
         "enum": [
           "UNREACHABLE",
+          "REFUSED",
           "NOT_A_BALANCE",
           "MOVING"
         ]
@@ -25589,6 +25590,10 @@
           "final": {
             "type": "boolean",
             "description": "A failed night with no try left (08:00 passed, or an earlier day)"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "A night comparison older than the last one due: the job has not run since"
           },
           "soldeXaf": {
             "type": "number",
@@ -25641,6 +25646,7 @@
           "verdict",
           "failure",
           "final",
+          "stale",
           "soldeXaf",
           "cashXaf",
           "paidNotBookedXaf",

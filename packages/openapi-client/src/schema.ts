@@ -7432,7 +7432,7 @@ export interface components {
         /** @enum {string} */
         ReconciliationVerdict: "MATCH" | "IN_FLIGHT" | "FEES" | "DRIFT";
         /** @enum {string} */
-        ReconciliationFailure: "UNREACHABLE" | "NOT_A_BALANCE" | "MOVING";
+        ReconciliationFailure: "UNREACHABLE" | "REFUSED" | "NOT_A_BALANCE" | "MOVING";
         MoneyRunDto: {
             /**
              * Format: date-time
@@ -7443,6 +7443,8 @@ export interface components {
             failure: components["schemas"]["ReconciliationFailure"] | null;
             /** @description A failed night with no try left (08:00 passed, or an earlier day) */
             final: boolean;
+            /** @description A night comparison older than the last one due: the job has not run since */
+            stale: boolean;
             /** @description MMGate’s balance, rounded down */
             soldeXaf: number | null;
             /** @description What the ledger says MMGate holds */
