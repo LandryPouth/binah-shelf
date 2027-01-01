@@ -225,7 +225,7 @@ The owner agreed to every recommendation of `order-18-01.md` « Questions for th
 - « Pickup missed » is added by a small story after 18-05.
 - Ratings are signed « Aïcha N. », said before sending (18-04).
 - A hidden comment's stars stay (18-04).
-- The privacy page gains two sentences. No account is asked to accept again while the site is not open: the version is raised once, at opening. So the pinned hash of the legal texts is replaced under version 1.
+- The privacy page gains two sentences (this story adds its one, as this plan says). No account is asked to accept again while the site is not open: the version is raised once, at opening. So the pinned hash of the legal texts is replaced under version 1.
 
 ### Taken while implementing
 
