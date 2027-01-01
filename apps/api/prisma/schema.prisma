@@ -2450,3 +2450,33 @@ model PayoutNumber {
   @@index([storeId, createdAt])
   @@index([status, nextHolderCheckAt])
 }
+
+enum OwnerEntryKind {
+  FEE
+  WITHDRAWAL
+}
+
+/// What the owner records of money that moved outside the application (story 08-16): MMGate's fee, or
+/// the owner's withdrawal. Written by `payments` only (`payments-writes.spec.ts`) and never changed:
+/// the database refuses UPDATE, DELETE and TRUNCATE, and a mistake is answered by a row that undoes it
+/// (migration 20270101020000_owner_entry; CHECKs on the amount, the days and the reason). Its id,
+/// chosen by the page (the same tap twice is one row), is its ledger entry's origin.
+/// @personal
+model OwnerEntry {
+  id          String         @id @db.Uuid
+  kind        OwnerEntryKind
+  amountXaf   Int
+  /// The days of Douala a fee covers, both included; none for a withdrawal.
+  periodFrom  DateTime?      @db.Date
+  periodTo    DateTime?      @db.Date
+  reversesId  String?        @unique @db.Uuid
+  reverses    OwnerEntry?    @relation("OwnerEntryReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversal    OwnerEntry?    @relation("OwnerEntryReversal")
+  reason      String
+  /// The admin who recorded it (no foreign key: the row stays after the account is gone).
+  createdById String         @db.Uuid
+  /// The database's clock, in UTC.
+  createdAt   DateTime
+
+  @@index([createdAt, id])
+}
