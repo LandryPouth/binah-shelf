@@ -11,19 +11,19 @@
 
 Tests first in each step.
 
-- [ ] 1. `refund-rule.spec.ts` with R1 to R9, then the rule: amount, cause, may it leave (pure)
-- [ ] 2. `test/migrations/refunds.e2e-spec.ts` (criterion 14), then the schema, both migrations, both rollbacks
-- [ ] 3. `outcomesOf` in `disputes/public`; `outcomeOf` unchanged
-- [ ] 4. `expectLedger` gets its refund term; criteria 1, 2, 3, 6, 7, 11; then the transaction and the job (cron key 20)
-- [ ] 5. Criteria 4, 5, 12, 13; then the hook, registered in `PaymentsModule.onModuleInit`, and the alert
-- [ ] 6. Criterion 8, then the three waiting reasons and `REFUND_TO_ORANGE`
-- [ ] 7. Criteria 9, 10: the races
-- [ ] 8. Criterion 16, then `closedWhere`
-- [ ] 9. The message, the three journal codes (API, shared, `messages/*.json`)
-- [ ] 10. Criteria 15, 18, then the two routes; `heavy pnpm run generate:api`
-- [ ] 11. Web: every text of « Screens »; the four old texts removed
+- [x] 1. `refund-rule.spec.ts` with R1 to R9, then the rule: amount, cause, may it leave (pure)
+- [x] 2. `test/migrations/refunds.e2e-spec.ts` (criterion 14), then the schema, both migrations, both rollbacks
+- [x] 3. `outcomesOf` in `disputes/public`; `outcomeOf` unchanged
+- [x] 4. `expectLedger` gets its refund term; criteria 1, 2, 3, 6, 7, 11; then the transaction and the job (cron key 20)
+- [x] 5. Criteria 4, 5, 12, 13; then the hook, registered in `PaymentsModule.onModuleInit`, and the alert
+- [x] 6. Criterion 8, then the three waiting reasons and `REFUND_TO_ORANGE`
+- [x] 7. Criteria 9, 10: the races
+- [x] 8. Criterion 16, then `closedWhere`
+- [x] 9. The message, the three journal codes (API, shared, `messages/*.json`)
+- [x] 10. Criteria 15, 18, then the two routes; `heavy pnpm run generate:api`
+- [x] 11. Web: every text of « Screens »; the four old texts removed
 - [ ] 12. The mutations of the Test Plan, noted in Result
-- [ ] 13. Docs: `.env.example`, `docs/deployment.md`, runbook (a refund waiting or failed), `alerts.md`, legal register
+- [x] 13. Docs: `.env.example`, `docs/deployment.md`, runbook (a refund waiting or failed), `alerts.md`, legal register
 
 One e2e file at a time through `binah-heavy`.
 
@@ -40,4 +40,20 @@ One e2e file at a time through `binah-heavy`.
 
 ## Result
 
+Built (01/01/2027): the `REFUNDS` job (cron key 20), the refund transaction, the hook of kind `REFUND`, two migrations and their rollbacks, three read routes, the message, the journal codes, the screens' texts, docs. Decisions and assumptions: plan.md, « While building ».
+
+Added from 08-06's review: a refund above what is left of the 24 h limit waits (`DAILY_LIMIT`) instead of stopping all the money going out.
+
+Tested, on the story's own database `binah_s0807_test` (targeted files only, no full suite, no `ai-flow verify`): refunds, the migration, escrow, ledger, payments, disbursements (four files), notifications, disputes-admin and journal e2e; API unit tests of the touched folders; related web unit tests; typecheck, `lint:deps`, message checks, `api:check`.
+
+Broken on purpose, a test failed each time: shop fee given to the reader, delivery given back in a partial, `refundedFees` without what was refunded before, Orange sent with the switch off, `maySend` not reading the ledger, `closedWhere` without its refund line, escrow left open when nothing is held, `REFUND_SETTLED` under the refund's id, shop row locked `FOR NO KEY UPDATE`. The other mutations of the Test Plan were not run.
+
+Not done:
+
+- Browser check of criterion 17 (390 and 1440 px, `/fr` and `/en`): not run.
+- Criterion 10: a checkout and the hook against the job have no test of their own.
+- Refund against a payout batch: 08-06 is not merged.
+
 ### Rollback Notes
+
+`MONEY_OUT=off` first, no unfinished `REFUND` disbursement, then the notifications rollback, the reverted code, the refunds rollback (refused once a refund exists: correct forward). The code revert alone leaves each unbooked refund's money held.

@@ -138,6 +138,29 @@ Then one transaction per case (spec, 1 to 9). For money set aside, step 3 reads 
 - **Delivery** is given back with the whole order only (existing requirement, R5 shows it).
 - From 08-14: `normalise('disburse')` is done there; the sender is no more 08-06's.
 
+### While building (01/01/2027)
+
+- The disbursement is queued before the `Refund` row is inserted, so a `QUEUED` row never lacks it (the `Refund_disbursement` check). One transaction either way.
+- Money set aside: the amount is the `SUSPENSE` line of that operation's `COLLECTION` entry; the order's `SUSPENSE` must still cover it. An operation from before the ledger has no entry and is skipped.
+- `whole` means nothing is left held; a set-aside refund is `whole`, `booksXaf` 0, no items.
+- Several waiting reasons apply: the first of `NUMBER_UNKNOWN`, `ABOVE_MAX`, `ORANGE_NUMBER` is kept. A number is Orange by its prefix or by the operator of the intent.
+- The shop's route answers only refunds of held money (a dispute's), never a payment given back from `SUSPENSE`: the shop never had it.
+- `GET /v1/seller/orders/{ref}/refunds` answers 403 to an account that is not a seller (the role guard), as 08-13's route; criterion 15's 404 is the other shop's.
+- One route more than the spec: `GET /v1/admin/orders/{ref}/refunds` (`@Roles('ADMIN')`), for the owner's dispute page.
+- A `HELD` refund cannot leave by resuming its disbursement alone: `maySend` takes `QUEUED` only (spec). 08-20's « Relancer » must move the refund `HELD` → `QUEUED` in the transaction that calls `resume` (`resume` first, before any other lock), or the sending is refused again (`ORIGIN_REFUSED`). Nothing leaves twice.
+- `REFUND_HELD` is not journaled: 08-14 reports a held disbursement.
+- `ErrorReporter` takes `refundId` and `orderId` for `REFUND_WAITING` and `REFUND_FAILED_TO_START`.
+- The shop's row is locked through `lockOrderShop` (`orders/public`), the same `FOR SHARE` as the payment's.
+- The old journal of the dispute pages (« dû au lecteur ») is replaced by the refund's state; « Décision » says the refund leaves by itself.
+- The pay page sends a refunded reader to the order's page.
+- The migration test uses its own scratch database, `<test db>_refunds_migration_test`, as every migration test of the repo.
+- **The day's limit** (carried from 08-06's review): a refund queued above what is left of the 24 h limit made 08-14's job stop all the money going out. A refund is now queued only if it fits `Disbursements.roomLeft` (the limit, less what was asked in 24 h and what is queued or under way and not asked yet); else it is booked `WAITING_OWNER` with the reason `DAILY_LIMIT`, tried again every minute before the new ones, and told to the owner as the others. 08-14's gate rule is unchanged. Left open: a payout queued after a refund is not held back by this (08-06's batch must count the same room); an owner's « Relancer » of an older held row can still fill the day; two writers at once would see the same room (today one job only, under its cron lock; 08-20's refunds by hand must keep that in mind).
+
+### Assumptions
+
+- Assumption (unconfirmed): a paid order never handed over is told to the owner from day 7 and may be refunded 48 h later, at once when the shop is suspended. Nothing of it is built here: it is 08-20's (`NOT_HANDED_OVER_7D`).
+- Assumption (unconfirmed): a refund to an Orange number waits for the owner (`WAITING_OWNER`); the owner's tap is 08-20's. `REFUND_TO_ORANGE=on` sends them without a tap.
+
 ## Two stories at once (08-06)
 
 The table of 08-06's plan.md is the one to follow: it lists every shared file. Here: cron key 20, hook of kind `REFUND`, its term of `expectLedger` (cash = successes − payouts confirmed − refunds sent; `REFUNDS_PENDING` = Σ (amount − paid) of the refunds). The second to merge keeps both sides, sets its timestamps again after the other's, and generates OpenAPI again. Neither calls the other.
@@ -214,7 +237,24 @@ The table of 08-06's plan.md is the one to follow: it lists every shared file. H
 
 ## Acceptance Traceability
 
-(one line per criterion, filled by the implementer)
+1. `apps/api/test/refunds.e2e-spec.ts`::criteria 1 and 4 (N1, N2); `apps/api/src/payments/refunds/refund-rule.spec.ts`::R1, R2
+2. `apps/api/test/refunds.e2e-spec.ts`::criterion 2 (R3, R4; R5; paid twice); `apps/api/src/payments/refunds/refund-rule.spec.ts`::R3, R4, R5. Paid twice: both refunds are booked (31 380 F), the dispute's one waits (`NUMBER_UNKNOWN`), the other is sent
+3. `apps/api/test/refunds.e2e-spec.ts`::criteria 3 and 11; ::criterion 3: a collection not yet set aside; `apps/api/src/payments/refunds/refund-rule.spec.ts`::every outcome has its cause
+4. `apps/api/test/refunds.e2e-spec.ts`::criteria 1 and 4
+5. `apps/api/test/refunds.e2e-spec.ts`::criterion 5 (403 and the alerts; R9)
+6. `apps/api/test/refunds.e2e-spec.ts`::criterion 6
+7. `apps/api/test/refunds.e2e-spec.ts`::criterion 7
+8. `apps/api/test/refunds.e2e-spec.ts`::criterion 8; `apps/api/src/payments/refunds/refund-rule.spec.ts`::the number's reasons
+9. `apps/api/test/refunds.e2e-spec.ts`::criterion 9 (already released; release against a refund being written)
+10. `apps/api/test/refunds.e2e-spec.ts`::criterion 10 (suspension; the shop's own write, as « Accepter » and the code; dispute being settled and account deletion). A checkout and the hook against the job have no test of their own
+11. `apps/api/test/refunds.e2e-spec.ts`::criteria 3 and 11
+12. `apps/api/test/refunds.e2e-spec.ts`::criterion 12; `expectLedger` (`apps/api/test/fixtures/ledger-world.ts`) after every test
+13. `apps/api/test/refunds.e2e-spec.ts`::criterion 13 (ledger owes less; a crash before the commit and in the hook)
+14. `apps/api/test/migrations/refunds.e2e-spec.ts` (guards and both rollbacks)
+15. `apps/api/test/refunds.e2e-spec.ts`::criterion 15
+16. `apps/api/test/refunds.e2e-spec.ts`::criterion 16
+17. `apps/web/__tests__/order-refunds.test.tsx`, `order-escrow.test.tsx`, `disputes.test.tsx` (texts, both languages). Not seen in a browser: widths and overflow not checked
+18. `apps/api/test/refunds.e2e-spec.ts`::criterion 15 (no `POST` on the three routes); the routes are `GET` only
 
 ## Commands
 
