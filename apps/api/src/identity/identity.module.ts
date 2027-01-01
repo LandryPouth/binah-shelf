@@ -8,6 +8,7 @@ import { AuthService } from './auth.service.js';
 import { MailModule } from '../common/mail/mail.module.js';
 import { AuditModule } from '../audit/public/index.js';
 import { AccountDeletionHooksModule } from './public/account-deletion-hooks.js';
+import { IdentityProofModule } from './public/identity-proof.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   type IdentityConfig,
@@ -46,6 +47,7 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
     MailModule,
     AuditModule,
     AccountDeletionHooksModule,
+    IdentityProofModule,
     AuthenticationModule.forRootAsync({
       globalGuard: false,
       useFactory: () => ({

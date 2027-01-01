@@ -2261,7 +2261,8 @@
     "sections": "Sections",
     "tabs": {
       "delivery": "Delivery",
-      "pickup": "Pickup & hours"
+      "pickup": "Pickup & hours",
+      "payout": "Payouts"
     },
     "notApproved": {
       "label": "Settings",
@@ -2359,6 +2360,86 @@
         "signedOut": "Your session has expired: please sign in again.",
         "failed": "Saving did not go through. Please try again."
       }
+    },
+    "payout": {
+      "title": "Where your money goes",
+      "hint": "The Mobile Money number Binah Shelf pays your shop’s share to. A code proves it is yours, then its holder is checked with the operator.",
+      "operators": {
+        "MTN": "MTN MoMo",
+        "ORANGE": "Orange Money"
+      },
+      "checkedOn": "Name checked with the operator on {date}",
+      "change": "Change",
+      "field": "Mobile Money number (MTN or Orange)",
+      "placeholder": "6 XX XX XX XX",
+      "send": "Get the code on WhatsApp",
+      "keep": "Keep this number",
+      "code": {
+        "sent": "Enter the code sent on WhatsApp to {number}.",
+        "label": "6-digit code",
+        "resend": "Send the code again",
+        "other": "Change number"
+      },
+      "holder": {
+        "question": "Account holder: {name}. Is that you?",
+        "number": "Number: {number}",
+        "yes": "Yes, this is my account",
+        "no": "No"
+      },
+      "checking": {
+        "title": "Checking the account holder",
+        "description": "The operator has not answered for {number} yet. We try again every hour: come back a little later."
+      },
+      "review": {
+        "title": "Binah Shelf is checking this number",
+        "description": "{number} will only be used once our team has checked it."
+      },
+      "scheduled": {
+        "title": "New number active on {date}",
+        "description": "{operator} · {number}. Until then, payouts still go to the old number.",
+        "cancel": "Cancel the change",
+        "noneMeanwhile": "{operator} · {number}. Until then, no number is paid.",
+        "notApproved": "{operator} · {number}. Nothing is paid while your shop is not approved."
+      },
+      "refused": "The number {number} was refused: {reason}",
+      "oldStillPaid": "Meanwhile, payouts still go to {number}.",
+      "drop": "Drop this number",
+      "saved": "Payout number saved.",
+      "changeAsk": {
+        "title": "Change the number?",
+        "description": "To protect your money, we ask for your password and send a 6-digit code on WhatsApp to the new number. The old one is still paid for 72 h after you confirm. It is told on WhatsApp, unless it replied “STOP”, and you get an email.",
+        "confirm": "Enter a new number"
+      },
+      "cancelAsk": {
+        "title": "Cancel the change?",
+        "description": "Payouts will keep going to {number}.",
+        "back": "Go back",
+        "none": "No number will be paid until you enter another one.",
+        "notApproved": "Nothing is paid while your shop is not approved."
+      },
+      "password": {
+        "label": "Current password",
+        "why": "Asked for every new number: nobody can change it for you with your open session alone.",
+        "wrong": "Wrong current password.",
+        "social": "To enter a number, you need to have signed in with {providers} less than 10 minutes ago.",
+        "again": "Sign in again with {provider}"
+      },
+      "readOnly": "While your shop is not approved, nothing is paid to it and you cannot change anything here: you can only cancel a number that is waiting.",
+      "pendingNumber": "Number waiting: {number}",
+      "closed": {
+        "description": "Binah Shelf cannot check the account holder with the operator yet. {number} is saved: it will be checked as soon as that is possible."
+      },
+      "notice": {
+        "set": "The payout number {number} was saved on {date}.",
+        "change": "The payout number {number} was confirmed on {date}: it is paid from {activeFrom}.",
+        "changeNotApproved": "The payout number {number} was confirmed on {date}. Nothing is paid while your shop is not approved.",
+        "notYou": "Not you?",
+        "contact": "Contact us",
+        "see": "See my payouts",
+        "blocked": "The payout number {number} was blocked on {date}: nothing will be paid to it for this shop.",
+        "question": "A question?"
+      },
+      "blocked": "Binah Shelf blocked the number {number}: nothing will be paid to it for this shop. Reason: {reason}"
     }
   },
   "myAccount": {
@@ -2510,14 +2591,16 @@
       "callbacks": "{count, plural, one {# call back requested} other {# call backs requested}} by sellers WhatsApp could not reach.",
       "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
       "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
-      "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}."
+      "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}.",
+      "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}"
     },
     "filters": {
       "label": "Filter the desk",
       "all": "All · {count}",
       "shops": "Bookshops · {count}",
       "sheets": "Sheets · {count}",
-      "reports": "Reports · {count}"
+      "reports": "Reports · {count}",
+      "payouts": "Payouts · {count}"
     },
     "empty": {
       "label": "Desk up to date",
@@ -2537,6 +2620,11 @@
         "label": "No reports",
         "title": "No copy has been reported.",
         "description": "Copies readers report will show here, one per row."
+      },
+      "payouts": {
+        "label": "Payouts",
+        "title": "No number to check",
+        "description": "Payout numbers a shop cannot confirm on its own arrive here."
       }
     },
     "wait": {
@@ -2665,7 +2753,8 @@
       "closed": "This call back has already been handled.",
       "sameAsOtherBook": "This title and author are already another book in the catalogue: correct them differently.",
       "signedOut": "Your session has expired: please sign in again.",
-      "failed": "The action did not go through. Please try again."
+      "failed": "The action did not go through. Please try again.",
+      "ownerNameChanged": "The account’s name changed: read the file again before approving."
     },
     "sheets": {
       "kind": "Sheet to correct",
@@ -2765,6 +2854,23 @@
         "notFound": "This shop cannot be found: the list is read again.",
         "signedOut": "Your session has expired: sign in again.",
         "failed": "The request did not go through. Try again."
+      },
+      "payout": {
+        "active": "Number paid: {operator} · {number}",
+        "suspended": "Number not paid while the shop is suspended: {operator} · {number}",
+        "scheduled": "Number due on {date}: {operator} · {number}",
+        "holder": "{name}",
+        "block": "Block the number",
+        "blockNamed": "Block the number {number} of {shop}",
+        "title": "Block this number?",
+        "description": "Nothing will be paid to {number} for this shop. The shop is told and reads the reason. This shop is paid on this number again only after a new code and your confirmation. Another number of the shop, paid or due, stays.",
+        "confirm": "Block",
+        "blockedToast": "The number of {shop} is blocked.",
+        "errors": {
+          "moved": "This number changed meanwhile.",
+          "failed": "The number was not blocked. Try again.",
+          "read": "The payout numbers could not be read. Reload the page."
+        }
       }
     },
     "reports": {
@@ -2799,6 +2905,56 @@
         "signedOut": "Your session has expired: sign in again.",
         "failed": "The action did not go through. Try again."
       }
+    },
+    "payouts": {
+      "kind": "Payout",
+      "owner": "Account: {name}",
+      "ownerDeleted": "Deleted account",
+      "holder": "Holder read at the operator: {name}",
+      "reasons": {
+        "SHOP_REJECTED": "The shop does not know this holder",
+        "NAME_MISMATCH": "The holder differs from the name at approval",
+        "REFUSED_BEFORE": "Number refused or blocked before",
+        "FLAGGED_BEFORE": "Number already held back for this shop",
+        "NAME_CHANGED": "Account name changed since the approval",
+        "NAME_UNRECORDED": "No name on record to check the holder against"
+      },
+      "operators": {
+        "MTN": "MTN",
+        "ORANGE": "Orange"
+      },
+      "replaces": "Would replace {number}, 72 h after confirmation",
+      "first": "The shop’s first number",
+      "call": "Call",
+      "callNamed": "Call {phone}",
+      "confirm": "Confirm",
+      "refuse": "Refuse",
+      "confirmNamed": "Confirm the number of {shop}",
+      "refuseNamed": "Refuse the number of {shop}",
+      "confirmTitle": "Confirm the number of {shop}?",
+      "refuseTitle": "Refuse the number of {shop}?",
+      "confirmFirst": "The shop can be paid on this number right away.",
+      "confirmChange": "This number is paid in 72 h. The old one is told on WhatsApp, unless it replied “STOP”: if in doubt, call the shop.",
+      "refuseDescription": "The shop is never paid on this number without a new decision. It reads the reason.",
+      "reason": "Reason (the shop reads it if refused)",
+      "reasonShort": "Write the reason in at least 10 characters.",
+      "cancel": "Cancel",
+      "confirmedToast": "Number of {shop} confirmed.",
+      "refusedToast": "Number of {shop} refused.",
+      "errors": {
+        "refused": "Your access to the desk has expired: reload the page.",
+        "alreadyDecided": "This number has already been decided.",
+        "moved": "The shop changed this number meanwhile.",
+        "ownShop": "This is your own shop: another admin must decide.",
+        "notApproved": "The shop is no longer approved: its number cannot be confirmed.",
+        "invalid": "The reason is not valid.",
+        "failed": "The decision was not saved. Try again."
+      },
+      "approved": "Name when the shop was approved: {name}",
+      "approvedNone": "No name recorded when the shop was approved",
+      "nameChanged": "The account’s name changed since the approval",
+      "replacesNone": "Paid 72 h after confirmation: no number is paid today",
+      "confirmChangeNoOld": "This number is paid in 72 h."
     }
   },
   "adminCatalogue": {
@@ -2914,7 +3070,8 @@
       },
       "payouts": {
         "title": "Payouts.",
-        "lead": "The Mobile Money number that receives your sales will be set from your bookseller space as soon as it arrives. Nothing to do for now."
+        "lead": "Once your shop is approved, give in Settings › Payouts the Mobile Money number that will receive your sales.",
+        "label": "After approval"
       }
     },
     "verification": {
@@ -3163,6 +3320,15 @@
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
     "OWN_ORDER": "You are this order’s buyer or shop: another admin confirms it.",
     "OWN_REQUEST": "This is your own request: it already counts for you.",
+    "OWN_SHOP": "This is your own shop: another admin must decide.",
+    "PAYOUT_NUMBER_ALREADY_ACTIVE": "This number is already active. Enter another one to change it.",
+    "PAYOUT_NUMBER_ALREADY_DECIDED": "This number has already been decided.",
+    "PAYOUT_NUMBER_CHANGE_PENDING": "A change is already planned. Cancel it before entering another number.",
+    "PAYOUT_NUMBER_EXPIRED": "This check has expired. Enter the number again.",
+    "PAYOUT_NUMBER_NOT_FOUND": "This number cannot be found.",
+    "PAYOUT_NUMBER_OPERATOR_UNKNOWN": "This number is neither MTN nor Orange. Enter your Mobile Money number.",
+    "PAYOUT_NUMBER_STALE": "This number has moved on. Reload the page.",
+    "PAYOUT_NUMBER_UNCHANGED": "This is already your payout number.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PAYMENT_NOT_FOUND": "No payment for this order.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
@@ -3253,6 +3419,7 @@
     "TERMS_REQUIRED": "Tick the box to accept the terms of use.",
     "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version.",
     "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying.",
+    "OWNER_NAME_CHANGED": "The account’s name changed. Read the file again before approving.",
     "PRICING_STALE": "The rates have just changed. Here are the current ones: check before saving.",
     "PRICING_UNCHANGED": "These are already the current rates."
   },
@@ -4024,6 +4191,11 @@
       "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
       "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
+      "PAYOUT_NUMBER_SET": "Payout number set",
+      "PAYOUT_NUMBER_CHANGED": "Payout number change",
+      "PAYOUT_NUMBER_DECIDED": "Payout number decided",
+      "PAYOUT_NUMBER_CANCELLED": "Payout number change cancelled",
+      "PAYOUT_NUMBER_BLOCKED": "Payout number blocked",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -4099,6 +4271,8 @@
       "operator": "Operator",
       "cause": "Cause",
       "orderOutcome": "Order",
+      "activeFrom": "Active from",
+      "outcome": "Decision",
       "commissionRateBps": "Binah Shelf commission",
       "providerFeeBps": "Payment provider’s fee",
       "buyerShareBps": "Part paid by the reader"
@@ -4116,7 +4290,9 @@
         "FOUND": "Found",
         "READY_FOR_HANDOVER": "Ready to hand over",
         "HANDED_OVER": "Handed over",
-        "NONE": "None"
+        "NONE": "None",
+        "ACTIVE": "Active",
+        "SCHEDULED": "Scheduled"
       },
       "enabled": {
         "true": "Yes",
@@ -4197,6 +4373,10 @@
         "CANCELLED": "Order cancelled",
         "SHOP_SUSPENDED": "Shop suspended",
         "NOT_FOUND": "Order not found"
+      },
+      "outcome": {
+        "CONFIRMED": "Confirmed",
+        "REFUSED": "Refused"
       }
     },
     "older": "Older",

@@ -6,6 +6,7 @@ import { PhoneVerificationCleanup } from './phone-verification-cleanup.service.j
 import { PhoneVerificationController } from './phone-verification.controller.js';
 import { PhoneVerificationService } from './phone-verification.service.js';
 import { PhoneVerifications } from './phone-verifications.js';
+import { PurposeCodes } from './purpose-codes.js';
 import { MetaWebhookHandlers, MetaWebhookModule } from '../meta-webhook/public/index.js';
 import { codeStatusOwner, DEV_CODE_ID_PREFIX } from './code-status-owner.js';
 import { PhoneVerifiedHooksModule } from './phone-verified-hooks.js';
@@ -23,8 +24,9 @@ import { PhoneVerifiedHooksModule } from './phone-verified-hooks.js';
     PhoneVerificationService,
     PhoneVerifications,
     PhoneVerificationCleanup,
+    PurposeCodes,
   ],
-  exports: [PhoneVerifications],
+  exports: [PhoneVerifications, PurposeCodes],
 })
 export class PhoneVerificationModule implements OnModuleInit {
   constructor(

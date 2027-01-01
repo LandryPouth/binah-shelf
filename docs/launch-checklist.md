@@ -128,7 +128,11 @@ main :
 
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 
-- [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login).
+- [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login): the API refuses to start in production without them.
+- [ ] (before: deploy) Get MMGate v1's exact paths and answers for `INSERIDENTITE` / `VERIFIDENTITE` and our partner code, then fill `MMGATE_IDENTITY_CONTRACT` (`payments/provider/holder-names.ts`): until then no holder is read, so no shop number is ever verified and nobody can be paid. Then check the masking again against those real paths (AC4: `holder-names.spec.ts`, `holder-names.sentry.spec.ts`): today it is proven for the route shape of the study only, and the password travels in the URL.
+- [ ] (before: deploy) Submit the Meta template `payout_number_changing` (params: shop, date, link) and set `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING`: the WhatsApp variables are all-or-none, so the API with WhatsApp configured refuses to start without it.
+- [ ] (before: deploy) The payout emails say « Répondez à cet email » / « Reply to this email »: the address of `EMAIL_FROM` needs a mailbox somebody reads (or forwards), else a shop's « ce n'est pas moi » is lost.
+- [ ] (before: deploy) Legal review of the new processing: the shop's payout number, the holder's name and the owner's name recorded at the shop's approval (register and processors updated; the public privacy page was not changed).
 
 #### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
 
@@ -402,6 +406,12 @@ main :
 #### 08-02 · Payer avec Orange Money ([story](../epics/epic-08-payment/story-08-02-orange-and-duplicates/))
 
 - [ ] (before: later) Drop the story’s throwaway databases `binah_s0802_test` and `binah_s0802_browser`.
+
+#### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
+
+- [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
+- [ ] (later) Compare « Versements » at 390 and 1440 px with board Vendeur-reglages(-mobile) (AC7): no test proves the match, and the spec’s 72 h rules already differ from the board.
+- [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 

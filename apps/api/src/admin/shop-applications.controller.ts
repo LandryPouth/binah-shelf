@@ -71,9 +71,9 @@ export class ShopApplicationsController {
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: a note too long or with a hidden character' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: OWN })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'APPLICATION_NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: `${CONFLICTS}; OWNER_GONE (account deleted); PHONE_IN_USE` })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `${CONFLICTS}; OWNER_GONE (account deleted); PHONE_IN_USE; OWNER_NAME_CHANGED: not the applicant’s name the desk showed (\`ownerName\`)` })
   approve(@Param('id', shopId) id: string, @Body() dto: ApproveShopDto, @CurrentUser() admin: SessionUser): Promise<ReviewedShopDto> {
-    return this.review.approve(id, admin, dto.note ?? null);
+    return this.review.approve(id, admin, dto.note ?? null, dto.ownerName);
   }
 
   @Post(':id/refuse')

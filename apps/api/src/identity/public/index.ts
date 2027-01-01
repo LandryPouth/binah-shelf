@@ -20,6 +20,8 @@ export {
   CurrentUser,
 } from '@nestjs/authentication';
 export type { SessionUser, UserRole } from './session-user.js';
+// The session's claims, for a route that asks `IdentityProof` (story 08-05).
+export { CurrentSession, type JwtClaims } from '@nestjs/authentication';
 // `@Roles('ADMIN')` alone (story 10-07): its guards, and the exemption key the coverage test reads (the decorator stays internal).
 export { ADMIN_GUARDS, isAdminOnly, Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY, SECOND_FACTOR_EXEMPT_KEY } from './roles.js';
 export { RolePingDto } from './role-ping.dto.js';
@@ -33,6 +35,9 @@ export {
   AccountDeletionHooksModule,
 } from './account-deletion-hooks.js';
 export { lockActiveAccount } from './active-account.js';
+// The proof of a password change, for another module's sensitive write (story 08-05), and the password's bound for its DTO.
+export { IdentityProof, IdentityProofModule } from './identity-proof.js';
+export { PASSWORD_MAX } from '../auth.dto.js';
 export { type AccountAuthor, accountAuthors } from './account-authors.js';
 export { RoleGrants, ROLE_RANK, type RoleChange } from './role-grants.js';
 export { RoleGrantsModule } from './role-grants.module.js';

@@ -167,6 +167,8 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    // Story 08-05: « Réglages » › Versements.
+    "components/seller/settings/payout-settings.tsx": "sellerSettings",
     "components/seller/studio/listing-studio.tsx": "listingForm",
     "components/requests/request-form.tsx": "requests",
     "components/requests/requests-board.tsx": "requests",

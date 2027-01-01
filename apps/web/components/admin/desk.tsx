@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallbackRequest, FactsReportRow, QueuedShop, ReportedCopy } from "@binah/openapi-client";
+import type { CallbackRequest, FactsReportRow, OwnerPayoutNumber, QueuedShop, ReportedCopy } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -14,13 +14,14 @@ import { dismissFacts, markCallbackDone } from "@/lib/admin-shops";
 import { FactsCorrection } from "./facts-correction";
 import { ApplicationDetail } from "./application-detail";
 import { actionClass, chipClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
+import { PayoutRow } from "./payout-row";
 import { ReportRow } from "./report-row";
 
-export type DeskFilter = "all" | "shops" | "sheets" | "reports";
+export type DeskFilter = "all" | "shops" | "sheets" | "reports" | "payouts";
 
-/** The filter the URL's `?kind=` names (the bar's « Boutiques »; « Fiches », story 15-07; « Signalements », story 10-05). */
+/** The filter the URL's `?kind=` names (the bar's « Boutiques »; « Fiches », story 15-07; « Signalements », story 10-05; « Versements », story 08-05). */
 export function deskFilter(kind: string | null): DeskFilter {
-  return kind === "shops" || kind === "sheets" || kind === "reports" ? kind : "all";
+  return kind === "shops" || kind === "sheets" || kind === "reports" || kind === "payouts" ? kind : "all";
 }
 
 /**
@@ -33,12 +34,14 @@ export function deskFilter(kind: string | null): DeskFilter {
  * sides of hydration. Story 15-07: « Fiche à corriger », the facts of an ISBN shops reported wrong
  * (chip « Fiches », `?kind=sheets`): « Corriger » once for everyone, or « Ignorer ». Story 10-05:
  * « Signalement », one row per copy readers reported (chip « Signalements », `?kind=reports`): « Retirer » or « Ignorer ».
+ * Story 08-05: « Versement », one row per payout number a shop could not confirm alone (chip « Versements », `?kind=payouts`).
  */
 export function Desk({
   shops,
   callbacks,
   sheets = [],
   reports = [],
+  payouts = [],
   reportCount,
   now,
   cityNames,
@@ -47,6 +50,7 @@ export function Desk({
   callbacks: CallbackRequest[];
   sheets?: FactsReportRow[];
   reports?: ReportedCopy[];
+  payouts?: OwnerPayoutNumber[];
   /** Every copy with open reports (the API's `total`), past the 200 rows `reports` carries. */
   reportCount?: number;
   now: string;
@@ -65,13 +69,14 @@ export function Desk({
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length;
   const reported = reportCount ?? reports.length;
-  const total = shopCount + callbacks.length + sheets.length + reported;
+  const total = shopCount + callbacks.length + sheets.length + reported + payouts.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
   const listed = rows(
     filter === "all" || filter === "shops" ? shops : [],
     filter === "all" ? callbacks : [],
     filter === "all" || filter === "sheets" ? sheets : [],
     filter === "all" || filter === "reports" ? reports : [],
+    filter === "all" || filter === "payouts" ? payouts : [],
   );
 
   // `?shop=` naming a shop the queue does not hold (decided meanwhile, or past the queue's cap): said, and
@@ -142,12 +147,20 @@ export function Desk({
         <ToggleGroupItem value="reports" variant="outline" className={chipClass}>
           {t("filters.reports", { count: reported })}
         </ToggleGroupItem>
+        {/* Only when a number waits (or the URL asks for it): a rare kind gets no chip of its own on an empty day. */}
+        {payouts.length || filter === "payouts" ? (
+          <ToggleGroupItem value="payouts" variant="outline" className={chipClass}>
+            {t("filters.payouts", { count: payouts.length })}
+          </ToggleGroupItem>
+        ) : null}
       </ToggleGroup>
       {listed.length === 0 ? (
         filter === "sheets" ? (
           <EmptyState level={2} label={t("empty.sheets.label")} title={t("empty.sheets.title")} description={t("empty.sheets.description")} />
         ) : filter === "reports" ? (
           <EmptyState level={2} label={t("empty.reports.label")} title={t("empty.reports.title")} description={t("empty.reports.description")} />
+        ) : filter === "payouts" ? (
+          <EmptyState level={2} label={t("empty.payouts.label")} title={t("empty.payouts.title")} description={t("empty.payouts.description")} />
         ) : (
           <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
         )
@@ -160,6 +173,8 @@ export function Desk({
               <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
             ) : row.kind === "sheet" ? (
               <SheetRow key={row.sheet.isbn13} sheet={row.sheet} wait={wait(row.sheet.since)} />
+            ) : row.kind === "payout" ? (
+              <PayoutRow key={row.payout.id} item={row.payout} wait={wait(row.payout.askedAt)} />
             ) : (
               <ReportRow key={row.copy.listingId} copy={row.copy} wait={wait(row.copy.since)} />
             ),
@@ -175,15 +190,17 @@ type Row =
   | { kind: "shop"; shop: QueuedShop; at: number }
   | { kind: "callback"; callback: CallbackRequest; at: number }
   | { kind: "sheet"; sheet: FactsReportRow; at: number }
-  | { kind: "report"; copy: ReportedCopy; at: number };
+  | { kind: "report"; copy: ReportedCopy; at: number }
+  | { kind: "payout"; payout: OwnerPayoutNumber; at: number };
 
-/** Shops, callbacks, sheets and reported copies in one queue, the oldest first (each list already comes sorted). */
-function rows(shops: QueuedShop[], callbacks: CallbackRequest[], sheets: FactsReportRow[], reports: ReportedCopy[]): Row[] {
+/** Shops, callbacks, sheets, reported copies and payout numbers in one queue, the oldest first (each list already comes sorted). */
+function rows(shops: QueuedShop[], callbacks: CallbackRequest[], sheets: FactsReportRow[], reports: ReportedCopy[], payouts: OwnerPayoutNumber[]): Row[] {
   return [
     ...shops.map((shop): Row => ({ kind: "shop", shop, at: shop.submittedAt ? Date.parse(shop.submittedAt) : 0 })),
     ...callbacks.map((callback): Row => ({ kind: "callback", callback, at: Date.parse(callback.requestedAt) })),
     ...sheets.map((sheet): Row => ({ kind: "sheet", sheet, at: Date.parse(sheet.since) })),
     ...reports.map((copy): Row => ({ kind: "report", copy, at: Date.parse(copy.since) })),
+    ...payouts.map((payout): Row => ({ kind: "payout", payout, at: Date.parse(payout.askedAt) })),
   ].sort((a, b) => a.at - b.at);
 }
 

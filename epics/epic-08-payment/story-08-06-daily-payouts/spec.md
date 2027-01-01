@@ -33,6 +33,12 @@ Every morning at 10:00, each shop with at least 500 F available receives one Mob
 - A shop suspended (10-03): its payouts are held, money kept available; the owner decides.
 - Same amount to the same shop two days in a row: no 600 in practice (daily); if it comes, re-queued.
 
+- Left by 08-05, the contract of `payoutNumberReady(tx, storeId)` (`payments/public`), the only way to read the number to pay:
+  - call it inside a transaction (the bare client is refused), as its first statement, before any row lock: the account's deletion takes the shop's lock, then the `User` row, then payment rows, so a transaction already holding one of them may deadlock;
+  - one shop per transaction, or several shops in a fixed order;
+  - READ COMMITTED only (it throws otherwise); record the payout in that same transaction and commit soon, with no provider call in it: the shop's writes and its suspension wait;
+  - null means « pay nothing »: no number, one not yet due or blocked, or a shop not approved.
+
 - Left by 08-01, to change before the first payout:
   - `PaymentPoller.claim` and `OperationBook.giveUpStaleSending` do not filter on `kind`: a `DISBURSE` would be settled as a collection;
   - `ProviderOperation.intentId` is not nullable: a payout has no `PaymentIntent`;

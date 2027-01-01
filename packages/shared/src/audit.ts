@@ -49,6 +49,12 @@ export const AUDIT_KINDS = {
   PAYMENT_UNMATCHED: "payments",
   // A reader who confirmed a request identical to an earlier one (story 08-11).
   PAYMENT_DUPLICATE_CONFIRMED: "payments",
+  // A shop's payout number: first set, a change confirmed, the admin's decision, a change cancelled.
+  PAYOUT_NUMBER_SET: "payments",
+  PAYOUT_NUMBER_CHANGED: "payments",
+  PAYOUT_NUMBER_DECIDED: "payments",
+  PAYOUT_NUMBER_CANCELLED: "payments",
+  PAYOUT_NUMBER_BLOCKED: "payments",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   REQUEST_REPORTED: "moderation",

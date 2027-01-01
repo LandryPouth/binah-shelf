@@ -21,6 +21,9 @@ import { useLocale } from "next-intl";
 /** What a screen shows for a date it cannot read: a dash, never « Invalid Date » nor a crashed page. */
 export const NO_DATE = "—";
 
+/** A phone number, masked or whole, that never breaks across two lines. */
+export const unbroken = (text: string) => text.replace(/ /g, "\u00a0");
+
 /**
  * A date written for a screen: the shared module throws `RangeError` on a value that is not a date
  * (a caller's bug, caught by its tests), and a screen shows `NO_DATE` instead of taking its whole

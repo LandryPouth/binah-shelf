@@ -22,6 +22,11 @@ model Store {
   listings       Listing[]
   /// Its rows of the search's stock summary (story 05-06), kept by the database's triggers.
   offerSummaries BookOfferSummary[]
+  /// The owner's account name when the shop was approved (story 08-05): what a payout number's
+  /// holder is compared with, never a name a session can edit. Null: none recorded; erased with the account.
+  ownerNameAtApproval String?
+  /// Its payout numbers, one active (story 08-05): read and written by `payments` only.
+  payoutNumbers  PayoutNumber[]
   workOffers     WorkOfferSummary[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
@@ -478,6 +483,8 @@ enum Role {
 model User {
   id                      String                   @id @default(uuid()) @db.Uuid
   name                    String
+  /// The payout numbers this admin decided (story 08-05).
+  payoutNumbersDecided    PayoutNumber[]           @relation("PayoutNumberDecider")
   /// Toujours en minuscules (contrainte `User_email_lower_check` de la migration).
   email                   String                   @unique
   passwordHash            String?
@@ -667,6 +674,10 @@ model PhoneVerification {
   /// (CHECK PhoneVerification_delivery_error).
   deliveryError     String?
   deliveryUpdatedAt DateTime?
+  /// What the code proves, for a code asked by another module (story 08-05, `payout:<row id>`);
+  /// null for the account's own phone. Such a code never verifies the account's phone, and
+  /// counts against the same limits.
+  context           String?
 
   @@index([userId, createdAt])
   /// The 5-an-hour cap per number, every account together.
@@ -1530,6 +1541,8 @@ enum NotificationKind {
   DISPUTE_ANSWERED
   /// The owner decided an escalated dispute (story 09-05), to the reader and the shop's owner; only a link, never the reason.
   DISPUTE_DECIDED
+  /// Story 08-05: to a shop's current payout number, that a new one takes over in 72 h.
+  PAYOUT_NUMBER_CHANGING
 }
 
 enum NotificationChannel {
@@ -2259,4 +2272,69 @@ model ProviderOperation {
   @@index([intentId, createdAt])
   /// The polling job's read: open operations due, oldest first.
   @@index([nextPollAt], map: "ProviderOperation_due_idx", where: raw("\"nextPollAt\" IS NOT NULL"))
+}
+
+enum PayoutNumberStatus {
+  CODE_SENT
+  HOLDER_PENDING
+  AWAITING_SHOP
+  NEEDS_OWNER
+  SCHEDULED
+  ACTIVE
+  REPLACED
+  CANCELLED
+  REFUSED
+}
+
+/// Why a number waits for the admin (story 08-05).
+enum PayoutNumberReview {
+  SHOP_REJECTED
+  NAME_MISMATCH
+  REFUSED_BEFORE
+  FLAGGED_BEFORE
+  NAME_CHANGED
+}
+
+/// A shop's Mobile Money payout number (story 08-05, gap G14): one row per number typed, one
+/// `ACTIVE` per shop. Written by `payments` only (`payments-writes.spec.ts`), read by 08-06 through
+/// `payoutNumberReady` of `payments/public` only. CHECKs (migration 20261231211000_payout_number):
+/// no row is payable without its code, the holder check and a confirmation, and a change waits 72 h.
+/// @personal
+model PayoutNumber {
+  id                String              @id @default(uuid()) @db.Uuid
+  storeId           String              @db.Uuid
+  store             Store               @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  operator          PaymentOperator
+  /// 9 digits, without the country code; `*******12` once the owner deleted their account.
+  msisdn            String
+  status            PayoutNumberStatus  @default(CODE_SENT)
+  codeVerifiedAt    DateTime?
+  /// The holder's name as MMGate says it: personal data, shown to the shop's owner and the admin only.
+  holderName        String?
+  holderCheckedAt   DateTime?
+  nextHolderCheckAt DateTime?
+  confirmedByShopAt DateTime?
+  reviewReason      PayoutNumberReview?
+  /// When it was approved: the shop's « Oui » with a matching name, or the admin's confirmation.
+  confirmedAt       DateTime?
+  /// It takes over from an earlier number: it waits 72 h.
+  change            Boolean             @default(false)
+  replacesId        String?             @db.Uuid
+  replaces          PayoutNumber?       @relation("PayoutNumberChange", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacedBy        PayoutNumber[]      @relation("PayoutNumberChange")
+  activeFrom        DateTime?
+  replacedAt        DateTime?
+  cancelledAt       DateTime?
+  decidedAt         DateTime?
+  decidedById       String?             @db.Uuid
+  decidedBy         User?               @relation("PayoutNumberDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decisionReason    String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([storeId], map: "PayoutNumber_one_active", where: raw("\"status\" = 'ACTIVE'"))
+  @@unique([storeId], map: "PayoutNumber_one_in_progress", where: raw("\"status\" IN ('CODE_SENT', 'HOLDER_PENDING', 'AWAITING_SHOP', 'NEEDS_OWNER', 'SCHEDULED')"))
+  @@unique([storeId], map: "PayoutNumber_one_first", where: raw("NOT \"change\" AND \"activeFrom\" IS NOT NULL"))
+  @@index([storeId, createdAt])
+  @@index([status, nextHolderCheckAt])
 }
