@@ -26,3 +26,5 @@ export { disputeOrder, disputeOrderById, type DisputeOrder, type DisputeOrderIte
 export { disputeOrderLabels, disputeOrderSteps, type DisputeOrderSteps } from '../dispute-facts.js';
 // Story 08-04: what `payments` reads of an order to hold its money.
 export { type EscrowFacts, escrowFacts } from '../escrow-facts.js';
+// Story 08-16: the provider's fee expected on the orders paid in a period, beside what the owner records.
+export { expectedProviderFeeXaf } from '../fee-facts.js';
