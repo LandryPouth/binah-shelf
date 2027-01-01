@@ -1600,6 +1600,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/payouts/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerPayoutsController_next"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-verifications": {
         parameters: {
             query?: never;
@@ -5733,6 +5749,37 @@ export interface components {
         OrderEscrowViewDto: {
             /** @description null: the platform does not follow this order’s money (not paid, or paid before it did) */
             escrow: components["schemas"]["OrderEscrowDto"] | null;
+        };
+        LastPayoutDto: {
+            /** @description What the payout was for, in F */
+            amountXaf: number;
+            /** @description What was sent, in F; the rest is available again */
+            paidXaf: number;
+            /** @enum {string} */
+            status: "PAID" | "FAILED";
+            /** Format: date-time */
+            at: string;
+        };
+        NextPayoutDto: {
+            /** @description What the shop has available, in F; negative: what it owes */
+            availableXaf: number;
+            /**
+             * @description Why money leaves next, or why none does
+             * @enum {string}
+             */
+            state: "SENDING" | "WAITING" | "CHECKING" | "SUSPENDED" | "OWING" | "BELOW_MIN" | "NUMBER_REFUSED" | "NO_NUMBER" | "NUMBER_LATER" | "NUMBER_PENDING" | "PAUSED" | "PLANNED";
+            /** @description SENDING, WAITING, CHECKING: the payout under way; PLANNED: the most that leaves next, a busy day may send a part */
+            amountXaf: number | null;
+            /** @description Of the payout under way, what the provider confirmed already sent, in F; else 0 */
+            sentXaf: number;
+            /**
+             * Format: date-time
+             * @description PLANNED: the 10:00 of the passes it may leave at, already past while today’s passes run; NUMBER_LATER: when the number may be paid
+             */
+            at: string | null;
+            /** @description Always masked */
+            numberMasked: string | null;
+            last: components["schemas"]["LastPayoutDto"] | null;
         };
         VerifiedPhoneDto: {
             /**
@@ -13250,6 +13297,44 @@ export interface operations {
             };
             /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerPayoutsController_next: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What leaves at the next 10:00, or why nothing does; also while the shop is suspended. Every number masked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextPayoutDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_APPROVED: the session’s user owns no approved or suspended shop */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

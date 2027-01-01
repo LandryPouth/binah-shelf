@@ -311,10 +311,11 @@ module.exports = {
       // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp;
       // the notifications e2e (11-01, 11-02, 11-03's preferences) record what the dev sender sent; the
       // order tracking e2e (09-02) swaps it for one that fails, to prove the order still moves; the
-      // payout number e2e (08-05) records the codes and the notice to the old number.
+      // payout number e2e (08-05) records the codes and the notice to the old number, and the payouts'
+      // world (08-06) what a payout's message says.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$|test/order-tracking\\.e2e-spec\\.ts$|test/payout-number\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$|test/order-tracking\\.e2e-spec\\.ts$|test/payout-number\\.e2e-spec\\.ts$|test/fixtures/payout-world\\.ts$)',
       },
       // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
       // the shared webhook (story 11-02) reads them too.

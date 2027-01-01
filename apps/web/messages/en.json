@@ -259,11 +259,6 @@
       "label": "Coming soon",
       "title": "Your parcels",
       "description": "Here: the orders to prepare and hand over."
-    },
-    "sellerMoney": {
-      "label": "Coming soon",
-      "title": "Your money",
-      "description": "Here: your sales and your payouts."
     }
   },
   "overlay": {
@@ -4215,6 +4210,9 @@
       "PAYOUT_NUMBER_DECIDED": "Payout number decided",
       "PAYOUT_NUMBER_CANCELLED": "Payout number change cancelled",
       "PAYOUT_NUMBER_BLOCKED": "Payout number blocked",
+      "PAYOUT_SENT": "Payout sent to the shop",
+      "PAYOUT_FAILED": "Payout refused, money back to the shop",
+      "PAYOUT_HELD": "Payout waiting for a decision",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -4290,6 +4288,8 @@
       "refusedIsbn": "Refused ISBN",
       "handedOverAt": "Handed over on",
       "amountXaf": "Amount (FCFA)",
+      "payoutId": "Payout",
+      "paidXaf": "Amount sent (FCFA)",
       "yourShareXaf": "Yours (FCFA)",
       "kind": "Operation",
       "operator": "Operator",
@@ -4384,6 +4384,16 @@
       },
       "cause": {
         "cancelled": "Declined, cancelled by the payer, or not approved in time",
+        "ORIGIN_REFUSED": "The shop can no longer be paid on this number",
+        "IDENTIFICATION": "Identification refused by the provider",
+        "INVALID_REQUEST": "Request refused by the provider",
+        "TRIES_EXHAUSTED": "Too many refusals in 24 h",
+        "NOT_SENT": "Remainder not sent",
+        "ABOVE_DAILY_LIMIT": "Above one day’s limit",
+        "UNKNOWN": "Unknown answer: maybe sent",
+        "REFUSED": "Refused by the operator",
+        "BAD_NUMBER": "Number refused by the operator",
+        "CANCELLED": "Cancelled",
         "duplicate": "Probable duplicate",
         "not_sent": "Request not sent to the operator",
         "bad_number": "Number not recognised",
@@ -5371,5 +5381,44 @@
     "unknown": "Language not given",
     "notGiven": "not given",
     "summary": "{count, plural, one {Language: {languages}} other {Languages: {languages}}}"
+  },
+  "sellerMoney": {
+    "title": "Your money",
+    "failed": "Your next payout could not be read. Try again.",
+    "forbidden": {
+      "label": "Your money",
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s payouts, to its bookseller only."
+    },
+    "notApproved": {
+      "label": "Your money",
+      "title": "Your shop isn’t approved yet",
+      "description": "Your payouts will show here once Binah Shelf has approved your shop.",
+      "action": "See my application"
+    },
+    "next": {
+      "title": "Next payout",
+      "planned": "{day, select, today {Today} tomorrow {Tomorrow} other {On {date}}} at 10:00, to {number}.",
+      "more": "The rest leaves on the following days: {max} a day at most.",
+      "busy": "On busy days, all or part of it may wait for the following days.",
+      "sending": "{amount} on its way to {number}.",
+      "waiting": "Your payout of {amount} to {number} is waiting: payouts are paused. Your money stays yours.",
+      "plannedNow": "Today before 12:00, or else tomorrow at 10:00, to {number}.",
+      "checking": "Your payout of {amount} is being checked. Your money is tracked, nothing is lost.",
+      "belowMin": "{amount} available. A payout leaves from 500 FCFA.",
+      "owing": "To pay back: {amount}, taken from your next sales.",
+      "noNumber": "{amount} available. Add your payout number to receive it.",
+      "addNumber": "Add a number",
+      "numberLater": "{amount} available. Your number can be paid from {date} at {time}.",
+      "numberRefused": "{amount} available. The operator refused {number}: check it or change it.",
+      "numberPending": "{amount} available. Your number {number} is still waiting to be confirmed.",
+      "sent": "{amount} of it already sent.",
+      "seeNumber": "See my number",
+      "suspended": "{amount} kept. Payouts start again when your shop is reinstated.",
+      "paused": "{amount} available. Payouts are paused; your money stays yours.",
+      "lastPaid": "Last payout: {amount}, on {date}.",
+      "lastFailed": "The payout of {date} did not go through. {amount} is available again.",
+      "lastPart": "{paid} sent on {date}. The remaining {amount} is available again."
+    }
   }
 }

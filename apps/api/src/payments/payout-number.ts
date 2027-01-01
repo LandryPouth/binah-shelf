@@ -1,5 +1,5 @@
 import type { AuditService } from '../audit/public/index.js';
-import type { PayoutNumber, Prisma } from '../generated/prisma/client.js';
+import { type PayoutNumber, Prisma } from '../generated/prisma/client.js';
 import type { PaymentOperator, PayoutNumberStatus } from '../generated/prisma/enums.js';
 import { maskPhone } from '../phone-verification/public/index.js';
 import { approvedShop } from '../shops/public/index.js';
@@ -98,13 +98,27 @@ export async function payoutNumberReady(db: InTransaction, storeId: string): Pro
   const [level] = await db.$queryRaw<{ isolation: string }[]>`SELECT current_setting('transaction_isolation') AS "isolation"`;
   if (level?.isolation !== 'read committed') throw new Error(`payoutNumberReady: READ COMMITTED only, not ${level?.isolation}`);
   await lockStore(db, storeId);
+  return payableNumber(db, storeId, true);
+}
+
+/**
+ * The number `payoutNumberReady` would answer, read with no lock at all: for what only reads it (the
+ * disbursement's `maySend` and the shop's « Prochain versement », story 08-06). It records no payout:
+ * the number may move as soon as it is read.
+ */
+export async function payableNumberNow(db: Pick<Prisma.TransactionClient, '$queryRaw'>, storeId: string): Promise<ReadyPayoutNumber | null> {
+  return payableNumber(db, storeId, false);
+}
+
+/** The one text of « which number may be paid now », `lock` holding the shop's row `FOR SHARE`. */
+async function payableNumber(db: Pick<Prisma.TransactionClient, '$queryRaw'>, storeId: string, lock: boolean): Promise<ReadyPayoutNumber | null> {
   const [row] = await db.$queryRaw<ReadyPayoutNumber[]>`
     SELECT p."id" AS "payoutNumberId", p."operator"::text AS "operator", p."msisdn" FROM "PayoutNumber" p
     JOIN "Store" s ON s."id" = p."storeId" AND ${approvedShop()}
     WHERE p."storeId" = ${storeId}::uuid AND p."status" IN ('ACTIVE', 'SCHEDULED')
       AND p."activeFrom" <= clock_timestamp() AT TIME ZONE 'UTC' AND p."msisdn" ~ '^6[0-9]{8}$'
     ORDER BY p."activeFrom" DESC LIMIT 1
-    FOR SHARE OF s`;
+    ${lock ? Prisma.sql`FOR SHARE OF s` : Prisma.empty}`;
   return row ?? null;
 }
 

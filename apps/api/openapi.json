@@ -7118,6 +7118,47 @@
         ]
       }
     },
+    "/v1/seller/payouts/next": {
+      "get": {
+        "operationId": "SellerPayoutsController_next",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What leaves at the next 10:00, or why nothing does; also while the shop is suspended. Every number masked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextPayoutDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SHOP_NOT_APPROVED: the session’s user owns no approved or suspended shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -20775,6 +20816,101 @@
         },
         "required": [
           "escrow"
+        ]
+      },
+      "LastPayoutDto": {
+        "type": "object",
+        "properties": {
+          "amountXaf": {
+            "type": "number",
+            "description": "What the payout was for, in F"
+          },
+          "paidXaf": {
+            "type": "number",
+            "description": "What was sent, in F; the rest is available again"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "FAILED"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amountXaf",
+          "paidXaf",
+          "status",
+          "at"
+        ]
+      },
+      "NextPayoutDto": {
+        "type": "object",
+        "properties": {
+          "availableXaf": {
+            "type": "number",
+            "description": "What the shop has available, in F; negative: what it owes"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SENDING",
+              "WAITING",
+              "CHECKING",
+              "SUSPENDED",
+              "OWING",
+              "BELOW_MIN",
+              "NUMBER_REFUSED",
+              "NO_NUMBER",
+              "NUMBER_LATER",
+              "NUMBER_PENDING",
+              "PAUSED",
+              "PLANNED"
+            ],
+            "description": "Why money leaves next, or why none does"
+          },
+          "amountXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "SENDING, WAITING, CHECKING: the payout under way; PLANNED: the most that leaves next, a busy day may send a part"
+          },
+          "sentXaf": {
+            "type": "number",
+            "description": "Of the payout under way, what the provider confirmed already sent, in F; else 0"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "PLANNED: the 10:00 of the passes it may leave at, already past while today’s passes run; NUMBER_LATER: when the number may be paid"
+          },
+          "numberMasked": {
+            "type": "string",
+            "nullable": true,
+            "description": "Always masked"
+          },
+          "last": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LastPayoutDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "availableXaf",
+          "state",
+          "amountXaf",
+          "sentXaf",
+          "at",
+          "numberMasked",
+          "last"
         ]
       },
       "VerifiedPhoneDto": {

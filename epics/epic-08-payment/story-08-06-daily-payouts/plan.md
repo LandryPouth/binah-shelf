@@ -137,6 +137,68 @@ The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` �
 - 500 F exactly is paid (decision 6: minimum 500), against the old « ≤ 500 ».
 - 09-06's payout half is absorbed here.
 
+Found while building (01/01/2027), against the merged code of 08-14:
+
+- `roomXaf(db, now, limitXaf)`: the batch passes 90 % of the day's limit, rounded down. Same figure as above.
+- 08-14 can also hold for `ABOVE_DAILY_LIMIT`, and gives `UNKNOWN` for a mismatched answer: the hook writes `HELD` or `UNKNOWN` from what it is told.
+- **For 08-19:** `Disbursements.resume` calls no hook. « Relancer » must set the `Payout` back to `QUEUED` in the same transaction, else `maySend` refuses and it is held again.
+- `maySend` compares the amount too.
+- `shopsWithAtLeast` is new in `ledger/public`: payments reads the ledger only through it.
+- A pass also checks the database's Douala hour (10:00 to 11:59). The pause is read once, at the start of a pass: a gate stopped in the middle leaves the remaining shops queued, not sent.
+- The journal lines carry `cause` (not `reason`), as `MONEY_OUT_STOPPED` does. A deleted owner gets no message.
+- `ErrorContext` gains `storeId`, so a failed shop is named in the alert and two shops are not one report.
+- « Mon argent » keeps the page's title « Votre argent »; « Prochain versement » is its section, so 08-10 can put its list under it. English writes « 500 FCFA », as its other prices. The « rest leaves the next day » line takes its figure from the payout.
+- `.dependency-cruiser.cjs`: the payouts' e2e world may import the WhatsApp sender's port, as the other e2e files that read messages.
+
+Assumptions (owner absent, 01/01/2027), nothing irreversible built on them: a shop's first number is paid at once (the 72 h live in 08-05); one payout per shop per day, 500 000 F at most; a shop suspended for good keeps its money until reinstated.
+
+
+Review round 1 (01/01/2027):
+
+- `roomXaf` is one SQL statement: one snapshot, so a send committed meanwhile is never counted by neither read. It now takes `$queryRaw`.
+- One payout is `min(500 000, floor(90 % of the day's limit))`. Under 500 F nothing is queued, `PAYOUT_BATCH_LIMIT_TOO_LOW` is reported at each pass and the shop reads `PAUSED`. The owner's limits do not change.
+- `OWING` comes before `SUSPENDED`; only `OWING` drops the minus sign on the page.
+- A refused number is its digits, not its row (`maySend` still compares both). One rule, `numberRefused`, for the batch and the view.
+- New state `WAITING` for a queued payout no send can take; `PAYOUT_BATCH_ENABLED=false` alone leaves it `SENDING`, since it stops no send.
+- `PLANNED` keeps today's 10:00 until the 11:50 pass; past 10:00 the page says today or tomorrow, as the room may make it wait.
+- A refused number with a scheduled replacement reads `NUMBER_LATER`.
+- A shop skipped for lack of room has no guaranteed turn: « oldest due first » needs the date each balance passed 500 F. The runbook says so instead.
+
+Review round 2 (01/01/2027):
+
+- *(Replaced by round 3's rule.)* **Refines the spec's batch step 5** (« the next shop is tried »): that stays for a shop whose money is due today. A shop without room whose money was already due (500 F available at the previous day's 11:50 pass, and no payout that day) ends the pass: nothing behind it is queued, so the room that frees itself is its own. Cost: a day where less than the room leaves, and large daily refunds can hold every shop behind one large payout; `PAYOUT_BATCH_WAITING` says it at each 11:50.
+- « Already due » is read from the ledger as it stood then (`balanceOf(…, until)`), not stored. A shop not payable the day before (number waiting, batch stopped) counts as due too: prudent side.
+- `PAYOUT_BATCH_WAITING` (with `storeId`) is reported for every shop without room at the last pass, first day included.
+- The gate and the switches are read again before each shop.
+- New state `NUMBER_PENDING` (a replacement typed, not confirmed); new `sentXaf` in the shop's view (what of the payout under way was confirmed).
+
+Review round 3 (01/01/2027), **the queue's rule**, which replaces round 2's:
+
+Shops are taken by their latest payout, oldest first. One that fits is paid. One that does not fit and is due since today only is passed over. One **overdue** (500 F available at yesterday's 11:50, no payout yesterday):
+
+1. waits, and the pass ends there, while the 11:00 pass will have more room for it (yesterday's sends leave the window);
+2. else takes the room that is left, and the pass goes on, if it is 500 F or more **and at least half of what it could get with no other payout in the window** (`min(its amount, 90 % of the limit − refunds)`);
+3. else the pass ends there.
+
+Two changes to the orchestrator's rule (« from 11:00, whatever is left from 500 F »), which fails with several large shops. Sends made at 11:01 are still in the window at the next day's 11:00: what is left then is a few thousand francs, and that is the large shop's one payout of the day. Simulated, 5 shops at 500 000 F a day, default limit: payouts of 2 000 F; with « half », never under 371 000 F, and 12 % more leaves a day. And the order reads the latest payout **whatever its end**, a shop never paid counting from its first number: a shop whose payouts all end « failed » after a part (P4), or a new large shop every day, stayed first for ever (limit 500 000: the others waited the 100 days simulated; now 3 days behind the first, and behind a finite list with the second).
+
+Why nobody freezes the others: an overdue shop ends the pass only when yesterday's sends are about to leave, or when other payouts hold more than half of what the refunds leave. Nothing behind it is queued meanwhile, so within 24 h those sends leave the window and it is paid. Under saturation the sends drift by 10 minutes a day, and about one day in 12 (in 6 when it must wait for 11:00) nothing leaves: never two in a row in any simulation.
+
+Why nobody waits for ever: once paid, or refused, a shop goes behind all those waiting. Those ahead of it are a finite list, and each passes once.
+
+| Case | What happens |
+|---|---|
+| Default limit, small shops refill the window | the large shop ends the 10:00 pass, paid in full at 10:10 |
+| Limit 500 000 or 100 000, a small refund each day | no full room ever: it takes 445 000 or 89 000, then goes last; the small ones are paid that day or the next |
+| 405 000 F of refunds a day | the same: 495 000 F. Refunds are never waited for, except one that leaves before 11:00 |
+| Several large overdue shops | 500 000 then 400 000 the same day (default), one a day (limit 500 000), each in turn |
+| A shop larger than the limit | 90 % of the limit at most at each turn, in several days |
+| Refunds alone leave under 500 F | nobody can be paid: `PAYOUT_BATCH_WAITING`, raise the limit |
+
+- The wait is bounded by the queue, not short: money due above the limit every day makes everyone wait longer. Only the limit answers that.
+- `PAYOUT_BATCH_WAITING` is said once a day and per shop: at the last pass, or at the next pass that runs when the day before had none. The process remembers it; a restart may say it once more.
+- A payout can now be less than the amount announced: `PLANNED` says under the figure that on busy days all or part may wait, and `amountXaf` is « the most ». What was sent is read on `last` and in the WhatsApp, as before.
+
 ## Two stories at once (08-07)
 
 08-06 and 08-07 can be coded at the same time; either merges first. Neither calls the other.
@@ -162,9 +224,12 @@ The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` �
 | Title | Prochain versement | Next payout |
 | `PLANNED`, figure | {amount} | {amount} |
 | `PLANNED`, line | {day} à 10 h, sur le {number}. | {day} at 10:00, to {number}. |
-| more than 500 000 F | Le reste part le jour suivant : 500 000 F au plus par jour. | The rest leaves the next day: 500,000 F a day at most. |
+| more than 500 000 F | Le reste part les jours suivants : 500 000 F au plus par jour. | The rest leaves on the following days: 500,000 F a day at most. |
+| `PLANNED`, always | Les jours chargés, tout ou partie peut attendre les jours suivants. | On busy days, all or part of it may wait for the following days. |
 | `SENDING` | {amount} en cours d’envoi vers le {number}. | {amount} on its way to {number}. |
-| `CHECKING` | {amount} en cours de vérification. Votre argent est suivi, rien n’est perdu. | {amount} being checked. Your money is tracked, nothing is lost. |
+| `WAITING` | Votre versement de {amount} vers le {number} attend : les versements sont en pause. Votre argent reste à vous. | Your payout of {amount} to {number} is waiting: payouts are paused. Your money stays yours. |
+| `PLANNED`, past 10:00 | Aujourd’hui avant 12 h, sinon demain à 10 h, sur le {number}. | Today before 12:00, or else tomorrow at 10:00, to {number}. |
+| `CHECKING` | Votre versement de {amount} est en cours de vérification. Votre argent est suivi, rien n’est perdu. | Your payout of {amount} is being checked. Your money is tracked, nothing is lost. |
 | `BELOW_MIN` | {amount} disponibles. Un versement part à partir de 500 F. | {amount} available. A payout leaves from 500 F. |
 | `OWING` | À rembourser : {amount}, déduits de vos prochaines ventes. | To pay back: {amount}, taken from your next sales. |
 | `NO_NUMBER` | {amount} disponibles. Ajoutez votre numéro de versement pour les recevoir. | {amount} available. Add your payout number to receive it. |
@@ -172,6 +237,8 @@ The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` �
 | `NUMBER_LATER` | {amount} disponibles. Votre numéro pourra être payé à partir du {date} à {time}. | {amount} available. Your number can be paid from {date} at {time}. |
 | `NUMBER_REFUSED` | {amount} disponibles. L’opérateur a refusé le {number} : vérifiez-le ou changez-le. | {amount} available. The operator refused {number}: check it or change it. |
 | button | Voir mon numéro | See my number |
+| `NUMBER_PENDING` (button « Voir mon numéro ») | {amount} disponibles. Votre numéro {number} attend encore sa confirmation. | {amount} available. Your number {number} is still waiting to be confirmed. |
+| `SENDING`, `WAITING`, `CHECKING`, a part already sent | Dont {amount} déjà envoyés. | {amount} of it already sent. |
 | `SUSPENDED` | {amount} gardés. Les versements reprennent quand votre boutique est réactivée. | {amount} kept. Payouts start again when your shop is reinstated. |
 | `PAUSED` | {amount} disponibles. Les versements sont en pause ; votre argent reste à vous. | {amount} available. Payouts are paused; your money stays yours. |
 | `last`, paid | Dernier versement : {amount}, le {date}. | Last payout: {amount}, on {date}. |
@@ -228,7 +295,26 @@ The hook takes: the disbursement (held by 08-14) → its `Payout` `FOR UPDATE` �
 
 ## Acceptance Traceability
 
-(one line per criterion, filled by the implementer)
+1. `apps/api/test/payouts.e2e-spec.ts::criterion 1: P1, one payout of 14 000 F…` and `::criterion 1: P2…`
+2. `apps/api/test/payouts.e2e-spec.ts::criterion 2: P5, only 500 and 501 leave…`
+3. `apps/api/test/payouts.e2e-spec.ts::criterion 3: P3, a 311 sends 14 000 F in three parts…`
+4. `apps/api/test/payouts.e2e-spec.ts::criterion 4: a 403 gives the money back…`, `::criteria 4 and 5: a 310…`, `::criterion 4: P4…`
+5. `apps/api/test/payouts.e2e-spec.ts::criteria 4 and 5: a 310 holds the number back until it changes or is cleared…`
+6. `apps/api/test/payouts.e2e-spec.ts::criterion 6: P7, a shop owing 3 000 F…`
+7. `apps/api/test/payouts.e2e-spec.ts::criterion 7: P6…`
+8. `apps/api/test/payouts.e2e-spec.ts::criterion 8: two passes at once…`
+9. `apps/api/test/payouts.e2e-spec.ts::criterion 9: …` (five tests: P9, the order, P10, queued, P11)
+10. `apps/api/test/payouts.e2e-spec.ts::criterion 10: …` (the three pauses, then the restart)
+11. `apps/api/test/payouts.e2e-spec.ts::criterion 11: a %s with three payouts queued…` (305 and 307)
+12. `apps/api/test/payouts.e2e-spec.ts::criterion 12: …` (before the batch, the change not due, between the queue and the call)
+13. `apps/api/test/payouts.e2e-spec.ts::criterion 13: one order released and one still held…`
+14. `apps/api/test/payouts-races.e2e-spec.ts` (every test of the file)
+15. `apps/api/test/payouts.e2e-spec.ts::criterion 15: …` (two tests); the payout term of `expectLedger` (`apps/api/test/fixtures/ledger-world.ts`)
+16. `apps/api/test/payouts.e2e-spec.ts::criterion 16: …` (a shop that fails, a crash inside the hook); before the send and during it: `::criterion 8`
+17. `apps/api/test/migrations/payouts.e2e-spec.ts`
+18. `apps/api/test/payouts.e2e-spec.ts::criterion 18: …` (two tests)
+19. `apps/web/__tests__/next-payout.test.tsx` (every state, both languages). Widths and no overflow: browser only, outside verify (tasks.md, Result)
+20. `apps/api/test/payouts.e2e-spec.ts::criterion 20: no route queues a payout…`
 
 ## Commands
 
@@ -244,3 +330,41 @@ pnpm run test
 - **Stop first:** `PAYOUT_BATCH_ENABLED=false`, restart. Wait until no `SHOP` disbursement is unfinished.
 - **Code only:** then revert. Without its hook, 08-14 neither queues nor sends a `SHOP` disbursement: one left unfinished would stay there, and an answer already on its way would fail at its end.
 - **Table:** `prisma/rollbacks/20270101100000_payouts.down.sql`, one `DO` block: locks the table, refuses if it has one row, else drops the trigger, the function, the table and the type, and removes its `_prisma_migrations` row. The notification values stay: Postgres cannot drop an enum value.
+
+### Round 1 — FAIL (money, races, tests)
+
+- [x] P2 `apps/api/src/payments/disbursements/disbursements.service.ts:122-129` (`roomXaf`) — asked operations and waiting disbursements are read in two snapshots; a send committed in between is counted in neither, the batch over-queues and the gate stops with `DAILY_LIMIT` — fix: one SQL statement, one snapshot, with the interleaving test (swapping the reads is not enough).
+- [x] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:100-102` — a daily limit under about 555 556 F blocks large shops for ever without an alert — fix: amount capped at min(500 000, batch limit), the rest the next day; a batch limit under 500 F is reported.
+- [x] P2 `apps/api/src/payments/payouts/payout-rule.ts:66-67`, `apps/web/components/seller/money/next-payout.tsx:20,31` — a suspended shop that owes money reads that the money is kept for it — fix: `OWING` first on a negative balance, API and web tests.
+- [x] P2 `apps/api/test/fixtures/payout-world.ts:56` — `payouts.e2e` hits the 120 a minute limit on a fast machine — fix: `THROTTLE_LIMIT` as in `test/identity/terms.e2e-spec.ts`.
+- [x] P3 `payout-hook.ts:33` — no test fails when the `disbursementId` and `amountXaf` check in `maySend` is removed — fix: add one.
+- [x] P3 runbook about line 112 — « passera la première » is not guaranteed for a shop skipped for lack of room — fix: oldest due first if simple, otherwise correct the text.
+- [x] P3 `payout-batch.service.ts:99` — the refused-number guard compares the row id, not the digits — fix: compare the digits.
+- [x] P3 shop's view — « en cours d'envoi » while the gate is stopped, « demain » between 10:00 and 11:50, `NUMBER_REFUSED` while the replacement waits — fix: true wording for each, or refuse with the reason.
+- [x] P3 `run()` — nothing proves it takes lock 19 — fix: one test.
+
+### Round 2 — FAIL (independent, Opus 5.6, 01/01/2027; no double payment, no wrong number)
+
+- [x] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:115-117` — at the default limits, a shop with a large balance skipped for room can wait for ever, silently, while small shops refill the 24 h window each day — fix (a): when a shop is skipped for room and its money was already due on an earlier day, queue nothing for the shops behind it in that pass (a first-day skip still tries the next shop; refines the spec's line, note it); (b) report `PAYOUT_BATCH_WAITING` with the `storeId` when a shop is still skipped at the last pass, runbook. Test: three small shops at 150 000 F a day, one never-paid shop at 500 000 F, paid within days.
+- [x] P3 `test/payouts.e2e-spec.ts` criterion 9 order test passes with the order removed — fix: the lower-id shop is the recently paid one.
+- [~] P3 a refund over the 10 % margin stops the gate — carried to 08-07 (room checked before queueing, or the refund waits).
+- [x] P3 `next-payout.service.ts` — `CHECKING` and `WAITING` show the whole amount when a part was already paid — fix: the part confirmed, or « versement de … ».
+- [x] P3 a replacement number awaiting the admin reads `NUMBER_REFUSED` — fix: a line for the other in-progress states.
+- [x] P3 `payout-batch.service.ts` `pass` — the gate is read once per pass — fix: read again per shop.
+- [x] P3 `docs/ops/backups.md` step 7 — name the 10:00 batch and `PAYOUT_BATCH_ENABLED=false`.
+
+### Round 3 — FAIL (independent, Opus 5.6, 01/01/2027; no double payment, no wrong number)
+
+- [x] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:95-97,135-141` — an overdue shop that wants its whole amount ends every pass: with a lowered limit (500 000 F) and one 5 000 F refund a day, nobody is paid from day 2 on; same at the default limit with 405 000 F of refunds a day — fix (orchestrator's rule, the owner accepted payment in several parts on 31/12): before 11:00 an overdue shop without full room still ends the pass, so that yesterday's sends leave the window; from the 11:00 pass it takes the room that is left if that is at least the minimum (500 F), and the pass goes on with the next shops. Tests over 7 simulated days with a daily refund: limits 500 000, 100 000 and the default — done with two changes to the rule (Decisions, round 3): `test/payouts.e2e-spec.ts::a limit of %i F and %i F of refunds every day: a large overdue shop is paid in parts, and freezes nobody` (limits 500 000, 100 000, default), `test/payouts.e2e-spec.ts::…four large shops at once: each in turn, never for a few francs`, `test/payouts.e2e-spec.ts::a shop whose payouts all fail after a part goes behind the others, which are paid`, `test/payouts.e2e-spec.ts::a shop never paid counts from its first number…`, `test/payouts.e2e-spec.ts::a part is paid as one payout…`, `payout-rule.spec.ts::a shop’s turn (the queue)`; round 2's `test/payouts.e2e-spec.ts::a large shop is paid within days…` still green.
+- [x] P3 `spec.md:29` still says « the next shop is tried » without this rule — spec, batch, candidates and step 5; `PLANNED` in the shop's view: `next-payout.test.tsx::a planned amount is never a promise of the whole…`.
+- [x] P3 `PAYOUT_BATCH_WAITING` is lost when the 11:50 pass does not run — fix: also said by the next pass that runs, once a day — `test/payouts.e2e-spec.ts::a shop left waiting while the 11:50 pass did not run is said by the next pass, once a day`.
+- [x] P3 `docs/ops/backups.md` step 7 — name the story that records a payout by hand (08-18, `SHOP_PAID_BY_HAND`) — text only, no test.
+
+### Round 4 — PASS (queue simulation, money, tests)
+
+Independent reviewer (fresh Opus, last round), 01/01/2027: no P0, P1 or P2; four P3. Depths: architecture good, tests deep, security good, quality good, e2e deep (API).
+
+- [x] P3 `docs/ops/runbook.md` (`DAILY_LIMIT`, `ABOVE_DAILY_LIMIT`, `PAYOUT_BATCH_WAITING`) advised raising `MONEY_OUT_DAILY_MAX_XAF`, but `money-out.config.ts` refuses above 1 000 000 F and the API would not start — fixed: the variable only goes back up to 1 000 000 F; above it `DAILY_MAX_XAF` changes in code, by the owner's decision.
+- [x] P3 `payout-batch.service.ts` `pass` — `PAYOUT_BATCH_WAITING` names only the shop that holds the queue — fixed by one runbook sentence (others may wait behind it, and where to look); no code change.
+- [~] P3 the `overdue` input of `payoutTurn` earns little — kept: changing it would change the result of the spec's P9; candidate for later.
+- [x] P3 runbook « two empty days in a row, never » too strong (so is « never two in a row » under Decisions, which speaks of the simulations run then) — fixed: rare, seen only with failed or held payouts, or a stopped gate.
