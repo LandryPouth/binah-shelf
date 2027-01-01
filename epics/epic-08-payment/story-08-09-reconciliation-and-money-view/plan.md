@@ -265,3 +265,15 @@ Merge list for 08-16:
 6. `openapi.json` and `schema.ts` regenerated.
 7. Tests: covered day leaves M; undone fee comes back; hole day stays; payout in flight with its fee. `wipe()` of `reconciliation.e2e-spec.ts` handles `OwnerEntry`.
 8. Rounding: fees are recorded in whole francs and `SOLDE` may have decimals — tolerate 1 F per live fee entry, so a residue never reads `DRIFT` (orchestrator's decision).
+
+### Round 2 — FAIL (independent, Opus 5.6, 01/01/2027; no real loss passes the verdict, round 1 all fixed)
+
+- [ ] P2 `reconciliation-rule.ts:56-61` — one unchanged loss emails the owner almost every night with sales (15 emails in 21 nights), because the raw difference moves with the fees not recorded yet; a second loss drowns in it — fix: compare the unexplained range `[−d − (Fo + M), −d + Fi]` with the one of the last TOLD night (never the last night, so a slow growth is still told): overlap = same trouble, said again after 7 nights. AC 2's e2e records the fee first, then −2 000 and −2 001 are two troubles. Tests: constant loss with a sale a day = one email in 7 nights; a second loss beyond the margin = told the next night; a loss growing a little each night = told once it leaves the told range.
+- [ ] P3 `reconciliation.service.ts:100` — a `balance()` error other than unreachable writes no row, so no 08:00 email and nothing in « À traiter » if no night ever succeeded — fix: store it as a failure.
+- [ ] P3 `deskMoney` — a known `DRIFT` leaves « À traiter » when the next night is `FAILED` — fix: show the last verdict too.
+- [ ] P3 `reconciliation.service.ts:197` — a change of failure reason (`UNREACHABLE` then `REFUSED`) is not told for 7 days — fix: told at once.
+- [ ] P3 `money-view.tsx:94` — an old comparison by hand always shows — fix: only when newer than the night.
+- [ ] P3 « MMGate ne répond plus depuis … » uses a later comparison by hand — fix: a date that is true for the failed night.
+- [ ] P3 four mutations survive `reconciliation.e2e-spec.ts` (`reconciliation-facts.ts:68`; `reconciliation.service.ts:187`, `:193`, `:197`) — fix: one test each.
+- [ ] P3 `schema.prisma:2565` comment omits `REFUSED`.
+- [ ] P3 `fr.json` `brief.moneySilent`, `brief.moneyStopped` — « depuis le … ».
