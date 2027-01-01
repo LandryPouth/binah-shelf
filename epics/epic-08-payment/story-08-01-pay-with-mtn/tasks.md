@@ -19,7 +19,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-09) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
+- [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-17) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
 - [ ] (before: deploy) Send MMGate the questions of `docs/plans/payment-mmgate.md` §7, this story's 11 to 13 included (`ETAT 201`, `500` / `501`, an IDOPER beside an error code): 08-01 takes the careful reading until they answer.
 - [ ] (before: deploy) `MMGATE_API_TOKEN` of the « binah-api » user and `PAYMENT_PROVIDER=mmgate` on the API host; `MMGATE_BASE_URL` if MMGate changes it.
 - [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).

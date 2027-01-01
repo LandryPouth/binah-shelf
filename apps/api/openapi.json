@@ -12516,6 +12516,379 @@
         ]
       }
     },
+    "/v1/admin/money/entries": {
+      "get": {
+        "operationId": "AdminOwnerEntriesController_list",
+        "parameters": [
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the page before",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEntriesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a cursor this route did not write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminOwnerEntriesController_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOwnerEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded, booked and journaled; or already, when the same id and content were: nothing is written then",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEntriesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ENTRY_ID_TAKEN: the id holds another content; SAME_ENTRY_RECENTLY (`details.amountXaf`): the same kind and amount within 24 h, send again with `confirmed`; PERIOD_OVERLAP; PERIOD_NOT_OVER; ABOVE_YOUR_SHARE or ABOVE_CASH (`details.amountXaf`: the most possible). Nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money/entries/preview": {
+      "get": {
+        "operationId": "AdminOwnerEntriesController_preview",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FEE",
+                "WITHDRAWAL"
+              ]
+            }
+          },
+          {
+            "name": "amountXaf",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000000,
+              "example": 3000,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What recording would do; nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEntryPreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money/expected-fee": {
+      "get": {
+        "operationId": "AdminOwnerEntriesController_expectedFee",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpectedFeeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a day missing or wrong, the days backwards, or more than 92",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money/entries/{id}/undo": {
+      "post": {
+        "operationId": "AdminOwnerEntriesController_undo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoOwnerEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A new row undoes this one, its reverse entry booked and journaled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerEntriesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ENTRY_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ENTRY_ALREADY_UNDONE; ENTRY_NOT_UNDOABLE: the row undoes another; ENTRY_ID_TAKEN. Nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/escrow/late": {
       "get": {
         "operationId": "AdminEscrowController_list",
@@ -25327,6 +25700,289 @@
           "buyerShareBps",
           "reason",
           "basedOnId"
+        ]
+      },
+      "OwnerEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FEE",
+              "WITHDRAWAL"
+            ]
+          },
+          "amountXaf": {
+            "type": "number"
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/JournalActorDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reversesId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The row this one undoes"
+          },
+          "reversesAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When that row was written"
+          },
+          "undoneAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When this row was undone"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amountXaf",
+          "periodFrom",
+          "periodTo",
+          "reason",
+          "actor",
+          "createdAt",
+          "reversesId",
+          "reversesAt",
+          "undoneAt"
+        ]
+      },
+      "OwnerEntriesDto": {
+        "type": "object",
+        "properties": {
+          "yourShareXaf": {
+            "type": "number",
+            "description": "« À vous », never below 0: what a withdrawal may take"
+          },
+          "shortXaf": {
+            "type": "number",
+            "description": "What is missing when the share would be below 0, else 0"
+          },
+          "lastOverDay": {
+            "type": "string",
+            "format": "date",
+            "description": "Yesterday in Douala: the last day a fee may cover"
+          },
+          "firstUncoveredDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The first finished day no fee covers since the first money received: a fee can be recorded back to it"
+          },
+          "feesNotRecordedSince": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "That same day when more than 7 finished days are left uncovered in all, to be warned of"
+          },
+          "items": {
+            "description": "Newest first, 30 a page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "yourShareXaf",
+          "shortXaf",
+          "lastOverDay",
+          "firstUncoveredDay",
+          "feesNotRecordedSince",
+          "items",
+          "nextCursor"
+        ]
+      },
+      "OwnerEntryRefusalDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "ABOVE_YOUR_SHARE",
+              "ABOVE_CASH"
+            ]
+          },
+          "amountXaf": {
+            "type": "number",
+            "description": "The most that can be recorded"
+          }
+        },
+        "required": [
+          "code",
+          "amountXaf"
+        ]
+      },
+      "OwnerEntryExpectedDto": {
+        "type": "object",
+        "properties": {
+          "expectedXaf": {
+            "type": "number"
+          },
+          "gapXaf": {
+            "type": "number",
+            "description": "The amount typed less expected"
+          }
+        },
+        "required": [
+          "expectedXaf",
+          "gapXaf"
+        ]
+      },
+      "OwnerEntryPreviewDto": {
+        "type": "object",
+        "properties": {
+          "yourShareXaf": {
+            "type": "number"
+          },
+          "yourShareAfterXaf": {
+            "type": "number"
+          },
+          "refusal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OwnerEntryRefusalDto"
+              }
+            ]
+          },
+          "expected": {
+            "nullable": true,
+            "description": "A fee with its days only",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OwnerEntryExpectedDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "yourShareXaf",
+          "yourShareAfterXaf",
+          "refusal",
+          "expected"
+        ]
+      },
+      "ExpectedFeeDto": {
+        "type": "object",
+        "properties": {
+          "expectedXaf": {
+            "type": "number",
+            "description": "Each order paid in the period: its books at the rate kept on it, half up, summed"
+          },
+          "recordedXaf": {
+            "type": "number",
+            "description": "The fees recorded whose days are all in the period, undone ones left out"
+          },
+          "gapXaf": {
+            "type": "number",
+            "description": "Recorded less expected. A gap is normal and never alerts"
+          }
+        },
+        "required": [
+          "expectedXaf",
+          "recordedXaf",
+          "gapXaf"
+        ]
+      },
+      "CreateOwnerEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chosen by the page before the first tap, sent again with a retry"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FEE",
+              "WITHDRAWAL"
+            ]
+          },
+          "amountXaf": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000,
+            "example": 3000
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "A fee only: its first day, in Douala"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date",
+            "description": "A fee only: its last day, yesterday at the latest, 92 days at most from the first"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Relevé du tableau de bord."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "It is another operation, though the same amount was recorded within 24 h"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amountXaf",
+          "reason"
+        ]
+      },
+      "UndoOwnerEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chosen by the page before the first tap, sent again with a retry"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Relevé du tableau de bord."
+          }
+        },
+        "required": [
+          "id",
+          "reason"
         ]
       },
       "LateOrderDto": {

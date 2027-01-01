@@ -33,7 +33,7 @@
   - the shape of `CLIENT_VALIDATION_SEC` (unreadable = no code shown).
 - [ ] (before: deploy) In the same session, pay once with too little balance and once with a wrong PIN: does MMGate answer 403, and what does the page then say? Expected: on 403 « Le paiement n’est pas passé. … Rien n’a été débité. » with « Réessayer »; with no 403, the code until 0:00, then « Le temps pour composer le code est passé. » and nothing to retry before the reservation ends.
 - [ ] (before: deploy) Send MMGate questions 14 to 18 of `docs/plans/payment-mmgate.md` §7, and question 9 (is our account in passive Orange mode?).
-- [ ] (before: deploy) As 08-01 says: payment stays closed to readers until refunds (08-07) and the review queue (08-09) are live; and until 08-11, or a refused payment can hardly be retried with the same number.
+- [ ] (before: deploy) As 08-01 says: payment stays closed to readers until refunds (08-07) and the review queue (08-17) are live; and until 08-11, or a refused payment can hardly be retried with the same number.
 
 ## Result
 

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T15:58:38.566Z",
+  "story": "epics/epic-08-payment/story-08-16-fees-and-withdrawals",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "deep"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T15:58:35.876Z",
+    "git": {
+      "commit": "464f19771b3910e098bceacddb9156d8e3d513d2",
+      "shortCommit": "464f197",
+      "branch": "story-08-16-fees-and-withdrawals",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "bf4f0e00b89154d2fdc0c4bb63fd38fcb6cfa0fc"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

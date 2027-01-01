@@ -236,7 +236,8 @@
     "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}",
     "journal": "Journal",
     "orders": "Commandes",
-    "disputes": "Litiges"
+    "disputes": "Litiges",
+    "money": "Argent"
   },
   "footer": {
     "label": "Pied de page",
@@ -3162,6 +3163,8 @@
     "generic": "Une erreur est survenue. Réessayez plus tard. Référence : {requestId}",
     "genericNoReference": "Une erreur est survenue. Réessayez plus tard.",
     "ALIAS_NOT_FOUND": "Ce titre n’existe plus.",
+    "ABOVE_CASH": "C’est plus que ce qu’il y a chez MMGate d’après notre grand livre.",
+    "ABOVE_YOUR_SHARE": "C’est plus que ce qui est à vous.",
     "ALIAS_SAME_AS_TITLE": "C’est déjà le titre du livre.",
     "ALIAS_SAME_LANGUAGE": "Ce titre doit être dans une autre langue que le livre.",
     "TITLES_NOT_LINKABLE": "Ces deux titres ne peuvent pas être réunis.",
@@ -3192,6 +3195,10 @@
     "DISTRICT_TWICE": "Ce quartier est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.",
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
     "FACTS_NOT_FOUND": "Binah ne connaît pas encore la fiche de cet ISBN.",
+    "ENTRY_ALREADY_UNDONE": "Cette ligne est déjà annulée.",
+    "ENTRY_ID_TAKEN": "Cette ligne avait déjà été enregistrée autrement : vérifiez la liste.",
+    "ENTRY_NOT_FOUND": "Cette ligne n’existe pas.",
+    "ENTRY_NOT_UNDOABLE": "Une annulation ne s’annule pas : saisissez à nouveau la bonne ligne.",
     "FACTS_REPORT_NOT_FOUND": "Aucun signalement ouvert pour cet ISBN.",
     "FACTS_SAME_AS_OTHER_BOOK": "Ce titre et cet auteur sont déjà un autre livre du catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",
@@ -3266,6 +3273,7 @@
     "RESEND_TOO_SOON": "Attendez un instant avant de redemander un code.",
     "RESET_TOKEN_INVALID": "Ce lien n’est plus valable. Demandez-en un nouveau.",
     "SEARCH_TOO_SLOW": "La recherche a pris trop de temps. Essayez des mots plus précis.",
+    "SAME_ENTRY_RECENTLY": "Le même montant a déjà été enregistré aujourd’hui ou hier.",
     "SERVICE_UNAVAILABLE": "Le service est momentanément indisponible.",
     "SESSION_NOT_FOUND": "Cet appareil n’est plus connecté.",
     "SHELF_FULL": "Votre étagère est pleine. Retirez-en un livre pour garder celui-ci.",
@@ -3314,6 +3322,8 @@
     "IDEA_NOT_FOUND": "Cette idée est introuvable.",
     "LISTING_RESERVED": "Ce livre est réservé : vous pourrez changer d’édition après la réservation.",
     "PHONE_CHANGED": "Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter.",
+    "PERIOD_NOT_OVER": "Choisissez des jours terminés : hier au plus tard.",
+    "PERIOD_OVERLAP": "Des frais sont déjà enregistrés pour une partie de ces jours.",
     "SECOND_FACTOR_ENROLLED": "Une application d’authentification est déjà enregistrée sur ce compte.",
     "SECOND_FACTOR_INVALID": "Code incorrect : vérifiez l’heure de votre téléphone.",
     "SECOND_FACTOR_NOT_ENROLLED": "Aucune application d’authentification n’est encore enregistrée.",
@@ -4237,6 +4247,9 @@
       "ISBN_FACTS_REPORT_DISMISSED": "Signalements de fiche ignorés",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
       "PRICING_CHANGED": "Frais et taux changés",
+      "PROVIDER_FEE_BOOKED": "Frais MMGate enregistrés",
+      "OWNER_WITHDRAWAL_BOOKED": "Retrait enregistré",
+      "OWNER_ENTRY_UNDONE": "Ligne annulée",
       "REFERENCE_APPROVED": "Référence validée",
       "REFERENCE_CORRECTED": "Référence corrigée",
       "REFERENCE_MERGED": "Référence fusionnée",
@@ -4303,6 +4316,8 @@
       "refusedIsbn": "ISBN refusé",
       "handedOverAt": "Remis le",
       "amountXaf": "Montant (F)",
+      "yourShareXaf": "À vous (F)",
+      "kind": "Opération",
       "operator": "Opérateur",
       "cause": "Cause",
       "orderOutcome": "Commande",
@@ -4313,6 +4328,10 @@
       "buyerShareBps": "Part payée par le lecteur"
     },
     "values": {
+      "kind": {
+        "FEE": "Frais MMGate",
+        "WITHDRAWAL": "Retrait"
+      },
       "status": {
         "DRAFT": "Brouillon",
         "PENDING": "En attente",
@@ -4939,6 +4958,81 @@
       "failed": "La décision n’a pas pu être enregistrée. Réessayez."
     },
     "list": "Litiges à trancher"
+  },
+  "ownerEntries": {
+    "eyebrow": "Guichet · Argent",
+    "title": "Frais et retraits",
+    "lead": "Ce que MMGate a pris et ce que vous avez retiré. Cette page l’écrit au grand livre ; elle n’envoie rien.",
+    "yourShare": "À vous : {amount}",
+    "short": "Il manque {amount} : ne retirez rien pour l’instant.",
+    "recordFee": "Enregistrer des frais",
+    "recordWithdrawal": "Enregistrer un retrait",
+    "list": "Lignes enregistrées",
+    "empty": "Rien d’enregistré pour l’instant.",
+    "older": "Plus ancien",
+    "olderFailed": "Les lignes plus anciennes n’ont pas pu être chargées. Réessayez.",
+    "stale": "La liste n’a pas pu être relue : elle n’est peut-être pas à jour.",
+    "reread": "Relire",
+    "form": {
+      "feeTitle": "Enregistrer des frais",
+      "withdrawalTitle": "Enregistrer un retrait",
+      "from": "Du",
+      "to": "Au",
+      "day": "Choisir un jour",
+      "feeAmount": "Frais lus dans le tableau de bord MMGate",
+      "withdrawalAmount": "Montant retiré",
+      "currency": "F",
+      "why": "Pourquoi",
+      "whyHint": "Entre {min} et {max} caractères.",
+      "whyInvalid": "Écrivez entre {min} et {max} caractères.",
+      "whyHidden": "Retirez les caractères invisibles.",
+      "amountInvalid": "Tapez un nombre entier de francs, de 1 à {max}.",
+      "daysMissing": "Choisissez le premier et le dernier jour.",
+      "daysBackwards": "Le dernier jour vient avant le premier.",
+      "daysTooMany": "Choisissez {max} jours au plus.",
+      "recordFirst": "Enregistrez-le ici avant de le faire chez MMGate.",
+      "feesLate": "Des jours sans frais enregistrés, le premier : {date}. Enregistrez-les d’abord : il vous reste peut-être moins.",
+      "cancel": "Annuler",
+      "next": "Continuer"
+    },
+    "expected": "Attendu d’après vos taux : {expected}. Écart : {gap}. Un écart est normal : MMGate prend aussi des frais sur la livraison et les remboursements.",
+    "confirm": {
+      "feeTitle": "Enregistrer {amount} de frais ?",
+      "withdrawalTitle": "Enregistrer un retrait de {amount} ?",
+      "share": "À vous : {before} → {after}",
+      "back": "Retour",
+      "save": "Enregistrer"
+    },
+    "same": {
+      "message": "Vous avez déjà enregistré {amount} aujourd’hui ou hier. Est-ce une autre opération ?",
+      "yes": "Oui, une autre"
+    },
+    "refusals": {
+      "aboveShare": "Vous pouvez retirer {amount} au plus. Si vous avez déjà retiré plus, remettez la différence chez MMGate.",
+      "aboveCash": "C’est plus que ce qu’il y a chez MMGate d’après notre grand livre : {amount}."
+    },
+    "row": {
+      "fee": "Frais MMGate · du {from} au {to}",
+      "withdrawal": "Retrait",
+      "undone": "Annulé le {date}",
+      "undoes": "Annule la ligne du {date}",
+      "actors": {
+        "you": "Vous",
+        "system": "Binah Shelf",
+        "deleted": "Compte supprimé"
+      },
+      "close": "Fermer",
+      "open": "Détail"
+    },
+    "undo": {
+      "action": "Annuler cette ligne",
+      "title": "Annuler {amount} ?",
+      "message": "La ligne reste, une ligne inverse est ajoutée."
+    },
+    "saved": "Enregistré.",
+    "failed": "Rien n’a été enregistré. Réessayez.",
+    "unanswered": "Pas de réponse. Réessayez : la même ligne n’est jamais enregistrée deux fois.",
+    "expectedFailed": "La comparaison avec vos taux n’a pas pu être lue."
   },
   "legal": {
     "version": "Version {version} du {date}",
