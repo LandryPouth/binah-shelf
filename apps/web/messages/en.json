@@ -4191,6 +4191,8 @@
       "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
       "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
+      "ESCROW_RELEASED": "Money released to the bookshop",
+      "ORDER_NOT_HANDED_OVER_7D": "Order not handed over after 7 days",
       "PAYOUT_NUMBER_SET": "Payout number set",
       "PAYOUT_NUMBER_CHANGED": "Payout number change",
       "PAYOUT_NUMBER_DECIDED": "Payout number decided",

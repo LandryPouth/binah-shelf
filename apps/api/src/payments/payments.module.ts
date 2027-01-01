@@ -5,6 +5,7 @@ import { LedgerModule } from '../ledger/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
+import { EscrowRelease } from './escrow-release.service.js';
 import { forgetPayoutNumbers, lockPayoutNumbers } from './forget-payout-numbers.js';
 import { OperationBook } from './operation-book.js';
 import { OwnerPayoutNumbers } from './owner-payout-numbers.service.js';
@@ -37,6 +38,9 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * It owns the shops' payout numbers too (story 08-05, `PayoutNumber`): « Versements » of the seller,
  * the holder's name check, the notices, and what a deleted owner leaves (`forgetPayoutNumbers`);
  * with `phone-verification/public`, `notifications/public` and `shops/public`.
+ *
+ * And the release of the money held (story 08-13): 24 h after the handover, unless `disputes/public`
+ * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
   imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
@@ -47,6 +51,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
     OperationBook,
     PaymentSettlement,
     PaymentPoller,
+    EscrowRelease,
     { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() },
     PayoutNumbers,
     PayoutCancelLimit,

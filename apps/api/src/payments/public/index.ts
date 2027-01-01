@@ -15,3 +15,5 @@ export { BlockPayoutNumberDto, DecidedPayoutNumberDto, DecidePayoutNumberDto, Ow
 // For the e2e of story 08-05 only: the holder's name port and the job that asks it again.
 export { HOLDER_NAMES, type HolderNames } from '../provider/holder-names.js';
 export { PayoutHolderChecks } from '../payout-holder-checks.service.js';
+// Story 08-13: the job that releases the money held, for its e2e (it runs it at a chosen time).
+export { ESCROW_RELEASE_JOB, EscrowRelease } from '../escrow-release.service.js';

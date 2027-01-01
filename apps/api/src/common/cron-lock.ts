@@ -34,6 +34,8 @@ export const CRON_LOCK = {
   PAYMENT_POLL: 15,
   // Story 08-05's holder's name asked again (17 to 22 are reserved for the stories beside it).
   PAYOUT_HOLDER_CHECK: 16,
+  // Story 08-13's release of the money held, 24 h after the handover.
+  ESCROW_RELEASE: 17,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];
