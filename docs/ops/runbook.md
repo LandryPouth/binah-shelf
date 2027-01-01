@@ -70,19 +70,20 @@ relance, celui qui a arrêté tout le monde repart le premier.
 | `MONEY_OUT_STOPPED_MISMATCH`, `DISBURSEMENT_MISMATCH` | MMGate a répondu un autre montant ou un autre numéro que demandé. L'envoi est suivi, puis reste « inconnu » même si MMGate le dit réussi : rien n'est compté payé, aucun morceau ni nouvel essai de ce versement ne part, même après une relance | lire l'opération chez MMGate et comparer avec la demande ; ne relancer (pour les autres) qu'une fois l'écart compris ; inscrire le résultat (story 08-09) |
 | `MONEY_OUT_STOPPED_RESTORE` | la base a été restaurée : l'arrêt a été posé à la main | [backups.md](backups.md), « Restaurer à la main », étape 7, avant de relancer |
 | `MONEY_OUT_STOPPED_GATE_MISSING` | la ligne `MoneyOutGate` manque : tout est arrêté | la base a été modifiée à la main : comprendre avant de la recréer |
-| `DISBURSEMENT_HELD` | un versement attend une décision ; les autres continuent | le relancer ou l'annuler (story 08-06). Retenu pour `ABOVE_DAILY_LIMIT` (dit dans la ligne de log Render `Disbursement <id>: DISBURSEMENT_HELD (ABOVE_DAILY_LIMIT)`) : il dépasse à lui seul le plafond de 24 h ; relancé tel quel, il est retenu de nouveau (l'annuler, ou relever `MONEY_OUT_DAILY_MAX_XAF` si le montant est juste) |
+| `DISBURSEMENT_HELD` | un versement attend une décision ; les autres continuent | le relancer ou l'annuler (story 08-06). Retenu pour `ABOVE_DAILY_LIMIT` (dit dans la ligne de log Render `Disbursement <id>: DISBURSEMENT_HELD (ABOVE_DAILY_LIMIT)`) : il dépasse à lui seul le plafond de 24 h ; relancé tel quel, il est retenu de nouveau (l'annuler, ou relever `MONEY_OUT_DAILY_MAX_XAF` si le montant est juste). Retenu pour `NOT_SENT` : après une réponse restée douteuse, rien ne repart seul, même une fois une partie payée ; lire chez MMGate, puis le relancer (le reste part une fois) ou l'annuler |
 | `DISBURSEMENT_UNKNOWN` | un envoi dont on ne connaît pas le résultat | lire chez MMGate (story 08-09), ne jamais le renvoyer |
 | `DISBURSEMENT_LATE` | en file depuis plus de 2 h | MMGate répond-il ? la tâche 18 tourne-t-elle ? `MONEY_OUT` est-il à `on` ? |
 | `DISBURSEMENT_MORE_WAITING` | plus de 100 versements à signaler d'un coup : les plus anciens sont nommés, les autres au passage suivant | chercher la cause commune (arrêt, MMGate muet) |
 | `PAYMENT_ANSWER_LOST` | la réponse de MMGate n'a pas pu être écrite : plus rien ne part, puis tout s'arrête | noter le `providerRef` (`IDOPER-…`), lire chez MMGate |
 | `PAYMENT_IDOPER_TAKEN` | MMGate a rendu un numéro d'opération déjà suivi : on ne sait pas si l'envoi est parti | lire chez MMGate, ne jamais renvoyer |
 | `DISBURSEMENT_HOOK_FAILED` | la suite d'un versement n'a pas pu s'écrire | la pile dans Sentry ; reprise seule toutes les 5 min, rien n'est renvoyé |
-| `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` | une étape de la tâche 18 a échoué (souvent la base) | la pile dans Sentry ; la tâche reprend seule, rien n'est renvoyé |
+| `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` | une étape de la tâche 18 a échoué (souvent la base) ; l'étape est dans le tag `step` | la pile dans Sentry ; la tâche reprend seule, rien n'est renvoyé. La même panne n'est renvoyée à Sentry qu'au bout d'un quart d'heure : chaque fois est dans les journaux Render |
 
 La relance est manuelle (`restart`, avec un motif, journalisé) : le bouton arrive avec la story
 08-06. Elle ne lève que l'arrêt qu'on a sous les yeux : si une autre cause est arrivée entre-temps
 (un deuxième clic, une page ancienne), elle est refusée et il faut relire. Chaque cause d'arrêt est
-au journal, et « inconnu » ou « autre montant ou numéro » remplacent à l'écran une cause bénigne.
+au journal, et « inconnu » ou « autre montant ou numéro » remplacent à l'écran une cause bénigne ;
+« autre montant ou numéro » remplace aussi « inconnu ».
 
 Pour ne plus rien envoyer tout de suite : retirer `MONEY_OUT` et redémarrer l'API ; les envois déjà
 partis restent suivis. Une ligne `PAYMENT_ANSWER_LOST` porte le numéro d'opération

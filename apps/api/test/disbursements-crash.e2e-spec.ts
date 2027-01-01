@@ -259,6 +259,35 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       await ends(sending.id, 1);
     });
 
+    it('a late answer that matches, on a piece: paid, and the rest waits for « Relancer », as after any doubt', async () => {
+      answers({ ETAT: 311, capaciteMaxUneOperation: 5000 }, inserted('pays'));
+      const first = await taken();
+      const { id } = first;
+      await book.writeAnswer(first.operationId, id, await call(first), clock);
+      await book.end(id, clock);
+      const piece: Turn = await book.takeNext(clock, 1_000_000);
+      if (piece.kind !== 'send') throw new Error(`not sent: ${piece.kind}`);
+      const answer = await call(piece.taken);
+      await tick(3 * MINUTE);
+      expect((await row(id)).status).toBe('UNKNOWN');
+      // The answer at last, and the end the job runs right after it.
+      await book.writeAnswer(piece.taken.operationId, id, answer, clock);
+      await book.end(id, clock);
+      // The piece is followed, and what it leaves to send keeps the disbursement unknown.
+      expect((await row(id)).status).toBe('UNKNOWN');
+      await world.restart(randomUUID(), 'checked');
+      for (let run = 0; run < 6; run++) await tick(5 * MINUTE);
+      expect(await row(id)).toMatchObject({ status: 'HELD', reason: 'NOT_SENT' });
+      await tick(DAY);
+      expect(world.amounts()).toEqual([14_000, 5_000]);
+      expect(await paid(id)).toBe(5_000);
+      await world.prisma.$transaction((tx) => world.doors.resume(tx, id));
+      expect(await drive(id)).toBe('SUCCEEDED');
+      await tick(DAY);
+      expect(world.amounts()).toEqual([14_000, 5_000, 4_999, 4_001]);
+      expect(await paid(id)).toBe(14_000);
+    });
+
     it('a late answer for an operation already final is reported, and writes nothing', async () => {
       const sending = await taken();
       await book.writeAnswer(sending.operationId, sending.id, await call(sending), clock);
@@ -416,6 +445,35 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       await tick(DAY);
       expect(await row(retry.id)).toMatchObject({ status: 'FAILED', reason: 'CANCELLED' });
       expect(world.sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('a retry with one piece paid, the mismatch then cleared: held, the rest leaves on « Relancer » only, once', async () => {
+      const [msisdn, originId] = [number(0), randomUUID()];
+      const { id } = await queue(msisdn, 14_000, { originId });
+      answers(inserted('refused'));
+      expect(await drive(id)).toBe('FAILED');
+      const retry = await queue(msisdn, 14_000, { originId, retryOf: id });
+      answers({ ETAT: 311, capaciteMaxUneOperation: 5000 }, inserted('pays'));
+      // Until the first piece is paid, and no further one is asked.
+      for (let run = 0; run < 20 && !(await paid(retry.id)); run++) {
+        if (world.amounts().includes(5_000)) world.money.enabled = false;
+        await tick(6_000);
+      }
+      const [operation] = await operations(id);
+      await book.writeAnswer(operation!.id, id, late(operation!.idoper!), clock);
+      expect(await drive(retry.id)).toBe('UNKNOWN');
+      world.money.enabled = true;
+      await world.restart(randomUUID(), 'read at MMGate');
+      await world.prisma.disbursement.updateMany({ where: { originId }, data: { mismatch: null } });
+      await tick(MINUTE);
+      await tick(DAY);
+      expect(await row(retry.id)).toMatchObject({ status: 'HELD', reason: 'NOT_SENT' });
+      expect(world.amounts()).toEqual([14_000, 14_000, 5_000]);
+      await world.prisma.$transaction((tx) => world.doors.resume(tx, retry.id));
+      expect(await drive(retry.id)).toBe('SUCCEEDED');
+      await tick(DAY);
+      expect(world.amounts()).toEqual([14_000, 14_000, 5_000, 4_999, 4_001]);
+      expect(await paid(retry.id)).toBe(14_000);
     });
 
     it('no retry of a failed one once a mismatch is known of it', async () => {

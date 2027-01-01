@@ -80,13 +80,13 @@ export class DisbursementJob implements OnModuleDestroy {
     await this.step('reminders', () => this.book.remind(clock, told));
   }
 
-  /** A step that fails is reported, naming its row when it has one, and leaves the others to run. */
+  /** A step that fails is reported, naming the step and its row when it has one, and leaves the others to run. */
   private async step(name: string, run: () => Promise<unknown>, row?: { operationId: string; disbursementId: string }): Promise<void> {
     try {
       await run();
     } catch (error) {
-      this.reporter.capture(error, { source: 'payment', errorCode: 'DISBURSEMENT_JOB_FAILED', ...row });
-      this.logger.error(`Disbursement job, ${name}: ${error instanceof Error ? error.name : typeof error}`);
+      this.reporter.capture(error, { source: 'payment', errorCode: 'DISBURSEMENT_JOB_FAILED', step: name, ...row });
+      this.logger.error(`Disbursement job, ${name}${row ? ` of operation ${row.operationId}` : ''}: ${error instanceof Error ? error.name : typeof error}`);
     }
   }
 
@@ -95,7 +95,7 @@ export class DisbursementJob implements OnModuleDestroy {
     while (performance.now() - startedAt < READ_BUDGET_MS) {
       const operation = await this.book.claimRead(due);
       if (!operation) return;
-      await this.step(`status of operation ${operation.id}`, async () => {
+      await this.step('status read', async () => {
         let answer;
         try {
           answer = await this.provider.status(operation.idoper);

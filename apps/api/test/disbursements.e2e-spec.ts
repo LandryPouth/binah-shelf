@@ -451,17 +451,26 @@ describe('the money going out (story 08-14)', () => {
       await refusal(queue(msisdn, 14_000, { originId, retryOf: id }), 'BAD_RETRY');
     });
 
-    it('the owner’s answer alone moves it on, as 08-09 will write it: that piece paid, the rest leaves', async () => {
+    it('the owner’s answer alone moves it on, as 08-09 will write it: that piece paid, the rest waits for « Relancer », then leaves once', async () => {
       const { id, other } = await mismatchedPiece();
       expect(await drive(id)).toBe('UNKNOWN');
       await world.restart(randomUUID(), 'read at MMGate');
       const [, piece] = await operations(id);
       await world.prisma.providerOperation.update({ where: { id: piece!.id }, data: { state: 'SUCCEEDED', settledAt: new Date() } });
       await world.prisma.disbursement.update({ where: { id }, data: { mismatch: null } });
+      // A piece paid and money left after a doubt: nothing more leaves by itself (review round 4, P2-2).
+      expect(await drive(id)).toBe('HELD');
+      expect((await row(id)).reason).toBe('NOT_SENT');
+      expect(await drive(other.id)).toBe('SUCCEEDED');
+      await tick(DAY);
+      expect(amounts()).toEqual([14_000, 5_000, 14_000]);
+      await world.prisma.$transaction((tx) => world.doors.resume(tx, id));
       expect(await drive(id)).toBe('SUCCEEDED');
       expect(await drive(other.id)).toBe('SUCCEEDED');
+      await tick(DAY);
+      expect(amounts()).toEqual([14_000, 5_000, 14_000, 4_999, 4_001]);
       expect(await paid(id)).toBe(14_000);
-      expect(hooks.told.filter((outcome) => outcome.id === id).map(({ outcome }) => outcome)).toEqual(['held', 'paid']);
+      expect(hooks.told.filter((outcome) => outcome.id === id).map(({ outcome }) => outcome)).toEqual(['held', 'held', 'paid']);
     });
   });
 
@@ -486,6 +495,20 @@ describe('the money going out (story 08-14)', () => {
       await refusal(world.doors.restart(SYSTEM_ACTOR_ID, 'on its own', (await gate()).stopId), 'NOT_BY_HAND');
       expect(await gate()).toMatchObject({ stopped: true });
       expect(await journal('MONEY_OUT_RESTARTED')).toHaveLength(0);
+    });
+
+    it('« another amount or number » takes the place of « nobody knows » and is told again, never the other way (review round 4, P3-1)', async () => {
+      await stop('UNKNOWN_ANSWER');
+      await tick();
+      const shown = await gate();
+      await stop('MISMATCH');
+      expect(await gate()).toMatchObject({ stopCode: 'MISMATCH' });
+      await refusal(world.doors.restart(admin, 'read at MMGate', shown.stopId), 'STOP_CHANGED');
+      await tick(MINUTE);
+      expect(reports('MONEY_OUT_STOPPED_MISMATCH')).toHaveLength(1);
+      await stop('UNKNOWN_ANSWER');
+      expect(await gate()).toMatchObject({ stopCode: 'MISMATCH' });
+      expect(await causes()).toEqual(['MISMATCH', 'UNKNOWN_ANSWER', 'UNKNOWN_ANSWER']);
     });
 
     it.each(['UNKNOWN_ANSWER', 'MISMATCH'] as const)('%s replaces a benign cause, is told at once; every cause is journaled, and each changes the stop', async (serious) => {
@@ -647,6 +670,14 @@ describe('the money going out (story 08-14)', () => {
     expect(await gate()).toMatchObject(gateOpen);
     balance.mockRestore();
     expect(await drive(id)).toBe('SUCCEEDED');
+  });
+
+  it('a piece exactly at the day’s limit leaves: only above it is it held', async () => {
+    world.money.dailyMaxXaf = 14_000;
+    const { id } = await queue(number(0));
+    await tick();
+    expect(amounts()).toEqual([14_000]);
+    expect((await row(id)).status).toBe('IN_PROGRESS');
   });
 
   describe('a payout too big to ever leave (review round 3)', () => {
@@ -880,6 +911,44 @@ describe('the money going out (story 08-14)', () => {
       expect([captured(), await told()]).toEqual([[2, 2], [true, true]]);
       await tick(HOUR);
       expect(captured()).toEqual([2, 2]);
+    });
+
+    it('once the reports have left, what is owed again is captured at once', async () => {
+      const { id } = await queue(number(0));
+      const owed = () => world.prisma.disbursement.update({ where: { id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED', alertedAt: null } });
+      await owed();
+      await tick();
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
+      expect((await row(id)).alertedAt).not.toBeNull();
+      // Held again a minute later, its report lost with a process.
+      await owed();
+      await tick(MINUTE);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(2);
+    });
+
+    it('while the reports cannot leave, a stop with another code, or the same code at another time, is captured at once', async () => {
+      world.flushed.mockImplementation(async () => false);
+      const book = world.app.get(DisbursementBook);
+      const captured = () => [reports('MONEY_OUT_STOPPED_BALANCE').length, reports('MONEY_OUT_STOPPED_UNKNOWN_ANSWER').length];
+      await book.stopGate('BALANCE', world.clock);
+      await tick();
+      // Same stop, begun at the same time, another code shown.
+      await book.stopGate('UNKNOWN_ANSWER', world.clock);
+      await tick(MINUTE);
+      expect(captured()).toEqual([1, 1]);
+      await world.restart(randomUUID(), 'read at MMGate');
+      await book.stopGate('UNKNOWN_ANSWER', world.clock);
+      await tick(MINUTE);
+      expect(captured()).toEqual([1, 2]);
+    });
+
+    it('a mark that cannot be written: the same reports are not captured again at every run', async () => {
+      const { id } = await queue(number(0));
+      await world.prisma.disbursement.update({ where: { id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED' } });
+      await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: new Date(), stopCode: 'BALANCE' } });
+      vi.spyOn(world.prisma.moneyOutGate, 'updateMany').mockRejectedValue(new Error('the database refuses writes'));
+      for (let run = 0; run < 8; run++) await tick(15_000);
+      expect([reports('DISBURSEMENT_HELD').length, reports('MONEY_OUT_STOPPED_BALANCE').length]).toEqual([1, 1]);
     });
 
     it('a cause that comes while the report is leaving is not marked told: it gets its own', async () => {

@@ -116,12 +116,13 @@ export class DisbursementBook {
   /**
    * Stops the money going out: every cause is journaled, and each gives the stop a new id, so
    * `restart` never lifts a cause its caller was not shown. A serious cause takes a benign one's
-   * place and is told at the next run. Holds the gate's lock.
+   * place, `MISMATCH` also `UNKNOWN_ANSWER`'s, and is told at the next run. Holds the gate's lock.
    */
   private async stop(tx: Prisma.TransactionClient, code: GateStopCode, now: Date, subject: Subject = {}): Promise<void> {
     const gate = await tx.moneyOutGate.findUnique({ where: { id: MONEY_OUT_GATE_ID }, select: { stoppedAt: true, stopCode: true } });
     if (!gate) return;
-    const shown = !gate.stoppedAt || (SERIOUS_STOPS.has(code) && BENIGN_STOPS.has(gate.stopCode!));
+    // « Another amount or number » also takes the place of « nobody knows »: it says more, never the other way.
+    const shown = !gate.stoppedAt || (SERIOUS_STOPS.has(code) && BENIGN_STOPS.has(gate.stopCode!)) || (code === 'MISMATCH' && gate.stopCode === 'UNKNOWN_ANSWER');
     await tx.moneyOutGate.update({ where: { id: MONEY_OUT_GATE_ID }, data: { stopId: randomUUID(), ...(shown ? { stoppedAt: gate.stoppedAt ?? now, stopCode: code, stopDisbursementId: subject.disbursementId ?? null, alertedAt: null } : {}) } });
     this.logger.warn(`Money going out stopped: ${code}${subject.disbursementId ? ` (disbursement ${subject.disbursementId})` : ''}`);
     await this.audit.record(tx, {
@@ -388,8 +389,9 @@ export class DisbursementBook {
       return next;
     } catch (error) {
       if (!picked) throw error;
-      await this.setAside(picked, error, ['QUEUED'], clock, 'DISBURSEMENT_SEND_FAILED');
-      return { kind: 'passed' };
+      // Not even set aside (the database refuses writes): the same row would be picked again at once,
+      // until the run's budget. The run ends.
+      return (await this.setAside(picked, error, ['QUEUED'], clock, 'DISBURSEMENT_SEND_FAILED')) ? { kind: 'passed' } : { kind: 'done' };
     }
   }
 
@@ -460,8 +462,8 @@ export class DisbursementBook {
     return { status: next.status, reason: 'reason' in next ? next.reason : undefined, operationId: row.operations.at(-1)?.id };
   }
 
-  /** A row whose transaction failed, set aside 5 min so the others go on. */
-  private async setAside(id: string, error: unknown, statuses: DisbursementStatus[], clock: Clock, code: string): Promise<void> {
+  /** A row whose transaction failed, set aside 5 min so the others go on; false when that could not be written either. */
+  private async setAside(id: string, error: unknown, statuses: DisbursementStatus[], clock: Clock, code: string): Promise<boolean> {
     const errorCode = error instanceof HookFailed ? 'DISBURSEMENT_HOOK_FAILED' : code;
     const thrown = error instanceof HookFailed ? error.thrown : error;
     this.logger.error(`Disbursement ${id}: ${errorCode} (${nameOf(thrown)})`);
@@ -469,8 +471,10 @@ export class DisbursementBook {
     try {
       const now = await this.timeOf(clock);
       await this.prisma.disbursement.updateMany({ where: { id, status: { in: statuses } }, data: { nextStepAt: after(now, HOOK_RETRY_MS) } });
+      return true;
     } catch (failure) {
       this.logger.warn(`Disbursement ${id}: could not be set aside (${nameOf(failure)})`);
+      return false;
     }
   }
 
@@ -541,8 +545,6 @@ export class DisbursementBook {
       for (const { id, status } of rows) this.remember(`row:${id}:${status}`, now);
       return;
     }
-    // Nothing is on its way any more: what comes next is captured at once.
-    this.onTheirWay.clear();
     if (gateOwed) {
       // Only the stop that was reported: a cause that came meanwhile is owed its own report.
       if (gate) await this.prisma.moneyOutGate.updateMany({ where: { id: MONEY_OUT_GATE_ID, stopId: gate.stopId }, data: { alertedAt: now } });
@@ -551,6 +553,9 @@ export class DisbursementBook {
     if (told.size) await this.prisma.disbursement.updateMany({ where: { id: { in: [...told] }, status: { in: ['HELD', 'UNKNOWN'] } }, data: { alertedAt: now } });
     // Only as it was read: one that moved meanwhile is owed its own report.
     for (const { id, status } of waiting) await this.prisma.disbursement.updateMany({ where: { id, status }, data: { alertedAt: now } });
+    // Nothing is on its way any more: what comes next is captured at once. Only once all is marked: a
+    // mark that cannot be written would else have the same reports captured again at every run.
+    this.onTheirWay.clear();
   }
 
   /** Whether this report is to be captured now, not merely flushed again; remembered when it is. */

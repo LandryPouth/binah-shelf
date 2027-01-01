@@ -459,7 +459,7 @@ L'argent qui sort (reversements, remboursements, story 08-14) a son interrupteur
 **Laisser sans valeur en production** : rien ne part. Ne mettre `on` que sur décision du
 propriétaire, après les essais en argent réel ; il faut alors `SENTRY_DSN`, et la règle d'alerte de
 `docs/ops/alerts.md`. `MONEY_OUT_DAILY_MAX_XAF` : au plus le plafond de l'utilisateur « binah-api », jamais plus de
-1 000 000 (l'API refuse de démarrer).
+1 000 000 ni 0 (l'API refuse de démarrer ; pour ne plus rien envoyer, `MONEY_OUT=off`).
 
 ## Changer les conditions (nouvelle version)
 

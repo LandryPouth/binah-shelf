@@ -23,6 +23,8 @@ export function moneyOutConfig(provider: PaymentProvider['name'], env: NodeJS.Pr
   const enabled = said === '' ? isDevelopmentLike(env) && provider === 'simulated' : said === 'on';
   const max = env.MONEY_OUT_DAILY_MAX_XAF?.trim() ?? '';
   if (max !== '' && !/^\d{1,12}$/.test(max)) throw new Error('MONEY_OUT_DAILY_MAX_XAF must be a whole number of francs');
+  // A limit of 0 would hold every row, each then to be resumed by hand: the pause is the switch.
+  if (max !== '' && Number(max) === 0) throw new Error('MONEY_OUT_DAILY_MAX_XAF must be above 0: MONEY_OUT=off is the pause');
   if (Number(max) > DAILY_MAX_XAF) throw new Error(`MONEY_OUT_DAILY_MAX_XAF must be at most ${DAILY_MAX_XAF}`);
   return { enabled, dailyMaxXaf: max === '' ? DAILY_MAX_XAF : Number(max) };
 }

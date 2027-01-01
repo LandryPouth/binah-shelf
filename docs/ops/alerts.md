@@ -23,6 +23,10 @@ le premier mois. L'alerte WhatsApp ne compte que les messages de notification re
 ni les codes de vérification du téléphone, ni les échecs que Meta annonce plus tard par son
 webhook.
 
+L'API n'envoie la même panne qu'une fois par quart d'heure et par instance (story 08-14) ; les
+alertes d'argent, elles, partent toutes. Les seuils en nombre d'événements (« Pic d'erreurs »,
+« Messages WhatsApp ») comptent donc des pannes différentes, pas leurs répétitions.
+
 ## Sauvegardes (story 13-04)
 
 Les workflows de la story 13-04 sont en place ; les passages programmés ne font rien tant que

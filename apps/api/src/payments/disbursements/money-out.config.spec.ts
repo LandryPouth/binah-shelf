@@ -37,8 +37,13 @@ describe('MONEY_OUT and MONEY_OUT_DAILY_MAX_XAF', () => {
     expect(daily()).toBe(1_000_000);
     expect(daily('')).toBe(1_000_000);
     expect(daily('40000')).toBe(40_000);
-    expect(daily('0')).toBe(0);
+    expect(daily('1')).toBe(1);
     for (const value of ['1.5', '-1', '1e6', 'a lot', '1 000']) expect(() => daily(value)).toThrow(/^MONEY_OUT_DAILY_MAX_XAF must be a whole number/);
+  });
+
+  it('0 is refused: it would hold every row, and the pause is MONEY_OUT=off (review round 4, P3-6)', () => {
+    for (const MONEY_OUT of ['on', 'off'])
+      for (const value of ['0', '000']) expect(() => moneyOutConfig('simulated', { NODE_ENV: 'test', MONEY_OUT, MONEY_OUT_DAILY_MAX_XAF: value })).toThrow(/^MONEY_OUT_DAILY_MAX_XAF must be above 0: MONEY_OUT=off is the pause$/);
   });
 
   it('never above the 1 000 000 F written in the code: one zero too many is refused', () => {

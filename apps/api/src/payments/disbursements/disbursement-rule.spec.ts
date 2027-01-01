@@ -193,7 +193,18 @@ describe('what a disbursement becomes from its operations', () => {
     const piece = [op('CANCELLED', 'modem_liquidity', { max: 5_000 }), op('SUCCEEDED', 'succeeded', { amountXaf: 5_000 })];
     const queued = { status: 'QUEUED', nextStepAt: NOW, pieceMaxXaf: 5_000 };
     expect(nextStatus({ ...running, pieceMaxXaf: 5_000 }, piece, NOW)).toEqual(queued);
-    expect(nextStatus({ ...lost, pieceMaxXaf: 5_000 }, piece, NOW)).toEqual(queued);
+    // After a doubt, money left: « Relancer » or « Annuler » decides (review round 4, P2-2).
+    expect(nextStatus({ ...lost, pieceMaxXaf: 5_000 }, piece, NOW)).toEqual({ status: 'HELD', reason: 'NOT_SENT' });
+  });
+
+  it('unknown, then an answer at last that is followed: unknown until its end when it would not pay the rest', () => {
+    for (const state of ['ACCEPTED', 'PENDING'] as const) {
+      const first = [op('CANCELLED', 'modem_liquidity', { max: 5_000 }), op(state, 'accepted', { amountXaf: 5_000 })];
+      expect(nextStatus({ ...lost, pieceMaxXaf: 5_000 }, first, NOW)).toBeNull();
+      // The last piece pays all that is left: nothing could leave after it.
+      const last = [op('SUCCEEDED', 'succeeded', { amountXaf: 5_000 }), op(state, 'accepted', { amountXaf: 9_000 })];
+      expect(nextStatus({ ...lost, pieceMaxXaf: 9_000 }, last, NOW)).toEqual({ status: 'IN_PROGRESS' });
+    }
   });
 
   it('a piece paid with nothing left to ask: waits 30 minutes, then the whole', () => {

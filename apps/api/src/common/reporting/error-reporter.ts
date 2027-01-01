@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/node';
 import { describeError } from '../logging/redact.js';
 import { sentryNodeOptions } from './sentry-options.js';
@@ -27,13 +27,56 @@ export type ErrorContext = {
   providerRef?: string;
   /** A scheduled job's lock key (`CRON_LOCK`), for `source: 'cron'`. */
   job?: number;
+  /** `payment`: which step of a job failed, a constant of ours (story 08-14). */
+  step?: string;
 };
+
+/**
+ * The same failure leaves once in this long (story 08-14, review round 4): repeating, it would use up
+ * the error service's quota, which the money alerts need.
+ */
+const SAME_AGAIN_AFTER_MS = 15 * 60_000;
+/** Failures remembered as sent; past it the oldest is forgotten, and may leave once more. */
+const SENT_REMEMBERED_MAX = 1_000;
+/**
+ * Never held back, beside every `MONEY_OUT_STOPPED_…`: each of these has its own timer (the money
+ * going out's reminders) or is said once of an operation. A money alert is never swallowed.
+ * `PAYMENT_POLL_FAILED` is not one of them: it comes back at every read that fails.
+ */
+const NEVER_HELD_BACK: ReadonlySet<string> = new Set([
+  'DISBURSEMENT_HELD',
+  'DISBURSEMENT_UNKNOWN',
+  'DISBURSEMENT_LATE',
+  'DISBURSEMENT_MISMATCH',
+  'DISBURSEMENT_MORE_WAITING',
+  'PAYMENT_ANSWER_LOST',
+  'PAYMENT_IDOPER_TAKEN',
+  'PAYMENT_SENDING_STALE',
+  'PAYMENT_REQUIRES_REVIEW',
+]);
+
+const neverHeldBack = ({ source, errorCode = '' }: ErrorContext) =>
+  source === 'payment' && (errorCode.startsWith('MONEY_OUT_STOPPED_') || NEVER_HELD_BACK.has(errorCode));
+
+/**
+ * What makes two reports the same failure: its type and library code, who says it, the row it is
+ * about, and where it was thrown. Both the top frame and the first of our own: a library's errors
+ * share their top frame, whoever called it.
+ */
+function failureKey(error: unknown, safe: Error, context: ErrorContext): string {
+  const frames = (safe.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line));
+  const ours = frames.find((line) => !line.includes('node_modules') && !line.includes('node:'));
+  const { source, errorCode, job, step, disbursementId, operationId } = context;
+  // An `HttpException`'s message may hold what changes at each request: not part of the key.
+  return JSON.stringify([safe.name, error instanceof HttpException ? '' : safe.message, source, errorCode, job, step, disbursementId, operationId, frames[0], ours]);
+}
 
 /**
  * The only door to the error service: business code never calls the SDK. Without
  * Sentry started (no `SENTRY_DSN`, or a local run) the no-op one is used, so the code lands before the Sentry account exists.
  */
 export abstract class ErrorReporter {
+  /** A reporter may hold back a failure it has just sent; a money alert, never (`SentryErrorReporter`). */
   abstract capture(error: unknown, context: ErrorContext): void;
 
   /**
@@ -83,10 +126,21 @@ export function reportableError(error: unknown): Error {
 
 /**
  * A failure to send is swallowed, never logged at `error` level (that would loop) and never
- * retried: the error service being down must not become an outage of the API.
+ * retried: the error service being down must not become an outage of the API. The same failure is
+ * sent once in 15 min (`failureKey`), and logged when held back; the reports of `neverHeldBack` all
+ * leave, so `flush` never answers for one that was kept.
  */
 @Injectable()
 export class SentryErrorReporter extends ErrorReporter {
+  private readonly logger = new Logger(SentryErrorReporter.name);
+  /** When each failure was last sent, oldest first. */
+  private readonly sentAt = new Map<string, number>();
+
+  /** `now`: a monotonic time in ms; a test gives its own. */
+  constructor(private readonly now: () => number = () => performance.now()) {
+    super();
+  }
+
   async flush(timeoutMs: number): Promise<boolean> {
     try {
       return await Sentry.flush(timeoutMs);
@@ -100,8 +154,12 @@ export class SentryErrorReporter extends ErrorReporter {
       const safe = reportableError(error);
       // A money alert's message is its code alone: without this, every payout's is one issue.
       const subject = context.disbursementId ?? context.operationId ?? '';
+      if (!neverHeldBack(context) && this.sentLately(failureKey(error, safe, context))) {
+        this.logger.warn(`Report not sent, the same one left under 15 min ago: ${[safe.message, context.source, context.errorCode, context.job, context.step, subject].filter((part) => part !== undefined && part !== '').join(', ')}`);
+        return;
+      }
       Sentry.captureException(safe, {
-        ...(context.source === 'payment' ? { fingerprint: [safe.name, context.errorCode ?? '', subject] } : {}),
+        ...(context.source === 'payment' ? { fingerprint: [safe.name, context.errorCode ?? '', subject, ...(context.step ? [context.step] : [])] } : {}),
         tags: {
           source: context.source,
           ...(context.requestId ? { requestId: context.requestId } : {}),
@@ -111,11 +169,23 @@ export class SentryErrorReporter extends ErrorReporter {
           ...(context.disbursementId ? { disbursementId: context.disbursementId } : {}),
           ...(context.providerRef ? { providerRef: context.providerRef } : {}),
           ...(context.job !== undefined ? { job: String(context.job) } : {}),
+          ...(context.step ? { step: context.step } : {}),
         },
       });
     } catch {
       // Deliberately silent, see above.
     }
+  }
+
+  /** Whether this failure left under 15 min ago; when not, it is remembered as leaving now. */
+  private sentLately(key: string): boolean {
+    const now = this.now();
+    const at = this.sentAt.get(key);
+    if (at !== undefined && now - at < SAME_AGAIN_AFTER_MS) return true;
+    this.sentAt.delete(key);
+    this.sentAt.set(key, now);
+    if (this.sentAt.size > SENT_REMEMBERED_MAX) this.sentAt.delete(this.sentAt.keys().next().value!);
+    return false;
   }
 }
 

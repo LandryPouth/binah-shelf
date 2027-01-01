@@ -131,7 +131,8 @@ const later = (now: Date, ms: number) => new Date(now.getTime() + ms);
 
 /**
  * What a disbursement `IN_PROGRESS` or `UNKNOWN` becomes, from all its operations; null when nothing
- * changes. Unknown while one operation is; queued again only after an answer that says nothing left.
+ * changes. Unknown while one operation is; queued again only after an answer that says nothing left,
+ * and never once it was unknown: what is left then waits for a hand.
  * With a `mismatch` (MMGate answered another amount or number), nothing settles nor queues it: it is
  * followed, then unknown until the owner's answer (08-09) clears it.
  */
@@ -143,7 +144,13 @@ export function nextStatus(
   const followed = operations.some(({ state }) => state === 'SENDING' || state === 'ACCEPTED' || state === 'PENDING');
   const lost = operations.some(({ state }) => state === 'UNKNOWN' || state === 'REQUIRES_REVIEW');
   if (lost || (current.mismatch && !followed)) return current.status === 'UNKNOWN' ? null : { status: 'UNKNOWN' };
-  if (followed) return current.status === 'IN_PROGRESS' ? null : { status: 'IN_PROGRESS' };
+  if (followed) {
+    if (current.status === 'IN_PROGRESS') return null;
+    // It was unknown, and what is followed would not pay all that is left: it stays unknown, so its
+    // end waits for a hand.
+    const asked = operations.reduce((sum, operation) => (operation.state === 'CANCELLED' ? sum : sum + operation.amountXaf), 0);
+    return asked < current.amountXaf ? null : { status: 'IN_PROGRESS' };
+  }
 
   const paid = paidOf(operations);
   if (paid >= current.amountXaf) return { status: 'SUCCEEDED' };
@@ -156,7 +163,8 @@ export function nextStatus(
     return piece === null ? { status: 'QUEUED', nextStepAt: later(now, NO_PIECE_WAIT_MS), pieceMaxXaf: null } : { status: 'QUEUED', nextStepAt: now, pieceMaxXaf };
   };
 
-  if (last.state === 'SUCCEEDED') return byPieces(current.pieceMaxXaf);
+  // Money is left. After a doubt, nothing more leaves by itself: « Relancer » or « Annuler » decides.
+  if (last.state === 'SUCCEEDED') return current.status === 'UNKNOWN' ? held('NOT_SENT') : byPieces(current.pieceMaxXaf);
   // MMGate's « 403 », read on an operation it had accepted: refused, whatever we believed before.
   if (last.kind === 'cancelled') return failed('REFUSED');
   // It was unknown and is now cancelled (a late answer, or the owner): never sent again without a hand.
