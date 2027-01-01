@@ -36,6 +36,12 @@ The money held for an order is released 24 h (and 5 min, on the database's clock
 
 Proven on 01/01/2027, targeted only (no full suite, no `verify`): see « Runs » below; one proof per criterion in plan.md « Acceptance Traceability ».
 
+Runs, on the tree of commit `a55472f4`, one heavy slot:
+
+- e2e, 18 files (escrow, ledger, payments, payments-orange, payments-duplicate, service-fees, mark-paid, disputes, disputes-admin, the two handover files, journal, per-account-limits, account, account-deletion-hooks, account-emails-logs, roles, privileged-routes): 292 of 292.
+- unit: API 1814 of 1814 (`CI=true`), shared 69 of 69, web 2338 of 2338, scripts 189 of 189.
+- `typecheck`, `lint` (warnings only, no error), `CI=true lint:deps`, `generate:api` with no diff, `launch-checklist --check`.
+
 Mutations: each rule broken on purpose, one at a time, and seen red, then restored.
 
 | Rule broken | Test that turned red |
@@ -63,7 +69,7 @@ Changed in tests that were not this story's: `ledger-world.ts` (08-04's fixture)
 Browser check (criterion 13), 01/01/2027, `binah-heavy binah-serve` and `cdt` on the private database `binah_s0813_browser` (demo seed), simulated provider: seven orders paid through the API, handed over and aged by SQL. The scheduled job of the served API ran at 06:20: one order released (held 19 250, shop 17 500, revenue 1 750), two marked late, one email to the demo admin.
 
 - Seen, `/fr` and `/en`: the reader's five states and the shop's five, under the total and under « Pour vous »; the desk's sentence; the list in « Commandes » (dispute open on one row, oldest first).
-- 390 and 1440 px: each state at one width or the other, in both; no horizontal overflow on any page opened (`scrollWidth - clientWidth` = 0). Pictures were looked at for a sample of them, not all.
+- Every state was opened at both 390 and 1440 px across the two languages, but one: the reader's « Votre paiement est gardé jusqu’au … » only at 390. No horizontal overflow on any page opened (`scrollWidth - clientWidth` = 0). Twelve of the pictures were looked at, not all.
 - Not seen in the browser: the page with an escrow that cannot be read, and the list past 100 rows (web tests).
 
 Left open:
