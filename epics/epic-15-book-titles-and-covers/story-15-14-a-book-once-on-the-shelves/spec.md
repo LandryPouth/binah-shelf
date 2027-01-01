@@ -62,7 +62,7 @@ A reader who opens the home, an empty search or « Pour vous » sees « Une vie 
 ### Joined or separated
 
 - Nothing to rebuild: every list reads the group the database keeps.
-- « Pour vous », the search and the page follow at once. The shared answers follow within about two minutes: the API reuses them 60 s, and the site no longer keeps its own copy of the home and the idle shelves. The sitemap follows within about two hours. Until then an old card still opens a page that answers.
+- « Pour vous », the search and the page follow at once. The shared answers follow within about two minutes: the API reuses them 60 s per language, and the site keeps its own copy of the home and the idle shelves for 60 s. The first visitor after a quiet moment may see the older copy once. The sitemap follows within about two hours. Until then an old card still opens a page that answers.
 - Kept copies, bought copies, opened books and held picks are not rewritten: each names its copy or its printing, and is read through its book of the moment.
 
 ### What stays one entry per copy
@@ -84,7 +84,7 @@ A reader who opens the home, an empty search or « Pour vous » sees « Une vie 
 - [ ] 8. Given the pair with only the English copy in stock, then on `/fr` every card says « Une vie de boy », « 1 boutique », « Anglais », with the cover of « Houseboy »; the cards of « Pour vous » and « Parce que… » show the languages line too.
 - [ ] 9. Given the pair in stock, sold out or withdrawn, then the sitemap has one `/fr/books/une-vie-de-boy` and one `/en/books/houseboy`, each naming both as alternates, and neither `/en/books/une-vie-de-boy` nor `/fr/books/houseboy`; a new price on either title dates both; a book of one title is listed as today; walking the pages with a cursor lists each book once.
 - [ ] 10. For each card of every list above, `shopsCount`, `minPriceXaf`, `languages`, title and address equal those of the search's card and of the page, on a random catalogue with same-title printings, pairs, unapproved shops, held and withdrawn copies.
-- [ ] 11. Given a `/fr` answer in the cache, when `/en` is asked, then its titles are English, and the reverse; without `lang`, the French answer; with another value, 400. Given a pair joined or separated, then the home, the idle shelves and « Du même rayon » of the API say so after 60 s and « Pour vous » at the next read; the site asks for the home and the idle shelves without keeping the answer; when it happens between the two reads of the idle shelves, no error and no book twice.
+- [ ] 11. Given a `/fr` answer in the cache, when `/en` is asked, then its titles are English, and the reverse; without `lang`, the French answer; with another value, 400. Given a pair joined or separated, then the home, the idle shelves and « Du même rayon » of the API say so after 60 s and « Pour vous » at the next read; the site keeps the home and the idle shelves 60 s, its copies of `/fr` and `/en` never mixed; when it happens between the two reads of the idle shelves, no error and no book twice.
 - [ ] 12. Given the pair, then these are as before: the shop's page (one card per copy, own title, own offer), the home's used example, « Mon étagère », the cart, the orders, « Mes demandes »; « Parce que vous avez aimé » and « Demande exaucée » keep the title the reader bought or asked for.
 - [ ] 13. Given a shop that published only « Houseboy », even withdrawn since, and an open request for « Une vie de boy » in its city, then the request is in the tab of the books it has had, counted, with the green dot; another shop does not see it there; after « Retirer ce titre », neither does this one.
 - [ ] 14. Given the p95 fixture (20 000 books, 400 pairs), then, of the lines of `plan.md`, « Speed », each new one is above its start on the starting commit by no more than the larger of 10 ms and 10 % (medians of three runs), a miss being explained by its `EXPLAIN (ANALYZE, BUFFERS)` and left to the reviewer; the sitemap page is under its own bound (300 ms, until task 1 confirms or corrects it); every search line stays under 100 ms on a quiet machine; an answer makes no more SQL statements than before, « Pour vous » one more.
@@ -102,7 +102,7 @@ A reader who opens the home, an empty search or « Pour vous » sees « Une vie 
 ## Known limits
 
 - For about two minutes after two titles are joined or separated, the home, the idle shelves and « Du même rayon » may show the old card.
-- With the API down, the home and the idle search show their error blocks at once: the site keeps no earlier copy.
+- On a quiet site, the first visitor may see an older home or idle search once: the site serves its copy while it asks for a new one. The old card still opens a page that answers.
 - The sitemap follows within about two hours; a crawler that comes after a long silence may get the previous file once.
 - When no edition has a cover, the photo is that of the cheapest copy, in any language.
 - A French copy with only a photo, beside an English one with a cover: the card on `/fr` shows the English cover. A cover comes before a photo (epic, decision 4).

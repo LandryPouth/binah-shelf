@@ -24,7 +24,7 @@ After 15-12; it does not wait for 15-16. In order; tests first, seen failing; th
 - [ ] **6. The sitemap** (`src/catalog/sitemap-books.service.ts`, `src/common/sitemap/sitemap.dto.ts`)
   - Tests: `test/sitemap.e2e-spec.ts`: criterion 9
 - [ ] **7. Every card against the search and the page**: `test/search.e2e-spec.ts`, criterion 10 for all the lists
-- [ ] **8. Contract and web**: `pnpm run generate:api`, then `apps/web/`: `lib/{home,discover,connected-home,sitemap}.ts` (home and discover: `no-store`), `components/home/public-home.tsx`, `components/connected-home/connected-home.tsx`, `app/[locale]/(reader)/page.tsx`, `app/[locale]/(reader)/search/page.tsx`
+- [ ] **8. Contract and web**: `pnpm run generate:api`, then `apps/web/`: `lib/{home,discover,connected-home,sitemap}.ts` (home and discover: the 60 s `revalidate` stays, one address per language), `components/home/public-home.tsx`, `components/connected-home/connected-home.tsx`, `app/[locale]/(reader)/page.tsx`, `app/[locale]/(reader)/search/page.tsx`
   - Tests: `__tests__/home-client.test.ts`, `home.test.tsx`, `search-shelves.test.tsx`, `connected-home.test.tsx`, `sitemap.test.ts`: criteria 1, 8, 9, 11, fr and en; an answer without the new fields
 - [ ] **9. Speed**: three runs on the branch, medians beside those of task 1 (criterion 14)
 
