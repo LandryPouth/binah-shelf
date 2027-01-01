@@ -2562,7 +2562,7 @@ model ReconciliationRun {
   day              DateTime               @db.Date
   /// Null: the comparison failed, and `failure` says why.
   verdict          ReconciliationVerdict?
-  /// UNREACHABLE, NOT_A_BALANCE or MOVING.
+  /// UNREACHABLE, REFUSED, NOT_A_BALANCE or MOVING.
   failure          String?
   attempts         Int                    @default(1)
   soldeXaf         BigInt?

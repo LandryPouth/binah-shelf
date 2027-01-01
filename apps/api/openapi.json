@@ -26420,6 +26420,22 @@
             "nullable": true,
             "description": "The last comparison MMGate answered"
           },
+          "answeredNight": {
+            "nullable": true,
+            "description": "When the night has no verdict: the last night that had one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyRunDto"
+              }
+            ]
+          },
+          "silentSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the night has no verdict: the last comparison MMGate answered before it"
+          },
           "totals": {
             "$ref": "#/components/schemas/MoneyTotalsDto"
           },
@@ -26432,6 +26448,8 @@
           "night",
           "byHand",
           "lastComparedAt",
+          "answeredNight",
+          "silentSince",
           "totals",
           "counts"
         ]

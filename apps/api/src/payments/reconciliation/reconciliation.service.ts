@@ -97,9 +97,14 @@ export class Reconciliation {
       try {
         answer = await this.provider.balance();
       } catch (error) {
-        if (!(error instanceof ProviderUnreachable)) throw error;
-        this.logger.warn(`Comparison: the provider cannot be reached (${error.reason})`);
-        return { failure: 'UNREACHABLE', gaps };
+        if (error instanceof ProviderUnreachable) {
+          this.logger.warn(`Comparison: the provider cannot be reached (${error.reason})`);
+          return { failure: 'UNREACHABLE', gaps };
+        }
+        // Anything else gives no balance either: the night keeps it, so that it is said. Its name only.
+        this.logger.error(`Comparison: the balance read failed (${error instanceof Error ? error.name : typeof error})`);
+        this.reporter.capture(error, { source: 'payment', errorCode: 'PROVIDER_ERROR' });
+        return { failure: 'NOT_A_BALANCE', gaps };
       }
       const soldeXaf = answer.kind === 'solde' ? this.francs(answer.amount) : null;
       if (soldeXaf === null) {
@@ -194,7 +199,8 @@ export class Reconciliation {
     if (await tx.reconciliationRun.count({ where: { ...fine, kind: 'NIGHTLY', day: { gt: last.day, lt: day } } })) return true;
     const { unbooked, stray, payouts } = outcome.gaps;
     const before = gapsOf(last.gaps);
-    if (outcome.failure !== null) return !(sameHoles(unbooked, before.unbooked) && sameHoles(stray, before.stray) && sameHoles(payouts, before.payouts));
+    // Silent for another reason is another trouble: a refused token is the owner's to fix.
+    if (outcome.failure !== null) return outcome.failure !== last.failure || !(sameHoles(unbooked, before.unbooked) && sameHoles(stray, before.stray) && sameHoles(payouts, before.payouts));
     const now: Trouble = { verdict: outcome.verdict, differenceXaf: outcome.differenceXaf, unbooked, stray, payouts };
     return !isSameTrouble({ verdict: last.verdict!, differenceXaf: last.differenceXaf!, unbooked: before.unbooked, stray: before.stray, payouts: before.payouts }, now);
   }

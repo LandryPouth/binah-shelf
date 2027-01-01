@@ -388,6 +388,16 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       expect(await verdictWith(L1 - 14_000 - 892, 1)).toBe('DRIFT');
     });
 
+    it('adds no fee for a payout under way past 48 hours (review 2)', async () => {
+      await received();
+      const id = await disbursement('IN_PROGRESS', 14_000, [[14_000, 'ACCEPTED']]);
+      await prisma.providerOperation.updateMany({ where: { disbursementId: id }, data: { state: 'UNKNOWN', createdAt: new Date(Date.now() - 49 * 3_600_000) } });
+      // 471 for the payment received, nothing for the payout.
+      expect(await verdictWith(L1 - 471, 0)).toBe('FEES');
+      expect(await lastRun()).toMatchObject({ feeMaxXaf: 471n });
+      expect(await verdictWith(L1 - 472, 1)).toBe('DRIFT');
+    });
+
     it('never reads a franc of rounding a recorded fee as a difference', async () => {
       const paid = await received();
       await settledAt(paid.operationId, `${dayAgo(3)}T10:00:00.000Z`);
@@ -551,6 +561,73 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       await night(7, 0, 59);
       expect(await lastRun()).toMatchObject({ toldAt: expect.any(Date) });
       expect(await told()).toHaveLength(1);
+    });
+
+    /** MMGate cannot be reached from now on. */
+    const silent = () =>
+      balance.mockImplementation(async () => {
+        throw new ProviderUnreachable('timeout');
+      });
+
+    it('stores a balance read that throws anything else as a failed night, said at 08:00 (review 2)', async () => {
+      await received();
+      balance.mockImplementation(async () => {
+        throw new TypeError('a fault of the adapter');
+      });
+      expect(await night(2)).toBe('failed');
+      expect(await lastRun()).toMatchObject({ verdict: null, failure: 'NOT_A_BALANCE', toldAt: null });
+      expect(codes()).toEqual(['PROVIDER_ERROR']);
+      expect(await night(8)).toBe('failed');
+      expect(await lastRun()).toMatchObject({ attempts: 2, toldAt: expect.any(Date) });
+      expect(await told()).toHaveLength(1);
+      expect(codes()).toContain('RECONCILIATION_NO_ANSWER');
+    });
+
+    it('says a silence at once when its reason changes (review 2)', async () => {
+      silent();
+      await night(8);
+      balance.mockImplementation(async () => ({ kind: 'auth' }));
+      await night(8, 1);
+      expect(await told()).toHaveLength(2);
+      expect((await told())[1]!.subject).toBe('Argent : MMGate a refusé notre accès');
+      await night(8, 2);
+      expect(await told()).toHaveLength(2);
+    });
+
+    it('says a silence again once MMGate has answered in between (review 2)', async () => {
+      await received();
+      silent();
+      await night(8);
+      answers(L1);
+      await night(2, 1);
+      silent();
+      await night(8, 2);
+      expect(await told()).toHaveLength(2);
+    });
+
+    it('does not say a difference again because a silent night came between (review 2)', async () => {
+      await received();
+      answers(13_690);
+      await night();
+      silent();
+      await night(8, 1);
+      answers(13_690);
+      await night(2, 2);
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', toldAt: null });
+      expect(await told()).toHaveLength(2);
+    });
+
+    it('tells a silent night’s holes again only when they change (review 2)', async () => {
+      const first = await received('first');
+      const second = await received('second');
+      await unbook(first.operationId);
+      silent();
+      await night(8);
+      await night(8, 1);
+      expect(await told()).toHaveLength(1);
+      await unbook(second.operationId);
+      await night(8, 2);
+      expect(await told()).toHaveLength(2);
     });
 
     it('never writes over a verdict another try stored meanwhile (review 1)', async () => {

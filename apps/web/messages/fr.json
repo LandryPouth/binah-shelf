@@ -1111,8 +1111,8 @@
       "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}",
       "moneyDrift": "L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart.",
       "moneyFees": "Frais MMGate à enregistrer : environ {amount}.",
-      "moneySilent": "{failure, select, moving {Pas de comparaison avec MMGate depuis {date} : l’argent bouge pendant la lecture.} refused {MMGate refuse notre accès : aucune comparaison depuis {date}.} invalid {MMGate ne donne plus de solde depuis {date}.} other {MMGate ne répond plus depuis {date}.}}",
-      "moneyStopped": "La comparaison de la nuit ne se fait plus depuis {date}.",
+      "moneySilent": "{failure, select, moving {Pas de comparaison avec MMGate depuis le {date} : l’argent bouge pendant la lecture.} refused {MMGate refuse notre accès : aucune comparaison depuis le {date}.} invalid {MMGate ne donne plus de solde depuis le {date}.} other {MMGate ne répond plus depuis le {date}.}}",
+      "moneyStopped": "La comparaison de la nuit ne se fait plus depuis le {date}.",
       "moneyGaps": "{count, plural, one {# écriture d’argent à comprendre} other {# écritures d’argent à comprendre}}."
     },
     "filters": {

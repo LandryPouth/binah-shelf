@@ -7677,6 +7677,13 @@ export interface components {
              * @description The last comparison MMGate answered
              */
             lastComparedAt: string | null;
+            /** @description When the night has no verdict: the last night that had one */
+            answeredNight: components["schemas"]["MoneyRunDto"] | null;
+            /**
+             * Format: date-time
+             * @description When the night has no verdict: the last comparison MMGate answered before it
+             */
+            silentSince: string | null;
             totals: components["schemas"]["MoneyTotalsDto"];
             counts: components["schemas"]["MoneyCountsDto"];
         };

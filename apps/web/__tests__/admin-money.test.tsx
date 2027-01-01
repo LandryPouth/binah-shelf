@@ -49,7 +49,7 @@ const run = (over: Record<string, unknown> = {}) => ({
 });
 const totals = { heldXaf: 15_690, setAsideXaf: 0, availableXaf: 0, owedByShopsXaf: 0, inFlightXaf: 0, refundsXaf: 0, revenueXaf: 0, providerFeesXaf: 0, withdrawnXaf: 0, yoursXaf: 0 };
 const counts = { sendingsWaiting: 0, operationsToCheck: 0, latePayments: 0 };
-const view = (over: Record<string, unknown> = {}) => ({ simulated: false, night: run(), byHand: null, lastComparedAt: "2027-01-02T01:00:00.000Z", totals, counts, ...over });
+const view = (over: Record<string, unknown> = {}) => ({ simulated: false, night: run(), byHand: null, answeredNight: null, silentSince: null, lastComparedAt: "2027-01-02T01:00:00.000Z", totals, counts, ...over });
 const shop = (name: string, over: Record<string, number> = {}) => ({ storeId: name, name, heldXaf: 0, availableXaf: 0, owedXaf: 0, inFlightXaf: 0, ...over });
 
 const api = { status: 200, view: view(), shops: { shops: [] as ReturnType<typeof shop>[], nextCursor: null as string | null } };
@@ -196,16 +196,31 @@ describe("« À traiter » and the money (story 08-09)", () => {
   it.each([
     ["a gap", { night: run({ verdict: "DRIFT", differenceXaf: -2_000 }) }, "L’argent de MMGate et le grand livre ne disent pas la même chose : 2 000 F d’écart."],
     ["fees", { night: run({ verdict: "FEES", differenceXaf: -5_314, inFlightOutXaf: 5_000 }) }, "Frais MMGate à enregistrer : environ 314 F."],
-    ["silence", { night: run({ verdict: null, failure: "UNREACHABLE", final: true }) }, "MMGate ne répond plus depuis "],
+    ["silence", { night: run({ verdict: null, failure: "UNREACHABLE", final: true }) }, "MMGate ne répond plus depuis le "],
     ["entries", { night: run({ unbooked: 1, stray: 2 }) }, "3 écritures d’argent à comprendre."],
-    ["a refused access", { night: run({ verdict: null, failure: "REFUSED", final: true }) }, "MMGate refuse notre accès : aucune comparaison depuis "],
-    ["no balance given", { night: run({ verdict: null, failure: "NOT_A_BALANCE", final: true }) }, "MMGate ne donne plus de solde depuis "],
-    ["money that never stops moving", { night: run({ verdict: null, failure: "MOVING", final: true }) }, "Pas de comparaison avec MMGate depuis "],
-    ["a job that stopped, though the last night added up", { night: run({ stale: true }) }, "La comparaison de la nuit ne se fait plus depuis "],
+    ["a refused access", { night: run({ verdict: null, failure: "REFUSED", final: true }) }, "MMGate refuse notre accès : aucune comparaison depuis le "],
+    ["no balance given", { night: run({ verdict: null, failure: "NOT_A_BALANCE", final: true }) }, "MMGate ne donne plus de solde depuis le "],
+    ["money that never stops moving", { night: run({ verdict: null, failure: "MOVING", final: true }) }, "Pas de comparaison avec MMGate depuis le "],
+    ["a job that stopped, though the last night added up", { night: run({ stale: true }) }, "La comparaison de la nuit ne se fait plus depuis le "],
   ])("says %s and links to « Argent »", async (_, over, sentence) => {
     api.view = view(over);
     await show(DeskPage);
     expect(link().map(plain).join()).toContain(sentence);
+  });
+
+  it("keeps saying the last night’s gap while MMGate is silent, dated from its last answer before", async () => {
+    api.view = view({
+      night: run({ at: "2027-01-03T07:00:00.000Z", verdict: null, failure: "UNREACHABLE", final: true }),
+      answeredNight: run({ verdict: "DRIFT", differenceXaf: -2_000 }),
+      silentSince: "2027-01-02T01:00:00.000Z",
+      // A comparison by hand answered since: not the date of the silence.
+      lastComparedAt: "2027-01-05T13:00:00.000Z",
+    });
+    await show(DeskPage);
+    const said = link().map(plain);
+    expect(said[0]).toContain("2 000 F d’écart");
+    expect(said[1]).toContain("MMGate ne répond plus depuis le 2 janv.");
+    expect(said).toHaveLength(2);
   });
 
   it.each([
