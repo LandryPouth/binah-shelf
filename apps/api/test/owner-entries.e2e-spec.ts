@@ -491,6 +491,23 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
     await undoOf(kept.id).expect(200);
   });
 
+  it('AC 12: the row, its journal line and its ledger entry are written by one database transaction', async () => {
+    await w0();
+    const body = withdrawal(100);
+    await record(body);
+    const undo = { id: randomUUID(), reason: 'tapée par erreur' };
+    await undoOf(body.id, undo).expect(200);
+    for (const id of [body.id, undo.id]) {
+      // `xmin` is the transaction that wrote the version of a row.
+      const written = await prisma.$queryRaw<Array<{ by: string }>>`
+        SELECT xmin::text AS "by" FROM "OwnerEntry" WHERE "id" = ${id}::uuid
+        UNION ALL SELECT xmin::text FROM "AuditEntry" WHERE "subjectId" = ${id}::uuid
+        UNION ALL SELECT xmin::text FROM "LedgerTransaction" WHERE "originId" = ${id}::uuid`;
+      expect(written).toHaveLength(3);
+      expect(new Set(written.map((row) => row.by)).size, JSON.stringify(written)).toBe(1);
+    }
+  });
+
   it('refuses what is not one of the two entries: the client chooses no account, side, author nor date', async () => {
     await w0();
     const good = withdrawal(100);
