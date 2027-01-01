@@ -267,6 +267,8 @@ export const API_ENV: readonly EnvVariable[] = [
     checkedBy: 'payments/provider/provider.config.ts',
   }),
 
+  // The comparison with MMGate's balance (story 08-09)
+  operator({ name: 'RECONCILIATION_FEE_MAX_BPS', requiredInProduction: false, secret: false, description: 'The most MMGate takes of an operation, in basis points (0–1 000): below that, a balance short of the ledger reads as fees not recorded, not as a gap. To set from the real-money test.', developmentDefault: '300 (3 %, unconfirmed)', checkedBy: 'payments/reconciliation/reconciliation-rule.ts' }),
   // Money going out (story 08-14)
   operator({
     name: 'MONEY_OUT',

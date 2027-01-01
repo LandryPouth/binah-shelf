@@ -31,8 +31,9 @@ import { SellerEscrowController } from './seller-escrow.controller.js';
 import { SellerPayoutNumberController } from './payout-numbers.controller.js';
 import { PayoutNumbers } from './payout-numbers.service.js';
 import { createHolderNames, HOLDER_NAMES } from './provider/holder-names.js';
+import { PaymentProviderModule } from './provider/payment-provider.module.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provider.js';
-import { createPaymentProvider } from './provider/provider.config.js';
+import { ReconciliationModule } from './reconciliation.module.js';
 
 /**
  * Payments (epic 08): a reader's Mobile Money payment of an order, asked by « Payer » and confirmed
@@ -55,7 +56,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, PaymentProviderModule, ReconciliationModule],
   controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController],
   providers: [
     PaymentsService,
@@ -69,7 +70,6 @@ import { createPaymentProvider } from './provider/provider.config.js';
     Disbursements,
     DisbursementBook,
     DisbursementJob,
-    { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() },
     { provide: MONEY_OUT_CONFIG, useFactory: (provider: PaymentProvider) => moneyOutConfig(provider.name), inject: [PAYMENT_PROVIDER] },
     PayoutNumbers,
     PayoutCancelLimit,

@@ -38,6 +38,8 @@ export const CRON_LOCK = {
   ESCROW_RELEASE: 17,
   // Story 08-14's money going out: one call to `disburse` at a time.
   DISBURSEMENTS: 18,
+  // Story 08-09's comparison with MMGate's balance at night (19 and 20 are reserved for 08-06 and 08-07).
+  RECONCILIATION: 21,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

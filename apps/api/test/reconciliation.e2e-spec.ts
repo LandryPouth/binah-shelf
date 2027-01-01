@@ -1,0 +1,547 @@
+import { randomUUID } from 'node:crypto';
+import { Logger, type INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { Test } from '@nestjs/testing';
+import { type MockInstance, vi } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { MailSender } from '../src/common/mail/mail-sender.js';
+import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
+import { credit, debit, Ledger, type LedgerLine } from '../src/ledger/public/index.js';
+import { OrderPayments } from '../src/orders/public/index.js';
+import { PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable, Reconciliation, RECONCILIATION_JOB, ReconciliationJob } from '../src/payments/public/index.js';
+import { Pricing } from '../src/pricing/public/index.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { cartWorld } from './fixtures/cart-world.js';
+import { FakeMailSender } from './identity/account-email-helpers.js';
+
+/*
+ * The night's comparison with MMGate's balance (story 08-09), on a real ledger: payments received
+ * through « Payer » and the job, disbursements written as the sender leaves them, and MMGate's
+ * balance faked at the adapter's door. Never the real MMGate.
+ */
+
+const PREFIX = 'reconciliation-e2e-';
+/** The simulated provider pays a number ending in 0. */
+const PAYS = '671731450';
+/** 10 % + 3 % on the reader: an order of 13 000 F of books and 1 000 F of delivery is 15 690 F. */
+const N1 = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
+const L1 = 15_690;
+
+type Line = LedgerLine;
+
+describe('the comparison of the ledger with MMGate (story 08-09)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let reconciliation: Reconciliation;
+  let job: ReconciliationJob;
+  let ledger: Ledger;
+  let poller: PaymentPoller;
+  let provider: PaymentProvider;
+  let balance: MockInstance<PaymentProvider['balance']>;
+  const captured = vi.fn();
+  const mails = new FakeMailSender();
+  const world = cartWorld(PREFIX, () => app, () => prisma);
+  const { http } = world;
+  let adminEmail = '';
+  /** An order and its shop nothing else uses: a line of the ledger must name real ones. */
+  let spare: { id: string; storeId: string };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ErrorReporter)
+      .useValue({ capture: captured })
+      .overrideProvider(MailSender)
+      .useValue(mails)
+      .overrideProvider(Pricing)
+      .useValue({ current: async () => N1 })
+      .compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    reconciliation = app.get(Reconciliation);
+    job = app.get(ReconciliationJob);
+    ledger = app.get(Ledger);
+    poller = app.get(PaymentPoller);
+    provider = app.get<PaymentProvider>(PAYMENT_PROVIDER);
+    reconciliation.pauses.nightMs = 0;
+    reconciliation.pauses.byHandMs = 0;
+    const admin = await world.reader('admin');
+    await prisma.user.update({ where: { id: admin.id }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
+    adminEmail = (await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).email;
+    spare = await order('spare');
+  });
+
+  /** The money tables are this file's own database: everything goes, the ledger's triggers off for it. */
+  async function wipe() {
+    await prisma.reconciliationRun.deleteMany();
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER USER');
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
+      await tx.orderEscrow.deleteMany();
+      await tx.ledgerEntry.deleteMany();
+      await tx.ledgerTransaction.deleteMany();
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" ENABLE TRIGGER USER');
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" ENABLE TRIGGER USER');
+    });
+    await prisma.providerOperation.deleteMany();
+    while ((await prisma.disbursement.deleteMany({ where: { retry: { is: null } } })).count > 0);
+    await prisma.paymentIntent.deleteMany();
+    await prisma.auditEntry.deleteMany({ where: { subjectType: 'ReconciliationRun' } });
+  }
+
+  beforeEach(async () => {
+    await wipe();
+    mails.sent.length = 0;
+    captured.mockReset();
+    answers(0);
+  });
+
+  afterEach(async () => {
+    await app.get(OrderPayments).settled();
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await wipe();
+    await world.cleanUp();
+    await app.close();
+  });
+
+  /** MMGate says `solde` from now on. */
+  function answers(solde: number) {
+    balance = vi.spyOn(provider, 'balance').mockReset().mockImplementation(async () => ({ kind: 'solde', amount: solde }));
+  }
+
+  /** The provider named as the real one is, for the run: the simulated balance is never the night's. */
+  async function asReal<T>(run: () => Promise<T>): Promise<T> {
+    const named = provider as { name: string };
+    const was = named.name;
+    named.name = 'mmgate';
+    try {
+      return await run();
+    } finally {
+      named.name = was;
+    }
+  }
+
+  /** `hour`:`minute` in Douala, `day` days after a Tuesday far ahead. */
+  const at = (hour: number, day = 0, minute = 0) => () => new Date(Date.UTC(2027, 2, 2 + day, hour - 1, minute));
+  const night = (hour = 2, day = 0, minute = 0) => asReal(() => reconciliation.night(at(hour, day, minute)));
+
+  const runs = () => prisma.reconciliationRun.findMany({ orderBy: [{ day: 'asc' }, { createdAt: 'asc' }] });
+  const lastRun = async () => (await runs()).at(-1)!;
+  const journal = () => prisma.auditEntry.findMany({ where: { subjectType: 'ReconciliationRun', action: 'RECONCILIATION_DRIFT' } });
+  const codes = () => captured.mock.calls.map(([, context]) => (context as { errorCode: string }).errorCode);
+  /** The emails to this file's admin, once those under way have left. */
+  async function told() {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return mails.to(adminEmail);
+  }
+
+  /** An order of 15 690 F awaiting payment at its own shop. */
+  async function order(label: string) {
+    const owner = await world.reader(`owner-${label}`);
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'SELLER', emailVerifiedAt: new Date() } });
+    const store = await world.shop(`Boutique ${label}`);
+    await prisma.store.update({ where: { id: store.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id } });
+    const reader = await world.reader(label);
+    const copy = await world.copy(store.id, 1, 13_000);
+    await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const { body } = await world.orderPickup(reader.cookie).expect(201);
+    const row = await prisma.order.findUniqueOrThrow({ where: { ref: body.ref }, select: { id: true, buyerFeeXaf: true } });
+    await prisma.order.update({ where: { id: row.id }, data: { deliveryFeeXaf: 1_000, totalXaf: 14_000 + row.buyerFeeXaf } });
+    return { id: row.id, ref: body.ref as string, storeId: store.id, reader };
+  }
+  type Order = Awaited<ReturnType<typeof order>>;
+  const asks = (o: Order) => http().post(`/v1/orders/${o.ref}/payments`).set('Cookie', o.reader.cookie).send({ operator: 'MTN', msisdn: PAYS }).expect(202);
+  const settle = async () => {
+    await poller.poll(() => new Date(Date.now() + 6_000));
+    await poller.poll(() => new Date(Date.now() + 12_000));
+  };
+  /** One payment received and held: the operation and its order. */
+  async function received(label = 'paid') {
+    const o = await order(label);
+    await asks(o);
+    await settle();
+    const operation = await prisma.providerOperation.findFirstOrThrow({ where: { intent: { orderId: o.id } }, include: { intent: true } });
+    expect(operation.state).toBe('SUCCEEDED');
+    return { ...o, operationId: operation.id };
+  }
+
+  const post = (origin: { kind: 'COLLECTION' | 'ESCROW_RELEASE' | 'PAYOUT_QUEUED' | 'PAYOUT_SETTLED'; id: string }, lines: Line[]) =>
+    prisma.$transaction((tx) => ledger.post(tx, { origin, lines }), { isolationLevel: 'ReadCommitted' });
+  /** Money that reached our count with no payment behind it, as a wrong entry would. */
+  const cashIn = (amountXaf: number, orderId: string = spare.id) =>
+    post({ kind: 'COLLECTION', id: randomUUID() }, [debit('PROVIDER_CASH', amountXaf), credit('SUSPENSE', amountXaf, { orderId })]);
+  /** Removes one entry, which only a test database's owner can do. */
+  async function unbook(originId: string) {
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER USER');
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
+      await tx.ledgerEntry.deleteMany({ where: { transaction: { originId } } });
+      await tx.ledgerTransaction.deleteMany({ where: { originId } });
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" ENABLE TRIGGER USER');
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" ENABLE TRIGGER USER');
+    });
+  }
+
+  /** A disbursement as the sender leaves it: its pieces `[amount, state]`, never sent anywhere. */
+  async function disbursement(status: 'IN_PROGRESS' | 'SUCCEEDED' | 'FAILED', amountXaf: number, pieces: [number, 'ACCEPTED' | 'SUCCEEDED' | 'CANCELLED'][]) {
+    const { id } = await prisma.disbursement.create({
+      data: {
+        kind: 'SHOP',
+        originId: randomUUID(),
+        operator: 'MTN',
+        msisdn: PAYS,
+        amountXaf,
+        status,
+        ...(status === 'IN_PROGRESS' ? {} : { settledAt: new Date() }),
+        ...(status === 'FAILED' ? { reason: 'REFUSED' } : {}),
+        nextStepAt: new Date('2099-01-01'),
+        triesFrom: new Date(),
+      },
+    });
+    // One at a time, the ended ones first: only one piece of a disbursement is ever open.
+    for (const [piece, state] of pieces) {
+      await prisma.providerOperation.create({
+        data: { kind: 'DISBURSE', disbursementId: id, amountXaf: piece, state, idoper: `TEST-${randomUUID()}`, ...(state === 'ACCEPTED' ? {} : { settledAt: new Date() }) },
+      });
+    }
+    return id;
+  }
+  /** Money the spare shop may be paid: received for its order, then released to it. */
+  async function available(amountXaf: number) {
+    const of = { orderId: spare.id, storeId: spare.storeId };
+    await post({ kind: 'COLLECTION', id: randomUUID() }, [debit('PROVIDER_CASH', amountXaf), credit('ESCROW_HELD', amountXaf, of)]);
+    await post({ kind: 'ESCROW_RELEASE', id: spare.id }, [debit('ESCROW_HELD', amountXaf, of), credit('SHOP_AVAILABLE', amountXaf, of)]);
+  }
+  /** The disbursement `id` of `queuedXaf` as 08-06 books it: queued, then `settledXaf` paid. */
+  async function paidOut(id: string, queuedXaf: number, settledXaf: number) {
+    const of = { storeId: spare.storeId };
+    await post({ kind: 'PAYOUT_QUEUED', id }, [debit('SHOP_AVAILABLE', queuedXaf, of), credit('PAYOUT_IN_FLIGHT', queuedXaf, of)]);
+    await post({ kind: 'PAYOUT_SETTLED', id }, [debit('PAYOUT_IN_FLIGHT', settledXaf, of), credit('PROVIDER_CASH', settledXaf)]);
+  }
+
+  describe('a night that adds up', () => {
+    it('keeps one MATCH run and tells nobody (AC 1)', async () => {
+      await received();
+      answers(L1);
+      expect(await night()).toBe('done');
+      expect(await runs()).toEqual([
+        expect.objectContaining({
+          kind: 'NIGHTLY',
+          verdict: 'MATCH',
+          failure: null,
+          attempts: 1,
+          soldeXaf: 15_690n,
+          cashXaf: 15_690n,
+          differenceXaf: 0n,
+          paidNotBookedXaf: 0n,
+          inFlightOutXaf: 0n,
+          inFlightInXaf: 0n,
+          // 3 % of the payment, rounded up.
+          feeMaxXaf: 471n,
+          gapCount: 0,
+          toldAt: null,
+        }),
+      ]);
+      expect(await told()).toEqual([]);
+      expect(await journal()).toEqual([]);
+      expect(codes()).toEqual([]);
+      // The night has its verdict: nothing is asked again.
+      expect(await night(3)).toBe('already');
+      expect(balance).toHaveBeenCalledTimes(1);
+      expect(await runs()).toHaveLength(1);
+    });
+
+    it('reads a balance with decimals rounded down, and says what it left out (AC 3)', async () => {
+      await received();
+      const log = vi.spyOn(Logger.prototype, 'log');
+      answers(15_376.9);
+      await night();
+      expect(await lastRun()).toMatchObject({ soldeXaf: 15_376n, differenceXaf: -314n, verdict: 'FEES' });
+      expect(log.mock.calls.flat().some((line) => String(line).includes('0.90 F left out'))).toBe(true);
+    });
+
+    it.each([
+      ['fees only, up to the limit', 15_219, 'FEES'],
+      ['one franc past the limit', 15_218, 'DRIFT'],
+    ] as const)('%s (AC 3)', async (_, solde, verdict) => {
+      await received();
+      answers(solde);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict });
+    });
+
+    it('allows money under way out, and money paid but not yet written (AC 3)', async () => {
+      await received();
+      // 14 000 asked to leave: MMGate may already have taken it.
+      await disbursement('IN_PROGRESS', 14_000, [[14_000, 'ACCEPTED']]);
+      answers(L1 - 14_000);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'IN_FLIGHT', differenceXaf: -14_000n, inFlightOutXaf: 14_000n, paidNotBookedXaf: 0n });
+
+      // 5 000 of 9 999 paid, not yet in the ledger; the rest still under way.
+      await wipe();
+      await received('paid-2');
+      await disbursement('IN_PROGRESS', 9_999, [[5_000, 'SUCCEEDED'], [4_999, 'ACCEPTED']]);
+      answers(L1 - 9_999);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'IN_FLIGHT', paidNotBookedXaf: 5_000n, inFlightOutXaf: 4_999n, differenceXaf: -4_999n });
+    });
+
+    it('allows money under way in, for 48 hours and no more (AC 3)', async () => {
+      await received();
+      const waiting = await order('waiting');
+      await asks(waiting);
+      answers(L1 * 2);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'IN_FLIGHT', inFlightInXaf: 15_690n });
+
+      await prisma.providerOperation.updateMany({ where: { intent: { orderId: waiting.id } }, data: { createdAt: new Date(Date.now() - 49 * 3_600_000) } });
+      await night(2, 1);
+      const run = await lastRun();
+      expect(run).toMatchObject({ verdict: 'DRIFT', inFlightInXaf: 0n });
+      // Listed as old, which is not a hole in the entries.
+      expect(run.gaps).toMatchObject({ old: { count: 1 } });
+      expect(run.gapCount).toBe(0);
+    });
+  });
+
+  describe('a difference nothing explains', () => {
+    it('tells each admin once: email, report, journal (AC 2)', async () => {
+      await received();
+      answers(13_690);
+      expect(await night()).toBe('done');
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', differenceXaf: -2_000n, toldAt: expect.any(Date) });
+      const [mail] = await told();
+      expect(mail).toBeDefined();
+      expect(mail!.subject.replace(/\s/g, ' ')).toContain('2 000');
+      expect(mail!.link).toContain('/admin/money');
+      expect(codes()).toEqual(['RECONCILIATION_DRIFT']);
+      expect(await journal()).toEqual([expect.objectContaining({ after: expect.objectContaining({ verdict: 'DRIFT', differenceXaf: -2_000, soldeXaf: 13_690, cashXaf: 15_690 }) })]);
+
+      // Two more nights of the same: recorded, not said again.
+      await night(2, 1);
+      await night(2, 2);
+      expect(await runs()).toHaveLength(3);
+      expect(await told()).toHaveLength(1);
+      expect(await journal()).toHaveLength(1);
+
+      // It changed: said again.
+      answers(13_689);
+      await night(2, 3);
+      expect(await told()).toHaveLength(2);
+      expect(await journal()).toHaveLength(2);
+    });
+
+    it('says it again after seven nights, and at once when it comes back (AC 2)', async () => {
+      await received();
+      answers(13_690);
+      await night();
+      await night(2, 6);
+      expect(await told()).toHaveLength(1);
+      await night(2, 7);
+      expect(await told()).toHaveLength(2);
+      answers(L1);
+      await night(2, 8);
+      answers(13_690);
+      await night(2, 9);
+      expect(await told()).toHaveLength(3);
+    });
+
+    it('names no phone number, person nor token (AC 15)', async () => {
+      const paid = await received();
+      answers(13_690);
+      await night();
+      const reader = await prisma.user.findUniqueOrThrow({ where: { id: paid.reader.id } });
+      const said = JSON.stringify(
+        [await runs(), await journal(), await told(), captured.mock.calls.map(([error, context]) => [String(error), context])],
+        (_, value) => (typeof value === 'bigint' ? value.toString() : value),
+      );
+      for (const private_ of [PAYS, PAYS.slice(-6), reader.name, reader.email]) expect(said.replace(adminEmail, '')).not.toContain(private_);
+    });
+
+    it('with the simulated provider, records and tells nobody; the job does not even run', async () => {
+      await received();
+      answers(13_690);
+      expect(await job.run()).toEqual({ status: 'skipped' });
+      expect(await runs()).toEqual([]);
+      await reconciliation.night(at(2));
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', toldAt: null });
+      expect(await told()).toEqual([]);
+      expect(await journal()).toEqual([]);
+    });
+
+    it('is set for 02:00 to 08:00 in Douala, each hour, and not started under tests', () => {
+      const cron = app.get(SchedulerRegistry).getCronJob(RECONCILIATION_JOB);
+      expect(cron.isActive).toBe(false);
+      expect(cron.cronTime.source).toBe('0 0 2-8 * * *');
+      expect(cron.cronTime.timeZone).toBe('Africa/Douala');
+    });
+  });
+
+  describe('the night’s run', () => {
+    it('is one for two instances at 02:00, MMGate asked once, one email (AC 4)', async () => {
+      await received();
+      answers(13_690);
+      job.clock = at(2);
+      await asReal(() => Promise.all([job.run(), job.run()]));
+      job.clock = at(2, 0, 1);
+      await asReal(() => job.run());
+      expect(await runs()).toHaveLength(1);
+      expect(balance).toHaveBeenCalledTimes(1);
+      expect(await told()).toHaveLength(1);
+      expect(await journal()).toHaveLength(1);
+    }, 30_000);
+
+    it('tries again each hour on the same row while MMGate cannot be reached (AC 5)', async () => {
+      await received();
+      balance.mockImplementation(async () => {
+        throw new ProviderUnreachable('timeout');
+      });
+      for (const hour of [2, 3, 4]) expect(await night(hour)).toBe('failed');
+      const [failed] = await runs();
+      expect(failed).toMatchObject({ verdict: null, failure: 'UNREACHABLE', attempts: 3 });
+      answers(L1);
+      expect(await night(5)).toBe('done');
+      expect(await runs()).toEqual([expect.objectContaining({ id: failed!.id, verdict: 'MATCH', failure: null, attempts: 4, toldAt: null })]);
+      expect(await told()).toEqual([]);
+      expect(codes()).toEqual([]);
+    });
+
+    it('tells once that MMGate stayed silent until 08:00, not again the next night (AC 5)', async () => {
+      await received();
+      balance.mockImplementation(async () => ({ kind: 'auth', httpStatus: 401 }) as never);
+      for (const hour of [2, 7]) await night(hour);
+      expect(await told()).toEqual([]);
+      await night(8);
+      expect(await lastRun()).toMatchObject({ failure: 'NOT_A_BALANCE', toldAt: expect.any(Date) });
+      await night(8, 0, 30);
+      await night(8, 1);
+      expect(await told()).toHaveLength(1);
+      expect(codes()).toEqual(['RECONCILIATION_NO_ANSWER']);
+      // No difference was found: nothing for the journal.
+      expect(await journal()).toEqual([]);
+    });
+
+    it('reads everything again when a payment settles between the two reads (AC 6)', async () => {
+      await received();
+      const late = await order('late');
+      await asks(late);
+      balance.mockImplementationOnce(async () => {
+        await settle();
+        return { kind: 'solde', amount: L1 * 2 };
+      });
+      balance.mockImplementation(async () => ({ kind: 'solde', amount: L1 * 2 }));
+      await night();
+      expect(balance).toHaveBeenCalledTimes(2);
+      expect(await lastRun()).toMatchObject({ verdict: 'MATCH', cashXaf: 31_380n });
+      expect(await told()).toEqual([]);
+    });
+
+    it('gives up after three new reads while the money still moves', async () => {
+      await received();
+      balance.mockImplementation(async () => {
+        await cashIn(1);
+        return { kind: 'solde', amount: L1 };
+      });
+      expect(await night()).toBe('failed');
+      expect(balance).toHaveBeenCalledTimes(4);
+      expect(await lastRun()).toMatchObject({ failure: 'MOVING', verdict: null });
+    });
+
+    it('keeps a run 400 days, and always the last', async () => {
+      await night(2);
+      await night(2, 1);
+      await night(2, 402);
+      expect((await runs()).map((run) => run.day.toISOString().slice(0, 10))).toEqual(['2027-03-03', '2028-04-07']);
+      await prisma.reconciliationRun.deleteMany({ where: { day: new Date('2028-04-07') } });
+      await night(2, 900);
+      expect(await runs()).toHaveLength(2);
+    });
+  });
+
+  describe('what does not add up in the entries, whatever the sums', () => {
+    it('lists a payment received with no entry, and tells it with no difference (AC 7)', async () => {
+      const paid = await received();
+      await unbook(paid.operationId);
+      await night();
+      const run = await lastRun();
+      expect(run).toMatchObject({ verdict: 'MATCH', differenceXaf: 0n, gapCount: 1, toldAt: expect.any(Date) });
+      expect(run.gaps).toMatchObject({ unbooked: { count: 1, ids: [paid.operationId] }, stray: { count: 0 }, payouts: { count: 0 } });
+      expect(await told()).toHaveLength(1);
+      expect(codes()).toEqual(['RECONCILIATION_GAP']);
+      expect(await journal()).toHaveLength(1);
+    });
+
+    it.each([
+      ['no operation at all', async (paid: Order & { operationId: string }) => {
+        const id = randomUUID();
+        await post({ kind: 'COLLECTION', id }, [debit('PROVIDER_CASH', 500), credit('SUSPENSE', 500, { orderId: paid.id })]);
+        return id;
+      }],
+      ['a cancelled operation', async (paid: Order & { operationId: string }) => {
+        await prisma.providerOperation.update({ where: { id: paid.operationId }, data: { state: 'CANCELLED' } });
+        return paid.operationId;
+      }],
+      ['another order than its payment', async (paid: Order & { operationId: string }) => {
+        await unbook(paid.operationId);
+        await post({ kind: 'COLLECTION', id: paid.operationId }, [debit('PROVIDER_CASH', L1), credit('ESCROW_HELD', L1, { orderId: spare.id, storeId: spare.storeId })]);
+        return paid.operationId;
+      }],
+      ['15 689 F for 15 690 F', async (paid: Order & { operationId: string }) => {
+        await unbook(paid.operationId);
+        await post({ kind: 'COLLECTION', id: paid.operationId }, [debit('PROVIDER_CASH', L1 - 1), credit('ESCROW_HELD', L1 - 1, { orderId: paid.id, storeId: paid.storeId })]);
+        return paid.operationId;
+      }],
+      ['held for an expired order', async (paid: Order & { operationId: string }) => {
+        await prisma.providerOperation.update({ where: { id: paid.operationId }, data: { orderOutcome: 'EXPIRED' } });
+        return paid.operationId;
+      }],
+    ])('lists an entry with %s (AC 8)', async (_, spoil) => {
+      const paid = await received();
+      const listed = await spoil(paid);
+      answers(L1);
+      await night();
+      expect((await lastRun()).gaps).toMatchObject({ stray: { count: 1, ids: [listed] } });
+    });
+
+    it('lists an ended payout whose cash out is not what MMGate paid, and no other (AC 9)', async () => {
+      await available(100_000);
+      const none = await disbursement('SUCCEEDED', 14_000, [[14_000, 'SUCCEEDED']]);
+      const short = await disbursement('SUCCEEDED', 14_000, [[14_000, 'SUCCEEDED']]);
+      await paidOut(short, 14_000, 13_999);
+      const right = await disbursement('SUCCEEDED', 14_000, [[14_000, 'SUCCEEDED']]);
+      await paidOut(right, 14_000, 14_000);
+      const partly = await disbursement('FAILED', 14_000, [[9_999, 'SUCCEEDED'], [4_001, 'CANCELLED']]);
+      await paidOut(partly, 14_000, 9_999);
+      await night();
+      const { gaps } = (await lastRun()) as unknown as { gaps: { payouts: { count: number; ids: string[] } } };
+      expect(gaps.payouts.count).toBe(2);
+      expect([...gaps.payouts.ids].sort()).toEqual([none, short].sort());
+    });
+  });
+
+  it('changes no money, operation nor order, and asks MMGate nothing but its balance (AC 10)', async () => {
+    const paid = await received();
+    const payout = await disbursement('IN_PROGRESS', 14_000, [[14_000, 'ACCEPTED']]);
+    await unbook(paid.operationId);
+    const moneyRows = () =>
+      Promise.all([
+        prisma.ledgerTransaction.findMany({ orderBy: { id: 'asc' } }),
+        prisma.ledgerEntry.findMany({ orderBy: { id: 'asc' } }),
+        prisma.providerOperation.findMany({ orderBy: { id: 'asc' } }),
+        prisma.disbursement.findMany({ where: { id: payout } }),
+        prisma.moneyOutGate.findMany(),
+        prisma.order.findMany({ where: { id: paid.id } }),
+      ]);
+    const before = await moneyRows();
+    const others = (['collect', 'disburse', 'status'] as const).map((method) => vi.spyOn(provider, method));
+    await night();
+    expect(await moneyRows()).toEqual(before);
+    for (const call of others) expect(call).not.toHaveBeenCalled();
+    expect(balance).toHaveBeenCalledTimes(1);
+  });
+});

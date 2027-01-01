@@ -51,6 +51,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   // Story 08-14: everything that pays out stopped, and restarted by the owner.
   MONEY_OUT_STOPPED: 'payments',
   MONEY_OUT_RESTARTED: 'payments',
+  // Story 08-09: MMGate and the ledger apart, the owner told.
+  RECONCILIATION_DRIFT: 'payments',
   // Story 08-05: a shop's payout number, masked in every line.
   PAYOUT_NUMBER_SET: 'payments',
   PAYOUT_NUMBER_CHANGED: 'payments',

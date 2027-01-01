@@ -68,5 +68,20 @@
     "subject": "Paid orders not handed over yet: {count}",
     "line": "Paid 7 days ago or more and not handed over yet: {refs}. Their money stays held: nothing is paid out or refunded on its own.",
     "button": "See the orders"
+  },
+  "moneyDrift": {
+    "subject": "Money: a gap of {amount} to explain",
+    "line": "At MMGate: {solde}. In the ledger: {cash}. {direction, select, more {MMGate has more than the ledger. If you added your own money there, this may be the gap: it cannot be recorded yet.} other {MMGate has less than the ledger. If you took money out there, this may be the gap: a withdrawal cannot be recorded yet.}}{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
+    "button": "Open « Money »"
+  },
+  "moneyGaps": {
+    "subject": "Money: entries to explain",
+    "line": "At MMGate: {solde}. In the ledger: {cash}.{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
+    "button": "Open « Money »"
+  },
+  "moneyNoAnswer": {
+    "subject": "Money: MMGate did not answer last night",
+    "line": "Last night’s comparison with MMGate could not be made.{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
+    "button": "Open « Money »"
   }
 }

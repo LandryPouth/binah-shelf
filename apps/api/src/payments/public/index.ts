@@ -23,6 +23,12 @@ export { BlockPayoutNumberDto, DecidedPayoutNumberDto, DecidePayoutNumberDto, Ow
 // For the e2e of story 08-05 only: the holder's name port and the job that asks it again.
 export { HOLDER_NAMES, type HolderNames } from '../provider/holder-names.js';
 export { PayoutHolderChecks } from '../payout-holder-checks.service.js';
+// Story 08-09: the night's comparison and « Argent », for the desk; its job and clock for the e2e.
+export { ReconciliationModule } from '../reconciliation.module.js';
+export { MoneyView, SHOPS_PAGE } from '../reconciliation/money-view.service.js';
+export { MoneyComparedDto, MoneyViewDto, ShopMoneyListDto, ShopMoneyQueryDto } from '../reconciliation/money-view.dto.js';
+export { RECONCILIATION_JOB, ReconciliationJob } from '../reconciliation/reconciliation-job.service.js';
+export { type Clock as ReconciliationClock, Reconciliation } from '../reconciliation/reconciliation.service.js';
 // Story 08-13: the job that releases the money held, for its e2e (it runs it at a chosen time).
 export { ESCROW_RELEASE_JOB, EscrowRelease } from '../escrow-release.service.js';
 // Story 08-13: the orders not handed over after 7 days, for the admin desk, and their DTO.

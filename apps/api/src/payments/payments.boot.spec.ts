@@ -3,7 +3,11 @@ import { Test } from '@nestjs/testing';
 import { EscrowRelease } from './escrow-release.service.js';
 import { PaymentsModule } from './payments.module.js';
 import { HOLDER_NAMES } from './provider/holder-names.js';
+import { PaymentProviderModule } from './provider/payment-provider.module.js';
 import { PAYMENT_PROVIDER } from './provider/payment-provider.js';
+
+/** The environment's provider, declared in its own module since story 08-09, which the payments import. */
+const paymentProvider = (Reflect.getMetadata('providers', PaymentProviderModule) as Provider[]).find((p) => typeof p === 'object' && p.provide === PAYMENT_PROVIDER)!;
 
 /**
  * Story 08-01, criterion 7: the API refuses to START in production with the simulated provider or
@@ -23,8 +27,11 @@ describe('the payment provider is read when the API starts (story 08-01)', () =>
   }
   afterEach(() => env(saved));
 
-  const provider = (Reflect.getMetadata('providers', PaymentsModule) as Provider[]).find((p) => typeof p === 'object' && p.provide === PAYMENT_PROVIDER)!;
-  const build = () => Test.createTestingModule({ providers: [provider] }).compile();
+  const build = () => Test.createTestingModule({ providers: [paymentProvider] }).compile();
+
+  it('the payments import the module that declares it', () => {
+    expect(Reflect.getMetadata('imports', PaymentsModule)).toContain(PaymentProviderModule);
+  });
 
   it('production with the simulated provider refuses to build, naming PAYMENT_PROVIDER', async () => {
     env({ NODE_ENV: 'production', PAYMENT_PROVIDER: 'simulated', MMGATE_API_TOKEN: 'test-only-token' });
@@ -57,7 +64,7 @@ describe('the holder check is read when the API starts (story 08-05)', () => {
   };
   afterEach(() => restore(saved));
 
-  const providers = (Reflect.getMetadata('providers', PaymentsModule) as Provider[]).filter((p) => typeof p === 'object' && (p.provide === PAYMENT_PROVIDER || p.provide === HOLDER_NAMES));
+  const providers = [paymentProvider, ...(Reflect.getMetadata('providers', PaymentsModule) as Provider[]).filter((p) => typeof p === 'object' && p.provide === HOLDER_NAMES)];
   const build = () => Test.createTestingModule({ providers }).compile();
 
   it('production with mmgate and no v1 account refuses to build, naming both variables', async () => {

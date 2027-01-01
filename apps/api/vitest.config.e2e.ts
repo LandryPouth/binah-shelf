@@ -68,6 +68,8 @@ export default defineConfig({
       // The money going out as its defaults say (story 08-14), whatever apps/api/.env holds.
       MONEY_OUT: '',
       MONEY_OUT_DAILY_MAX_XAF: '',
+      // The comparison's fee limit at its default (story 08-09), whatever apps/api/.env holds.
+      RECONCILIATION_FEE_MAX_BPS: '',
       MMGATE_V1_USER: '',
       MMGATE_V1_PASSWORD: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.

@@ -1,0 +1,61 @@
+import type { ReconciliationVerdict } from '../../generated/prisma/enums.js';
+
+/*
+ * The comparison of our ledger with MMGate's balance (story 08-09), pure: figures in, verdict out,
+ * in whole francs as `bigint`. Nothing else decides. The comparison is a range, not one number: we do
+ * not know when MMGate moves its balance for an operation still under way.
+ */
+
+/** One side's figures, read in one snapshot, and MMGate's balance. */
+export type Figures = {
+  /** `PROVIDER_CASH`: our own count of what MMGate holds. */
+  cashXaf: bigint;
+  /** P: pieces MMGate paid whose disbursement is not final, so not yet taken from our count. */
+  paidNotBookedXaf: bigint;
+  /** Fo: asked to leave, nobody knows yet whether it did. */
+  inFlightOutXaf: bigint;
+  /** Fi: asked to come in, nobody knows yet whether it did (48 h at most). */
+  inFlightInXaf: bigint;
+  /** M: the most MMGate's fees not booked can be. */
+  feeMaxXaf: bigint;
+  /** `SOLDE`, rounded down. */
+  soldeXaf: bigint;
+};
+
+/** d = SOLDE − (Cash − P), and what explains it. */
+export function verdictOf({ cashXaf, paidNotBookedXaf, inFlightOutXaf, inFlightInXaf, feeMaxXaf, soldeXaf }: Figures): { differenceXaf: bigint; verdict: ReconciliationVerdict } {
+  const differenceXaf = soldeXaf - (cashXaf - paidNotBookedXaf);
+  const verdict = ((): ReconciliationVerdict => {
+    if (differenceXaf === 0n) return 'MATCH';
+    // More at MMGate than we count: only money coming in explains it. Never fees.
+    if (differenceXaf > 0n) return differenceXaf <= inFlightInXaf ? 'IN_FLIGHT' : 'DRIFT';
+    const missing = -differenceXaf;
+    if (missing <= inFlightOutXaf) return 'IN_FLIGHT';
+    return missing <= inFlightOutXaf + feeMaxXaf ? 'FEES' : 'DRIFT';
+  })();
+  return { differenceXaf, verdict };
+}
+
+/** What the owner is told of: a difference nothing explains, or a hole in the entries, whatever the sums. */
+export const isTrouble = ({ verdict, gapCount }: { verdict: ReconciliationVerdict; gapCount: number }): boolean => verdict === 'DRIFT' || gapCount > 0;
+
+/** What makes two nights' trouble one and the same. */
+export type Trouble = { verdict: ReconciliationVerdict; differenceXaf: bigint; unbooked: number; stray: number; payouts: number };
+
+export const isSameTrouble = (a: Trouble, b: Trouble): boolean =>
+  a.verdict === b.verdict && a.differenceXaf === b.differenceXaf && a.unbooked === b.unbooked && a.stray === b.stray && a.payouts === b.payouts;
+
+/**
+ * Assumption (unconfirmed, owner absent 01/01/2027): MMGate takes at most 3 % of an operation. To be
+ * set from the real-money test. Too high hides a real loss until the fees are booked (08-16); too low
+ * raises an alarm for fees alone.
+ */
+export const FEE_MAX_BPS_DEFAULT = 300;
+const FEE_MAX_BPS_LIMIT = 1_000;
+
+/** `RECONCILIATION_FEE_MAX_BPS`, read once at start: a wrong value stops the API, naming the variable. */
+export function feeMaxBps(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.RECONCILIATION_FEE_MAX_BPS?.trim() || String(FEE_MAX_BPS_DEFAULT);
+  if (!/^\d{1,4}$/.test(raw) || Number(raw) > FEE_MAX_BPS_LIMIT) throw new Error(`RECONCILIATION_FEE_MAX_BPS must be a whole number of basis points from 0 to ${FEE_MAX_BPS_LIMIT}`);
+  return Number(raw);
+}
