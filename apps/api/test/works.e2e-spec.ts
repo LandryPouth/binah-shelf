@@ -13,7 +13,7 @@ import { createAlias, releaseClaims, setCopyOtherTitle } from '../src/catalog/ti
 import { StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { TERMS_VERSION } from '../src/identity/public/index.js';
-import { changedWhileKeyHeld, namedThenUnnamed, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
+import { changedWhileKeyHeld, deadlockedOnRow, namedThenUnnamed, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 import { prismaRun, recomputedWorks, storedWorks, type WorkState } from './fixtures/stock-summary.js';
 import { createWork } from './fixtures/works.js';
@@ -1012,6 +1012,71 @@ describe('the printings of one work (story 15-11)', () => {
         const [x, y] = await worksOf(pair.fr.id, pair.en.id);
         expect(x, label).not.toBe(y);
         await right(ids, label);
+      }
+    });
+
+    const slugOf = async (id: string) => (await prisma.book.findUniqueOrThrow({ where: { id }, select: { slug: true } })).slug;
+    /** « Réunir avec un autre titre », as the admin's page posts it. */
+    const join = (admin: { cookie: string }, slug: string, otherSlug: string) => {
+      ip = nextIp();
+      return http().post('/v1/admin/title-links').set('Cookie', admin.cookie).send({ slug, otherSlug }).then((res) => res);
+    };
+    const remove = (admin: { cookie: string }, aliasId: string) => {
+      ip = nextIp();
+      return http().delete(`/v1/admin/title-aliases/${aliasId}`).set('Cookie', admin.cookie).then((res) => res);
+    };
+
+    it('story 15-16: the owner’s join takes the author’s key before any title or book row (the one lock order)', async () => {
+      const [a, b, admin] = [await shop('join-order-fr'), await shop('join-order-en'), await account('join-order-admin', 'ADMIN')];
+      for (const probe of ['book', 'alias'] as const) {
+        const pair = await paired(a, b);
+        // A removed title between the two: the join reads and lifts it.
+        expect((await remove(admin, (await aliasOn(pair.fr.id)).id)).status).toBe(204);
+        const [slug, otherSlug] = [await slugOf(pair.fr.id), await slugOf(pair.en.id)];
+        const joined = await whileWorkKeyHeld(pair.fr.id, () => join(admin, slug, otherSlug), probe === 'alias' ? aliasFree(pair.fr.id) : undefined);
+        expect([joined.bookRowFree, joined.answer.status], probe).toEqual([true, 204]);
+        const [x, y] = await worksOf(pair.fr.id, pair.en.id);
+        expect(x, probe).toBe(y);
+        await right([pair.fr.id, pair.en.id], probe);
+      }
+    });
+
+    it('story 15-16: a join that loses a deadlock runs again: 204, one journal line', async () => {
+      const [a, b, admin] = [await shop('join-lost-fr'), await shop('join-lost-en'), await account('join-lost-admin', 'ADMIN')];
+      const pair = await paired(a, b);
+      const alias = await aliasOn(pair.fr.id);
+      const [slug, otherSlug] = [await slugOf(pair.fr.id), await slugOf(pair.en.id)];
+      const answer = await deadlockedOnRow(pair.fr.id, { sql: 'SELECT 1 FROM "BookTitleAlias" WHERE "id" = $1 FOR UPDATE', params: [alias.id] }, () => join(admin, slug, otherSlug));
+      expect(answer.status).toBe(204);
+      expect(await prisma.auditEntry.count({ where: { actorId: admin.id, action: 'TITLE_ALIAS_ADDED' } })).toBe(1);
+      await right([pair.fr.id, pair.en.id]);
+    });
+
+    it('story 15-16 (criterion 6), twenty rounds: two titles joined by the owner and the title removed, a printing created by a shop, an author corrected and stock held on both, at once', { timeout: 300_000 }, async () => {
+      const [a, b, admin] = [await shop('join-cross-fr'), await shop('join-cross-en'), await account('join-cross-admin', 'ADMIN')];
+      const [one, two] = [client(), client()];
+      for (let round = 0; round < 20; round++) {
+        const pair = await paired(a, b);
+        const { author } = pair;
+        const moved = await printing({ title: pair.en.title, author: `Beti ${TOKEN} ${letters()}`, language: 'en' });
+        const alias = await aliasOn(pair.fr.id);
+        const slugs = [await slugOf(pair.fr.id), await slugOf(pair.en.id)];
+        // From either page, in turn.
+        if (round % 2) slugs.reverse();
+        const [joined, removed, created, , held, other] = await Promise.all([
+          join(admin, slugs[0]!, slugs[1]!),
+          remove(admin, alias.id),
+          publish(b, { title: `Road ${TOKEN} ${letters()}`, author, language: 'en' }),
+          prisma.$transaction(async (tx) => {
+            await tx.$executeRaw`SELECT public.binah_lock_works(ARRAY[${moved.id}::uuid], ${moved.title}::text, ${author}::text)`;
+            await tx.book.update({ where: { id: moved.id }, data: { author } });
+          }),
+          new StockHolds(one).reserve(ask([[pair.onFr.id, 1], [pair.onEn.id, 1]])),
+          new StockHolds(two).reserve(ask([[pair.onEn.id, 1], [pair.onFr.id, 1]])),
+        ]);
+        const label = `round ${round}`;
+        expect([joined.status, removed.status, created.status, held.ok, other.ok], label).toEqual([204, 204, 201, true, true]);
+        await right([pair.fr.id, pair.en.id, moved.id, await bookOfListing(created.body.id)], label);
       }
     });
   });

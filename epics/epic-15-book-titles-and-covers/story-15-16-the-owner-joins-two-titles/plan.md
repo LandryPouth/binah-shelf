@@ -10,7 +10,12 @@
 ## Decisions
 
 - **The owner's link skips the volume and number rule** (15-12's review, P3-3; 01/01/2027). It replaces « volumes that agree » in the spec's Behaviour, « of another volume » in criterion 4 and the volumes of criterion 7. Step 3 below loses « volumes », and the list has no volume or number filter.
-- **One migration after all**, against « No migration » above: `binah_title_pairs` applied `binah_title_volume` and `binah_title_digits` to every link, the owner's included, so the database would have refused what the spec accepts. `20270101000100_owner_link_any_volume` replaces the function; only a pair whose best link is the owner's skips the two tests. No column, no table lock; rollback in `prisma/rollbacks/`.
+- **One migration after all**, against « No migration » above: `binah_title_pairs` applied `binah_title_volume` and `binah_title_digits` to every link, the owner's included, so the database would have refused what the spec accepts. `20270101000100_owner_link_any_volume` replaces the function; only a pair whose best link is the owner's skips the two tests. No column, no table lock; rollback in `prisma/rollbacks/`. It replaces the « No migration » of Implementation Context and « Not touched: `prisma/` » below; the recomputation of `test/fixtures/stock-summary.ts` states the same exemption.
+- `linkTitles` writes the two alias rows itself (`INSERT … ON CONFLICT`): `createAlias` lifts no removal.
+- The journal line's subject is the alias of the printing at `slug`; its `after` holds both books and titles, the other alias, and the removals lifted and earlier links removed when there are any.
+- The list's `language` is that of the printing at `slug`; the page names the other one. An address is read up to 200 characters (a slug and its suffix pass 100).
+- The confirmation opens over the list, which stays open: « Annuler » comes back to the book picked.
+- Criterion 3's requests are tested in `test/one-book-two-titles.e2e-spec.ts` (its fixtures), not in `reader-requests.e2e-spec.ts`.
 
 ### The link, `linkTitles(tx, slug, otherSlug)`
 
@@ -78,17 +83,21 @@ binah-heavy ai-flow verify --story    # once, at the end
 
 ## Acceptance Traceability
 
-| # | Criterion | Proof (to write) |
+Each proof is `file::test`.
+
+| # | Criterion | Proof |
 |---|---|---|
-| 1 | two titles joined, journaled | `apps/api/test/title-aliases.e2e-spec.ts` |
-| 2 | later links change nothing | `apps/api/test/title-links.e2e-spec.ts`, `title-aliases.e2e-spec.ts` |
-| 3 | removed, then joined again | `apps/api/test/title-aliases.e2e-spec.ts`, `reader-requests.e2e-spec.ts` |
-| 4 | what the route refuses | `apps/api/test/title-aliases.e2e-spec.ts` |
-| 5 | who may do it | `apps/api/test/title-aliases.e2e-spec.ts`, `apps/web/__tests__/title-aliases.test.tsx` |
-| 6 | writes that cross | `apps/api/test/works.e2e-spec.ts` |
-| 7 | the list, and where the button shows | `apps/api/test/title-aliases.e2e-spec.ts`, `books.e2e-spec.ts`, `apps/web/__tests__/title-aliases.test.tsx` |
-| 8 | the removal's sentence | `apps/web/__tests__/title-aliases.test.tsx` |
+| 1 | two titles joined, journaled | `apps/api/test/title-aliases.e2e-spec.ts::criterion 1: picked in the list and confirmed…`; `apps/web/__tests__/title-aliases.test.tsx::criterion 1: picked, then confirmed with both titles…` |
+| 2 | later links change nothing | `apps/api/test/title-aliases.e2e-spec.ts::criterion 2: the owner’s link stays…`, `::criterion 2: an earlier link of the owner’s…`; `apps/api/test/title-links.e2e-spec.ts::story 15-16: a source that answers after the owner’s link…` |
+| 3 | removed, then joined again | `apps/api/test/title-aliases.e2e-spec.ts::criterion 3: removed, then joined again…`; `apps/api/test/one-book-two-titles.e2e-spec.ts::story 15-16 criterion 3: joined again…`, `::story 15-16 criterion 3: a shop that answered again…` |
+| 4 | what the route refuses | `apps/api/test/title-aliases.e2e-spec.ts::criterion 4: another author…`, `::criterion 4: joined by the owner already…` |
+| 5 | who may do it | `apps/api/test/title-aliases.e2e-spec.ts::criterion 5: a reader, a seller or nobody: 404…`; `apps/web/__tests__/title-aliases.test.tsx::criteria 5 and 7: the button on the admin's page only…`, `::no book, a failed read, no second factor…`; `apps/web/__tests__/book-page.test.tsx::story 15-16: the page gives an admin…` |
+| 6 | writes that cross | `apps/api/test/works.e2e-spec.ts::story 15-16 (criterion 6), twenty rounds…`, `::story 15-16: the owner’s join takes the author’s key…`, `::story 15-16: a join that loses a deadlock runs again…` |
+| 7 | the list, and where the button shows | `apps/api/test/title-aliases.e2e-spec.ts::criterion 7: the author’s books in the other language…`, `::criterion 7: nothing to list…`, `::criterion 7: every title of an author who has 500`, `::the owner joins titles of another volume, or with other numbers`; `apps/api/test/books.e2e-spec.ts::story 15-16: `joinable`…`; `apps/web/__tests__/title-aliases.test.tsx::the list, read on opening…`, `::no book, a failed read…`, `::criteria 5 and 7…` |
+| 8 | the removal's sentence | `apps/web/__tests__/title-aliases.test.tsx::criterion 8: removing a pair says…` |
 | 9 | browser check | `tasks.md`, `## Result` |
+
+The volume rule's exemption, in the database: `apps/api/test/migrations/one-book-two-titles.e2e-spec.ts::20270101000100_owner_link_any_volume…`, `apps/api/test/works.e2e-spec.ts::story 15-16: only the owner’s link joins titles of another volume…`.
 
 ## Situations for the review
 
