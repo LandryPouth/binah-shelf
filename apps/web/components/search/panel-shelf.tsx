@@ -26,7 +26,7 @@ const TIMEOUT_MS = 8_000;
 let kept: { at: number; data: DiscoverData } | null = null;
 
 async function askShelves(signal: AbortSignal): Promise<DiscoverData> {
-  const { data, response } = await browserApi.GET("/v1/discover", { signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+  const { data, response } = await browserApi.GET("/v1/discover", { signal });
   if (!response.ok || !data) throw new Error("discover");
   kept = { at: Date.now(), data };
   return data;
@@ -62,14 +62,25 @@ export function PanelShelf({ onPick, searches }: { onPick: () => void; /** The s
   useEffect(() => {
     if (kept && Date.now() - kept.at < FRESH_MS) return;
     const controller = new AbortController();
-    askShelves(controller.signal).then(setData, () => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
-    return () => controller.abort();
+    // By hand: `AbortSignal.any` is missing on the phones of a few years ago.
+    const deadline = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let gone = false;
+    askShelves(controller.signal)
+      .then(setData, () => {
+        // Too slow is a failure too; only a closed panel says nothing.
+        if (!gone) setFailed(true);
+      })
+      .finally(() => clearTimeout(deadline));
+    return () => {
+      gone = true;
+      clearTimeout(deadline);
+      controller.abort();
+    };
   }, [attempt]);
 
   if (!data && failed)
     return (
+      <>
       <div className="mt-6 flex flex-wrap items-center gap-x-5 px-[18px] text-[15px] text-muted desktop:px-8" role="status">
         {t("shelfFailed")}
         <Button
@@ -84,6 +95,9 @@ export function PanelShelf({ onPick, searches }: { onPick: () => void; /** The s
           <span className={drawnLine}>{t("shelfRetry")}</span>
         </Button>
       </div>
+      {/* The searches do not need the shelves. */}
+      {desktop ? <div className="px-8 py-5">{searches}</div> : null}
+      </>
     );
   // Nothing in stock anywhere: no shelf, the suggestions stay.
   if (data && data.popular.length === 0) return desktop ? <div className="px-8 py-5">{searches}</div> : null;

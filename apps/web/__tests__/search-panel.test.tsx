@@ -8,9 +8,11 @@ import { realCover } from "@/lib/kept-covers";
 
 /** The search panel before anything is typed: the shelves of the books in stock and a few searches. */
 const ask = vi.fn<(path: string) => Promise<{ data?: DiscoverData; response: Response }>>();
+/** The signal of the last request: the panel stops a request that takes too long. */
+let asked: AbortSignal | undefined;
 vi.mock("@binah/openapi-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@binah/openapi-client")>()),
-  createApiClient: () => ({ GET: (path: string) => ask(path) }),
+  createApiClient: () => ({ GET: (path: string, init?: { signal?: AbortSignal }) => ((asked = init?.signal), ask(path)) }),
 }));
 
 const book = (slug: string, over: Partial<DiscoverBook> = {}): DiscoverBook => ({
@@ -122,10 +124,30 @@ describe.each([
     ask.mockResolvedValueOnce(down());
     await renderPanel();
     expect(await screen.findByRole("status")).toHaveTextContent("L’étagère n’a pas pu s’afficher.");
+    // The searches do not need the shelves: they stay.
+    expect(screen.getByRole("link", { name: "Programme de 3e" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     await shelf("Les plus demandés");
     expect(screen.queryByRole("status")).toBeNull();
     expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it("says so too when the answer never comes, without `AbortSignal.any`, missing on older phones", async () => {
+    const any = vi.spyOn(AbortSignal, "any").mockImplementation(() => {
+      throw new TypeError("AbortSignal.any is not a function");
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      ask.mockImplementation(() => new Promise((_, reject) => asked!.addEventListener("abort", () => reject(asked!.reason))));
+      await renderPanel();
+      expect(screen.getByRole("list", { name: "Chargement des rayons…" })).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await screen.findByRole("status")).toHaveTextContent("L’étagère n’a pas pu s’afficher.");
+      expect(any).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      any.mockRestore();
+    }
   });
 
   it("with nothing in stock anywhere: no shelf, the searches to try stay", async () => {
