@@ -28,3 +28,5 @@ export { disputeOrderLabels, disputeOrderSteps, type DisputeOrderSteps } from '.
 export { type EscrowFacts, escrowFacts, escrowFactsByRef, lockEscrowFacts, notHandedOverAmong, notHandedOverWhere } from '../escrow-facts.js';
 // Story 08-16: the provider's fee expected on the orders paid in a period, beside what the owner records.
 export { expectedProviderFeeXaf } from '../fee-facts.js';
+// Story 18-01: what `reputation` reads of an order (handovers, missed deadlines, a shared number as a boolean).
+export { handedOverSince, type HandedOverOrder, missedDeadlines, type MissedDeadline, reliabilityOrder, type ReliabilityOrder } from '../reliability-facts.js';

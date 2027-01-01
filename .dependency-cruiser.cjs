@@ -548,6 +548,23 @@ module.exports = {
       from: { path: '^apps/api/test/' },
       to: { path: '^apps/api/src/home/', pathNot: '^apps/api/src/home/public/' },
     },
+    {
+      name: 'reputation-boundaries',
+      comment: 'Epic 18 (stories 18-01, 18-04) : reputation n\'utilise que les public/ de orders, disputes, moderation, listings, shops, identity, audit et phone-verification, prisma (ses tables), common et, du client Prisma généré, client et enums. Jamais payments : la story 18-07 le fera lire reputation, ce serait un cycle.',
+      severity: 'error',
+      from: { path: '^apps/api/src/reputation/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(reputation/|orders/public/|disputes/public/|moderation/public/|listings/public/|shops/public/|identity/public/|audit/public/|phone-verification/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'reputation-public-only',
+      comment: 'Epic 18 : les autres modules (et les tests) n\'utilisent que reputation/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(reputation/|app\\.module)' },
+      to: { path: '^apps/api/src/reputation/', pathNot: '^apps/api/src/reputation/public/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

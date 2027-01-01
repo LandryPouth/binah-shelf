@@ -282,6 +282,31 @@ describe('disputes for the owner (story 09-05)', () => {
     expect(await journal(twice.id, 'DISPUTE_DECIDED')).toHaveLength(1);
   });
 
+  it('story 18-01: bad faith goes with a side, is kept on the dispute and in the journal, and the parties never read it', async () => {
+    const against = await escalatedFor('bad-faith');
+    const as = owner(against.admin.cookie);
+    // With « sans suite » there is no side to hold it against; a word is not a boolean.
+    expect((await as.decide(against.id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON, badFaith: true }).expect(400)).body.error.code).toBe('DISPUTE_DECISION_INVALID');
+    expect((await as.decide(against.id, { outcome: 'NO_REFUND', decidedAgainst: 'READER', reason: REASON, badFaith: 'yes' }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    expect(await disputeOf(against.o.id)).toMatchObject({ status: 'ESCALATED', badFaith: false });
+    expect(await journal(against.o.id, 'DISPUTE_DECIDED')).toHaveLength(0);
+
+    await as.decide(against.id, { outcome: 'NO_REFUND', decidedAgainst: 'READER', reason: REASON, badFaith: true }).expect(200);
+    expect(await disputeOf(against.o.id)).toMatchObject({ status: 'DECIDED', decidedAgainst: 'READER', badFaith: true });
+    expect((await journal(against.o.id, 'DISPUTE_DECIDED'))[0]!.after).toMatchObject({ decidedAgainst: 'READER', badFaith: true });
+    for (const view of [
+      (await http().get(`/v1/orders/${against.o.ref}/dispute`).set('Cookie', against.aicha.cookie).expect(200)).body,
+      (await http().get(`/v1/seller/orders/${against.o.ref}/dispute`).set('Cookie', against.shopOwner.cookie).expect(200)).body,
+    ])
+      expect(JSON.stringify(view)).not.toMatch(/badFaith/);
+
+    // Left out: false, on the row and in the journal.
+    const plain = await escalatedFor('no-bad-faith');
+    await owner(plain.admin.cookie).decide(plain.id, { outcome: 'REFUND_ALL', decidedAgainst: 'SHOP', reason: REASON }).expect(200);
+    expect(await disputeOf(plain.o.id)).toMatchObject({ badFaith: false });
+    expect((await journal(plain.o.id, 'DISPUTE_DECIDED'))[0]!.after).toMatchObject({ badFaith: false });
+  });
+
   /** An escalated dispute (CODE_CONTESTED escalates at once) on a 1-book order of a fresh shop and reader. */
   async function escalatedFor(label: string) {
     const { owner: shopOwner, shop } = await sellerShop(label);

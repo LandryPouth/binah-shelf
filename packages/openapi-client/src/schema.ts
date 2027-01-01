@@ -1696,6 +1696,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/reliability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReliabilityController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/reliability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerReliabilityController_shop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop-application": {
         parameters: {
             query?: never;
@@ -5879,6 +5911,38 @@ export interface components {
             shopRateBps: number;
         };
         /** @enum {string} */
+        ReliabilityLevel: "NEW" | "VERY_RELIABLE" | "RELIABLE" | "TO_WATCH";
+        /** @enum {string} */
+        ReliabilityFaultKind: "DISPUTE_LOST" | "DISPUTE_BAD_FAITH" | "ACCEPT_DEADLINE_MISSED" | "LISTING_MISLEADING";
+        ReliabilityFaultDto: {
+            kind: components["schemas"]["ReliabilityFaultKind"];
+            /**
+             * @description 0.5, 1 or 2
+             * @example 1
+             */
+            points: number;
+            /** @description The order concerned; null for a removed listing */
+            orderRef: string | null;
+            /** @description The book of the removed listing; null otherwise */
+            title: string | null;
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: date-time
+             * @description It stops counting after this instant
+             */
+            until: string;
+        };
+        ReliabilityDto: {
+            level: components["schemas"]["ReliabilityLevel"];
+            /** @description Handed-over orders that count over the last 12 months */
+            handedOver: number;
+            /** @description The live faults, newest first, 50 at most */
+            faults: components["schemas"]["ReliabilityFaultDto"][];
+            /** @description Live faults beyond the 50 shown; they weigh in the level too */
+            moreFaults: number;
+        };
+        /** @enum {string} */
         StoreSpeciality: "LITTERATURE_AFRICAINE" | "JEUNESSE" | "NEUF" | "OCCASION" | "SCOLAIRE" | "BD_MANGAS" | "UNIVERSITAIRE" | "ANGLAIS";
         /** @enum {string} */
         StoreActivityType: "SHOP_WITH_PREMISES" | "MARKET_STAND";
@@ -7340,6 +7404,8 @@ export interface components {
             itemIds?: string[];
             /** @description A refund: SHOP or NONE; no refund: READER (« en faveur de la boutique ») or NONE (« sans suite ») */
             decidedAgainst: components["schemas"]["DisputeDecidedAgainst"];
+            /** @description Story 18-01: that party made a false statement (its fault counts double). False when absent; with NONE, DISPUTE_DECISION_INVALID. */
+            badFaith?: boolean;
             /** @example Les photos montrent des pages manquantes que l’annonce ne disait pas. */
             reason: string;
         };
@@ -13644,6 +13710,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicPricingDto"];
+                };
+            };
+        };
+    };
+    ReliabilityController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader’s own level, counted orders and faults; `Cache-Control: no-store` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the route takes no parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerReliabilityController_shop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop’s own level, counted orders and faults; `Cache-Control: no-store` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliabilityDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the route takes no parameter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description UNAUTHENTICATED
+             *
+             *     UNAUTHENTICATED
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN: not a seller; SHOP_NOT_APPROVED: no approved or suspended shop */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
         };
