@@ -704,9 +704,10 @@ describe('GET /v1/search', () => {
         const editions = await tx.$executeRaw`UPDATE public."BookEdition" e SET "publisher" = e."publisher" FROM public."Book" b WHERE b."id" = e."bookId" AND b."slug" = 'ville-cruelle'`;
         expect(editions).toBe(2);
         throw new Error('rollback');
-      }),
+        // A slow runner passes Prisma's default 5 s: the limit is not what this test is about.
+      }, { timeout: 30_000 }),
     ).rejects.toThrow('rollback');
-  });
+  }, 40_000);
 
   it('a copy photo can only come from the image host or the seed files', async () => {
     const shop = await store('Photo Garde');
