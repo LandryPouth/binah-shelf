@@ -1,5 +1,5 @@
 import type { TitleCandidates } from "@binah/openapi-client";
-import { adminGateRefusal, fetchWithSession } from "./session-client";
+import { adminGateRefusal, errorCodeOf, fetchWithSession } from "./session-client";
 
 export type RemoveTitleAliasOutcome = { ok: true } | { ok: false; error: "signedOut" | "secondFactor" | "failed" };
 
@@ -46,9 +46,12 @@ export async function readTitleCandidates(slug: string, send: typeof fetch = fet
 
 export type JoinTitlesOutcome = { ok: true } | { ok: false; error: "signedOut" | "secondFactor" | "refused" | "failed" };
 
+/** The answers that say these two cannot be joined, or that one is gone. Any other 409 is a write that crossed: to try again. */
+const JOIN_REFUSALS = ["TITLES_NOT_LINKABLE", "TITLE_ALREADY_JOINED", "BOOK_NOT_FOUND"];
+
 /**
- * « Réunir » (story 15-16): `POST /v1/admin/title-links`. `refused`: the two cannot be joined (409),
- * or a book is gone (404 `BOOK_NOT_FOUND`): the list is then read again.
+ * « Réunir » (story 15-16): `POST /v1/admin/title-links`. `refused` (`JOIN_REFUSALS`): the list is
+ * then read again.
  */
 export async function joinTitles(slug: string, otherSlug: string, send: typeof fetch = fetch): Promise<JoinTitlesOutcome> {
   try {
@@ -60,7 +63,7 @@ export async function joinTitles(slug: string, otherSlug: string, send: typeof f
     if (res.ok) return { ok: true };
     const gate = await adminGateRefusal(res);
     if (gate) return { ok: false, error: gate };
-    return { ok: false, error: res.status === 409 || res.status === 404 ? "refused" : "failed" };
+    return { ok: false, error: JOIN_REFUSALS.includes((await errorCodeOf(res)) ?? "") ? "refused" : "failed" };
   } catch {
     return { ok: false, error: "failed" };
   }

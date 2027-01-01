@@ -8,7 +8,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { bookHref } from "@/lib/search";
 import { removeTitleAlias } from "@/lib/title-aliases";
@@ -24,6 +24,8 @@ const JoinTitles = dynamic(() => import("./join-titles").then((module) => module
  * title is then never matched nor written again. Nothing to do day to day: no queue, no admin page.
  * `join` (story 15-16): the book whose title may be joined with another; the admin then has « Réunir
  * avec un autre titre », other titles or none, while the book has no partner (that one is removed first).
+ * A join or a removal takes the button used away with the page read again: the focus, left on the
+ * page's top, goes to the admin's block, so the keyboard goes on from there.
  */
 export function BookTitles({ titles, admin, join }: { titles: BookPageTitle[]; admin: boolean; join: { slug: string; author: string } | null }) {
   const t = useTranslations("titleAlias");
@@ -31,8 +33,18 @@ export function BookTitles({ titles, admin, join }: { titles: BookPageTitle[]; a
   const router = useRouter();
   const [asking, setAsking] = useState<BookPageTitle | null>(null);
   const [busy, setBusy] = useState(false);
+  const block = useRef<HTMLDivElement>(null);
+  const pageRead = useRef(false);
+  const expectPage = () => void (pageRead.current = true);
+  useEffect(() => {
+    if (!pageRead.current) return;
+    pageRead.current = false;
+    // Only a focus that was lost: never one the admin has moved meanwhile.
+    if (document.activeElement === document.body) block.current?.focus();
+  }, [titles]);
   const joinable = admin && join && !titles.some((title) => title.separates) ? join : null;
-  if (titles.length === 0 && !joinable) return null;
+  // The admin's block stays, empty or not: it is where the focus goes.
+  if (titles.length === 0 && !admin) return null;
 
   async function remove(title: BookPageTitle) {
     setBusy(true);
@@ -44,10 +56,11 @@ export function BookTitles({ titles, admin, join }: { titles: BookPageTitle[]; a
       return void toast.error(answer.error === "secondFactor" ? t("secondFactor") : t("failed"));
     }
     toast.success(t("removed"));
+    expectPage();
     router.refresh();
   }
 
-  return (
+  const list = (
     <>
       {titles.length > 0 ? (
         <ul aria-label={t("listLabel")} className="mt-2 flex flex-col gap-1 text-[14px] text-ink-2">
@@ -76,20 +89,27 @@ export function BookTitles({ titles, admin, join }: { titles: BookPageTitle[]; a
           ))}
         </ul>
       ) : null}
-      {joinable ? <JoinTitles key={joinable.slug} slug={joinable.slug} author={joinable.author} /> : null}
-      {admin ? (
-        <AlertOverlay
-          open={asking !== null}
-          onOpenChange={(open) => !open && !busy && setAsking(null)}
-          title={t("removeTitle", { title: asking?.title ?? "" })}
-          // The book's own other title (story 15-12): removing it makes two books of one.
-          description={asking?.separates ? t("separatesDescription", { title: asking.title }) : t("removeDescription")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("remove")}
-          destructive
-          onConfirm={() => asking && void remove(asking)}
-        />
-      ) : null}
+      {joinable ? <JoinTitles key={joinable.slug} slug={joinable.slug} author={joinable.author} onPageRead={expectPage} /> : null}
+    </>
+  );
+  if (!admin) return list;
+
+  return (
+    <>
+      <div ref={block} tabIndex={-1} role="group" aria-label={t("listLabel")} className={cn("rounded-sm", focusRing)}>
+        {list}
+      </div>
+      <AlertOverlay
+        open={asking !== null}
+        onOpenChange={(open) => !open && !busy && setAsking(null)}
+        title={t("removeTitle", { title: asking?.title ?? "" })}
+        // The book's own other title (story 15-12): removing it makes two books of one.
+        description={asking?.separates ? t("separatesDescription", { title: asking.title }) : t("removeDescription")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("remove")}
+        destructive
+        onConfirm={() => asking && void remove(asking)}
+      />
     </>
   );
 }

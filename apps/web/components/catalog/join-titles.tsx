@@ -17,10 +17,12 @@ type List = { status: "loading" } | { status: "failed" | "secondFactor" } | ({ s
  * « Réunir avec un autre titre » (story 15-16), an admin under a book's title: the books by the same
  * author in the other language, one button each (a drawer on a phone, a window on a computer, its
  * own scroll bar at the edge: `Overlay`), then the confirmation. Nothing is typed. The list is read
- * on opening, and again when the pick is refused (joined or deleted meanwhile). The API decides; the
- * list stays open under the confirmation, so « Annuler » comes back to the book picked.
+ * on opening, and again, with the page under it, when the pick is refused (joined or deleted
+ * meanwhile). The API decides; the list stays open under the confirmation, so « Annuler » comes back
+ * to the book picked. `onPageRead`: told before the page is read again, which can take this button
+ * away.
  */
-export function JoinTitles({ slug, author }: { slug: string; author: string }) {
+export function JoinTitles({ slug, author, onPageRead }: { slug: string; author: string; onPageRead: () => void }) {
   const t = useTranslations("titleAlias");
   const language = useTitleLanguage();
   const router = useRouter();
@@ -48,12 +50,15 @@ export function JoinTitles({ slug, author }: { slug: string; author: string }) {
     if (answer.ok) {
       toast.success(t("joined"));
       setOpen(false);
+      onPageRead();
       return router.refresh();
     }
     if (answer.error === "signedOut") return router.refresh();
     if (answer.error === "secondFactor") return void toast.error(t("secondFactor"));
     if (answer.error === "failed") return void toast.error(t("joinFailed"));
     toast.error(t("joinRefused"));
+    onPageRead();
+    router.refresh();
     void read();
   }
 

@@ -316,21 +316,57 @@ describe("« Réunir avec un autre titre » (story 15-16)", () => {
       [refused(409, "TITLE_ALREADY_JOINED"), "Ces deux titres ne peuvent pas être réunis.", 2],
       [refused(404, "BOOK_NOT_FOUND"), "Ces deux titres ne peuvent pas être réunis.", 2],
       [refused(500, "INTERNAL"), "Les titres n’ont pas pu être réunis. Réessayez.", 1],
+      // Crossed twice by another write: a 409 too, but nothing says the two cannot be joined.
+      [refused(409, "REFERENCE_DECIDED"), "Les titres n’ont pas pu être réunis. Réessayez.", 1],
       [refused(403, "SECOND_FACTOR_REQUIRED"), "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez.", 1],
     ] as const) {
       fetchMock.mockReset().mockResolvedValueOnce(list()).mockResolvedValueOnce(response).mockResolvedValue(list([medal]));
       toast.error.mockReset();
+      refresh.mockReset();
       titles();
       const { user, panel } = await open();
       await user.click(await within(panel).findByRole("button", { name: "Houseboy" }));
       await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Réunir" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(sentence));
+      // Refused: something changed meanwhile, so the page under the list is read again too.
+      expect(refresh, sentence).toHaveBeenCalledTimes(reads === 2 ? 1 : 0);
       const gets = () => fetchMock.mock.calls.filter(([url]) => String(url).includes("candidates")).length;
       await waitFor(() => expect(gets(), sentence).toBe(reads));
       if (reads === 2) await waitFor(() => expect(within(panel).queryByRole("button", { name: "Houseboy" })).toBeNull());
       expect(toast.success).not.toHaveBeenCalled();
       cleanup();
     }
+  });
+
+  it("after a join or a removal, the button used gone with the page read again: the focus goes to the titles under the book's", async () => {
+    const pair = { ...line, title: "Houseboy", separates: true };
+    const page = (shown: BookPage["otherTitles"]) => withIntl(<BookTitles titles={shown} admin join={vie} />);
+    // `hidden`: jsdom never ends the drawer's closing animation, so the page stays aria-hidden here.
+    const group = () => screen.getByRole("group", { name: "Autres titres du livre", hidden: true });
+
+    fetchMock.mockResolvedValueOnce(list()).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const joining = render(page([]));
+    const { user, panel } = await open();
+    await user.click(await within(panel).findByRole("button", { name: "Houseboy" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Réunir" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    joining.rerender(page([pair]));
+    await waitFor(() => expect(group()).toHaveFocus());
+    // The next control is the keyboard's next stop.
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Retirer ce titre" })).toHaveFocus();
+    cleanup();
+
+    refresh.mockReset();
+    fetchMock.mockReset().mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const removing = render(page([pair]));
+    const again = userEvent.setup();
+    await again.click(screen.getByRole("button", { name: "Retirer ce titre" }));
+    await again.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Retirer ce titre" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    removing.rerender(page([]));
+    await waitFor(() => expect(group()).toHaveFocus());
   });
 
   it("criterion 8: removing a pair says that only the owner can join the two titles again, in both languages", async () => {
