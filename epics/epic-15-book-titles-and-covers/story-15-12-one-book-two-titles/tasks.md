@@ -1,6 +1,6 @@
 # Tasks — Story 15-12
 
-## Status: in-progress
+## Status: done
 
 After 15-13. In order; tests first, seen failing; then the named files only. Paths without a prefix are under `apps/api/`. **Checkpoint A** = tasks 1 to 5, **checkpoint B** = tasks 6 to 11; one commit at least each.
 
@@ -42,7 +42,7 @@ After 15-13. In order; tests first, seen failing; then the named files only. Pat
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 14); servers stopped after (done with Playwright and the Chromium already on disk, not cdt)
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
 

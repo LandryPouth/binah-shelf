@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T00:53:37.941Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "quick",
+    "security": "quick",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T00:53:35.592Z",
+    "git": {
+      "commit": "a54937fc00f5d5eed353bea4cb0f1c08f08c5139",
+      "shortCommit": "a54937f",
+      "branch": "story-15-12-one-book-two-titles",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "68e5beee49494ea42cc52762415a5aed1e109136"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
