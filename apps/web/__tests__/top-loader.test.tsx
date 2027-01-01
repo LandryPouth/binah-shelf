@@ -117,7 +117,8 @@ describe("the top loading bar (story 16-02)", () => {
     const entries = [
       screen.getByRole("link", { name: "Chercher un livre" }),
       screen.getByRole("navigation", { name: messages.nav.mobile }).querySelector<HTMLAnchorElement>('a[aria-haspopup="dialog"]')!,
-      screen.getAllByRole("link", { name: "Rechercher" }).find((link) => link.getAttribute("aria-haspopup") === "dialog")!,
+      // The top bar's field (a computer's).
+      screen.getByRole("link", { name: messages.nav.searchField }),
     ];
     for (const entry of entries) {
       expect(entry).toBeTruthy();

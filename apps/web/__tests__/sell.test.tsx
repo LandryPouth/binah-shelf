@@ -72,9 +72,11 @@ describe("/sell", () => {
   });
 
   it("the home's seller line says when the money comes, no rate (story 08-03)", async () => {
-    const { SellerCall } = await import("@/components/home/seller-call");
-    renderWithIntl(<SellerCall />);
-    expect(screen.getByText("Votre argent arrive par Mobile Money après chaque remise.")).toBeInTheDocument();
+    // The line is the foot of the bookshops' section; with no shop it stands alone.
+    const { Bookshops } = await import("@/components/home/bookshops");
+    renderWithIntl(<Bookshops shops={[]} />);
+    expect(screen.getByRole("heading", { name: "Vous vendez des livres ? Ouvrez votre boutique." })).toBeInTheDocument();
+    expect(screen.getByText("La publication est gratuite. Votre argent arrive par Mobile Money après chaque remise.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/commission|%/i);
   });
 
@@ -88,14 +90,10 @@ describe("/sell", () => {
     expect(screen.getByRole("link", { name: "Voir le tarif" })).toHaveAttribute("href", "#tarif");
     view.unmount();
 
-    // The home's « Vendre » block and the bookshops' tile lead to /sell, no longer to the seller space.
-    const { SellerCall } = await import("@/components/home/seller-call");
-    const home = renderWithIntl(<SellerCall />);
-    expect(within(home.container).getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
-    home.unmount();
+    // The home's line for sellers leads to /sell, no longer to the seller space, beside the shops' own doors.
     const { Bookshops } = await import("@/components/home/bookshops");
-    renderWithIntl(<Bookshops stores={[{ slug: "page-237", name: "Page 237", district: "Bastos", inStock: 3 }]} />);
+    renderWithIntl(<Bookshops shops={[{ slug: "page-237", name: "Page 237", district: "Bastos", inStock: 3, books: [] }]} />);
     expect(screen.getByRole("link", { name: "Ouvrir ma boutique" })).toHaveAttribute("href", "/sell");
-    expect(screen.getByText("Page 237").closest("a")).toHaveAttribute("href", "/stores/page-237");
+    for (const door of screen.getAllByRole("link", { name: /^Entrer chez Page 237/ })) expect(door).toHaveAttribute("href", "/stores/page-237");
   });
 });

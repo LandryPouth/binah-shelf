@@ -1,7 +1,6 @@
 "use client";
 
-import { CartIcon, HomeIcon, PersonIcon, SearchIcon } from "@binah/ui/components/nav-icons";
-import { Book } from "lucide-react";
+import { HomeTabIcon, MeTabIcon, SearchTabIcon, StoresTabIcon } from "@binah/ui/components/tab-icons";
 import { TabBar } from "@binah/ui/components/tab-bar";
 import { searchQueryText } from "@binah/shared";
 import { TopNav } from "@binah/ui/components/top-nav";
@@ -76,9 +75,9 @@ export function ReaderTopNav({ user = null, cartCount = null }: BarProps) {
   );
 }
 
-export function ReaderTabBar({ user = null, cartCount = null }: BarProps) {
+/** The places to go, one thumb away; the shelf and the cart are in the top bar. */
+export function ReaderTabBar({ user = null }: Pick<BarProps, "user">) {
   const t = useTranslations("nav");
-  const count = useCartCount(user ? cartCount : null) ?? 0;
   const pathname = usePathname();
   // The page's own query stays under the modal and after sign-in (`/search?q=amal`).
   const search = useSearchParams().toString();
@@ -88,25 +87,18 @@ export function ReaderTabBar({ user = null, cartCount = null }: BarProps) {
       label={t("mobile")}
       active={activeReaderTab(pathname, user !== null)}
       currentPath={currentPathOf(pathname)}
+      // The search's results have their own way up, beside their filters (story 06-02).
+      top={pathname === routes.search ? undefined : { word: t("tabs.top"), label: t("toTop") }}
       items={[
-        { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeIcon /> },
+        { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeTabIcon /> },
         // A search entry: on a phone it opens the search drawer (decision of 30/11/2026); `/search` without JavaScript.
-        { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchIcon />, onOpen: openSearchDrawer },
-        // A book, not a shop front (story 06-02): lighter at 22 px than an open book, and distinct from the shelf.
-        { key: "stores", href: routes.stores, label: t("tabs.stores"), icon: <Book aria-hidden="true" size={22} strokeWidth={1.7} /> },
-        {
-          key: "cart",
-          href: routes.cart,
-          label: t("tabs.cart"),
-          icon: <CartIcon />,
-          count,
-          countLabel: t("cartCount", { count }),
-        },
+        { key: "search", href: routes.search, label: t("tabs.search"), icon: <SearchTabIcon />, onOpen: openSearchDrawer },
+        { key: "stores", href: routes.stores, label: t("tabs.stores"), icon: <StoresTabIcon /> },
         {
           key: "me",
           href: user ? routes.account : modalHref(currentPathOf(pathname), search, "login"),
           label: t("tabs.me"),
-          icon: <PersonIcon />,
+          icon: <MeTabIcon />,
         },
       ]}
     />

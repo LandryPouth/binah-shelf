@@ -141,7 +141,7 @@ export function AuthForm({
       </Button>
 
       {login ? null : (
-        <p className="mt-5 text-[12.5px] leading-relaxed text-muted">
+        <p className="mt-5 text-sm leading-relaxed text-muted">
           {t("signup.phoneLater")} {t("signup.sell")}{" "}
           <Link href={routes.sellOnboarding} className="text-ink underline underline-offset-2 hover:text-accent-strong">
             {t("signup.sellAction")}
@@ -149,13 +149,13 @@ export function AuthForm({
         </p>
       )}
 
-      <p className="mt-6 border-t border-line pt-5 text-center text-[14px] text-ink-2">
+      <p className="mt-5 border-t border-line pt-2.5 text-center text-[15px] text-ink-2">
         {(login ? t("login.swap") : t("signup.swap"))}{" "}
         <Link
           href={swapHref}
           replace
           scroll={false}
-          className="text-accent-strong underline underline-offset-2"
+          className="inline-flex min-h-11 items-center rounded-button px-1 font-medium text-accent-strong underline underline-offset-2"
         >
           {(login ? t("login.swapAction") : t("signup.swapAction"))}
         </Link>
@@ -168,7 +168,7 @@ function ErrorLine({ id, error }: { id: string; error?: AuthErrorKey }) {
   const t = useTranslations("auth.errors");
   if (!error) return null;
   return (
-    <p id={id} className="mt-1.5 text-[13px] text-danger">
+    <p id={id} className="mt-1.5 text-sm text-danger">
       {/* check-messages-ignore: AuthErrorKey is the union of the keys of auth.errors, typed in lib/auth-client.ts */}
       {t(error)}
     </p>
@@ -196,7 +196,7 @@ function AuthPasswordField({ id, login, error }: { id: string; login: boolean; e
       describedBy={error ? `${id}-error` : undefined}
       labelAside={
         login ? (
-          <Link href={routes.forgotPassword} className="text-[13px] text-ink underline-offset-2 hover:text-accent-strong hover:underline">
+          <Link href={routes.forgotPassword} className="-mr-2 inline-flex min-h-11 items-center rounded-button px-2 text-sm text-ink underline-offset-2 hover:text-accent-strong hover:underline">
             {t("login.forgot")}
           </Link>
         ) : null

@@ -14,7 +14,7 @@ export const CLIENT_NAMESPACES = {
    * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04); the other title a live search row matched, its book page line and the admin's « Retirer ce titre » (story 15-03);
    * the terms to accept, on whatever page the account is, and « Supprimer mon compte » from there (story 13-03).
    */
-  root: ["app", "shell", "nav", "liveSearch", "search.discover", "search.filters.rayonChips", "book", "states", "auth", "accountEmails", "language", "translation", "titleAlias", "terms", "myAccount.delete", "myAccount.errors", "myAccount.reauth"],
+  root: ["app", "shell", "nav", "liveSearch", "search.card", "search.discover", "search.filters.rayonChips", "book", "states", "auth", "accountEmails", "language", "translation", "titleAlias", "terms", "myAccount.delete", "myAccount.errors", "myAccount.reauth"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,

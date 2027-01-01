@@ -193,8 +193,9 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const bar = document.querySelector<HTMLElement>("[data-slot=glass-bar]")!;
     expect(bar).toHaveClass("glass");
     expect(bar).not.toHaveClass("glass-panel");
-    // The bar's top stands 160 px over the screen's edge; the page frame gives 64 px, the article the rest.
-    expect(document.querySelector("[data-slot=book-page]")).toHaveClass("pb-[calc(7rem+env(safe-area-inset-bottom))]", "desktop:pb-0");
+    // The bar floats 10 px over the tab bar; the article keeps the room for both (`--tab-bar`, tokens.css).
+    expect(bar).toHaveClass("bottom-[calc(var(--tab-bar)+10px)]");
+    expect(document.querySelector("[data-slot=book-page]")).toHaveClass("pb-[calc(var(--tab-bar)+28px)]", "desktop:pb-0");
   });
 
   it("in English: « 3 shops · 3,800 – 7,500 FCFA » in the header and the phone's bar (story 16-01)", async () => {

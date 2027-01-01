@@ -1,7 +1,6 @@
 "use client";
 
 import { createApiClient, type DiscoverData } from "@binah/openapi-client";
-import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { SlideRow } from "@binah/ui/components/slide-row";
@@ -12,10 +11,9 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
+import { ShelfBook, coverPlace, realCoversFirst } from "@/components/catalog/shelf-book";
 import { Link } from "@/i18n/navigation";
-import { useFormat } from "@/lib/format";
-import { realCover } from "@/lib/kept-covers";
-import { bookHref, NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
+import { NO_SEARCH_FILTERS, searchAddressHref } from "@/lib/search";
 
 /** The browser's client of the API, on the site's own origin (`/api`, next.config rewrites). */
 const browserApi = createApiClient("/api");
@@ -33,13 +31,6 @@ async function askShelves(signal: AbortSignal): Promise<DiscoverData> {
 }
 
 const POPULAR = "popular";
-type ShelfBook = DiscoverData["popular"][number];
-/** The real covers first, then the drawn ones, the copies' photos last; otherwise in the API's order. */
-const rank = (book: ShelfBook) => (realCover(book) ? 0 : book.photoUrl ? 2 : 1);
-const realCoversFirst = (a: ShelfBook, b: ShelfBook) => rank(a) - rank(b);
-
-/** How wide a generated cover or a copy's photo is, at a cover's height. */
-const PLACE = "w-[calc(var(--cover)*2/3)]";
 
 /**
  * The search panel's shelf (owner's request of 01/01/2027): the books really in stock (`GET /v1/discover`,
@@ -51,8 +42,6 @@ export function PanelShelf({ onPick, searches }: { onPick: () => void; /** The s
   const t = useTranslations("liveSearch.idle");
   const tDiscover = useTranslations("search.discover");
   const tRayon = useTranslations("search.filters");
-  const tPrice = useTranslations("liveSearch");
-  const format = useFormat();
   const [data, setData] = useState<DiscoverData | null>(() => kept?.data ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -110,6 +99,7 @@ export function PanelShelf({ onPick, searches }: { onPick: () => void; /** The s
       key={key}
       value={key}
       className={cn(
+        "min-w-11",
         "group/link h-11 flex-none justify-start rounded-full border-0 bg-transparent px-0 text-[14px] font-normal text-muted shadow-none after:hidden hover:text-ink data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink desktop:h-[34px] desktop:w-fit!",
         focusRing,
       )}
@@ -142,27 +132,12 @@ export function PanelShelf({ onPick, searches }: { onPick: () => void; /** The s
         {shelf
           ? [...shelf.books].sort(realCoversFirst).map((book, index) => (
               <li key={book.slug} className="motion-safe:animate-bs-shelve" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
-                <Link href={bookHref(book.slug)} onClick={onPick} className={cn("group/book grid w-min rounded-sm text-ink no-underline transition-opacity duration-200 group-has-[a:hover]/books:opacity-60 hover:opacity-100!", focusRing)}>
-                  <span className="flex h-(--cover) items-end motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--ease-spring) motion-safe:group-hover/book:-translate-y-2">
-                    {realCover(book) ? (
-                      // A real cover: whole, at its own proportions.
-                      <img src={realCover(book)!} alt="" className="block h-(--cover) w-auto max-w-none rounded-l-cover-spine rounded-r-cover shadow-cover" />
-                    ) : (
-                      <BookCover title={book.title} author={book.author} photo={book.photoUrl ? { src: book.photoUrl, alt: "" } : undefined} className={PLACE} />
-                    )}
-                  </span>
-                  <span className="mt-3 w-0 min-w-full truncate font-serif text-[15px] leading-tight group-hover/book:text-accent-strong">{book.title}</span>
-                  <span className="mt-0.5 w-0 min-w-full truncate text-[12.5px] text-muted">{book.author}</span>
-                  <span className="mt-1 w-0 min-w-full truncate text-[13px] text-ink">
-                    {book.shopsCount > 1 ? <span className="text-muted">{tPrice("from")} </span> : null}
-                    {tPrice("price", { price: format.priceDigits(book.minPriceXaf) })}
-                  </span>
-                </Link>
+                <ShelfBook book={book} onPick={onPick} />
               </li>
             ))
           : Array.from({ length: 5 }, (_, index) => (
               <li key={index} aria-hidden="true">
-                <Skeleton className={cn("h-(--cover)", PLACE)} />
+                <Skeleton className={cn("h-(--cover)", coverPlace)} />
                 <Skeleton className="mt-3 h-3.5 w-20" />
                 <Skeleton className="mt-1.5 h-3 w-12" />
               </li>
