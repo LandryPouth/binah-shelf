@@ -30,8 +30,9 @@ type Say<Key extends string = SharedKey> = (key: Key, values?: Record<string, st
 const when = (format: Format, at: string) => ({ date: format.dayMonth(at), time: doualaTime(at, format.locale) });
 
 /** The reader also reads until when a problem can be reported: 24 h, whenever the payout is. */
-function readerText(t: Say<SharedKey | "untilOnly" | "report">, format: Format, escrow: OrderEscrow): string | null {
+function readerText(t: Say<SharedKey | "untilOnly" | "report" | "refunded">, format: Format, escrow: OrderEscrow): string | null {
   const { state, releasesFrom, disputeUntil } = escrow;
+  if (state === "REFUNDED") return t("refunded");
   if (state !== "HELD" && state !== "HELD_STOPPED") return commonText(t, format, escrow);
   if (releasesFrom && releasesFrom === disputeUntil) return t("until", when(format, releasesFrom));
   const held = state === "HELD_STOPPED" ? t("stopped") : releasesFrom ? t("untilOnly", when(format, releasesFrom)) : t("held");
@@ -45,7 +46,7 @@ function shopText(t: Say, format: Format, escrow: OrderEscrow): string | null {
   return commonText(t, format, escrow);
 }
 
-/** A refunded payment says nothing yet (08-07). */
+/** A refunded payment says nothing more to the shop: its parcel page says it (`ShopRefundLine`, 08-07). */
 function commonText(t: Say, format: Format, { state, closedAt }: OrderEscrow): string | null {
   switch (state) {
     case "RELEASING":

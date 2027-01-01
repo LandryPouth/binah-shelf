@@ -21,6 +21,7 @@ import { decideDispute, decisionReasonFits, sidesOf } from "@/lib/admin-disputes
 import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
+import type { OrderRefund } from "@/lib/refunds";
 
 const sectionTitle = "font-mono text-[11.5px] font-medium tracking-[0.05em] text-muted uppercase";
 
@@ -31,7 +32,7 @@ const sectionTitle = "font-mono text-[11.5px] font-medium tracking-[0.05em] text
  * ces livres », whom it favours, and a reason of 10 to 500 characters, confirmed in an AlertOverlay
  * (a bottom drawer on a phone). Decided: the outcome, the side and the reason, read only.
  */
-export function OwnerDisputeView({ dispute }: { dispute: OwnerDispute }) {
+export function OwnerDisputeView({ dispute, refunds }: { dispute: OwnerDispute; refunds?: readonly OrderRefund[] }) {
   const t = useTranslations("adminDisputes.detail");
   const tDisputes = useTranslations("disputes");
   const format = useFormat();
@@ -121,7 +122,7 @@ export function OwnerDisputeView({ dispute }: { dispute: OwnerDispute }) {
           {t("said")}
         </h3>
         <History history={dispute.history} />
-        <DisputeThread dispute={dispute} items={dispute.items} side="owner" storeName={dispute.storeName} />
+        <DisputeThread dispute={dispute} items={dispute.items} storeName={dispute.storeName} refunds={refunds} />
       </section>
 
       {dispute.status === "DECIDED" ? <Decided dispute={dispute} /> : dispute.status === "ESCALATED" ? <DecisionForm dispute={dispute} /> : <p className="text-[14.5px] text-ink-2">{t("notEscalated")}</p>}
@@ -178,7 +179,6 @@ function Decided({ dispute }: { dispute: OwnerDispute }) {
       </p>
       {dispute.decisionReason ? <p className="mt-1 text-[15px] whitespace-pre-line text-ink-2">{dispute.decisionReason}</p> : null}
       {dispute.decidedAt ? <p className="mt-2 font-mono text-[12.5px] text-muted">{t("detail.decided.on", { day: format.dayMonth(dispute.decidedAt), time: format.clockAt(dispute.decidedAt) })}</p> : null}
-      <p className="mt-2 text-[14px] text-ink-2">{t("decision.noMoney")}</p>
     </section>
   );
 }
@@ -336,7 +336,7 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
           ) : null}
         </div>
       </div>
-      <p className="mt-5 text-[14px] text-ink-2">{t("noMoney")}</p>
+      <p className="mt-5 text-[14px] text-ink-2">{t("money")}</p>
       <Button type="button" variant="ink" size="lg" className="mt-4 h-12 w-full rounded-full text-[15px] desktop:w-auto desktop:px-8" onClick={ask}>
         {t("submit")}
       </Button>

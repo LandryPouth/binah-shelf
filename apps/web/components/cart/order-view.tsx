@@ -7,6 +7,7 @@ import { CopyLanguage } from "@/components/catalog/copy-language";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ReaderEscrowLine } from "@/components/orders/escrow-line";
+import { ReaderRefundLines } from "@/components/orders/refund-line";
 import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
 import type { OrderEscrow } from "@/lib/escrow";
 import { OrderActions } from "@/components/orders/order-actions";
@@ -21,6 +22,7 @@ import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 import { holdsMoney } from "@/lib/payments";
+import { allRefunded, type OrderRefund } from "@/lib/refunds";
 
 /**
  * One order (story 07-01, completed by 07-05): its ref and status with its history, the books as
@@ -35,13 +37,16 @@ import { holdsMoney } from "@/lib/payments";
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
  * Story 08-13: under the total, where the money stands (`ReaderEscrowLine`).
+ * Story 08-07: what is given back (`ReaderRefundLines`), in place of the payment's notice; money
+ * received and given back no longer holds the order, so « Remettre dans le panier » comes back.
  */
-export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean }) {
+export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, refunds = [] }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; refunds?: readonly OrderRefund[] }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
-  const holding = holdsMoney(payment);
+  const refundDue = payment?.state === "REFUND_DUE";
+  const holding = holdsMoney(payment) && !(refundDue && allRefunded(refunds));
   const paymentStatus =
     !holding || order.status === "CANCELLED"
       ? undefined
@@ -70,7 +75,8 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
             <p>{t("held", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
           </div>
         ) : null}
-        {holding || paymentUnread ? (
+        <ReaderRefundLines refunds={refunds} />
+        {(holding && !(refundDue && refunds.length > 0)) || paymentUnread ? (
           <p data-slot="order-payment" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {!holding
               ? t("payment.notice.unread")
