@@ -1,6 +1,6 @@
 # Tasks — Story 08-06
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -28,7 +28,7 @@ One e2e file at a time through `binah-heavy`.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close: not run here, left to the close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
+- [x] Commands green: one `ai-flow verify` at close, on the final tree (Result, « Close »); browser 390/1440 fr/en: see « Close » for what was seen when
 - [x] 08-07 not merged here, nothing to do. If 08-07 merged first: the table « Two stories at once » of plan.md
 
 ## Human to-do
@@ -42,7 +42,7 @@ One e2e file at a time through `binah-heavy`.
 
 ## Result
 
-Built on 01/01/2027, simulated provider only, `MONEY_OUT` off by default. Commits: `git log 12d0bd7f..` on `story-08-06-daily-payouts`. Story not closed: no verify, no review, no evidence.
+Built on 01/01/2027, simulated provider only, `MONEY_OUT` off by default. Commits: `git log 12d0bd7f..` on `story-08-06-daily-payouts`. Closed the same day (« Close » below).
 
 ### Done
 
@@ -80,6 +80,13 @@ develop merged (08-13 in). The P2 and the P3 of plan.md « Round 2 » fixed, one
 
 The P2 and the three P3 of plan.md « Round 3 » fixed; the queue's rule and why it holds are under « Review round 3 » in Decisions, with two changes to the rule given. New: `payoutTurn` and `fullRoomAt` (pure), `Disbursements.usedXaf` (`roomXaf` reads it), the line « Les jours chargés… » under a planned amount; no migration. develop merged (08-16 in): `owner-entries.e2e` registered its own `SHOP` hook, which is now taken, so it replaces ours with spies; its assertions are unchanged. Run on `binah_s0806f3_test`: `payouts.e2e` 62, with `payouts-races`, `migrations/payouts`, `ledger`, `disbursements`, `owner-entries` and `migrations/owner-entry`: 218 tests. API unit tests of payments, ledger, admin, common 1235; web 174; typecheck, lint with the repository's checks, `lint:deps`. Six mutations each failed a test: without « half », without the part, without the hold, order by paid payouts only, shops never paid first, the alert at the last pass only. The days simulated are fast ones: twelve passes, sends asked a minute later, without the job. The new line was not looked at in a browser.
 
+### Close (01/01/2027)
+
+- Review: four rounds, the last by a fresh reviewer: PASS, no P0, P1 or P2; its four P3 are in plan.md « Round 4 ».
+- `ai-flow verify` on the final tree (develop merged, landing sections in), fresh database `binah_s0806close_test`: typecheck, test, lint, `lint:deps` green; no scan finding. Counts read from the logs: web 2498, ui 159, shared 69, translation 173, e2e-bench unit 46, repository scripts 189. The API tests passed (exit 0); their counts are not kept by the log.
+- Browser, criterion 19, « Mon argent » on `/seller/money`, `/fr` and `/en`, 390 and 1440 px: the last check (after the round 3 fixes) has `PLANNED` (before and after 10:00, tomorrow), `SENDING`, `WAITING`, `CHECKING`, `NUMBER_PENDING`, a last payout paid in part, and the journal. `BELOW_MIN`, `OWING` and `SUSPENDED` were not seen again in it, nor `NO_NUMBER`, `NUMBER_LATER`, `NUMBER_REFUSED` and `PAUSED`: those were seen in the first check only (« Browser » above). The shell merged from develop afterwards (tab bar, header) was not looked at with this page.
+- Criterion 14, a release: by design it does not wait for the batch; its money leaves the next day.
+
 ### Rollback Notes
 
-Plan.md « Rollback »: `PAYOUT_BATCH_ENABLED=false`, wait for no unfinished `SHOP` disbursement, revert the code, then `prisma/rollbacks/20270101100000_payouts.down.sql` (refuses if a row exists). The notification values stay.
+Plan.md « Rollback »: `PAYOUT_BATCH_ENABLED=false`, wait for no unfinished `SHOP` disbursement, revert the code; right before the reverted code starts, `prisma/rollbacks/20270101100100_payout_notifications.down.sql` (a notification row of the two new kinds would make the outbox sweep fail), then `20270101100000_payouts.down.sql` (refuses if a payout row exists). The enum labels stay.

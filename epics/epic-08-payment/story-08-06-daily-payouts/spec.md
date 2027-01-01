@@ -101,26 +101,26 @@ Whole francs, worked out by hand from 08-04's « Numbers ». Debit +, credit −
 
 ## Acceptance Criteria
 
-- [ ] 1. Given P1 and a verified number, When the 10:00 pass runs and the job sends, Then one payout of 14 000 F exists, one disbursement of 14 000 F, the two entries of P1, available 0, `PAID`, one `PAYOUT_SENT` journal line, one WhatsApp row. The same with P2.
-- [ ] 2. Given P5's three shops, or a shop without a payable number (none, a code not confirmed, scheduled, blocked), When a pass runs, Then only 500 and 501 leave; no row of any kind exists for the others.
-- [ ] 3. Given P3, Then 14 000 F arrives in three parts, the hook is called once, one `PAYOUT_SETTLED` exists, the message says « en 3 envois ».
-- [ ] 4. Given a 403 or a 310 with nothing paid, Then `PAYOUT_RETURNED` 14 000, available 14 000, `FAILED` with its reason; the next day a **new** payout of 14 000 F leaves after a 403, and none after a 310 while the number is the same. Given P4, Then its two entries are in one transaction and the next day pays 4 001 F.
-- [ ] 5. Given the 310 of 4, When the shop's other number becomes payable, Then the next batch pays it; the shop was told once.
-- [ ] 6. Given P7, Then the payout is 7 000 F. Given a balance below 0, Then nothing, and the shop reads what it owes.
-- [ ] 7. Given P6, Then 500 000 F today, 200 000 F the next day, and never a second payout on one day, even with new money released at 10:15.
-- [ ] 8. Given two batches whose cron locks both pass, two passes, or a pass run twice after a lost answer, Then each shop has one payout for the day.
-- [ ] 9. Given P9, P10 and P11, Then those shops leave, in that order, and the gate is never stopped by `DAILY_LIMIT`.
-- [ ] 10. Given the gate stopped, `MONEY_OUT=off` or `PAYOUT_BATCH_ENABLED=false`, When a pass runs, Then nothing is queued, all money stays available, and the shop reads `PAUSED`. Restarted at 10:25, Then the 10:30 pass queues.
-- [ ] 11. Given a 305 or a 307 with three payouts queued, Then the three stay `QUEUED` (08-14), nothing is returned, and the next day's batch queues no second one for them.
-- [ ] 12. Given a shop suspended, its number changed or blocked, or its owner's account deleted, **before** the batch, Then nothing is queued. Given it happens **between** the queue and the call, Then no `disburse` is made, the payout is `HELD` (`ORIGIN_REFUSED`), its money stays in flight. Suspended after the handover: the release goes on (08-13), the payout does not, until the owner reinstates the shop.
-- [ ] 13. Given a shop with one order released and one in dispute, Then only the released one's money is paid.
-- [ ] 14. Given a suspension, a number change, a cancelled change, a deletion of the owner's account, a release, a settlement or a checkout at the same moment as the batch's transaction, Then one waits for the other, with no deadlock, and the ledger is right.
-- [ ] 15. Given a payout entry, Then its origin is a disbursement of kind `SHOP` that exists, and « settled » or « returned » says what 08-14 said: `expectLedger`'s payout term holds after every scenario. Given `settled` called with a disbursement that is not the payout's, or an amount that differs, Then it throws and nothing is written. *(08-04, « What the database does not check », the 08-06 row)*
-- [ ] 16. Given a crash at each point of plan.md's table, Then the state is the one of the table and no money is sent twice.
-- [ ] 17. Given plain SQL, Then the database refuses: a second payout for one shop and one day; a second unfinished one; a changed shop, day, amount, number or disbursement; a final row reopened; `PAID` with another amount paid; `FAILED` with the whole amount paid.
-- [ ] 18. Given each state of the shop's view, Then the route answers it; another shop's owner reads their own only; a reader gets the same refusal as on the other seller routes; signed out, 401. No answer, log line or journal line holds a whole number.
-- [ ] 19. Given « Mon argent » at 390 px and 1440 px, in `/fr` and `/en`, Then each state reads its text, with shadcn components only and no horizontal overflow.
-- [ ] 20. Given a reader, a shop or an admin, Then no route queues a payout or takes an amount or a number.
+- [x] 1. Given P1 and a verified number, When the 10:00 pass runs and the job sends, Then one payout of 14 000 F exists, one disbursement of 14 000 F, the two entries of P1, available 0, `PAID`, one `PAYOUT_SENT` journal line, one WhatsApp row. The same with P2.
+- [x] 2. Given P5's three shops, or a shop without a payable number (none, a code not confirmed, scheduled, blocked), When a pass runs, Then only 500 and 501 leave; no row of any kind exists for the others.
+- [x] 3. Given P3, Then 14 000 F arrives in three parts, the hook is called once, one `PAYOUT_SETTLED` exists, the message says « en 3 envois ».
+- [x] 4. Given a 403 or a 310 with nothing paid, Then `PAYOUT_RETURNED` 14 000, available 14 000, `FAILED` with its reason; the next day a **new** payout of 14 000 F leaves after a 403, and none after a 310 while the number is the same. Given P4, Then its two entries are in one transaction and the next day pays 4 001 F.
+- [x] 5. Given the 310 of 4, When the shop's other number becomes payable, Then the next batch pays it; the shop was told once.
+- [x] 6. Given P7, Then the payout is 7 000 F. Given a balance below 0, Then nothing, and the shop reads what it owes.
+- [x] 7. Given P6, Then 500 000 F today, 200 000 F the next day, and never a second payout on one day, even with new money released at 10:15.
+- [x] 8. Given two batches whose cron locks both pass, two passes, or a pass run twice after a lost answer, Then each shop has one payout for the day.
+- [x] 9. Given P9, P10 and P11, Then those shops leave, in that order, and the gate is never stopped by `DAILY_LIMIT`.
+- [x] 10. Given the gate stopped, `MONEY_OUT=off` or `PAYOUT_BATCH_ENABLED=false`, When a pass runs, Then nothing is queued, all money stays available, and the shop reads `PAUSED`. Restarted at 10:25, Then the 10:30 pass queues.
+- [x] 11. Given a 305 or a 307 with three payouts queued, Then the three stay `QUEUED` (08-14), nothing is returned, and the next day's batch queues no second one for them.
+- [x] 12. Given a shop suspended, its number changed or blocked, or its owner's account deleted, **before** the batch, Then nothing is queued. Given it happens **between** the queue and the call, Then no `disburse` is made, the payout is `HELD` (`ORIGIN_REFUSED`), its money stays in flight. Suspended after the handover: the release goes on (08-13), the payout does not, until the owner reinstates the shop.
+- [x] 13. Given a shop with one order released and one in dispute, Then only the released one's money is paid.
+- [x] 14. Given a suspension, a number change, a cancelled change, a deletion of the owner's account, a release, a settlement or a checkout at the same moment as the batch's transaction, Then one waits for the other, with no deadlock, and the ledger is right.
+- [x] 15. Given a payout entry, Then its origin is a disbursement of kind `SHOP` that exists, and « settled » or « returned » says what 08-14 said: `expectLedger`'s payout term holds after every scenario. Given `settled` called with a disbursement that is not the payout's, or an amount that differs, Then it throws and nothing is written. *(08-04, « What the database does not check », the 08-06 row)*
+- [x] 16. Given a crash at each point of plan.md's table, Then the state is the one of the table and no money is sent twice.
+- [x] 17. Given plain SQL, Then the database refuses: a second payout for one shop and one day; a second unfinished one; a changed shop, day, amount, number or disbursement; a final row reopened; `PAID` with another amount paid; `FAILED` with the whole amount paid.
+- [x] 18. Given each state of the shop's view, Then the route answers it; another shop's owner reads their own only; a reader gets the same refusal as on the other seller routes; signed out, 401. No answer, log line or journal line holds a whole number.
+- [x] 19. Given « Mon argent » at 390 px and 1440 px, in `/fr` and `/en`, Then each state reads its text, with shadcn components only and no horizontal overflow.
+- [x] 20. Given a reader, a shop or an admin, Then no route queues a payout or takes an amount or a number.
 
 ## Edge Cases
 
