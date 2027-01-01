@@ -209,3 +209,5 @@ export type PayoutNumberView = components['schemas']['PayoutNumberViewDto'];
 export type PendingPayoutNumber = components['schemas']['PendingPayoutNumberDto'];
 export type OwnerPayoutNumber = components['schemas']['OwnerPayoutNumberDto'];
 export type PayablePayoutNumber = components['schemas']['PayablePayoutNumberDto'];
+// Story 08-06: what leaves next for the seller's shop.
+export type NextPayoutView = components['schemas']['NextPayoutDto'];

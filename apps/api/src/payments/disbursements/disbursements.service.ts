@@ -114,6 +114,22 @@ export class Disbursements {
   }
 
   /**
+   * What the 10:00 batch may still queue within `limitXaf` (story 08-06), at `now`: the limit, less
+   * what was asked from MMGate in the last 24 h, less what is queued or being sent and not asked yet,
+   * payouts and refunds alike. A held or unknown one is not taken off: none of it leaves by itself.
+   * Reads only, no lock: the day's limit that counts is the job's, under the gate's.
+   */
+  async roomXaf(db: Pick<Prisma.TransactionClient, 'providerOperation' | 'disbursement'>, now: Date, limitXaf: number): Promise<number> {
+    const { _sum } = await db.providerOperation.aggregate({ _sum: { amountXaf: true }, where: { kind: 'DISBURSE', state: { not: 'CANCELLED' }, createdAt: { gt: new Date(now.getTime() - 24 * 3_600_000) } } });
+    const waiting = await db.disbursement.findMany({
+      where: { status: { in: ['QUEUED', 'IN_PROGRESS'] } },
+      select: { amountXaf: true, operations: { where: { state: { not: 'CANCELLED' } }, select: { amountXaf: true } } },
+    });
+    const notAsked = waiting.reduce((sum, { amountXaf, operations }) => sum + amountXaf - operations.reduce((asked, operation) => asked + (operation.amountXaf ?? 0), 0), 0);
+    return limitXaf - (_sum.amountXaf ?? 0) - notAsked;
+  }
+
+  /**
    * The owner lets money leave again, by hand only, journaled. `stopId`: the stop they were shown
    * (`gate`); a newer cause since then throws, so a second click or an old page lifts nothing they
    * never saw. False when it was not stopped.

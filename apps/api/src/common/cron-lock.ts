@@ -36,6 +36,8 @@ export const CRON_LOCK = {
   PAYOUT_HOLDER_CHECK: 16,
   // Story 08-14's money going out: one call to `disburse` at a time.
   DISBURSEMENTS: 18,
+  // Story 08-06's 10:00 payouts to the shops.
+  PAYOUT_BATCH: 19,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

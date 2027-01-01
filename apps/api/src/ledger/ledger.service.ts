@@ -68,6 +68,12 @@ export async function balanceOf(db: Pick<Prisma.TransactionClient, 'ledgerEntry'
   return naturalXaf(account, francs(_sum.amountXaf));
 }
 
+/** The shops whose `account` is at `minXaf` or more, on its natural side: the 10:00 batch's candidates (08-06). */
+export async function shopsWithAtLeast(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>, account: LedgerAccount, minXaf: number): Promise<string[]> {
+  const rows = await db.ledgerEntry.groupBy({ by: ['storeId'], where: { account, storeId: { not: null } }, _sum: { amountXaf: true } });
+  return rows.filter((row) => naturalXaf(account, francs(row._sum.amountXaf)) >= minXaf).map((row) => row.storeId!);
+}
+
 /** One figure per account, on its natural side: the owner's view (08-09). */
 export async function totals(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>): Promise<Record<LedgerAccount, number>> {
   const rows = await db.ledgerEntry.groupBy({ by: ['account'], _sum: { amountXaf: true } });
