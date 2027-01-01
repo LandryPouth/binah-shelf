@@ -16,8 +16,9 @@ le code et la pile suffisent à trouver la ligne.
 ## Pic d'erreurs
 
 1. Les moniteurs UptimeRobot : la base répond-elle (`?deep=1`) ? Sinon, « API ou base en panne ».
-2. Sentry : une seule *issue* ou plusieurs ? Une seule, née avec la dernière `release` : retour en
-   arrière.
+2. Sentry : une seule *issue* ou plusieurs ? L'API n'envoie la même panne qu'une fois par quart
+   d'heure : le nombre d'événements d'une *issue* ne dit pas combien de fois elle s'est produite (chaque
+   fois est dans les journaux Render). Une *issue* née avec la dernière `release` : retour en arrière.
 3. Les pages de statut de Render, Vercel, Neon et Meta.
 
 ## Tâche planifiée
@@ -78,6 +79,10 @@ relance, celui qui a arrêté tout le monde repart le premier.
 | `PAYMENT_IDOPER_TAKEN` | MMGate a rendu un numéro d'opération déjà suivi : on ne sait pas si l'envoi est parti | lire chez MMGate, ne jamais renvoyer |
 | `DISBURSEMENT_HOOK_FAILED` | la suite d'un versement n'a pas pu s'écrire | la pile dans Sentry ; reprise seule toutes les 5 min, rien n'est renvoyé |
 | `DISBURSEMENT_SEND_FAILED`, `DISBURSEMENT_END_FAILED`, `DISBURSEMENT_JOB_FAILED` | une étape de la tâche 18 a échoué (souvent la base) ; l'étape est dans le tag `step` | la pile dans Sentry ; la tâche reprend seule, rien n'est renvoyé. La même panne n'est renvoyée à Sentry qu'au bout d'un quart d'heure : chaque fois est dans les journaux Render |
+
+Un versement que la base refuse à la fois d'envoyer et de mettre de côté (Render : `Disbursement <id>:
+could not be set aside`) retient tous ceux qui le suivent, signalés `DISBURSEMENT_LATE` : réparer la
+base, tout repart ensuite de soi.
 
 La relance est manuelle (`restart`, avec un motif, journalisé) : le bouton arrive avec la story
 08-06. Elle ne lève que l'arrêt qu'on a sous les yeux : si une autre cause est arrivée entre-temps

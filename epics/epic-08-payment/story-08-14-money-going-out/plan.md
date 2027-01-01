@@ -78,14 +78,15 @@ The gate's row is inserted by the migration, open. **A missing row reads as stop
 | `QUEUED` | `IN_PROGRESS` | T1 wrote an operation | — |
 | `QUEUED` | `HELD` | `maySend` answers no (`ORIGIN_REFUSED`); the next piece alone is above the day's limit (`ABOVE_DAILY_LIMIT`), the gate left open | `held` |
 | `QUEUED`, `HELD` | `FAILED` | `cancel` (`CANCELLED`) | `failed` |
-| `IN_PROGRESS` | `QUEUED` | a piece paid and some left; 311; known 600; 305, 307, token; a call that never left | — |
+| `IN_PROGRESS` | `QUEUED` | a piece read as paid and some left; 311; known 600; 305, 307, token; a call that never left | — |
 | `IN_PROGRESS` | `SUCCEEDED` | paid part = amount | `paid` |
 | `IN_PROGRESS` | `FAILED` | 403 (`REFUSED`), 310 (`BAD_NUMBER`) | `failed` |
-| `IN_PROGRESS` | `HELD` | `IDENTIFICATION`, `INVALID_REQUEST`, `TRIES_EXHAUSTED` | `held` |
+| `IN_PROGRESS` | `HELD` | `IDENTIFICATION`, `INVALID_REQUEST`, `TRIES_EXHAUSTED`; `NOT_SENT`: a paid piece no status read said, with money left | `held` |
 | `IN_PROGRESS` | `UNKNOWN` | its operation is `UNKNOWN` or `REQUIRES_REVIEW` | `held` (`UNKNOWN`) |
-| `UNKNOWN` | `IN_PROGRESS` | a late answer, or the owner (08-09), gave the IDOPER | — |
-| `UNKNOWN` | `SUCCEEDED` or `QUEUED` | the operation is now `SUCCEEDED` (all, or a piece) | `paid` or — |
-| `UNKNOWN` | `HELD` | the operation is now `CANCELLED` (`NOT_SENT`): never sent again without a hand | `held` |
+| `IN_PROGRESS` | `UNKNOWN` | a late answer to an operation given up as unknown, before its end could say so | — |
+| `UNKNOWN` | `IN_PROGRESS` | a late answer, or the owner (08-09), gave the IDOPER of an operation that would pay all that is left; of a smaller piece, it stays `UNKNOWN` until that piece ends | — |
+| `UNKNOWN` | `SUCCEEDED` | the operation is now `SUCCEEDED` and all is paid | `paid` |
+| `UNKNOWN` | `HELD` | the operation is now `CANCELLED` (MMGate's « 403 » ends it `FAILED` instead), or `SUCCEEDED` with money left (`NOT_SENT`): never sent again without a hand | `held` |
 | `HELD` | `QUEUED` | `resume` | — |
 | `QUEUED`, `HELD`, `IN_PROGRESS` | `UNKNOWN` | a mismatch, once no operation of it is followed (`QUEUED` and `HELD` pass through `IN_PROGRESS`) | `held` (`UNKNOWN`) |
 
@@ -266,6 +267,13 @@ Refusals of the doors (`DisbursementRefused.code`) the screens must read: `resta
 - **The real amount.** `SUCCEEDED` says the amount of the operation was paid, and that amount is frozen; `raw` keeps which field differed, never its value. When MMGate really sent another amount (50 000 F for 14 000 F), 08-09 books the difference in the ledger itself, from MMGate's records.
 - **A waiting retry** of the same origin is `UNKNOWN`, with no operation or with pieces already paid: `cancel` refuses it (`NOT_CANCELLABLE`) and the database refuses a final status while `mismatch` is set. Once the column is cleared, the job makes it `HELD` (`NOT_SENT`), one « Relancer » from leaving. If the first payout did arrive, that pays twice: 08-09 cancels the retry (`cancel`) as soon as it is `HELD`, before any screen offers to resume it. The cancel tells the origin `failed` for an unpaid part MMGate may have paid: 08-09 books that too.
 
+08-09, what it writes (review round 5):
+
+- It finds the operations in doubt by their state, not by their disbursement's: the end that says « unknown » may not have run.
+- In the transaction of its answer, a disbursement still `IN_PROGRESS` becomes `UNKNOWN` (`alertedAt` null), as `answerIn` does for a late answer; when it clears a mismatch, every disbursement of that origin still `IN_PROGRESS`. Without it, a `CANCELLED` whose `raw.kind` is `auth` or `duplicate` is queued again by itself, and so is the rest of a retry the mismatch had moved to `IN_PROGRESS`.
+- It does not rewrite `raw`: a paid piece whose `raw.kind` is not `succeeded` is what keeps the rest from leaving.
+- It never clears a mismatch while its operation is `ACCEPTED` or `PENDING`: the status read would then settle the piece as if nothing had differed, and the rest leave by itself.
+
 To correct in 08-06's spec when it is planned: a stopped gate leaves the others `QUEUED`, not `HELD`; the pieces of 14 000 F are 5 000, 4 999, 4 001; a 600 waits 15 min; a 301 is unknown; its balance guard and `AuditEntry` of a stop are here.
 08-07: with a paid part, `REFUND_SETTLED` comes once per disbursement, so its origin must be the disbursement, not the refund (08-04's « Origins » says the refund).
 
@@ -366,6 +374,12 @@ Taken after review round 4 (01/01/2027):
 - What is on its way (`remind`) is forgotten only once every mark is written: a database that refuses writes would else have the same money alerts captured at every run.
 - `MISMATCH` takes the place of `UNKNOWN_ANSWER` on the gate, never the other way.
 - `MONEY_OUT_DAILY_MAX_XAF=0` is refused at start: `MONEY_OUT=off` is the pause.
+
+Taken after review round 5 (01/01/2027):
+
+- A paid piece queues the next one only when a status read said it and the disbursement was never unknown. A late answer to an operation given up as unknown makes its disbursement unknown at once, before its end; an answer that says nothing more does not, so that the end still tells the origin.
+- `REQUIRES_REVIEW` is the same doubt: the rule reads it as `UNKNOWN`, and nothing in this story moves an operation out of it. Only 08-09 will: a « paid » is held by the rule, a « not sent » by « Doors » only, since nothing on a `CANCELLED` operation says it was in doubt.
+- The limiter stays on every source: it protects the quota the money alerts need. An `http` failure is also named by its route pattern (never the path, an id or a query), and the alert thresholds follow what the limiter lets through.
 
 ## Questions for the owner
 
@@ -536,3 +550,18 @@ pnpm run test
   - Done: `## Human to-do` line and launch checklist. Documentation only, no test.
 - [x] P3-6 `MONEY_OUT_DAILY_MAX_XAF=0` is accepted and holds every row — fix: refused at start.
   - Done: `money-out.config.spec.ts` « 0 is refused… », red with the check removed.
+
+### Round 5 — PASS (Opus, changes since f9266418 at 84cf3886, 01/01/2027)
+
+- [x] P2-1 `disbursement-rule.ts` `nextStatus`, `disbursement-book.ts` `answerIn` and `end` — « after a doubt, nothing leaves by itself » read the doubt from the row's status, which `end` writes in a transaction of its own: while that failed, the rest left without « Relancer », once to someone already overpaid — fix: a paid last piece with money left is `HELD` / `NOT_SENT` when the row is `UNKNOWN` or no status read said it; a late answer to an `UNKNOWN` operation turns a row still `IN_PROGRESS` into `UNKNOWN`; « Doors » for 08-09.
+  - Done: both, the second only when the answer moves the operation out of `UNKNOWN`; « Doors », « 08-09, what it writes ». `disbursements-crash.e2e-spec.ts` « a doubt the disbursement never said »: « a piece in doubt (its call was never answered)… », « a piece in doubt (MMGate answered 50 000 F for it…)… », « a late matching answer between the stale sweep and the end of the same run… », « the same late answer, the hook broken for an hour… » (to `HELD`, then « Relancer » sends the rest once); also « a piece under review after 24 h… » and « a late « nothing sent » inside the same window… ». All six seen red before the fix. « a late answer that says nothing more… » guards the narrowing: green before, red without it. `disbursement-rule.spec.ts` « a piece paid that no status read said (…) » (6 kinds, red before).
+- [x] P3-1 `error-reporter.ts` `capture`, `docs/ops/alerts.md` — the limiter keeps the WhatsApp and « Pic d'erreurs » thresholds from being reached — fix, decided: the limiter stays on every source, the thresholds follow it.
+  - Done: WhatsApp « more than 2 in 1 h », « Pic d'erreurs » « more than 5 in 10 min » for `binah-api` (`binah-web` has no limiter: 20 stays), runbook « Pic d'erreurs » step 2. The other rules of the file count no events. Documentation only, no test.
+- [x] P3-2 `error-reporter.ts` `failureKey` — two callers that only return a Prisma promise share one key — fix, decided: the route pattern in the key of `http` failures.
+  - Done: `ErrorContext.route`, set by the exception filter from the matched route. `error-reporter.spec.ts` « two routes that fail in the same place… »; `error-reporting.e2e-spec.ts` « a failure is named by its route pattern, never the path asked… ». Both red before. Two such callers on one route, or under one job or step, still share a key.
+- [x] P3-3 plan.md state table — two rows contradict the code.
+  - Done: the two rows, and the ones beside them that P2-1 changed. Documentation only, no test.
+- [x] P3-4 `disbursement-book.ts` `remind` — one told in the run is captured again when a mark throws.
+  - Done: the run's own are remembered before the flush and the marks. `disbursements.e2e-spec.ts` « one told in this run is remembered before its mark… », red before (2 captures).
+- [x] P3-5 `takeNext` — a row that can be neither sent nor set aside blocks every payout — fix: one runbook line, no code.
+  - Done: runbook, « L'argent ne sort plus ». Documentation only, no test.

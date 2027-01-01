@@ -13,19 +13,22 @@ limite de débit, pour ne pas vider le quota de la production. Destinataire de c
 | Alerte | Projet | Règle | Premiers contrôles |
 |---|---|---|---|
 | Nouvelle erreur en production | `binah-api` et `binah-web` | alerte sur les *issues* : une *issue* nouvelle ou redevenue ouverte, filtre `environment:production` | `runbook.md`, « Nouvelle erreur » |
-| Pic d'erreurs | les deux | alerte sur les métriques : nombre d'erreurs, `environment:production`, plus de 20 en 10 min | `runbook.md`, « Pic d'erreurs » |
+| Pic d'erreurs | les deux | alerte sur les métriques : nombre d'erreurs, `environment:production`, en 10 min : plus de 5 pour `binah-api`, plus de 20 pour `binah-web` | `runbook.md`, « Pic d'erreurs » |
 | Tâche planifiée en échec | `binah-api` | alerte sur les *issues* : tag `source:cron`, `environment:production`, à chaque événement (au plus un email par heure) | `runbook.md`, « Tâche planifiée » |
 | L'argent qui sort (story 08-14) | `binah-api` | alerte sur les *issues* : tag `source:payment`, `errorCode` commençant par `MONEY_OUT_` ou `DISBURSEMENT_`, ou valant `PAYMENT_ANSWER_LOST` ou `PAYMENT_IDOPER_TAKEN` (réponse perdue ou numéro d'opération déjà pris, d'un envoi comme d'un paiement), `environment:production`, **à chaque événement** (un deuxième arrêt n'est pas une *issue* « nouvelle » ; chaque versement a la sienne, par son empreinte type, code, `disbursementId`) | `runbook.md`, « L'argent ne sort plus » |
-| Messages WhatsApp en échec | `binah-api` | alerte sur les métriques : erreurs avec `source:notification`, `environment:production`, plus de 5 en 1 h | `runbook.md`, « WhatsApp » |
+| Messages WhatsApp en échec | `binah-api` | alerte sur les métriques : erreurs avec `source:notification`, `environment:production`, plus de 2 en 1 h | `runbook.md`, « WhatsApp » |
 
-Les seuils (20 en 10 min, 5 en 1 h) sont un point de départ pour un faible trafic : à revoir après
+Les seuils (5 et 20 en 10 min, 2 en 1 h) sont un point de départ pour un faible trafic : à revoir après
 le premier mois. L'alerte WhatsApp ne compte que les messages de notification refusés à l'envoi :
 ni les codes de vérification du téléphone, ni les échecs que Meta annonce plus tard par son
 webhook.
 
 L'API n'envoie la même panne qu'une fois par quart d'heure et par instance (story 08-14) ; les
-alertes d'argent, elles, partent toutes. Les seuils en nombre d'événements (« Pic d'erreurs »,
-« Messages WhatsApp ») comptent donc des pannes différentes, pas leurs répétitions.
+alertes d'argent, elles, partent toutes. Les seuils en nombre d'événements de `binah-api` comptent
+donc ce que cette limite laisse passer : une panne qui dure donne environ 4 événements par heure
+(« plus de 2 en 1 h » sonne pour un jeton WhatsApp expiré après une demi-heure d'échecs), et « plus
+de 5 en 10 min » veut dire six pannes différentes, ou la même sur six routes. `binah-web` n'a pas
+cette limite.
 
 ## Sauvegardes (story 13-04)
 

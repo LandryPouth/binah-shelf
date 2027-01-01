@@ -66,7 +66,7 @@ With a mismatch on the disbursement, its status read settles nothing: on a 400 t
 
 - After a 311 with a capacity, the next piece is the largest amount that: is at most the capacity; was never asked for this disbursement (MMGate answers 600 to the same number and amount); is at least 500 F; and leaves 0 F or at least 500 F.
 - Pieces go one after the other: the next one waits until the last is `SUCCEEDED`. The amount left is computed from the paid part each time.
-- After a doubt (the disbursement was `UNKNOWN`), no piece leaves by itself: with money left it is `HELD`, `NOT_SENT`, until `resume` or `cancel`; also when the answer comes late and matches.
+- After a doubt (an operation was unknown or under review, whether or not the disbursement says so yet), no piece leaves by itself: with money left it is `HELD`, `NOT_SENT`, until `resume` or `cancel`; also when the answer comes late and matches.
 - No such amount, or more than 10 pieces foreseen: it waits 30 min, then the whole unpaid part is tried again.
 - At the 6th refusal (311 or 600) within 24 h, it is `HELD`, `TRIES_EXHAUSTED`.
 

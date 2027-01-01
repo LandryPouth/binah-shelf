@@ -89,7 +89,7 @@ Left open from round 3:
 - `MISMATCH` replaces `UNKNOWN_ANSWER` on the gate; `MONEY_OUT_DAILY_MAX_XAF=0` refused; the step in a failed job's fingerprint; Sentry plan in `## Human to-do`; the untested rules tested.
 - Broken on purpose, each a red test: the limiter off; nothing exempt; `takeNext` going on; cleared before the marks; `MISMATCH` unseen; `>=` on the limit; never cleared; the gate key without the time, without the code; no bound on the way, on the sent; no step in the fingerprint; 0 accepted; the row or our own frame out of the limiter's key; a late followed one back to `IN_PROGRESS`; the rest sent after a doubt.
 - The 15-minute limit also applies to reports that are not about money (`http`, `notification`, `cron`): the « Pic d'erreurs » and WhatsApp thresholds of `docs/ops/alerts.md` count different failures (said there).
-- Not closed: a late answer that lands between the stale sweep and the end of that same run (the status reads, 30 s at most) never made the disbursement `UNKNOWN`, so its remainder is not held; the gate is stopped all the same, so nothing leaves before a restart by hand.
+- Left open by this round and closed by round 5: a disbursement whose end had not run never said `UNKNOWN`, so its remainder was not held. It lasted as long as the end failed (a hook or a write), not only within the run.
 
 Tested on 01/01/2027 on private databases (`binah_s0814f4_a_*`), on the code as committed:
 
@@ -97,6 +97,13 @@ Tested on 01/01/2027 on private databases (`binah_s0814f4_a_*`), on the code as 
 - Unit: `payments`, `common`, `admin`, legal register: 52 files, 1068 passed. `typecheck`, `lint` (0 errors), `lint:deps`: green. Launch checklist `--check`: green.
 - `origin/develop` unchanged (ea08bf1e): nothing to merge.
 - Not run: the full verify and suite, a browser, the real Sentry.
+
+### Review round 5, fixed (01/01/2027)
+
+- « After a doubt, nothing leaves by itself » no longer depends on the disbursement having said « unknown »: a paid piece queues the next one only when a status read said it, and a late answer to an operation given up as unknown makes its disbursement unknown at once.
+- The other place that reads the doubt from the row: a `CANCELLED` written by 08-09, and the rows `keepMismatch` moves to `IN_PROGRESS`; both are rules for 08-09 in plan.md « Doors », since only it can write them. While an end fails, the row is also not reminded as `UNKNOWN` (`DISBURSEMENT_HOOK_FAILED` says it); left as it is.
+- An `http` failure is named by its route pattern in the limiter; WhatsApp and « Pic d'erreurs » thresholds follow the limiter; a report told in a run is remembered before its mark; one runbook line for a row that can be neither sent nor set aside.
+- Broken on purpose, each a red test: a late answer no longer makes the row unknown (3); it does so even when it says nothing more (1). Each other new rule seen red before its code.
 
 ### Tested
 
@@ -170,4 +177,6 @@ After the round 2 fixes (code of commit 69260221), on a private database (`binah
 | `apps/api/src/payments/disbursements/disbursement-rule.spec.ts` | « paid in full: succeeded; a piece paid with some left: queued now » | its last line: unknown with a paid piece and money left is `HELD` / `NOT_SENT`, no longer `QUEUED` (review round 4, P2-2): safer, a hand is needed after any doubt |
 | `apps/api/test/disbursements.e2e-spec.ts` | « the owner’s answer alone moves it on … » | the same (P2-2): after the owner's answer it is `HELD`, then `resume` sends the rest; its outcomes are `held`, `held`, `paid`. Every other assertion kept, and the amounts sent are now asserted |
 | `apps/api/src/payments/disbursements/money-out.config.spec.ts` | « 1 000 000 F a day unless another whole number » | `0` is no longer a limit (P3-6, refused, in its own test); `1` is asserted in its place |
+| `apps/api/src/payments/disbursements/disbursement-rule.spec.ts` | « a piece paid with nothing left to ask: waits 30 minutes, then the whole » | its paid piece was built with `kind: null`; it now has `succeeded`, what a status read writes (review round 5, P2-1). The assertion is unchanged, and `null` is asserted held in a new test |
+| `apps/api/test/error-reporting.e2e-spec.ts` | « reports unexpected errors only … » | the context compared now holds `route`, the pattern (review round 5, P3-2): one more field asserted |
 | `apps/api/test/disbursements-alerts.e2e-spec.ts` | « story 08-01’s alerts too … » | the three ids are compared sorted: the SDK does not promise their order (P3-2). The reporter is now built per test with its own clock |
