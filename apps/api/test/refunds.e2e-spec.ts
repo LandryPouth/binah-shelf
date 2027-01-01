@@ -3,7 +3,6 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { vi } from 'vitest';
-import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AuditService } from '../src/audit/public/index.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
@@ -31,6 +30,13 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
 import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+
+// Every order here signs in its own reader and shop: a fast machine passes 120 requests a minute, and the global throttler would answer 429.
+const throttleLimit = process.env.THROTTLE_LIMIT;
+process.env.THROTTLE_LIMIT = '1000000';
+const { AppModule } = await import('../src/app.module.js');
+if (throttleLimit === undefined) delete process.env.THROTTLE_LIMIT;
+else process.env.THROTTLE_LIMIT = throttleLimit;
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'refunds-e2e-';
