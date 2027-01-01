@@ -158,3 +158,20 @@ pnpm run test
 ## Rollback
 
 Revert the code: no table, no migration. Payouts go on; a held one waits. `numberClearedAt` already written stays true.
+
+## Review findings
+
+### Round 1 — FAIL (Opus, money and access, with the browser) on b3c8512f
+
+Money logic, lock order, access and masking hold; two sentences mislead the owner at the moment of a decision.
+
+- [ ] P2 `fr.json:5035`, `en.json:5035` (`payout-actions.tsx`) — « Annuler » says the money leaves « demain matin »; the batch blocks only the same Douala day and passes every 10 min from 10:00 to 11:50, so a payout held yesterday and cancelled today at 10:12 leaves at 10:20 — fix: a sentence that is always true (« repartiront au prochain envoi, peut-être dans les minutes qui suivent. Pour l'empêcher, bloquez d'abord son numéro ou suspendez d'abord la boutique. »); same for « Le numéro est bon » (`:5042`, « au prochain envoi de 10 h »); correct plan.md, spec.md and the web test; add an e2e « held yesterday, cancelled today between two passes ».
+- [ ] P2 `gate-band.tsx:11` (`CAUSES`) — the stop code `RESTORE`, written by SQL in `docs/ops/backups.md` step 3, falls back to « un envoi n'a pas eu de réponse sûre »; the owner could restart after checking one transfer and pay all the restored ones twice — fix: its own sentence in fr and en (database restored, compare every send with MMGate, step 7 of the restore, before restarting), with a test.
+- [ ] P3 `payouts-panel.tsx:85`, `fr.json:4982` — restart toast says money leaves again while `MONEY_OUT=off` — fix: another text when `enabled` is false.
+- [ ] P3 `fr.json:4980` — « partiront aussitôt » is false beyond the 24 h room — fix: « partiront dans la limite des 24 h ».
+- [ ] P3 `payout-desk.service.ts:236` — « Relancer » offered on a suspended shop, always 409 — fix: do not offer it, and say why.
+- [ ] P3 a queued payout reads « En route » while the gate is stopped or `MONEY_OUT` is off — fix: say it is waiting.
+- [ ] P3 `fr.json:5065` — « Annulé par vous. L'argent est revenu à la boutique » is wrong for another admin and for a payout already part paid — fix: neutral wording with the remainder.
+- [ ] P3 a missing `MoneyOutGate` row shows a restart button that answers 500 — fix: no button, point to the runbook.
+- [ ] P3 `payout-desk.service.ts:220` — one payability query per refused number on every read — fix: one query for the page if it stays simple and uses the same rule as the sender; otherwise refuse with the reason.
+- [ ] Proof scan: test renamed in `payouts.e2e-spec.ts:1028` (criterion 20) — name it under `## Test Exemption`.
