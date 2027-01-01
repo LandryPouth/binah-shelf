@@ -1,6 +1,6 @@
 # Tasks — Story 08-16
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -23,7 +23,7 @@ Tests first in each step.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
 
@@ -124,6 +124,11 @@ Review round 2 (Playwright on the Chromium already on disk, `binah-heavy binah-s
 - Fees late counts quiet days too: one with no fee at MMGate and no neighbouring day left to record keeps counting.
 - `apps/api/src/common/logging/app-logger.spec.ts` failed while the worktree’s folder name held `awa`; the folder is now `story-08-16-owner-entries` and it passes. The rename had left the old path in pnpm’s `.bin` shims (the web could not resolve `shadcn/tailwind.css`): rewritten in place, ignored files only.
 - Criterion 9 holds for what « à vous » shows, never below 0. With money held for others, a fee may still take it below (shown as 0 and « Il manque »), as Requirements say: only the cash bounds a fee.
+
+Closure (01/01/2027), develop at bb909790 merged (08-13, 08-14, 15-16, landing):
+
+- Conflicts: the lists of both sides kept; the desk's tab strip takes develop's `SlideRow` at this story's 1160 px; the restore guide keeps develop's escrow-release point in step 7, then this story's step 8; OpenAPI and client regenerated.
+- `ai-flow verify`: typecheck, test, lint, lint:deps passed. A first run reached the 30 min limit in the API tests while other sessions were testing on the machine; run again on a quiet machine: passed.
 
 ### Rollback Notes
 
