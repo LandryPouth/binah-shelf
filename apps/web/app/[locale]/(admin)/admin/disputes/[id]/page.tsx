@@ -9,18 +9,22 @@ import { Link } from "@/i18n/navigation";
 import { getOwnerDispute } from "@/lib/admin-disputes";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
+import { readRefunds } from "@/lib/refunds";
 import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * `/admin/disputes/{id}` (story 09-05): one dispute for the owner, from `@Roles('ADMIN')` with the
  * visitor's cookies (the layout's gate is UX only, RULES.md), and « Décision » while it is escalated.
+ * Story 08-07: its refund, from `/v1/admin/orders/{ref}/refunds`.
  */
 export default async function AdminDisputePage({ params }: { params: Promise<{ id: string }> }) {
   if (await awaitsTerms("admin")) return <TermsPending />;
   const id = decodeURIComponent((await params).id).toLowerCase();
-  const read = await getOwnerDispute(await visitorApi(), id);
+  const client = await visitorApi();
+  const read = await getOwnerDispute(client, id);
   // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
   if (read.kind === "refused") return null;
+  const refunds = read.kind === "ready" ? (await readRefunds(client, read.dispute.orderRef, "owner")).refunds : [];
   const t = await getTranslations("adminDisputes");
   return (
     <section aria-labelledby="admin-disputes-title" className="flex flex-col">
@@ -35,7 +39,7 @@ export default async function AdminDisputePage({ params }: { params: Promise<{ i
         </h1>
       </div>
       <ClientMessages segment="adminDisputes">
-        {read.kind === "ready" ? <OwnerDisputeView dispute={read.dispute} /> : <output className="block max-w-[640px] text-[15px] text-ink-2">{t("missing")}</output>}
+        {read.kind === "ready" ? <OwnerDisputeView dispute={read.dispute} refunds={refunds} /> : <output className="block max-w-[640px] text-[15px] text-ink-2">{t("missing")}</output>}
       </ClientMessages>
     </section>
   );

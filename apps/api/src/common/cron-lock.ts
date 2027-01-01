@@ -40,6 +40,8 @@ export const CRON_LOCK = {
   DISBURSEMENTS: 18,
   // Story 08-06's 10:00 payouts to the shops.
   PAYOUT_BATCH: 19,
+  // Story 08-07's refunds that start by themselves.
+  REFUNDS: 20,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

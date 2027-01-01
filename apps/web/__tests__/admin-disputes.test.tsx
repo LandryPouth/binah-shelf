@@ -137,6 +137,8 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(article.textContent).toContain("2 litiges ouverts · 1 remboursé · aucun tranché contre lui");
     expect(article.textContent).toContain("4 litiges reçus · 1 remboursé · 1 tranché contre elle");
     expect(within(article).getByRole("list", { name: "Échanges" }).textContent).toContain("Il manque Ville cruelle dans le colis.");
+    // Story 08-07: a refund does not always leave by itself, and the owner is told when before deciding.
+    expect(article.textContent).toContain("Il vous attend si le numéro qui a payé est incertain");
   });
 
   it("« Rembourser ces livres » with a reason, confirmed in the overlay: the call, the toast, the page read again", async () => {
@@ -153,6 +155,9 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     const alert = await screen.findByRole("alertdialog", { name: "Trancher le litige BNH-1612-0042 ?" });
     // The confirmation says what is decided: the outcome, how many books, whom it favours.
     expect(alert.textContent).toContain("Rembourser ces livres (1 livre) · En faveur du lecteur.");
+    // Story 08-07: a refund then leaves, by itself or once the owner acts: the same words as the panel.
+    expect(alert.textContent).not.toContain("Aucun argent ne bouge");
+    expect(alert.textContent).toContain(messages.adminDisputes.decision.money);
     await user.click(within(alert).getByRole("button", { name: "Trancher" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({ url: `/api/v1/admin/disputes/${ID}/decision`, method: "POST", body: { outcome: "REFUND_ITEMS", itemIds: [LINE_A], decidedAgainst: "SHOP", reason: REASON } });
@@ -181,6 +186,8 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     const drawer = await screen.findByRole("alertdialog");
     expect(drawer).toHaveAttribute("data-overlay-mode", "alert-drawer");
     expect(drawer.textContent).toContain("Ne pas rembourser · En faveur de la boutique.");
+    expect(drawer.textContent).toContain("Rien n’est remboursé.");
+    expect(drawer.textContent).not.toContain("Le remboursement part tout seul");
     expect(calls).toEqual([]);
   });
 

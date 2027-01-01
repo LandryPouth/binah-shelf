@@ -14,15 +14,25 @@ export const PAID_NUMBER_KEPT_MS = 30 * 24 * 3_600_000;
 const BATCH = 100;
 
 /**
- * Nothing open or owed: every try is final; no money received for an order it did not pay; and a paid
- * order was handed over long enough ago and never disputed. Story 08-07 adds its refunds here.
+ * Nothing open or owed: every try is final; no money received for an order it did not pay without its
+ * refund; no refund of the order unsent, or sent less than 30 days ago; and a paid order was handed over
+ * long enough ago and never disputed, or its dispute's refund was sent (story 08-07). A refund outcome
+ * not booked yet has no refund row: its order is still « disputed », so its number stays.
  */
 function closedWhere(now: Date): Prisma.PaymentIntentWhereInput {
+  const before = new Date(now.getTime() - PAID_NUMBER_KEPT_MS);
   return {
     operations: {
-      none: { OR: [{ state: { in: [...OPEN_OPERATION_STATES, 'REQUIRES_REVIEW'] } }, { state: 'SUCCEEDED', orderOutcome: { not: 'PAID' } }] },
+      none: { OR: [{ state: { in: [...OPEN_OPERATION_STATES, 'REQUIRES_REVIEW'] } }, { state: 'SUCCEEDED', orderOutcome: { not: 'PAID' }, refunds: { none: {} } }] },
     },
-    OR: [{ operations: { none: { state: 'SUCCEEDED' } } }, { order: settledOrderWhere(new Date(now.getTime() - PAID_NUMBER_KEPT_MS)) }],
+    order: { refunds: { none: { OR: [{ status: { notIn: ['PAID', 'CLOSED'] } }, { settledAt: { gt: before } }] } } },
+    OR: [
+      { operations: { none: { state: 'SUCCEEDED', orderOutcome: 'PAID' } } },
+      { order: settledOrderWhere(before) },
+      // Refunded after a dispute, all sent long enough ago (above): the later of that and the handover.
+      // Never handed over, only once nothing is left held.
+      { order: { refunds: { some: { cause: { in: ['DISPUTE_AGREED', 'DISPUTE_DECIDED'] } } }, OR: [{ handedOverAt: { lte: before } }, { handedOverAt: null, escrow: { closedAs: 'REFUNDED' } }] } },
+    ],
   };
 }
 

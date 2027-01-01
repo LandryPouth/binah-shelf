@@ -93,7 +93,7 @@ export function escalateDispute(side: DisputeSide, ref: string, send: typeof fet
   return write(`${base(side, ref)}/escalate`, {}, send);
 }
 
-/** « Rembourser » (the shop): every line, or the ticked books of the dispute. No money moves here (epic 08). */
+/** « Rembourser » (the shop): every line, or the ticked books of the dispute. The call moves no money: the refunds job then does (story 08-07). */
 export function refundDispute(ref: string, itemIds: string[], send: typeof fetch = fetch) {
   return write(`${base("shop", ref)}/refund`, { itemIds }, send);
 }
