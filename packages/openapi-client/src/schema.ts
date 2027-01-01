@@ -2800,6 +2800,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/money/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminOwnerEntriesController_list"];
+        put?: never;
+        post: operations["AdminOwnerEntriesController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/money/entries/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminOwnerEntriesController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/money/expected-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminOwnerEntriesController_expectedFee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/money/entries/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminOwnerEntriesController_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/escrow/late": {
         parameters: {
             query?: never;
@@ -7440,6 +7504,120 @@ export interface components {
              * @description The `id` the form read; null while the env values apply
              */
             basedOnId: string | null;
+        };
+        OwnerEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "FEE" | "WITHDRAWAL";
+            amountXaf: number;
+            /** Format: date */
+            periodFrom: string | null;
+            /** Format: date */
+            periodTo: string | null;
+            reason: string;
+            actor: components["schemas"]["JournalActorDto"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description The row this one undoes
+             */
+            reversesId: string | null;
+            /**
+             * Format: date-time
+             * @description When that row was written
+             */
+            reversesAt: string | null;
+            /**
+             * Format: date-time
+             * @description When this row was undone
+             */
+            undoneAt: string | null;
+        };
+        OwnerEntriesDto: {
+            /** @description « À vous », never below 0: what a withdrawal may take */
+            yourShareXaf: number;
+            /** @description What is missing when the share would be below 0, else 0 */
+            shortXaf: number;
+            /**
+             * Format: date
+             * @description Yesterday in Douala: the last day a fee may cover
+             */
+            lastOverDay: string;
+            /**
+             * Format: date
+             * @description The first finished day no fee covers since the first money received: a fee can be recorded back to it
+             */
+            firstUncoveredDay: string | null;
+            /**
+             * Format: date
+             * @description That same day when more than 7 finished days are left uncovered in all, to be warned of
+             */
+            feesNotRecordedSince: string | null;
+            /** @description Newest first, 30 a page */
+            items: components["schemas"]["OwnerEntryDto"][];
+            nextCursor: string | null;
+        };
+        OwnerEntryRefusalDto: {
+            /** @enum {string} */
+            code: "ABOVE_YOUR_SHARE" | "ABOVE_CASH";
+            /** @description The most that can be recorded */
+            amountXaf: number;
+        };
+        OwnerEntryExpectedDto: {
+            expectedXaf: number;
+            /** @description The amount typed less expected */
+            gapXaf: number;
+        };
+        OwnerEntryPreviewDto: {
+            yourShareXaf: number;
+            yourShareAfterXaf: number;
+            refusal: components["schemas"]["OwnerEntryRefusalDto"] | null;
+            /** @description A fee with its days only */
+            expected: components["schemas"]["OwnerEntryExpectedDto"] | null;
+        };
+        ExpectedFeeDto: {
+            /** @description Each order paid in the period: its books at the rate kept on it, half up, summed */
+            expectedXaf: number;
+            /** @description The fees recorded whose days are all in the period, undone ones left out */
+            recordedXaf: number;
+            /** @description Recorded less expected. A gap is normal and never alerts */
+            gapXaf: number;
+        };
+        CreateOwnerEntryDto: {
+            /**
+             * Format: uuid
+             * @description Chosen by the page before the first tap, sent again with a retry
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "FEE" | "WITHDRAWAL";
+            /** @example 3000 */
+            amountXaf: number;
+            /**
+             * Format: date
+             * @description A fee only: its first day, in Douala
+             */
+            periodFrom?: string;
+            /**
+             * Format: date
+             * @description A fee only: its last day, yesterday at the latest, 92 days at most from the first
+             */
+            periodTo?: string;
+            /** @example Relevé du tableau de bord. */
+            reason: string;
+            /** @description It is another operation, though the same amount was recorded within 24 h */
+            confirmed?: boolean;
+        };
+        UndoOwnerEntryDto: {
+            /**
+             * Format: uuid
+             * @description Chosen by the page before the first tap, sent again with a retry
+             */
+            id: string;
+            /** @example Relevé du tableau de bord. */
+            reason: string;
         };
         LateOrderDto: {
             /** @example BNH-1612-0042 */
@@ -17684,6 +17862,278 @@ export interface operations {
                 };
             };
             /** @description PRICING_STALE: the rates changed since `basedOnId` was read (`details`: as the GET, the rates of now); PRICING_UNCHANGED: these are the current rates. Nothing written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOwnerEntriesController_list: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerEntriesDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a cursor this route did not write */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOwnerEntriesController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOwnerEntryDto"];
+            };
+        };
+        responses: {
+            /** @description Recorded, booked and journaled; or already, when the same id and content were: nothing is written then */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerEntriesDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ENTRY_ID_TAKEN: the id holds another content; SAME_ENTRY_RECENTLY (`details.amountXaf`): the same kind and amount within 24 h, send again with `confirmed`; PERIOD_OVERLAP; PERIOD_NOT_OVER; ABOVE_YOUR_SHARE or ABOVE_CASH (`details.amountXaf`: the most possible). Nothing written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOwnerEntriesController_preview: {
+        parameters: {
+            query: {
+                kind: "FEE" | "WITHDRAWAL";
+                amountXaf: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What recording would do; nothing is written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerEntryPreviewDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOwnerEntriesController_expectedFee: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpectedFeeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a day missing or wrong, the days backwards, or more than 92 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOwnerEntriesController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoOwnerEntryDto"];
+            };
+        };
+        responses: {
+            /** @description A new row undoes this one, its reverse entry booked and journaled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerEntriesDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ENTRY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ENTRY_ALREADY_UNDONE; ENTRY_NOT_UNDOABLE: the row undoes another; ENTRY_ID_TAKEN. Nothing written */
             409: {
                 headers: {
                     [name: string]: unknown;

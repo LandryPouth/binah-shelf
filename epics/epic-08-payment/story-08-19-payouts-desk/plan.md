@@ -1,0 +1,137 @@
+# Plan — Story 08-19
+
+## Implementation Context
+
+Files, API (`apps/api`): new `src/payments/payouts/payout-desk.service.ts`, `payout-desk.dto.ts`; new `src/admin/{payouts,money-out}.controller.ts`, `admin.module.ts`; `src/payments/payments.module.ts`, `public/index.ts`; `src/admin/journal-kinds.ts`, `packages/shared/src/audit.ts`; `src/common/errors/error-codes.ts`, `packages/shared/src/errors.ts` (`STOP_CHANGED`, `PAYOUT_NOT_PAYABLE`, `PAYOUT_NOT_HELD`, `PAYOUT_NOT_CANCELLABLE`); `test/roles-coverage.spec.ts`; `docs/ops/runbook.md`; `test/payouts-desk.e2e-spec.ts`; OpenAPI regenerated.
+
+Web (`apps/web`): `app/[locale]/(admin)/admin/money/payouts/page.tsx`, `components/admin/money/{gate-band,payout-list,payout-actions,held-reason}.tsx` (the reasons' texts, shared with 08-20), `lib/admin-nav.ts` (rule of the tab, ORDER.md: the first to merge of 08-09, 08-16, 08-17, 08-19 and 08-20 adds « Argent », pointing to its own page; 08-09 makes it `/admin/money` and links the pages), `/admin`'s « À traiter », `messages/{fr,en}.json`.
+
+No migration: `numberClearedAt` exists since 08-06.
+
+Search anchors: `Disbursements.resume`, `restart`, `gate()`, `payableNumberNow`, `OWN_SHOP`, `AlertOverlay`, `payout-numbers.controller.ts` (the same shape of page and refusals).
+
+Execution mode: `STRICT`. Scout pre-step: no.
+
+Avoid: a status written without 08-14's door; a lock on the payout before the disbursement; a button on an unknown payout; restarting without the shown `stopId`.
+
+## Design
+
+Each action is one transaction, **the disbursement's door first**, as 08-04's plan for `resume` and `cancel`:
+
+- **Relancer**: read the payout without a lock (shop, disbursement) → `OWN_SHOP`? → `resume(tx, disbursementId)` → the payout `FOR UPDATE`, still `HELD` with that disbursement → `payableNumberNow` is its number, else throw, and `resume` is rolled back with the rest → `QUEUED`, `reason` null → journal `PAYOUT_RETRIED`.
+- **Annuler**: `cancel(tx, disbursementId)`, which calls 08-06's hook (`failed`, `CANCELLED`): payout, ledger and `PAYOUT_FAILED` are written there → journal `PAYOUT_CANCELLED` with the reason and the owner.
+- **Le numéro est bon**: the payout `FOR UPDATE`; it is `FAILED` / `BAD_NUMBER`, the shop's latest, `numberClearedAt` null → written → journal `PAYOUT_NUMBER_CLEARED`.
+- **Restart**: `Disbursements.restart(adminId, reason, stopId)`, its own transaction and journal line (08-14). `false` (already open) → 200 with the current state.
+
+08-14's refusals become 409s: `NOT_HELD` → `PAYOUT_NOT_HELD`, `NOT_CANCELLABLE` → `PAYOUT_NOT_CANCELLABLE`, `STOP_CHANGED` → the same. Any other is a 500, reported.
+
+### At the same time
+
+| Meets | Result |
+|---|---|
+| The same action twice | The disbursement's row: the second waits, then 409. The page reloads |
+| The job's T1 | The same row: sent, or cancelled; never both |
+| A late « paid » (08-14's status read) | It holds the disbursement: the action waits, then 409 |
+| A suspension just after the check | The payout is `QUEUED`; `maySend` says no at the send; `HELD` again |
+| The batch (08-06) | It never touches an unfinished payout |
+| A crash | One commit for each action |
+
+## Decisions
+
+« Assumption (owner absent, 01/01/2027) ».
+
+- **« Relancer » works on a held payout only.** The old 08-06 also had it on a failed one. Its money is already back with the shop and the next morning pays it: a second door to the same money is where a double payout would come from.
+- **« Annuler » is new.** Without it, a payout held for a changed number would keep the shop's money in the air for ever, and block its next ones.
+- **Strangers get 404**, not the old spec's 403: rule D2 of the guichet.
+- **No amount and no number can be typed here.**
+- **One sentence in « À traiter »**, as the other guichet queues.
+
+## Screens
+
+| Where | fr | en |
+|---|---|---|
+| Title | Versements aux boutiques | Payouts to shops |
+| Band, open | L’argent sort normalement. | Money is going out normally. |
+| Band, off | Les sorties d’argent sont désactivées. Rien ne part. | Money going out is switched off. Nothing leaves. |
+| Band, stopped | Sorties d’argent arrêtées depuis le {date} à {time}. {count} envois attendent, {amount} en tout. | Money going out stopped since {date} at {time}. {count} transfers are waiting, {amount} in all. |
+| Cause `CEILING` | Le plafond de notre compte MMGate est atteint. Relevez-le, puis relancez. | Our MMGate account’s ceiling is reached. Raise it, then restart. |
+| `BALANCE` | Il n’y a plus assez d’argent sur le compte MMGate. Approvisionnez-le, puis relancez. | There is not enough money on the MMGate account. Top it up, then restart. |
+| `DAILY_LIMIT` | 1 000 000 F sont partis en 24 h : c’est la limite. Vérifiez les envois, puis relancez. | 1,000,000 F left in 24 hours: that is the limit. Check the transfers, then restart. |
+| `DAILY_LIMIT`, no room yet | Avant le {at}, l’arrêt reviendra aussitôt. | Before {at}, it will stop again at once. |
+| `AUTH`, `IDENTIFICATION` | MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer. | MMGate refuses our access. Check our account and its key before restarting. |
+| `UNKNOWN_ANSWER`, `MISMATCH`, any other cause | Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. ({code}) | A transfer got no certain answer. Check it at MMGate before restarting. ({code}) |
+| Button | Relancer les sorties | Restart money going out |
+| Dialog | Relancer les sorties d’argent ? Les {count} envois en attente partiront aussitôt. | Restart money going out? The {count} waiting transfers will leave at once. |
+| Reason | Votre raison (10 à 300 caractères) | Your reason (10 to 300 characters) |
+| `STOP_CHANGED` | Une nouvelle alerte est arrivée depuis. Lisez-la avant de relancer. | A new alert came in since. Read it before restarting. |
+| Done | Les sorties d’argent ont repris. | Money is going out again. |
+| Tabs | À décider / Tous | To decide / All |
+| Empty | Aucun versement n’attend de décision. | No payout is waiting for a decision. |
+| States | En route / En attente / Sans réponse sûre / Versé / Refusé | On its way / Held / No certain answer / Paid / Refused |
+| Part | {paid} sur {amount} déjà envoyés | {paid} of {amount} already sent |
+| Why: `ORIGIN_REFUSED` | La boutique est suspendue, ou son numéro a changé. | The shop is suspended, or its number changed. |
+| `ABOVE_DAILY_LIMIT` | L’envoi dépasse la limite de 24 h à lui seul. | This transfer alone is above the 24-hour limit. |
+| `IDENTIFICATION`, `INVALID_REQUEST` | MMGate refuse notre demande. Vérifiez notre compte avant de relancer. | MMGate refuses our request. Check our account before trying again. |
+| `TRIES_EXHAUSTED` | Trop de refus en 24 h. Attendez, ou relancez. | Too many refusals in 24 hours. Wait, or try again. |
+| `NOT_SENT` | Une partie n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez. | A part did not leave after a doubt. Check at MMGate, then try again. |
+| `UNKNOWN` | Personne ne sait si cet argent est parti. Il ne sera jamais renvoyé sans votre réponse. | Nobody knows whether this money left. It will never be sent again without your answer. |
+| `BAD_NUMBER` | L’opérateur a refusé le {number}. La boutique est prévenue. | The operator refused {number}. The shop has been told. |
+| `REFUSED` | L’opérateur a refusé. L’argent est revenu à la boutique et repart au prochain envoi. | The operator refused. The money is back with the shop and leaves with the next payout. |
+| `CANCELLED` | Annulé par vous. L’argent est revenu à la boutique. | Cancelled by you. The money is back with the shop. |
+| Buttons | Relancer / Annuler / Le numéro est bon | Send again / Cancel / The number is good |
+| Dialog, send again | Renvoyer {amount} à {shop}, sur le {number} ? | Send {amount} again to {shop}, to {number}? |
+| Dialog, cancel | Annuler ce versement ? {amount} reviennent à {shop} et repartiront demain matin. Pour l’empêcher, bloquez son numéro ou suspendez la boutique. | Cancel this payout? {amount} goes back to {shop} and will leave again tomorrow morning. To prevent it, block its number or suspend the shop. |
+| Dialog, number | {shop} sera payée sur le {number} au prochain envoi de 10 h. | {shop} will be paid to {number} at the next 10:00 payout. |
+| `PAYOUT_NOT_PAYABLE` | Cette boutique ne peut pas être payée sur ce numéro. Annulez le versement, ou réglez la cause d’abord. | This shop cannot be paid to this number. Cancel the payout, or settle the cause first. |
+| `PAYOUT_NOT_HELD`, `PAYOUT_NOT_CANCELLABLE` | Ce versement a changé entre-temps : la page se met à jour. | This payout has changed meanwhile: the page is updating. |
+| `OWN_SHOP` | C’est votre boutique : un autre administrateur s’en occupe. | This is your shop: another administrator handles it. |
+| « À traiter » | Les sorties d’argent sont arrêtées | Money going out is stopped |
+| « À traiter » | {count, plural, one {# versement attend} other {# versements attendent}} votre décision | {count, plural, one {# payout is} other {# payouts are}} waiting for your decision |
+| Journal | Versement relancé / Versement annulé / Numéro de versement confirmé bon | Payout sent again / Payout cancelled / Payout number confirmed as good |
+
+The implementer checks the stop codes against 08-14's `disbursement-rule.ts`: the seven of today each have a line, and a new one reads « any other cause ».
+
+## Security Questions (for the STRICT review)
+
+- Can an old page, a double click or two owners send one payout twice, or lift a stop nobody read?
+- Can anyone but an `ADMIN` reach a route? Can an admin pay their own shop faster?
+- Does a refusal after `resume` roll everything back?
+
+## Test Plan
+
+- **e2e:** criteria 1 to 10, 12, with 08-14's simulated provider. **Races (3, 6):** a transaction held open.
+- **Break on purpose:** the payout locked before the disbursement; `payableNumberNow` not read; the `stopId` taken fresh by the server; `OWN_SHOP` removed; `cancel` writing the ledger a second time.
+- **Web:** each cause and reason, both languages. Browser (`cdt`): simulate a 307, restart; hold a payout, send it again; cancel one.
+
+## Read again as an attacker (01/01/2027)
+
+| Tried | Found | Now |
+|---|---|---|
+| Two clicks on « Relancer » | The second finds `QUEUED` | 409, one call |
+| Restart from a page open since yesterday | It would lift today's stop | `stopId` from the page |
+| « Annuler » on a payout whose answer is on its way | 08-14 refuses while a part is asked | Criterion 6 |
+| « Annuler » then the next morning's batch | Paid again, maybe against the owner's wish | The dialog says it |
+
+## Cross-review (01/01/2027)
+
+- Signed out reads 404 on the guichet's routes (D2), not 401.
+- An unknown payout is answered in 08-17; withdrawals are 08-16.
+- Restarting after `DAILY_LIMIT` while the 24 h are still full: the page says it will stop again.
+- « Argent » tab: one rule for the five stories; the held reasons' texts are one component, used by 08-20.
+
+## Acceptance Traceability
+
+(one line per criterion, filled by the implementer)
+
+## Commands
+
+```
+pnpm run typecheck
+pnpm run lint
+pnpm run lint:deps
+pnpm run test
+```
+
+## Rollback
+
+Revert the code: no table, no migration. Payouts go on; a held one waits. `numberClearedAt` already written stays true.

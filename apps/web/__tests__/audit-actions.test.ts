@@ -76,6 +76,8 @@ describe("the overlay names every field and value the writers record (story 10-0
       ...STORE_CHANGE_RULES.fields,
       ...["status", "ownerRole", "check", "phone", "enabled", "isbn"],
       ...["title", "author", "publisher", "publishedYear", "pages", "language", "format", "rayon", "workStatus", "refusedIsbn", "fields"],
+      // An undone line of the owner's money (story 08-16).
+      ...["kind", "amountXaf", "yourShareXaf"],
     ];
     expect(missing(fields.map((field) => `fields.${field}`))).toEqual([]);
   });
@@ -89,6 +91,7 @@ describe("the overlay names every field and value the writers record (story 10-0
       specialities: schemaEnum("StoreSpeciality"),
       format: schemaEnum("BookFormat"),
       rayon: schemaEnum("Rayon"),
+      kind: schemaEnum("OwnerEntryKind"),
     };
     expect(values.city!.length).toBeGreaterThan(3);
     expect(missing(Object.entries(values).flatMap(([field, list]) => list.map((value) => `values.${field}.${value}`)))).toEqual([]);

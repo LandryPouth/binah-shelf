@@ -2,46 +2,190 @@
 
 ## Implementation Context
 
-Likely files:
-- migration `ReconciliationRun` (+ `.down.sql`); the `OWNER_WITHDRAWN` account and the `OWNER_WITHDRAWAL` origin exist since 08-04;
-- `apps/api/src/payments/{reconciliation.service,review-queue.service,money.controller}.ts` (+ specs);
-- admin tab `app/[locale]/(admin)/admin/money/*`, fr/en; `apps/api/test/reconciliation.e2e-spec.ts`.
+API (`apps/api`):
+- migration `20270101010000_reconciliation_run` and its `.down.sql`; `schema.prisma`;
+- new `src/payments/reconciliation/{reconciliation-rule,reconciliation-facts,reconciliation.service,reconciliation-job.service,money-view.service,money-view.dto}.ts` (+ specs); `payments.module.ts` (provides and exports), `public/index.ts`;
+- `src/ledger/ledger-reads.ts` (new, reads only): `collectionEntries`, `cashOutOf(ids)`, `shopBalances(after, take)`, `owedByShops` (the sum of the shops' balances below 0); `ledger/public`;
+- new `src/admin/money.controller.ts`, `admin.module.ts`, `journal-kinds.ts`, `journal.presenter.ts` (subject `ReconciliationRun`); `packages/shared/src/audit.ts`;
+- `src/common/cron-lock.ts` (`RECONCILIATION: 21`), `src/common/config/env.ts`, `.env.example` (`RECONCILIATION_FEE_MAX_BPS`, whole, 0 to 1 000, 300 by default); `src/common/mail/messages/{fr,en}.json`; `roles-coverage.spec.ts`; `legal-register.spec.ts` (`NO_PERSONAL_DATA`);
+- tests `test/reconciliation.e2e-spec.ts`, `test/money-view.e2e-spec.ts`, `test/migrations/reconciliation-run.e2e-spec.ts`; OpenAPI regenerated.
 
-Search anchors: `balance`, `REQUIRES_REVIEW`, `UNKNOWN`, `SUSPENSE`, `AUDIT_KINDS`.
+Web (`apps/web`): `app/[locale]/(admin)/admin/money/page.tsx`, `components/admin/money/{money-view,shop-balances,compare-now}.tsx`, `lib/admin-money.ts`, `lib/{admin-nav,navigation}.ts`, `admin/page.tsx` (one sentence), `lib/client-messages.ts`, `messages/{fr,en}.json`.
+
+Docs: `docs/deployment.md` (variable; the query of « Paiement » is now the run's list 1), `docs/ops/{runbook,alerts}.md`, `business-rules.md` A5 (one sentence).
+
+Search anchors: `totals`, `PaymentProvider.balance`, `databaseNow`, `withCronLock`, `adminContacts`, `AdminPricingController`, `getPricingSettings`, `brief.disputes`, `currentAdminTab`.
 
 Execution mode: `STRICT`. Scout pre-step: no.
 
-Avoid: editing balances; sending money from this tab except « Relancer » (08-06).
+Avoid: any write but `ReconciliationRun` and the journal; a call to MMGate inside a transaction or at each page view; a stored balance used as a balance; an amount computed in the web.
 
-Validation focus:
-- the drift formula against the epic's invariant;
-- owner actions balanced and journaled.
+Size: about 1 250 changed lines without tests (API 700, web 350, texts and docs 200).
+
+## Cut
+
+The first 08-09 was about 3 800 lines. Four stories, each useful alone:
+
+| Story | What | Needs | Migration |
+|---|---|---|---|
+| **08-09** | the nightly comparison, the « Argent » tab (reads) | 08-04, 08-13, 08-14 | `ReconciliationRun` |
+| **08-16** | MMGate's fees and the owner's withdrawals | 08-04 | `OwnerEntry` |
+| **08-17** | the owner's answer to a doubtful operation; what MMGate really paid | 08-04, 08-14, 08-07 | two accounts, two kinds |
+| **08-18** | orphan successes and every other correction | 08-16, 08-17, 08-10 | two kinds |
+
+08-09, 08-16 and 08-10 can be coded at the same time; 08-17 after 08-07. 08-18 comes last.
+
+Shared files: `schema.prisma`, `payments.module.ts`, `admin.module.ts`, journal codes, messages, `admin/page.tsx`, `openapi.json`: additions. **The tab**: the first to merge of 08-09, 08-19, 08-20, 08-16 and 08-17 adds « Argent » to `admin-nav.ts`, pointing to its own page; 08-09 makes it `/admin/money`, and its page links to the pages that exist. **« À vous »** is one function, `ownerShare(totals, owedByShops)` in `payments/owner-share.ts`: 08-09 and 08-16 each create it if it is not there; 08-17 takes `LOSSES` off.
+
+## Model
+
+```prisma
+enum ReconciliationKind { NIGHTLY BY_HAND }
+enum ReconciliationVerdict { MATCH IN_FLIGHT FEES DRIFT }
+
+/// One comparison of our ledger with MMGate's balance (story 08-09). A record: nothing reads it as a balance.
+model ReconciliationRun {
+  id              String   @id @default(uuid()) @db.Uuid
+  kind            ReconciliationKind
+  day             DateTime @db.Date            // the day in Douala
+  verdict         ReconciliationVerdict?       // null: FAILED
+  failure         String?                      // UNREACHABLE | NOT_A_BALANCE | MOVING
+  attempts        Int      @default(1)
+  soldeXaf        BigInt?
+  cashXaf         BigInt?
+  paidNotBookedXaf BigInt?
+  inFlightOutXaf  BigInt?
+  inFlightInXaf   BigInt?
+  feeMaxXaf       BigInt?
+  differenceXaf   BigInt?
+  gaps            Json     // { unbooked: { count, ids }, stray: …, payouts: …, old: … }
+  gapCount        Int      @default(0)         // lists 1 to 3
+  toldAt          DateTime?
+  createdAt       DateTime
+  updatedAt       DateTime
+  // unique index on (day) where kind = 'NIGHTLY', declared as the other partial indexes of the schema
+  @@index([createdAt])
+}
+```
+
+CHECKs: `("verdict" IS NULL) = ("failure" IS NOT NULL)`; with a verdict, the seven amounts are not null and `"differenceXaf" = "soldeXaf" - ("cashXaf" - "paidNotBookedXaf")`. New table only: no lock on another one.
+
+Kept 400 days: the night's job deletes older ones, never the last.
+
+## Design
+
+### One run
+
+| Step | Transaction | Reads or writes |
+|---|---|---|
+| 1 | `REPEATABLE READ`, `READ ONLY` | cash, P, Fo, Fi, M, the four lists: one snapshot |
+| 2 | none | `provider.balance()` |
+| 3 | as 1 | cash, P, Fo, Fi again; different → step 1 |
+| 4 | `READ COMMITTED` | the run's row (`INSERT … ON CONFLICT` on the night, updated only while it has no verdict), the journal line |
+| 5 | none | the emails, the report; then `toldAt` |
+
+`reconciliation-rule.ts` is pure: figures in, verdict out, in `bigint`. Nothing else decides.
+
+The ledger refuses a *write* outside READ COMMITTED; a read-only snapshot does not touch its triggers.
+
+« Told » is decided in step 4, from the last run that was told: same verdict, difference and counts, under 7 days → nobody.
+
+### At the same time
+
+| At the same time | Result |
+|---|---|
+| Two instances | The cron lock; if it fails, the unique night: the second finds a verdict and stops before step 2 |
+| A payment settled, a payout ended, a release, during a run | Step 3 sees it, all is read again |
+| A payment MMGate has taken and we have not read yet | It is `PENDING`: in Fi, no alarm |
+| The daily payouts | At 10:00: eight hours after. A comparison by hand then reads `IN_FLIGHT` |
+| A comparison by hand and the night's | Two rows of two kinds. Neither locks money |
+| A fee booked during a run (08-16) | Cash moved: read again |
+
+Locks: none on money rows. « One a minute »: an advisory lock, then the time of the last `BY_HAND` row.
+
+### List 2 in SQL
+
+`LedgerTransaction` `COLLECTION` left join `ProviderOperation`, `PaymentIntent`, and its two entries: the cash line is the intent's amount; the other line is `ESCROW_HELD` when `orderOutcome` is `PAID`, else `SUSPENSE`, with the intent's order. `ledger` may not read the payment tables and `payments` may not query the ledger's: `ledger-reads.ts` gives the entries by pages of 1 000 origins, `reconciliation-facts.ts` compares.
 
 ## Decisions
 
-- Fees booked by hand from the dashboard: MMGate exposes no fee per operation in the API (study §1).
+« Assumption (owner absent, 01/01/2027) » unless said.
+
+- **The comparison is a range, not one number.** We do not know when MMGate moves its balance: at the insertion, or at the confirmation (question for MMGate). A range is right in both cases.
+- **`FEES` is a verdict of its own.** MMGate takes its fee at once; the owner books it later. Without it, every night after a sale would be an alarm, and a real one would be missed. This changes the first spec (« drift ≠ 0 beyond the operations in flight → alert »). 3 % is supposed (08-04 supposes 2 % and 1 %): set it from the real test.
+- A gap in the entries is told even when the sums agree: two mistakes can cancel out.
+- The fee range uses the recorded days of 08-16. Merged without 08-16, it covers every operation; the second of the two to merge joins them.
+- The comparison is `PROVIDER_CASH` against `SOLDE`, not the long formula of the first index.
+- « 403 » for a reader or a shop, in the first spec, becomes 404 (rule D2, 10-07).
+- No button to restart money, no « Relancer »: 08-19 and 08-20 own them. Here, counts only, each a link to their page once it exists.
+- « Per-shop drill-down » becomes the shops' figures here, and one shop's lines in 08-18, where they are needed to correct something.
+- The run keeps ids, never a name or a number.
+- The second factor is 10-07's, 12 h: nothing here moves money.
+
+## Screens
+
+390 px and 1440 px, `/fr` and `/en`. Namespace `adminMoney`.
+
+| Place | fr | en |
+|---|---|---|
+| Tab | Argent | Money |
+| Eyebrow / title | Guichet · Argent / L’argent, ligne par ligne | Desk · Money / The money, line by line |
+| Run, `MATCH` | Cette nuit, MMGate et notre grand livre disent la même chose : {amount}. | Last night, MMGate and our ledger said the same: {amount}. |
+| Run, `IN_FLIGHT` | Cette nuit, {amount} d’écart, expliqués par des opérations en cours. | Last night, a gap of {amount}, explained by operations under way. |
+| Run, `FEES` | Cette nuit, MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés. | Last night, MMGate had {amount} less than we do. These are probably its fees, not recorded yet. |
+| Run, `DRIFT`, less | Écart à comprendre : MMGate a {amount} de moins que notre grand livre. | A gap to explain: MMGate has {amount} less than our ledger. |
+| Run, `DRIFT`, more | Écart à comprendre : MMGate a {amount} de plus que notre grand livre. | A gap to explain: MMGate has {amount} more than our ledger. |
+| Run, `FAILED` | MMGate n’a pas répondu cette nuit. Dernière comparaison : {date}. | MMGate did not answer last night. Last comparison: {date}. |
+| No run yet | Aucune comparaison pour l’instant. | No comparison yet. |
+| Detail (on tap) | Chez MMGate / Dans notre grand livre / Parti, pas encore écrit / En cours, sortie / En cours, entrée / Frais possibles | At MMGate / In our ledger / Gone, not written yet / Under way, out / Under way, in / Possible fees |
+| Gaps | {count} paiement(s) reçu(s) sans écriture · {count} écriture(s) sans paiement · {count} envoi(s) mal écrit(s) | {count} payment(s) received with no entry · {count} entry(ies) with no payment · {count} sending(s) written wrong |
+| Button | Comparer maintenant | Compare now |
+| Too soon | Une comparaison vient d’être faite. Réessayez dans une minute. | A comparison has just been made. Try again in a minute. |
+| Simulated | Solde simulé : cette comparaison ne dit rien de réel. | Simulated balance: this comparison says nothing real. |
+| Totals | Gardé pour des commandes / Mis de côté / Disponible pour les boutiques / Dû par des boutiques / En route vers des boutiques / Remboursements à envoyer / Nos frais de service gagnés / Frais MMGate enregistrés / Retiré / À vous | Held for orders / Set aside / Available to shops / Owed by shops / On its way to shops / Refunds to send / Our service fees earned / MMGate fees recorded / Withdrawn / Yours |
+| Counts | {count} envoi(s) en attente d’une décision · {count} opération(s) à vérifier · {count} paiement(s) arrivé(s) trop tard ce mois-ci | {count} sending(s) waiting for a decision · {count} operation(s) to check · {count} payment(s) arrived too late this month |
+| Shops | Par boutique / Gardé / Disponible / En route / Doit {amount} / Voir la suite / Aucune boutique n’a encore d’argent ici. | By shop / Held / Available / On its way / Owes {amount} / See more / No shop has money here yet. |
+| « À traiter » | L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart. · Frais MMGate à enregistrer : environ {amount}. · MMGate ne répond plus depuis {date}. | MMGate’s money and the ledger do not say the same: a gap of {amount}. · MMGate fees to record: about {amount}. · MMGate has not answered since {date}. |
+| Email, subject | Argent : un écart de {amount} à comprendre | Money: a gap of {amount} to explain |
+| Email, body | Chez MMGate : {solde}. Dans le grand livre : {cash}. {gaps} Rien n’a été changé. Ouvrez « Argent » dans le guichet. | At MMGate: {solde}. In the ledger: {cash}. {gaps} Nothing was changed. Open « Money » in the desk. |
+| Email, gaps only / no answer | Argent : des écritures à comprendre / Argent : MMGate n’a pas répondu cette nuit | Money: entries to explain / Money: MMGate did not answer last night |
+| Journal `RECONCILIATION_DRIFT` | Écart trouvé entre MMGate et le grand livre | Gap found between MMGate and the ledger |
+
+Plural forms from the catalogue. Loading, error and refused states as « Réglages » (08-12).
 
 ## Security Questions (for the STRICT review)
 
-- Admin only; every owner action journaled with before/after;
-- no route lets the owner type an amount that leaves our MMGate balance.
+- Is there a case where money is missing and the verdict is not `DRIFT`? (Known: a loss below Fo + M on a night with money in flight. It shows the next night, once nothing is in flight.)
+- Can a run change money, hold a lock on it, or block a payment?
+- Can a number, a name or the token reach a run, an email, a log or a report?
+- Can another role read a total?
 
 ## Test Plan
 
-Unit: drift computation. e2e: run match, drift alert, review resolution, withdrawal entry, concurrency, roles. Browser: 390/1440 fr/en.
+- Unit: the verdict on R1 to R10, each bound and 1 F beyond, sums above 2^31.
+- e2e: 1 to 13, MMGate's answers by a spied provider; the ledger through `post`, wrong entries in plain SQL; a hook between the two snapshots for 6; one transaction held open for 11.
+- Migration: the CHECKs in plain SQL, the unique night, the rollback and a second apply.
+- Break on purpose, and see a test fail: Fo left out; P left out; Fi used on the negative side; the bounds strict instead of large; `FEES` without its limit; list 2 reading the operation only; the second snapshot skipped; « told » without the last difference.
+- Web: each verdict, each empty state. Browser (`cdt`): 390/1440, fr/en, with runs written by SQL.
+
+## Cross-review (01/01/2027)
+
+- 08-17 now needs 08-07 (the `Refund` row): the table of needs follows.
+- Amounts R1 to R10 worked out again by hand: right.
 
 ## Acceptance Traceability
 
-(filled by the implementer)
+1. to 15. (filled by the implementer)
 
 ## Commands
 
 ```
 pnpm run typecheck
 pnpm run lint
+pnpm run lint:deps
 pnpm run test
 ```
 
 ## Rollback
 
-Revert; new table.
+Revert. The table stays and nobody reads it; its `.down.sql` drops it, under one `DO` block. No money depends on it. To stop the night's run alone: no switch; it only reads.

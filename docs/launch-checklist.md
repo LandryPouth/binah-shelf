@@ -101,7 +101,7 @@ main :
 
 #### 08-01 · Payer avec MTN ([story](../epics/epic-08-payment/story-08-01-pay-with-mtn/))
 
-- [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-09) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
+- [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-17) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
 - [ ] (before: deploy) Send MMGate the questions of `docs/plans/payment-mmgate.md` §7, this story's 11 to 13 included (`ETAT 201`, `500` / `501`, an IDOPER beside an error code): 08-01 takes the careful reading until they answer.
 - [ ] (before: deploy) `MMGATE_API_TOKEN` of the « binah-api » user and `PAYMENT_PROVIDER=mmgate` on the API host; `MMGATE_BASE_URL` if MMGate changes it.
 - [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).
@@ -119,7 +119,7 @@ main :
   - the shape of `CLIENT_VALIDATION_SEC` (unreadable = no code shown).
 - [ ] (before: deploy) In the same session, pay once with too little balance and once with a wrong PIN: does MMGate answer 403, and what does the page then say? Expected: on 403 « Le paiement n’est pas passé. … Rien n’a été débité. » with « Réessayer »; with no 403, the code until 0:00, then « Le temps pour composer le code est passé. » and nothing to retry before the reservation ends.
 - [ ] (before: deploy) Send MMGate questions 14 to 18 of `docs/plans/payment-mmgate.md` §7, and question 9 (is our account in passive Orange mode?).
-- [ ] (before: deploy) As 08-01 says: payment stays closed to readers until refunds (08-07) and the review queue (08-09) are live; and until 08-11, or a refused payment can hardly be retried with the same number.
+- [ ] (before: deploy) As 08-01 says: payment stays closed to readers until refunds (08-07) and the review queue (08-17) are live; and until 08-11, or a refused payment can hardly be retried with the same number.
 
 #### 08-03 · Les frais de service sur la commande ([story](../epics/epic-08-payment/story-08-03-service-fees-and-rates/))
 
@@ -142,7 +142,21 @@ main :
 
 #### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
 
+- [ ] (before: deploy) Answer: must a shop's first payout number also wait 72 h? It changes 08-05 only.
 - [ ] (before: deploy) MMGate ceiling of « binah-api » raised to the expected daily payouts; balance topped up.
+- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables.
+- [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too. The whole list is in ORDER.md.
+
+#### 08-07 · Remboursements, entiers ou partiels ([story](../epics/epic-08-payment/story-08-07-refunds-whole-or-partial/))
+
+- [ ] (before: deploy) MMGate question 15: can another SIM pay an Orange code? If no, set `REFUND_TO_ORANGE=on`. Until then each Orange refund waits for you.
+- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable.
+- [ ] (before: deploy) 08-20 and 08-17 merged before `MONEY_OUT=on`: without the first a failed refund can only be looked at, without the second an unknown one never ends.
+
+#### 08-09 · Le rapprochement de chaque nuit et la vue de l'argent ([story](../epics/epic-08-payment/story-08-09-reconciliation-and-money-view/))
+
+- [ ] (before: deploy) Ask MMGate when `SOLDE` moves for a payout and for a collection (at the insertion or at the confirmation), and whether its fee leaves `SOLDE` at once.
+- [ ] (before: deploy) In the real-money test, note `SOLDE` before and after each operation, and set `RECONCILIATION_FEE_MAX_BPS` to the dearest fee seen, rounded up.
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 
@@ -168,6 +182,24 @@ main :
 - [ ] (before: deploy) Confirm or change what the build assumed for the money going out: a 302 to 306 holds the payout and stops every send; a payout is held at its 6th refusal in 24 h; more than 10 pieces waits; numbers are masked 30 days after the end.
 - [ ] (before: deploy) During the real-money tests, read how MMGate writes `MONT` and `BENO` in its answer to a payout: an amount with fees or a masked number would stop every send (`MISMATCH`).
 - [ ] (before: deploy) Before `MONEY_OUT=on`: read `docs/ops/backups.md`, « Restaurer à la main ». After any database restore (a backup, or Neon's point in time), `MONEY_OUT` stays off until every payout sent since has been compared with MMGate (steps 3 and 7): the restored database would send them again.
+
+#### 08-16 · Les frais MMGate et les retraits du propriétaire ([story](../epics/epic-08-payment/story-08-16-fees-and-withdrawals/))
+
+- [ ] (before: deploy) Tell the owner: on MMGate's dashboard, a withdrawal is recorded here first; and recording MMGate's fees here, each Monday, is the owner's task (« Enregistrer des frais »).
+
+#### 08-17 · Répondre d'une opération douteuse ([story](../epics/epic-08-payment/story-08-17-doubtful-operations/))
+
+- [ ] (before: deploy) On MMGate's dashboard, check what one line shows: operation number, whole phone number, amount, state. The form asks for them.
+- [ ] (before: deploy) Merged before `MONEY_OUT=on`: without it an unknown sending can never be ended.
+
+#### 08-19 · Le bureau des versements ([story](../epics/epic-08-payment/story-08-19-payouts-desk/))
+
+- [ ] (before: deploy) Once, in the simulated mode, stop and restart the money yourself from the page.
+
+#### 08-20 · Annuler une commande payée, rembourser à la main ([story](../epics/epic-08-payment/story-08-20-cancel-and-refund-by-hand/))
+
+- [ ] (before: deploy) Create the WhatsApp templates `order_cancelled_paid`, `refund_notice` and `order_refunded_shop` in Meta, in French and English, and set their variables.
+- [ ] (before: deploy) Agree that « Remboursé autrement » turns the money kept at MMGate into ours, since you paid the reader yourself.
 
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
@@ -433,6 +465,10 @@ main :
 - [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
 - [ ] (later) Compare « Versements » at 390 and 1440 px with board Vendeur-reglages(-mobile) (AC7): no test proves the match, and the spec’s 72 h rules already differ from the board.
 - [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
+
+#### 08-06 · Les versements de 10 h ([story](../epics/epic-08-payment/story-08-06-daily-payouts/))
+
+- [ ] (before: later) Say what happens to the money of a shop that stays suspended for good (proposed: you pay it by hand, and 08-18 records it).
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 

@@ -59,6 +59,8 @@ export const routes = {
   adminJournal: "/admin/journal",
   /** The desk's « Commandes »: an order by its ref, its handover confirmed by hand (story 09-03). */
   adminOrders: "/admin/orders",
+  /** « Argent » of the guichet (story 08-16): MMGate’s fees and the owner’s withdrawals. */
+  adminMoneyEntries: "/admin/money/entries",
   /** « Litiges » of the guichet (story 09-05): the escalated disputes, one under it by id. */
   adminDisputes: "/admin/disputes",
   /** « Catalogue » of the guichet (story 10-04): remove or restore a copy. */
