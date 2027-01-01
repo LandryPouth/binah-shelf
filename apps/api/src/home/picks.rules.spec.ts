@@ -5,7 +5,7 @@ const READER = '11111111-1111-4111-8111-111111111111';
 
 /** A book in stock. */
 function book(id: string, over: Partial<Candidate> = {}): Candidate {
-  return { bookId: id, rayon: 'ROMANS', language: 'fr', authorKey: `author ${id}`, hasUsed: false, newestAt: new Date('2026-11-20T10:00:00Z'), ...over };
+  return { bookId: id, rayon: 'ROMANS', hasEnglish: false, authorKey: `author ${id}`, hasUsed: false, newestAt: new Date('2026-11-20T10:00:00Z'), ...over };
 }
 
 const noSignal: Signals = { tastes: [], rayons: [], authorKeys: [] };
@@ -57,10 +57,10 @@ describe('rankPicks (« Pour vous, cette semaine »)', () => {
 
   it('match averages the kinds of signal the reader has (tastes each, rayon, author), never above 100', () => {
     const signals: Signals = { tastes: ['ROMANS', 'ENGLISH'], rayons: ['ROMANS'], authorKeys: ['adichie'] };
-    const [pick] = rankPicks([book('x', { language: 'en', authorKey: 'adichie' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
+    const [pick] = rankPicks([book('x', { hasEnglish: true, authorKey: 'adichie' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
     // Tastes 2 of 2, the shelf rayon, the author: 100 %.
     expect(pick).toMatchObject({ matched: 4, considered: 4, matchPercent: 100 });
-    const [half] = rankPicks([book('y', { language: 'fr', authorKey: 'other' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
+    const [half] = rankPicks([book('y', { hasEnglish: false, authorKey: 'other' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
     // Tastes 1 of 2, the rayon, not the author: (½ + 1 + 0) ÷ 3.
     expect(half).toMatchObject({ matched: 2, considered: 4, matchPercent: 50 });
   });
@@ -181,5 +181,33 @@ describe('rankSimilar (« Parce que vous avez aimé … »)', () => {
   it('an anchor without a rayon matches by author only', () => {
     const similar = rankSimilar([book('r'), book('a', { authorKey: 'miano' })], { ...anchor, rayon: null }, { excluded: new Set(), readerId: READER, now: NOW, limit: 5 });
     expect(similar).toEqual(['a']);
+  });
+});
+
+describe('the held week, by book (story 15-14, criteria 5 and 6)', () => {
+  const pick = (bookId: string, matchPercent = 50) => ({ bookId, matched: 1, considered: 2, matchPercent });
+  const held = (...ids: string[]) => ids.map((bookId) => ({ bookId, matchPercent: 80 }));
+  /** « en » was joined to « fr » (the older printing, so the work's id). */
+  const joined = (bookId: string) => (bookId === 'en' ? 'fr' : bookId);
+  const all = () => true;
+
+  it('two held titles joined into one: the first keeps its place and percentage, the other’s place is filled', () => {
+    expect(holdWeekPicks(held('en', 'a', 'fr'), [pick('fr'), pick('b'), pick('a')], all, 3, joined)).toEqual({
+      picks: [{ bookId: 'en', matchPercent: 80 }, { bookId: 'a', matchPercent: 80 }, { bookId: 'b', matchPercent: 50 }],
+      changed: true,
+    });
+  });
+
+  it('one held title joined: it stays as held, and nothing is written; today’s ranking does not add the book again', () => {
+    expect(holdWeekPicks(held('en'), [pick('fr'), pick('b')], all, 1, joined)).toEqual({ picks: held('en'), changed: false });
+    expect(holdWeekPicks(held('en'), [pick('fr'), pick('b')], all, 2, joined).picks.map((p) => p.bookId)).toEqual(['en', 'b']);
+  });
+
+  it('a held pick whose book is gone leaves; showable is asked about the book', () => {
+    const workOf = (bookId: string) => (bookId === 'gone' ? undefined : joined(bookId));
+    const asked: string[] = [];
+    const result = holdWeekPicks(held('gone', 'en'), [], (work) => asked.push(work) > 0, 4, workOf);
+    expect(result).toEqual({ picks: held('en'), changed: true });
+    expect(asked).toEqual(['fr']);
   });
 });

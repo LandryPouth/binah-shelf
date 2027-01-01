@@ -8,6 +8,7 @@ import type { HomeDto } from '../src/catalog/home.dto.js';
 import { HomeService } from '../src/catalog/home.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-home-';
@@ -65,7 +66,7 @@ describe('GET /v1/home', () => {
     expect(slugs.length).toBeLessThanOrEqual(12);
     // The book's card: its shop (the sold-out copy's shop does not count), its lowest price in stock.
     expect(body.arrivals.items[0]).toEqual({
-      slug: book.slug, title: 'Deux Copies Témoins', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 3000, matchedAlias: null, titleLanguage: null, languages: [],
+      slug: book.slug, title: 'Deux Copies Témoins', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 3000, matchedAlias: null, titleLanguage: 'fr', languages: ['fr'],
     });
     // The shelf: books in stock, each once (which ones is the day's mix, tested below).
     expect(body.shelf.length).toBeGreaterThan(0);
@@ -174,6 +175,89 @@ describe('GET /v1/home', () => {
     }
   });
 
+  describe('a book once (story 15-14)', () => {
+    const world = pairWorld(`${PREFIX}pair-`, () => prisma);
+    afterEach(() => world.cleanUp());
+
+    // A « now » a month ahead: this block's copies are the newest and alone in their week.
+    const now = new Date(Date.now() + 30 * DAY);
+    const start = weekStart(now).getTime();
+    const newest = new Date(start + 2 * DAY);
+
+    /** `count` other books of one copy each, published at `createdAt`. */
+    async function others(count: number, createdAt: Date) {
+      const shop = await world.shop('Autres');
+      const made = [];
+      for (let i = 0; i < count; i++) {
+        const book = await world.printing(`Autre livre ${i} ${createdAt.getTime()}`, `Auteur Autre ${i}`, 'fr', { cover: false });
+        await world.copy(book, shop.id, 3000, { createdAt });
+        made.push(book);
+      }
+      return made;
+    }
+
+    it('criterion 1: the arrivals hold the pair once, under the site’s title, with every shop, the lowest price and both languages', async () => {
+      const pair = await world.pair({ createdAt: newest });
+      await others(12, new Date(start - 3 * DAY));
+      for (const [lang, own, other, languages] of [
+        ['fr', pair.fr, pair.en, ['fr', 'en']],
+        ['en', pair.en, pair.fr, ['en', 'fr']],
+      ] as const) {
+        const { arrivals } = await home.home(now, lang);
+        expect(arrivals.items).toHaveLength(12);
+        expect(arrivals.items[0]).toMatchObject({ slug: own.slug, title: own.title, shopsCount: 3, minPriceXaf: 2500, languages, titleLanguage: lang, photoUrl: own.cover, photoIsCover: true });
+        expect(arrivals.items.map((i) => i.slug)).not.toContain(other.slug);
+      }
+    });
+
+    it('criterion 1: the week counts books: the pair and 3 others make 4, and with 2 others « Derniers arrivés »', async () => {
+      await world.pair({ createdAt: newest });
+      const [third] = await others(3, new Date(start + DAY));
+      const week = (await home.home(now)).arrivals;
+      expect(week.thisWeek).toBe(true);
+      expect(week.items).toHaveLength(4);
+      await prisma.listing.deleteMany({ where: { bookId: third!.id } });
+      expect((await home.home(now)).arrivals.thisWeek).toBe(false);
+    });
+
+    it('criterion 8: only the English copy in stock: the French title, one shop, « Anglais », the English cover', async () => {
+      const pair = await world.pair({ createdAt: newest });
+      await prisma.listing.updateMany({ where: { bookId: pair.fr.id }, data: { quantity: 0 } });
+      const { arrivals } = await home.home(now, 'fr');
+      expect(arrivals.items[0]).toMatchObject({ slug: pair.fr.slug, title: pair.fr.title, shopsCount: 1, languages: ['en'], titleLanguage: 'fr', photoUrl: pair.en.cover });
+    });
+
+    it('criterion 12: the used example keeps its own copy’s title', async () => {
+      const pair = await world.pair({ createdAt: newest });
+      await prisma.listing.update({ where: { id: pair.copies.english.id }, data: { photoUrl: '/seed/listings/temoin.webp', createdAt: new Date(now.getTime() + DAY) } });
+      expect((await home.home(now, 'fr')).example!.book).toMatchObject({ slug: pair.en.slug, title: pair.en.title });
+    });
+
+    it('criterion 11: one answer per language, 400 for another; a join and a separation show after 60 s', async () => {
+      const pair = await world.pair({ linked: false, createdAt: newest });
+      const admin = await prisma.user.create({ data: { email: `${PREFIX}admin-${Date.now()}@example.com`, name: 'Admin', role: 'ADMIN' } });
+      const titles = (answer: HomeDto) => answer.arrivals.items.filter((i) => [pair.fr.slug, pair.en.slug].includes(i.slug)).map((i) => i.title).sort();
+      try {
+        const from = Date.now() + 40 * DAY;
+        const two = [pair.fr.title, pair.en.title].sort();
+        expect(titles(await home.cached(from, 'fr'))).toEqual(two);
+        const aliasId = await world.join(pair.fr, pair.en);
+        expect(titles(await home.cached(from + 59_000, 'fr'))).toEqual(two);
+        expect(titles(await home.cached(from + 60_000, 'fr'))).toEqual([pair.fr.title]);
+        // The English answer is its own: the French one, cached, is not served for it.
+        expect(titles(await home.cached(from + 60_000, 'en'))).toEqual([pair.en.title]);
+        expect(titles(await home.cached(from + 61_000, 'fr'))).toEqual([pair.fr.title]);
+        await world.separate(aliasId, admin.id);
+        expect(titles(await home.cached(from + 120_000, 'fr'))).toEqual(two);
+      } finally {
+        await prisma.user.delete({ where: { id: admin.id } }).catch(() => undefined);
+      }
+      const http = request(app.getHttpServer());
+      await http.get('/v1/home?lang=en').expect(200);
+      await request(app.getHttpServer()).get('/v1/home?lang=de').expect(400);
+    });
+  });
+
   describe('a varied mix that turns each Douala day (choice of 30/11/2026)', () => {
     /** 10:00 in Douala on 01/12/2026, and the same day's first and last minute. */
     const day = new Date('2026-12-01T09:00:00Z');
@@ -257,6 +341,26 @@ describe('GET /v1/home', () => {
         expect(shelf).toHaveLength(6);
         expect(shelf[0]!.slug).toBe(wanted.slug);
         expect(shelf.slice(1, 3).map((b) => b.slug).sort()).toEqual(photographed.map((b) => b.slug).sort());
+      }
+    });
+
+    it('story 15-14, criterion 2: the pair once on the top shelf, under the site’s title, at the same place in both languages', async () => {
+      const world = pairWorld(`${PREFIX}shelf-`, () => prisma);
+      const pair = await world.pair();
+      try {
+        const shops = [await shop('Boutique H'), await shop('Boutique I'), await shop('Boutique J')];
+        for (const [index, s] of shops.entries()) for (let i = 0; i < 3; i++) await book(`Seul ${index}-${i}`, [s]);
+        for (let n = 0; n < 5; n++) {
+          const fr = (await home.home(nextDay(n), 'fr')).shelf;
+          const en = (await home.home(nextDay(n), 'en')).shelf;
+          // The only book in several shops: first, as « in several shops ».
+          expect(fr[0]).toEqual({ slug: pair.fr.slug, title: pair.fr.title, author: pair.author });
+          expect(en[0]).toEqual({ slug: pair.en.slug, title: pair.en.title, author: pair.author });
+          expect(fr.map((b) => b.slug)).not.toContain(pair.en.slug);
+          expect(en.slice(1)).toEqual(fr.slice(1));
+        }
+      } finally {
+        await world.cleanUp();
       }
     });
 
@@ -382,7 +486,7 @@ describe('GET /v1/home', () => {
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.id, priceXaf: 5000, condition: 'NEW', quantity: 1, createdAt: new Date(later - 1000) } });
     const { arrivals } = await home.home(new Date(later + 1000));
     expect(arrivals.items[0]).toEqual({
-      slug: book.slug, title: 'Arrivage Groupé', author: 'Auteur Arrivage', photoUrl: '/seed/listings/open-book-apples.webp', photoIsCover: false, shopsCount: 2, minPriceXaf: 1500, matchedAlias: null, titleLanguage: null, languages: [],
+      slug: book.slug, title: 'Arrivage Groupé', author: 'Auteur Arrivage', photoUrl: '/seed/listings/open-book-apples.webp', photoIsCover: false, shopsCount: 2, minPriceXaf: 1500, matchedAlias: null, titleLanguage: 'fr', languages: ['fr'],
     });
     expect(arrivals.items.filter((i) => i.slug === book.slug)).toHaveLength(1);
   });
