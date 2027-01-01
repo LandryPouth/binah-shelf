@@ -132,7 +132,7 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - The simulated provider: the job does nothing (`skipped`), and a run made anyway tells nobody. Its balance is 0.
 - Money still moving: read again three times, a minute apart at night, 2 s apart when the owner waits.
 - `SOLDE` that no whole number holds exactly, or an answer that is no balance, reads `NOT_A_BALANCE`.
-- A night told: same verdict, difference and counts as the last told night less than 7 days before, with no fine night between, is not said again. A silent night is said after the 08:00 try, then every 7 days while no night answers; silent nights and differences do not reset one another. A silent night with holes in the entries is told with them.
+- A night told: same verdict, difference and counts as the last told night less than 7 days before, with no fine night between, is not said again. With no `DRIFT` on either night (holes in the entries only), the counts alone are compared: the explained difference moves with every sale and would mean an email every night. A silent night is said after the 08:00 try, then every 7 days while no night answers; silent nights and differences do not reset one another. A silent night with holes in the entries is told with them.
 - A trouble is journaled when told (actor: the system). A silent MMGate is emailed and reported (`RECONCILIATION_NO_ANSWER`), not journaled: no difference was found.
 - « One a minute » by hand: an advisory lock held across the comparison, then the age of the last `BY_HAND` row. 429 `RECONCILIATION_TOO_SOON` with `details.retryAt`.
 - « Opérations à vérifier » counts collections only, `REQUIRES_REVIEW` or `UNKNOWN` for over 1 h, without Orange codes nobody dialed (08-17 sets them apart). Payouts and refunds held or unknown are the other count.
@@ -192,7 +192,21 @@ Plural forms from the catalogue. Loading, error and refused states as « Réglag
 
 ## Acceptance Traceability
 
-1. to 15. (filled by the implementer)
+1. `apps/api/test/reconciliation.e2e-spec.ts`::keeps one MATCH run and tells nobody (AC 1); R1: `apps/api/src/payments/reconciliation/reconciliation-rule.spec.ts`
+2. `apps/api/test/reconciliation.e2e-spec.ts`::tells each admin once: email, report, journal (AC 2); ::says it again after seven nights, and at once when it comes back (AC 2); « À traiter »: `apps/web/__tests__/admin-money.test.tsx`::says a gap and links to « Argent »
+3. `apps/api/src/payments/reconciliation/reconciliation-rule.spec.ts` (R3 to R10); `apps/api/test/reconciliation.e2e-spec.ts`::reads a balance with decimals rounded down (AC 3); ::fees only, up to the limit; ::one franc past the limit; ::allows money under way out (AC 3); ::allows money under way in, for 48 hours and no more (AC 3)
+4. `apps/api/test/reconciliation.e2e-spec.ts`::is one for two instances at 02:00, MMGate asked once, one email (AC 4)
+5. `apps/api/test/reconciliation.e2e-spec.ts`::tries again each hour on the same row (AC 5); ::tells once that MMGate stayed silent until 08:00 (AC 5); ::is set for 02:00 to 08:00 in Douala
+6. `apps/api/test/reconciliation.e2e-spec.ts`::reads everything again when a payment settles between the two reads (AC 6); ::gives up after three new reads
+7. `apps/api/test/reconciliation.e2e-spec.ts`::lists a payment received with no entry, and tells it with no difference (AC 7)
+8. `apps/api/test/reconciliation.e2e-spec.ts`::lists an entry with … (AC 8), five cases
+9. `apps/api/test/reconciliation.e2e-spec.ts`::lists an ended payout whose cash out is not what MMGate paid, and no other (AC 9)
+10. `apps/api/test/reconciliation.e2e-spec.ts`::changes no money, operation nor order (AC 10); `apps/api/src/payments/payments-writes.spec.ts`::only payments writes ReconciliationRun
+11. `apps/api/test/money-view.e2e-spec.ts`::compares once a minute for everyone, by hand (AC 11)
+12. `apps/api/test/money-view.e2e-spec.ts`::shows the ledger’s totals (AC 12); ::pages the shops 50 at a time
+13. `apps/api/test/money-view.e2e-spec.ts`::who may (AC 13), the three routes
+14. `apps/web/__tests__/admin-money.test.tsx`::« Argent » (each verdict, empty states, fr and en). Not checked in a browser: 390 px and 1440 px, overflow, the board.
+15. `apps/api/test/reconciliation.e2e-spec.ts`::names no phone number, person nor token (AC 15)
 
 ## Commands
 

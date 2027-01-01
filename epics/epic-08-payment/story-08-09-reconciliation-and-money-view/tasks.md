@@ -1,25 +1,25 @@
 # Tasks — Story 08-09
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] 08-04, 08-13 and 08-14 landed; read spec.md, plan.md, 08-04's « Numbers », 08-14's « Doors »
+- [x] 08-04, 08-13 and 08-14 landed; read spec.md, plan.md, 08-04's « Numbers », 08-14's « Doors »
 - [ ] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
 Tests first in each step.
 
-- [ ] 1. `reconciliation-rule.spec.ts` (R1 to R10), then the rule (pure)
-- [ ] 2. Migration and its test; set its timestamp again just before the merge
-- [ ] 3. `ledger-reads.ts`, then `reconciliation-facts.ts`: the snapshot and the four lists; AC 7 to 9
-- [ ] 4. The run, its retries, the job (lock 21, 02:00, hourly until 08:00); AC 1 to 6, 10
-- [ ] 5. Who is told: email, report, journal, « À traiter »; AC 2, 5, 15
-- [ ] 6. `owner-share.ts`, the two reads and « Comparer maintenant »; AC 11 to 13; `heavy pnpm run generate:api`
-- [ ] 7. Web: the tab, the page, every text of « Screens »; AC 14
-- [ ] 8. The mutations of the Test Plan, noted in Result
-- [ ] 9. Docs: `deployment.md`, `.env.example`, `runbook.md` (what to do for each verdict), `alerts.md`
+- [x] 1. `reconciliation-rule.spec.ts` (R1 to R10), then the rule (pure)
+- [x] 2. Migration and its test; set its timestamp again just before the merge
+- [x] 3. `ledger-reads.ts`, then `reconciliation-facts.ts`: the snapshot and the four lists; AC 7 to 9
+- [x] 4. The run, its retries, the job (lock 21, 02:00, hourly until 08:00); AC 1 to 6, 10
+- [x] 5. Who is told: email, report, journal, « À traiter »; AC 2, 5, 15
+- [x] 6. `owner-share.ts`, the two reads and « Comparer maintenant »; AC 11 to 13; `heavy pnpm run generate:api`
+- [x] 7. Web: the tab, the page, every text of « Screens »; AC 14
+- [x] 8. The mutations of the Test Plan, noted in Result
+- [x] 9. Docs: `deployment.md`, `.env.example`, `runbook.md` (what to do for each verdict), `alerts.md`
 
 One e2e file at a time through `binah-heavy`.
 
@@ -33,5 +33,22 @@ One e2e file at a time through `binah-heavy`.
 - [ ] (before: deploy) In the real-money test, note `SOLDE` before and after each operation, and set `RECONCILIATION_FEE_MAX_BPS` to the dearest fee seen, rounded up.
 
 ## Result
+
+**Built.** The comparison of each night (`payments/reconciliation/`, cron lock 21, 02:00 then hourly to 08:00 in Douala), its table `ReconciliationRun` (migration `20270101010000`, with its rollback), who is told (email fr/en, Sentry, journal, « À traiter »), `GET /v1/admin/money`, `GET /v1/admin/money/shops`, `POST /v1/admin/money/compare`, the « Argent » page and its tab, and the docs. It moves no money and changes no ledger function.
+
+**Tested** (01/01/2027, on `binah_s0809_test`; never MMGate, never the dev database).
+- Rule: 17 unit tests. The API commit's hook ran the API unit suite and passed.
+- e2e: `reconciliation` 25, `money-view` 7, migration 5.
+- Web: `admin-money` with the desk's tab tests, 63 in 4 files. The related run (95 files, 1 998 tests) had 3 failures, all lists of the desk's tabs without « Argent », since updated.
+- Typecheck of `api` and `web`.
+
+**Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
+
+**Not checked.** « Argent » in a browser at 390 and 1440 px, `/fr` and `/en` (AC 14: overflow and the board). `ai-flow verify`, the full e2e suite, `ai-flow harness preflight --story`.
+
+**Left open.**
+- Until 08-16 records the fees, M covers every successful operation: it grows and can hide a loss. With a real provider, a withdrawal or the owner's own money reads `DRIFT`, and since unrecorded fees move the difference after each sale, it would be emailed again on each night it moved.
+- An error of the balance read that is not « unreachable » fails the try and is reported by the cron; at 08:00 no « no answer » email leaves for it.
+- Set the migration's time again if a later one is merged first.
 
 ### Rollback Notes
