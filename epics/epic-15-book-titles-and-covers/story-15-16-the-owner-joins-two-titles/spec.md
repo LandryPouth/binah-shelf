@@ -53,7 +53,7 @@ Already written into the rules and criteria above.
 - [x] 6. Given, at the same instant, two titles joined by the owner, one of them removed, a printing created by a shop, an author corrected and stock held on both, twenty rounds, then no 500, and pairs, groups and summaries equal their recomputation.
 - [x] 7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title, all of them when one author's name has 500; the book's own work is not in it (« Deep Work » in French and in English); the titles that 15-12's criterion 5 keeps apart for their volume or numbers are in it and the owner can join them, as those it accepts; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence; while the list loads, and when it fails, it says so; on a German, unknown-language or « Collectif » book the button is not shown.
 - [x] 8. Given « Retirer ce titre » on a pair, then the confirmation says that only the owner can join the two titles again, in French and in English.
-- [ ] 9. Browser check at 390 px and 1440 px, on `/fr` and `/en`: join, remove, join again, with the keyboard alone at 1440 px.
+- [x] 9. Browser check at 390 px and 1440 px, on `/fr` and `/en`: join, remove, join again, with the keyboard alone at 1440 px.
 
 ## Edge Cases
 

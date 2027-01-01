@@ -21,7 +21,7 @@ Right after 15-12. In order; tests first, seen failing; then the named files onl
 ## Validation
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
-- [ ] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
+- [x] Browser check (cdt, then again with Playwright and the Chromium on disk after review round 2), through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
@@ -53,3 +53,9 @@ Review round 1 (PASS, 01/01/2027), every finding fixed (plan, « Review findings
 - Web: a crossed write reads « could not be joined, try again »; a refusal reads the page again too; after a join or a removal the focus goes to the admin's block under the title.
 - Proven: each fix broken on purpose turns its test red. `title-aliases`, `works`, `title-links`, `books` and `one-book-two-titles` e2e ran (the first file 47/47 once its two new tests were set right; the four others green); web `title-aliases`, `book-page`, `session-client` and `books-client` 137/137; API and web typecheck and lint, `lint:deps`, `generate:api` (one description). `title-aliases` and `works` again on the committed code: 121/121. No browser check of the focus.
 
+Review round 2 (PASS, 01/01/2027): seven P3, six fixed, one left (plan, « Review findings »).
+
+- A refused or failed join leaves the focus in the list (the picked title is `aria-disabled` while the join runs, not `disabled`); after the last title's removal with nothing to join, the page's `h1` takes it. Both tests were seen red on the old code.
+- develop merged (08-04's ledger, whose migration sorts before this story's). Then web `title-aliases` and `book-page` 111/111; API and web typecheck, `lint:deps` green; `generate:api` no diff. API and web lint green before the merge, not run again. No database test: the API change is one comment.
+- Browser check (criterion 9), fresh `binah_s1516_browser`, 390 and 1440 px, `/fr` and `/en`: join, remove, join again (1440 by keyboard alone, focus visible on the block, next Tab on the next button); « Annuler » back on the picked title; a join refused after a second tab's, both when the picked title and when the page's own title got a partner; `/en` of a French title whose oldest printing has no language; the second factor expired before opening the list and while it was open; the last title removed on a German book; a reader, no button; 14 titles scroll with the bar at the panel's edge, no sideways scroll. Console: only the expected 403 and 409 of the refusals.
+- Seen, not changed: while the list loads, its window's close button is the one thing that can take the focus, so « Fermer » shows at its top corner until a Tab.
