@@ -15,7 +15,7 @@ vi.mock("@/lib/search", async (importOriginal) => ({
 vi.mock("@/lib/api", () => ({ visitorApi: async () => ({}), api: {} }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: React.ReactNode }) => children }));
 const getDiscover = vi.fn();
-vi.mock("@/lib/discover", () => ({ getDiscover: () => getDiscover() }));
+vi.mock("@/lib/discover", () => ({ getDiscover: (lang: string) => getDiscover(lang) }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
   usePathname: () => "/search",
@@ -114,6 +114,14 @@ describe("the idle search page's shelves (story 16-03)", () => {
     // « vide » had nothing, so « trois » took its place; « quatre » was never asked.
     expect(searchListings.mock.calls.map(([q]) => q)).toEqual(["constructor", "vide", "deux", "trois"]);
     expect(document.querySelector("[data-slot=shelves-loading]")).toBeNull();
+  });
+
+  it("story 15-14, criterion 11: the shelves are asked in the page's language", async () => {
+    getDiscover.mockResolvedValue({ ok: true, data: discover });
+    await SearchPage({ searchParams: Promise.resolve({}), params: Promise.resolve({ locale: "en" }) });
+    expect(getDiscover).toHaveBeenLastCalledWith("en");
+    await SearchPage({ searchParams: Promise.resolve({}) });
+    expect(getDiscover).toHaveBeenLastCalledWith("fr");
   });
 
   it("criterion 5: skeleton rows while the shelves load, the chips usable", async () => {

@@ -2967,7 +2967,7 @@ export interface components {
              */
             titleLanguage: string | null;
             /**
-             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code
              * @example [
              *       "fr",
              *       "en"
@@ -3291,7 +3291,7 @@ export interface components {
              */
             titleLanguage: string | null;
             /**
-             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code
              * @example [
              *       "fr",
              *       "en"
@@ -3312,14 +3312,21 @@ export interface components {
             /** @description One shelf per rayon with books in stock, in the chips’ order */
             rayons: components["schemas"]["DiscoverRayonDto"][];
         };
-        SitemapEntryDto: {
+        SitemapAddressesDto: {
+            /** @example une-vie-de-boy */
+            fr: string;
+            /** @example houseboy */
+            en: string;
+        };
+        BookSitemapEntryDto: {
             /** @example les-impatientes */
             slug: string;
             /** Format: date-time */
             updatedAt: string;
+            addresses: components["schemas"]["SitemapAddressesDto"];
         };
-        SitemapPageDto: {
-            items: components["schemas"]["SitemapEntryDto"][];
+        BookSitemapPageDto: {
+            items: components["schemas"]["BookSitemapEntryDto"][];
             /** @description Pass it as `cursor` for the next page; null: no more */
             nextCursor: string | null;
         };
@@ -3897,7 +3904,7 @@ export interface components {
              */
             titleLanguage: string | null;
             /**
-             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code
              * @example [
              *       "fr",
              *       "en"
@@ -5789,6 +5796,17 @@ export interface components {
              */
             usedInStock: number;
         };
+        SitemapEntryDto: {
+            /** @example les-impatientes */
+            slug: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SitemapPageDto: {
+            items: components["schemas"]["SitemapEntryDto"][];
+            /** @description Pass it as `cursor` for the next page; null: no more */
+            nextCursor: string | null;
+        };
         RolePingDto: {
             /**
              * @example ADMIN
@@ -7418,7 +7436,10 @@ export interface operations {
     };
     HomeController_home: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The reader's page language (story 15-14): the titles and covers of its language. Without it, French. */
+                lang?: "fr" | "en";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7434,6 +7455,15 @@ export interface operations {
                     "application/json": components["schemas"]["HomeDto"];
                 };
             };
+            /** @description `VALIDATION_FAILED`: a language other than fr or en, or an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
             /** @description `HOME_TOO_SLOW`: the database stopped the home at its time limit */
             503: {
                 headers: {
@@ -7447,7 +7477,10 @@ export interface operations {
     };
     DiscoverController_shelves: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The reader's page language (story 15-14): the titles and covers of its language. Without it, French. */
+                lang?: "fr" | "en";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7461,6 +7494,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscoverDto"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: a language other than fr or en, or an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
             /** @description `DISCOVER_TOO_SLOW`: the database stopped the shelves at their time limit */
@@ -7491,7 +7533,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SitemapPageDto"];
+                    "application/json": components["schemas"]["BookSitemapPageDto"];
                 };
             };
             /** @description `VALIDATION_FAILED`: a cursor that is not a slug, or an unknown field */
@@ -9249,7 +9291,10 @@ export interface operations {
     };
     ConnectedHomeController_connectedHome: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The reader's page language (story 15-14): the titles and covers of its language. Without it, French. */
+                lang?: "fr" | "en";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9263,6 +9308,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectedHomeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a language other than fr or en, or an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
             /** @description UNAUTHENTICATED */

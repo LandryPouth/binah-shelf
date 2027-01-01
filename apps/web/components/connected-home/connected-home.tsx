@@ -8,6 +8,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { LanguagesLine } from "@/components/catalog/languages-line";
 import { useHandoverWords } from "@/components/orders/handover-words";
 import { Link } from "@/i18n/navigation";
 import { orderHref } from "@/lib/cart";
@@ -143,6 +144,7 @@ function PickBook({ book, match }: { book: BookCard; match: ReactNode }) {
         </span>{" "}
         · {t("offers", { count: book.shopsCount })}
       </p>
+      <LanguagesLine languages={book.languages} titleLanguage={book.titleLanguage} className="mt-0.5 block truncate text-[12.5px] text-muted" />
     </Link>
   );
 }
@@ -293,6 +295,7 @@ function SimilarTile({ similar }: { similar: NonNullable<Home["similar"]> }) {
                   <span className="block truncate font-serif text-[14.5px] leading-tight text-ink">{book.title}</span>
                   <span className="mt-0.5 block truncate text-[12.5px] text-muted">{book.author}</span>
                   <span className="mt-0.5 block font-mono text-[12.5px] text-ink">{format.price(book.minPriceXaf)}</span>
+                  <LanguagesLine languages={book.languages} titleLanguage={book.titleLanguage} className="mt-0.5 block truncate text-[12.5px] text-muted" />
                 </span>
               </Link>
             </RailItem>

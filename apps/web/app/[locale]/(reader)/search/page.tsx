@@ -50,6 +50,7 @@ export default async function SearchPage({ params: route, searchParams }: Props)
   // is dropped; with neither words nor a filter left, the page stays the search's start.
   const address = readSearchAddress(params);
   if (address.q === null && !hasSearchFilter(address)) {
+    const lang = pageLanguage((await route)?.locale);
     // Under the chips (story 16-03): the shelves of this browser's recent searches, drawn in the
     // browser with the search's words, then the server's, streamed in: the page does not wait.
     return (
@@ -60,7 +61,7 @@ export default async function SearchPage({ params: route, searchParams }: Props)
               <RecentShelves />
             </ClientMessages>
             <Suspense fallback={<ShelvesLoading />}>
-              <DiscoverShelves answer={getDiscover()} />
+              <DiscoverShelves answer={getDiscover(lang)} />
             </Suspense>
           </>
         }

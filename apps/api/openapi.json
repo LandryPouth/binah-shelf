@@ -517,7 +517,21 @@
     "/v1/home": {
       "get": {
         "operationId": "HomeController_home",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The reader's page language (story 15-14): the titles and covers of its language. Without it, French.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Cached for 60 s (Cache-Control, shared caches included). Not rate-limited.",
@@ -525,6 +539,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_FAILED`: a language other than fr or en, or an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -548,7 +572,21 @@
     "/v1/discover": {
       "get": {
         "operationId": "DiscoverController_shelves",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The reader's page language (story 15-14): the titles and covers of its language. Without it, French.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Cached for 60 s (Cache-Control, shared caches included). Not rate-limited.",
@@ -556,6 +594,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DiscoverDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_FAILED`: a language other than fr or en, or an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -598,7 +646,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SitemapPageDto"
+                  "$ref": "#/components/schemas/BookSitemapPageDto"
                 }
               }
             }
@@ -2639,7 +2687,21 @@
     "/v1/me/home": {
       "get": {
         "operationId": "ConnectedHomeController_connectedHome",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The reader's page language (story 15-14): the titles and covers of its language. Without it, French.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The reader’s own home; `Cache-Control: private, no-store`. A block that fails is left out.",
@@ -2647,6 +2709,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConnectedHomeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a language other than fr or en, or an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -12846,7 +12918,7 @@
             "example": "fr"
           },
           "languages": {
-            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code",
             "example": [
               "fr",
               "en"
@@ -13622,7 +13694,7 @@
             "example": "fr"
           },
           "languages": {
-            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code",
             "example": [
               "fr",
               "en"
@@ -13702,7 +13774,24 @@
           "rayons"
         ]
       },
-      "SitemapEntryDto": {
+      "SitemapAddressesDto": {
+        "type": "object",
+        "properties": {
+          "fr": {
+            "type": "string",
+            "example": "une-vie-de-boy"
+          },
+          "en": {
+            "type": "string",
+            "example": "houseboy"
+          }
+        },
+        "required": [
+          "fr",
+          "en"
+        ]
+      },
+      "BookSitemapEntryDto": {
         "type": "object",
         "properties": {
           "slug": {
@@ -13712,20 +13801,24 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "addresses": {
+            "$ref": "#/components/schemas/SitemapAddressesDto"
           }
         },
         "required": [
           "slug",
-          "updatedAt"
+          "updatedAt",
+          "addresses"
         ]
       },
-      "SitemapPageDto": {
+      "BookSitemapPageDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SitemapEntryDto"
+              "$ref": "#/components/schemas/BookSitemapEntryDto"
             }
           },
           "nextCursor": {
@@ -15493,7 +15586,7 @@
             "example": "fr"
           },
           "languages": {
-            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code",
             "example": [
               "fr",
               "en"
@@ -20621,6 +20714,43 @@
           "activityType",
           "since",
           "usedInStock"
+        ]
+      },
+      "SitemapEntryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "les-impatientes"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "slug",
+          "updatedAt"
+        ]
+      },
+      "SitemapPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitemapEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the next page; null: no more"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       },
       "RolePingDto": {
