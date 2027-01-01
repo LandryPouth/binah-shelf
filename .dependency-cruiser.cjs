@@ -168,6 +168,23 @@ module.exports = {
       to: { path: '^apps/api/src/disputes/', pathNot: '^apps/api/src/disputes/public/' },
     },
     {
+      name: 'reputation-boundaries',
+      comment: 'Epic 18 : reputation n\'utilise que les public/ de orders, disputes, moderation, listings, shops, identity, audit et phone-verification, prisma (ses propres tables) et common ; du client Prisma généré, seulement client et enums.',
+      severity: 'error',
+      from: { path: '^apps/api/src/reputation/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(reputation/|orders/public/|disputes/public/|moderation/public/|listings/public/|shops/public/|identity/public/|audit/public/|phone-verification/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'reputation-public-only',
+      comment: 'Epic 18 : les autres modules n\'utilisent que reputation/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/reputation/' },
+      to: { path: '^apps/api/src/reputation/', pathNot: '^apps/api/src/reputation/public/' },
+    },
+    {
       name: 'payments-boundaries',
       comment: 'Epic 08 (story 08-01) : payments n\'utilise que orders/public (l\'acheteur, le statut et le total d\'une commande, markPaidIn), identity/public, audit/public, prisma (ses tables PaymentIntent et ProviderOperation) et common ; du client Prisma généré, seulement client et enums. Depuis la story 08-04 aussi ledger/public (le grand livre), disputes/public (08-13, 08-07) et pricing/public (les parts d\'une libération et d\'un remboursement). Le reste (shops, notifications) arrive avec sa story.',
       severity: 'error',

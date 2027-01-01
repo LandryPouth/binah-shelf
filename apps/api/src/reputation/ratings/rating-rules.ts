@@ -48,19 +48,18 @@ export function publishesAt(handedOverAt: Date): Date {
 }
 
 /** (Σ stars + 4 × 5) / (n + 5), to one decimal. Multiplied before the division, so a half rounds up. */
-export function smoothedMean(stars: readonly number[]): number {
-  const sum = stars.reduce((total, value) => total + value, PRIOR_MEAN * PRIOR_WEIGHT);
-  return Math.round((sum * 10) / (stars.length + PRIOR_WEIGHT)) / 10;
+export function smoothedMean(totalStars: number, raters: number): number {
+  return Math.round(((totalStars + PRIOR_MEAN * PRIOR_WEIGHT) * 10) / (raters + PRIOR_WEIGHT)) / 10;
 }
 
-/** A shop's summary from its readers' latest stars: null below 3 readers. */
-export function shopSummary(stars: readonly number[]): { mean: number; raters: number } | null {
-  return stars.length < RATING_RULES.showFrom ? null : { mean: smoothedMean(stars), raters: stars.length };
+/** A shop's summary from the sum of its readers' latest stars: null below 3 readers. */
+export function shopSummary(totalStars: number, raters: number): { mean: number; raters: number } | null {
+  return raters < RATING_RULES.showFrom ? null : { mean: smoothedMean(totalStars, raters), raters };
 }
 
-/** How many of the rows hold each tag, in the tags' own order, the absent ones left out. */
-export function tagCounts(rows: ReadonlyArray<readonly RatingTagName[]>): { tag: RatingTagName; count: number }[] {
-  return TAG_ORDER.map((tag) => ({ tag, count: rows.filter((tags) => tags.includes(tag)).length })).filter((entry) => entry.count > 0);
+/** The counts of `countOf`, in the tags' own order, the absent ones left out. */
+export function tagCounts(countOf: (tag: RatingTagName) => number): { tag: RatingTagName; count: number }[] {
+  return TAG_ORDER.map((tag) => ({ tag, count: countOf(tag) })).filter((entry) => entry.count > 0);
 }
 
 /** The text as it is kept: trimmed, runs of spaces made one, at most one blank line in a row. */

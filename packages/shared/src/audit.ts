@@ -28,6 +28,7 @@ export const AUDIT_KINDS = {
   REPORT_DISMISSED: "moderation",
   REPORT_CLOSED_REMOVED: "moderation",
   EDITION_COVER_REMOVED: "moderation",
+  RATING_HIDDEN: "moderation",
   // A wrong title link the owner takes down (story 15-03).
   TITLE_ALIAS_REMOVED: "moderation",
   // Two titles the owner joins (story 15-16).

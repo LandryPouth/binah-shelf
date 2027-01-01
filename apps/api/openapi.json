@@ -4722,6 +4722,623 @@
         ]
       }
     },
+    "/v1/orders/{ref}/rating": {
+      "get": {
+        "operationId": "RatingsController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reader’s own rating of the shop, and whether one may still be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRatingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another reader's, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ratings"
+        ]
+      },
+      "post": {
+        "operationId": "RatingsController_rate",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendShopRatingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sent, final; public at once when the shop has already rated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRatingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: 1 to 5 stars, the reader’s tags, a comment of 500 characters at most without contact details nor HTML",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another reader's, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RATING_OWN_SHOP; RATING_WINDOW_CLOSED: not handed over, or more than 7 days ago; RATING_ALREADY_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
+    "/v1/me/ratings/received": {
+      "get": {
+        "operationId": "RatingsController_received",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The tags shops gave the caller, from 3 shops on; read by the caller only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedTagsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/rating": {
+      "get": {
+        "operationId": "SellerRatingsController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shop’s own rating of the reader, and whether one may still be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRatingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "post": {
+        "operationId": "SellerRatingsController_rate",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendReaderRatingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sent, final; public at once when the reader has already rated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRatingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: at least one of the shop’s tags, nothing else",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RATING_OWN_SHOP; RATING_WINDOW_CLOSED: not handed over, more than 7 days ago, or the reader’s account is gone; RATING_ALREADY_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/ratings": {
+      "get": {
+        "operationId": "SellerRatingsController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `next`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the shop’s public page says, each comment with its order’s ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerRatingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/ratings/{id}/reply": {
+      "post": {
+        "operationId": "SellerRatingsController_reply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRatingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The shop’s one answer, public",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerRatingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: 1 to 500 characters without contact details nor HTML",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RATING_NOT_FOUND: unknown, another shop’s, without a comment, not published or hidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RATING_ALREADY_ANSWERED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/stores/{slug}/ratings": {
+      "get": {
+        "operationId": "StoreRatingsController_list",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `next`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments; the mean and tags from 3 readers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreRatingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STORE_NOT_FOUND: unknown, or not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "stores"
+        ]
+      }
+    },
+    "/v1/admin/ratings/{id}/hide": {
+      "post": {
+        "operationId": "AdminRatingsController_hide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRatingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hidden, journaled with the reason; already hidden: the same answer, no second line",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenRatingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RATING_NOT_FOUND: no published comment of this id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -17980,6 +18597,429 @@
         "required": [
           "reason",
           "text"
+        ]
+      },
+      "RatingTag": {
+        "type": "string",
+        "enum": [
+          "WELL_PACKED",
+          "ON_TIME",
+          "AS_DESCRIBED",
+          "COURTEOUS"
+        ]
+      },
+      "MyRatingDto": {
+        "type": "object",
+        "properties": {
+          "stars": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null for the shop’s rating of a reader"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingTag"
+            }
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean",
+            "description": "Public now: both sides rated, or the window is over"
+          },
+          "publishAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When it becomes (or became) public"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Binah Shelf hid the comment; the stars stay"
+          },
+          "reply": {
+            "type": "string",
+            "nullable": true,
+            "description": "The shop’s answer to the comment"
+          }
+        },
+        "required": [
+          "stars",
+          "tags",
+          "comment",
+          "sentAt",
+          "published",
+          "publishAt",
+          "hidden",
+          "reply"
+        ]
+      },
+      "OrderRatingDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "description": "The caller may send a rating now"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "The end of the window; null before the handover"
+          },
+          "signature": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "The reader’s side: the name a public rating is signed with; null for the shop"
+          },
+          "mine": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyRatingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "open",
+          "until",
+          "signature",
+          "mine"
+        ]
+      },
+      "SendShopRatingDto": {
+        "type": "object",
+        "properties": {
+          "stars": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "enum": [
+                "WELL_PACKED",
+                "ON_TIME",
+                "AS_DESCRIBED"
+              ]
+            }
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Public once published; empty is none"
+          }
+        },
+        "required": [
+          "stars",
+          "tags"
+        ]
+      },
+      "RatingTagCountDto": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RatingTag"
+              }
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tag",
+          "count"
+        ]
+      },
+      "ReceivedTagsDto": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "nullable": true,
+            "description": "Null under 3 shops",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingTagCountDto"
+            }
+          }
+        },
+        "required": [
+          "tags"
+        ]
+      },
+      "SendReaderRatingDto": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "ON_TIME",
+                "COURTEOUS"
+              ]
+            }
+          }
+        },
+        "required": [
+          "tags"
+        ]
+      },
+      "RatingSummaryDto": {
+        "type": "object",
+        "properties": {
+          "mean": {
+            "type": "number",
+            "example": 4.4,
+            "description": "(Σ stars + 4 × 5) / (readers + 5), one decimal"
+          },
+          "raters": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "mean",
+          "raters"
+        ]
+      },
+      "SellerRatingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N."
+          },
+          "authorDeleted": {
+            "type": "boolean"
+          },
+          "stars": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null under 3 readers"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-09",
+            "description": "The day of publication in Douala"
+          },
+          "reply": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundGranted": {
+            "type": "boolean",
+            "description": "A dispute refunded the whole order"
+          },
+          "orderRef": {
+            "type": "string",
+            "example": "BNH-0712-0001"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "authorDeleted",
+          "stars",
+          "comment",
+          "at",
+          "reply",
+          "refundGranted",
+          "orderRef"
+        ]
+      },
+      "SellerRatingsDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RatingSummaryDto"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingTagCountDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerRatingDto"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "summary",
+          "tags",
+          "items",
+          "next"
+        ]
+      },
+      "ReplyRatingDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "PublicRatingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N."
+          },
+          "authorDeleted": {
+            "type": "boolean"
+          },
+          "stars": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null under 3 readers"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-09",
+            "description": "The day of publication in Douala"
+          },
+          "reply": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundGranted": {
+            "type": "boolean",
+            "description": "A dispute refunded the whole order"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "authorDeleted",
+          "stars",
+          "comment",
+          "at",
+          "reply",
+          "refundGranted"
+        ]
+      },
+      "StoreRatingsDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "nullable": true,
+            "description": "Null under 3 readers",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RatingSummaryDto"
+              }
+            ]
+          },
+          "tags": {
+            "description": "Empty under 3 readers",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingTagCountDto"
+            }
+          },
+          "items": {
+            "description": "Published comments, newest first, 10 a page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRatingDto"
+            }
+          },
+          "next": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor`; null on the last page"
+          }
+        },
+        "required": [
+          "summary",
+          "tags",
+          "items",
+          "next"
+        ]
+      },
+      "HideRatingDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "HiddenRatingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hiddenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hiddenAt"
         ]
       },
       "CartLineState": {

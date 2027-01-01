@@ -27,22 +27,23 @@ describe('rating rules (story 18-04)', () => {
 
   it('the smoothed mean: prior 4.0 × 5, one decimal', () => {
     // 5, 5 and 2 read « 4 sur 5 » (AC 2).
-    expect(smoothedMean([5, 5, 2])).toBe(4);
-    expect(smoothedMean([5, 5, 5])).toBe(4.4);
-    expect(smoothedMean([1, 1, 1])).toBe(2.9);
-    expect(smoothedMean([5, 4, 3, 5, 5])).toBe(4.2);
+    expect(smoothedMean(12, 3)).toBe(4);
+    expect(smoothedMean(15, 3)).toBe(4.4);
+    expect(smoothedMean(3, 3)).toBe(2.9);
+    expect(smoothedMean(22, 5)).toBe(4.2);
     // A half is rounded up: 87 / 20 = 4.35, which `4.35 * 10` would give as 43.499….
-    expect(smoothedMean([...Array<number>(7).fill(5), ...Array<number>(8).fill(4)])).toBe(4.4);
-    expect(smoothedMean([])).toBe(4);
+    expect(smoothedMean(67, 15)).toBe(4.4);
+    expect(smoothedMean(0, 0)).toBe(4);
   });
 
   it('stars show from 3 readers only', () => {
-    expect(shopSummary([5, 5])).toBeNull();
-    expect(shopSummary([5, 5, 2])).toEqual({ mean: 4, raters: 3 });
+    expect(shopSummary(10, 2)).toBeNull();
+    expect(shopSummary(12, 3)).toEqual({ mean: 4, raters: 3 });
   });
 
   it('tags are counted in their own order, the absent ones left out', () => {
-    expect(tagCounts([['ON_TIME'], ['WELL_PACKED', 'ON_TIME'], []])).toEqual([
+    const counts: Record<string, number> = { ON_TIME: 2, WELL_PACKED: 1 };
+    expect(tagCounts((tag) => counts[tag] ?? 0)).toEqual([
       { tag: 'WELL_PACKED', count: 1 },
       { tag: 'ON_TIME', count: 2 },
     ]);

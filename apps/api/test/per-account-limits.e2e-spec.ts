@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'COVER_STATE_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'HANDOVER_RENEW_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'COVER_STATE_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'HANDOVER_RENEW_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT', 'RATING_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -188,6 +188,16 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
     const refused = await from(http().post('/v1/orders/BNH-0101-0001/handover-code/renew').set('Cookie', who.cookie).send(), '192.0.2.171');
     expect(refused.status).toBe(429);
     expect(refused.body.error).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('ratings across IPs (story 18-04): the 21st in an hour is 429 RATE_LIMITED, refused calls counted too', async () => {
+    const who = await world.reader('rating-reader');
+    // An unknown order: each call is « introuvable », and still counts.
+    const rate = (ip: string) => from(http().post('/v1/orders/BNH-0101-0001/rating').set('Cookie', who.cookie).send({ stars: 4, tags: [] }), ip);
+    for (let i = 0; i < 20; i++) expect((await rate(`192.0.2.${i + 181}`)).status).toBe(404);
+    const refused = await rate('192.0.2.201');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'perUserRating' } });
   });
 
   it('signed out is 401 before the per-user limiter counts it', async () => {
