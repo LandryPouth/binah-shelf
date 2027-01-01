@@ -158,7 +158,7 @@ function PhotoColumn({ label, urls, empty }: { label: string; urls: string[]; em
 
 type OverlayProps = { open: boolean; onOpenChange: (open: boolean) => void; view: DisputeView; onDone: (view: DisputeView) => void };
 
-/** « Rembourser »: the whole order, or the books ticked among the dispute's. Recorded only: no money moves here. */
+/** « Rembourser »: the whole order, or the books ticked among the dispute's. The call moves no money: the refunds job then does (story 08-07). */
 function RefundOverlay({ open, onOpenChange, view, onDone }: OverlayProps) {
   const t = useTranslations("disputes.refund");
   const tAll = useTranslations("disputes");

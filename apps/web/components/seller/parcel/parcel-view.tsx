@@ -21,7 +21,7 @@ import type { OrderEscrow } from "@/lib/escrow";
 import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
-import type { OrderRefunds } from "@/lib/refunds";
+import { type OrderRefunds, refundedWhole } from "@/lib/refunds";
 import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, pickItem } from "@/lib/seller-parcel";
 import { HandoverEntry } from "./handover-entry";
 
@@ -36,7 +36,8 @@ const NO_REFUND: OrderRefunds = { refunds: [], shopReceivesXaf: null };
  * the progress bar is the order's timeline, the same as the reader's (`OrderTimeline`). `readOnly` (a
  * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
  * `children`: the order's « Litige » (story 09-04), shown under the timeline. Story 08-07: what was
- * refunded, and « Pour vous » what the shop still receives.
+ * refunded, and « Pour vous » what the shop still receives; a ready parcel refunded whole says so
+ * in place of the handover.
  */
 export function ParcelView({ parcel: initial, escrow = null, refunds = NO_REFUND, readOnly = false, children }: { parcel: SellerParcel; escrow?: OrderEscrow | null; refunds?: OrderRefunds; readOnly?: boolean; children?: React.ReactNode }) {
   const t = useTranslations("sellerParcel");
@@ -137,6 +138,11 @@ export function ParcelView({ parcel: initial, escrow = null, refunds = NO_REFUND
                 </Button>
               ) : parcel.status === "HANDED_OVER" ? (
                 <HandedOver parcel={parcel} />
+              ) : refundedWhole(refunds.refunds) ? (
+                // Story 08-07: the reader has their money back, so no handover is offered.
+                <output data-slot="parcel-refunded-whole" className="mt-6 block rounded-dialog border border-line bg-mist p-4.5 font-semibold text-ink">
+                  {t("money.refund.whole")}
+                </output>
               ) : (
                 <>
                   <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">

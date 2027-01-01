@@ -30,7 +30,7 @@ import type { OrderRefund } from "@/lib/refunds";
  * form while the window is open (a reason of the closed list, the books concerned, a few words, a
  * photo only when the reason needs one), then the dispute's thread with « Répondre », « Marquer
  * comme résolu » and « Demander l'aide de Binah Shelf » (from 24 h after the opening). Every write
- * answers the view read again. No money moves here: a refund is sent with the payment (epic 08).
+ * answers the view read again. A refund agreed or decided then leaves by itself (story 08-07).
  */
 export function ReaderDispute({ view: initial, refunds }: { view: DisputeView; refunds?: readonly OrderRefund[] }) {
   const t = useTranslations("disputes");

@@ -4839,7 +4839,7 @@
       "items": "The ticked books",
       "confirm": "Refund",
       "done": "Refund recorded.",
-      "later": "The reader will see that this refund is owed to them."
+      "later": "Binah Shelf refunds the reader from the money of their order: you have nothing to send them."
     },
     "disagree": {
       "action": "I do not agree",
@@ -4969,7 +4969,8 @@
       "confirm": {
         "title": "Decide dispute {ref}?",
         "choice": "{outcome}{count, plural, =0 {} one { (# book)} other { (# books)}} · {side}.",
-        "description": "The decision is final: the reader and the shop see it and are told. No money moves here.",
+        "description": "The decision is final: the reader and the shop see it and are told.",
+        "noRefund": "Nothing is refunded.",
         "cancel": "Go back",
         "action": "Decide"
       },

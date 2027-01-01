@@ -22,7 +22,7 @@ import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 import { holdsMoney } from "@/lib/payments";
-import { allRefunded, type OrderRefund } from "@/lib/refunds";
+import { allRefunded, type OrderRefund, refundedWhole } from "@/lib/refunds";
 
 /**
  * One order (story 07-01, completed by 07-05): its ref and status with its history, the books as
@@ -39,6 +39,7 @@ import { allRefunded, type OrderRefund } from "@/lib/refunds";
  * Story 08-13: under the total, where the money stands (`ReaderEscrowLine`).
  * Story 08-07: what is given back (`ReaderRefundLines`), in place of the payment's notice; money
  * received and given back no longer holds the order, so « Remettre dans le panier » comes back.
+ * An order refunded whole shows no handover code.
  */
 export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, refunds = [] }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; refunds?: readonly OrderRefund[] }) {
   const format = useFormat();
@@ -70,7 +71,7 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
         <OrderStatus order={order} label={paymentStatus} className="mt-3" />
         <HandedOverLine order={order} day={order.handedOverAt ? format.dayMonth(order.handedOverAt) : ""} time={order.handedOverAt ? doualaTime(order.handedOverAt, format.locale) : ""} />
         <ReaderWhatsApp order={order} readerName={order.handover?.recipientName || readerName} className="mt-3.5" />
-        <HandoverCode order={order} />
+        {refundedWhole(refunds) ? null : <HandoverCode order={order} />}
         {awaiting ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}

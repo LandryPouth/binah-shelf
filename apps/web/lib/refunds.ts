@@ -28,3 +28,9 @@ export async function readRefunds(client: ApiClient, ref: string, side: RefundSi
 
 /** Every sum given back on the order was sent (and there is one). */
 export const allRefunded = (refunds: readonly OrderRefund[]) => refunds.length > 0 && refunds.every((refund) => refund.state === "REFUNDED");
+
+/** The causes that give back money set aside, which was never the order's: a payment late or twice, a suspended shop. */
+const SET_ASIDE: ReadonlySet<OrderRefund["cause"]> = new Set(["LATE_PAYMENT", "DOUBLE_PAYMENT", "SHOP_SUSPENDED_PAID"]);
+
+/** The order's own money is given back, all of it: its parcel is not to be handed over (story 08-07). */
+export const refundedWhole = (refunds: readonly OrderRefund[]) => refunds.some((refund) => refund.whole && !SET_ASIDE.has(refund.cause));

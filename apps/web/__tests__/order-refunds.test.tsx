@@ -137,6 +137,39 @@ describe("the shop's parcel (story 08-07)", () => {
   });
 });
 
+describe("a ready order refunded whole (story 08-07)", () => {
+  const HAND_OVER = messages.sellerParcel.handover.open;
+  const ready = { ...order("READY_FOR_HANDOVER"), handoverCode: "4821", handoverBlocked: false, handoverCodeRenewalsLeft: 3 } as Order;
+  const back = refund({ amountXaf: 15_690, whole: true });
+  const code = () => document.querySelector("[data-slot=handover-code]");
+
+  it("the shop cannot hand it over: the warning in place of « Remettre le colis »", () => {
+    within(<ParcelView parcel={parcel("READY_FOR_HANDOVER")} refunds={{ refunds: [back], shopReceivesXaf: 0 }} />);
+    expect(screen.queryByRole("button", { name: HAND_OVER })).toBeNull();
+    expect(screen.queryByText(messages.sellerParcel.isReady.title)).toBeNull();
+    expect(slot("parcel-refunded-whole")).toBe("Commande remboursée au lecteur : ne remettez pas ce colis.");
+  });
+
+  it("partly refunded, the shop still hands it over", () => {
+    within(<ParcelView parcel={parcel("READY_FOR_HANDOVER")} refunds={{ refunds: [refund()], shopReceivesXaf: 10_000 }} />);
+    expect(screen.getByRole("button", { name: HAND_OVER })).toBeTruthy();
+    expect(document.querySelector("[data-slot=parcel-refunded-whole]")).toBeNull();
+  });
+
+  it.each(["IN_PROGRESS", "REFUNDED"] as const)("the reader reads no code (%s)", (state) => {
+    within(<OrderView order={ready} readerName="Aïcha" refunds={[{ ...back, state }]} />);
+    expect(code()).toBeNull();
+  });
+
+  it.each([
+    ["partly refunded", refund()],
+    ["a second payment given back, not the order's money", refund({ cause: "DOUBLE_PAYMENT", books: [], amountXaf: 15_690, whole: true })],
+  ])("%s: the reader keeps the code", (_name, one) => {
+    within(<OrderView order={ready} readerName="Aïcha" refunds={[one]} />);
+    expect(code()).toBeTruthy();
+  });
+});
+
 describe("the dispute's thread (story 08-07)", () => {
   const dispute: Parameters<typeof DisputeThread>[0]["dispute"] = { entries: [], outcome: "REFUND_ITEMS", reason: "MISSING_BOOK", status: "RESOLVED", decisionReason: null };
 

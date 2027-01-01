@@ -2,7 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useFormat } from "@/lib/format";
-import type { OrderRefund } from "@/lib/refunds";
+import { type OrderRefund, refundedWhole } from "@/lib/refunds";
 
 /**
  * What is given back on the reader's order, a line each (story 08-07): under way, or sent on its day.
@@ -40,7 +40,7 @@ export function ShopRefundLine({ refunds, shopReceivesXaf, handedOver }: { refun
   const format = useFormat();
   const list = useFormatter();
   if (refunds.length === 0 || shopReceivesXaf === null) return null;
-  const whole = refunds.some((refund) => refund.whole);
+  const whole = refundedWhole(refunds);
   return (
     <p data-slot="parcel-refund" className="mt-3 text-[13.5px] font-medium text-ink">
       {!whole

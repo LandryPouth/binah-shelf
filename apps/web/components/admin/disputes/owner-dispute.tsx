@@ -346,7 +346,7 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
         title={t("confirm.title", { ref: dispute.orderRef })}
         description={
           shownOutcome && side
-            ? `${t("confirm.choice", { outcome: t(`outcomes.${shownOutcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${t("confirm.description")}`
+            ? `${t("confirm.choice", { outcome: t(`outcomes.${shownOutcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${t("confirm.description")} ${shownOutcome === "NO_REFUND" ? t("confirm.noRefund") : t("money")}`
             : t("confirm.description")
         }
         cancelLabel={t("confirm.cancel")}
