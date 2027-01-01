@@ -96,14 +96,23 @@ Choices the plan did not make:
 - `GET /v1/admin/money/entries/preview?kind&amountXaf&from&to`, not in the spec: the confirmation's « À vous : avant → après », the expected fee and the gap come from the API, so the page works no amount out. It writes nothing. `expected-fee` stays as specified and is read on a recorded fee's sheet.
 - Refusals are 409 with their own code: `ABOVE_YOUR_SHARE` and `ABOVE_CASH` (`details.amountXaf`: the most possible), `SAME_ENTRY_RECENTLY`, `PERIOD_OVERLAP`, `PERIOD_NOT_OVER`, `ENTRY_ID_TAKEN`, `ENTRY_ALREADY_UNDONE`, `ENTRY_NOT_UNDOABLE`; `ENTRY_NOT_FOUND` is 404.
 - A POST answers 200 with the first page again.
-- A day is chosen in a shadcn `Select` of the 92 days that are over (no date picker of the browser, no new dependency). Older days cannot be recorded from the page; the API takes them.
+- A day is chosen in a shadcn `Select` of the 92 days that are over (no date picker of the browser, no new dependency). Older days are offered only back to the first one no fee covers (review round 1).
 - A line opens its sheet (« Détail »): reason, author, the comparison with the rates for a live fee, « Annuler cette ligne ».
 - One screen text more than the table: « Pas de réponse. Réessayez : la même ligne n’est jamais enregistrée deux fois. » after no answer or a 5xx, where « Rien n’a été enregistré » could be false.
-- « Fees late » is measured from the day after the latest live fee, else from the first money received, and shows when more than 7 days are over. A hole between two recorded periods is not seen.
+- « Fees late » counts every finished day since the first money received that no live fee covers; more than 7 in all, and the page names the first of them (review round 1).
 - The journal keeps « à vous » as the page shows it (never below 0).
 - The fee field says « Frais lus dans le tableau de bord MMGate » (« Fees read on MMGate’s dashboard »), not « Commissions lues… » as in the « Screens » table: 08-12’s guard (`service-fee-messages.test.ts`) forbids the word « commission » in new sentences, and the guard is left as it is.
 - The guichet’s tabs move into the bar from 1160 px (1101 px before): with the tenth tab, the account’s name was cut to « Ad… » at 1101 px in French. `admin-nav.test.tsx` expects the new value.
 - The `CHECK` keeps the reason's length (10 to 300); invisible characters are refused by the API.
+
+### Review round 1 (assumption, owner absent, 01/01/2027)
+
+- Fees late: several short holes count together. A day with no fee at MMGate inside a hole is covered by taking it into a neighbouring record; one with no neighbour free keeps counting (a fee of 0 F cannot be recorded).
+- An old hole: the fee form offers the days back to the first uncovered one (`feeDays`), 92 otherwise. No new route, no date field. One record still covers 92 days at most, so a longer hole takes several.
+- One fee covers 92 days at most on every route (record, preview, comparison), so each recorded fee can be compared. The form says it before asking the API.
+- After a write with no answer, « Retour », closing and dismissing read the list again; a sheet shows its line as that list reads it. A read that fails says so, with « Relire », until one succeeds. The record buttons stay enabled.
+- The undo's journal line keeps `kind` and `reversesId`. The desk's « Journal » names the kind and, as for every internal id, does not show `reversesId`.
+- A lone surrogate in a reason is an invisible character: 400.
 
 ## Screens
 
@@ -127,6 +136,8 @@ Choices the plan did not make:
 | `SAME_ENTRY_RECENTLY` | Vous avez déjà enregistré {amount} aujourd’hui ou hier. Est-ce une autre opération ? / Oui, une autre | You already recorded {amount} today or yesterday. Is it another one? / Yes, another one |
 | Above the cash | C’est plus que ce qu’il y a chez MMGate d’après notre grand livre : {amount}. | That is more than MMGate holds by our ledger: {amount}. |
 | Row | Frais MMGate · du {from} au {to} / Retrait / Annulé le {date} / Annule la ligne du {date} | MMGate fees · {from} to {to} / Withdrawal / Undone on {date} / Undoes the line of {date} |
+| More than 92 days | Choisissez {max} jours au plus. | Choose {max} days at most. |
+| List not read again | La liste n’a pas pu être relue : elle n’est peut-être pas à jour. / Relire | The list could not be read again: it may be out of date. / Read again |
 | Undo | Annuler cette ligne / Annuler {amount} ? La ligne reste, une ligne inverse est ajoutée. | Undo this line / Undo {amount}? The line stays, a reverse line is added. |
 | Already undone | Cette ligne est déjà annulée. | This line is already undone. |
 | Saved / empty / failed | Enregistré. / Rien d’enregistré pour l’instant. / Rien n’a été enregistré. Réessayez. | Recorded. / Nothing recorded yet. / Nothing was recorded. Try again. |
@@ -184,3 +195,15 @@ pnpm run test
 ## Rollback
 
 Revert the code: the table and the entries stay, and the ledger stays right. The `.down.sql` refuses while `OwnerEntry` has one row (its ledger entries cannot be removed), else drops the table, the type and the function.
+
+## Review findings
+
+### Round 1 — PASS (adversarial, Sonnet)
+
+- [x] P2-1 `owner-entry-rule.ts`, `owner-entries.service.ts`: a hole in the recorded fee periods silences « frais en retard » (money 200 days old, last week recorded: no warning, « à vous » too high). And the page offers 92 days only, so an older hole cannot be filled from it.
+- [x] P2-2 `owner-entries.tsx`, `entry-form.tsx`: after a lost answer the page stays stale and can lead to a second record. Re-read on close and « Retour »; a failed re-read is never silent.
+- [x] P3 The undo's journal line says neither the kind nor which line.
+- [x] P3 `admin/layout.tsx`: comment still says « 1101 px ».
+- [x] P3 Three test renames reported by the proof scan: `## Test Exemption`.
+- [x] P3 A fee period over 92 days recorded through the API: its sheet cannot read the comparison.
+- [x] P3 A lone surrogate in a reason is accepted, then the identical resend answers 409.

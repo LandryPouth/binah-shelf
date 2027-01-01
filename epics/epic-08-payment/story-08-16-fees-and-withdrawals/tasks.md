@@ -29,6 +29,18 @@ Tests first in each step.
 
 - [ ] (before: deploy) Tell the owner: on MMGate's dashboard, a withdrawal is recorded here first.
 
+## Test Exemption
+
+Story 10-01 and 10-09's tests renamed with the behaviour they describe, none weakened (reported by the proof scan):
+
+| File | Old title | Change and reason |
+|---|---|---|
+| `apps/web/__tests__/admin-ideas.test.tsx` | « lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Commandes (story 09-03), Litiges (story 09-05), Traduction, Réglages (story 08-12), Journal (story 10-02); « Idées » is current on /admin/ideas » | gains « Argent (story 08-16) » in the title and `/admin/money/entries` in the expected tabs: the tenth tab |
+| `apps/web/__tests__/admin-nav.test.tsx` | « the bar's menu shows from 1101 px, one line a tab » | 1160 px: with the tenth tab the account's name was cut at 1101 px; same assertions at the new width |
+| `apps/web/__tests__/admin-nav.test.tsx` | « below 1101 px the four links stay reachable, on a strip under the bar » | 1160 px, for the same reason; same assertions |
+
+Review round 1, the story's own test: « fees are late past 7 days that are over and recorded nowhere » (`owner-entry-rule.spec.ts`) now gives `uncoveredSince` the periods and not the last day covered; the same cases, and one more. « AC 5: the days of two fees never overlap … » (`owner-entries.e2e-spec.ts`) asks for the days up to today from three days ago, no longer from `2026-05-01`: over 92 days, now refused before `PERIOD_NOT_OVER`; the same assertions.
+
 ## Result
 
 ### Done
@@ -69,6 +81,13 @@ Tests first in each step.
 - `typecheck`, `lint` (0 errors), `lint:deps`: passed. `generate:api` leaves no diff. `launch-checklist --check`: matches.
 - Not run: the full `ai-flow verify`, the other e2e files, Playwright.
 
+Review round 1 (each new case seen red first):
+
+- Unit: `src/payments` and `src/admin`, 313 passed. Web: `admin-*`, message, audit, api-codes and service-fee tests, 251 passed.
+- E2e, on a private database: owner entries, the migration, journal: 3 files, 44 tests passed.
+- `typecheck` and `lint` of api, web and openapi-client, the message, token, native-element and API checks: passed.
+- Not seen in a browser: « Relire » and its sentence, « 92 jours au plus ».
+
 ### Browser check (AC 13)
 
 Done with `cdt` on `binah-heavy binah-serve`, on the private database `binah_s0816_browser` (demo seed, three seeded orders booked in the ledger, so « à vous » started at 5 070 F), signed in as the demo admin with the second factor.
@@ -83,8 +102,7 @@ Done with `cdt` on `binah-heavy binah-serve`, on the private database `binah_s08
 ### Left open
 
 - Nothing here calls MMGate: what is recorded is what the owner types.
-- A hole between two recorded fee periods is not reported; only the days since the last one.
-- A day older than the 92 offered by the page can only be recorded through the API.
+- Fees late counts quiet days too: one with no fee at MMGate and no neighbouring day left to record keeps counting.
 - `apps/api/src/common/logging/app-logger.spec.ts` (« an error name that is not a type identifier is redacted ») fails in this worktree: it asserts that no output holds `awa`, and the stack holds the folder name `story-08-16-fees-and-withdrawals`. Not changed here. A `verify` run from this folder will fail on it until the worktree has a name without `awa`.
 
 ### Rollback Notes
