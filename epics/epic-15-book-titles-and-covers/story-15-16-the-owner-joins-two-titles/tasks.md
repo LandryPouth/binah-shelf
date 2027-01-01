@@ -45,6 +45,11 @@ Left open, none blocking:
 
 - The two failures of the eight-file run were 15-05 tests of `title-links.e2e-spec.ts`, order only: they sort by `createdAt`, which the raw alias insert takes from the transaction's start, so two titles written by one run of the job can tie. Neither the insert nor those tests are changed here; not run on develop.
 
-- After a join or a removal the button the owner used leaves the page, so the keyboard's focus goes back to the top of the document (as « Retirer ce titre » already does).
-- A join that crosses two writes in a row answers 409 `REFERENCE_DECIDED`, and the page then says the two cannot be joined and reads the list again; picking again works.
+
+Review round 1 (PASS, 01/01/2027), every finding fixed (plan, « Review findings »):
+
+- Joining takes away the owner's earlier link written on a third book, whatever that book's author, or the kept title, was corrected to since; not one whose title still names another title of the author.
+- The button, the list and the join work from the page of a printing in neither French nor English when its title has one in them (`/en` of a French title).
+- Web: a crossed write reads « could not be joined, try again »; a refusal reads the page again too; after a join or a removal the focus goes to the admin's block under the title.
+- Proven: each fix broken on purpose turns its test red. `title-aliases`, `works`, `title-links`, `books` and `one-book-two-titles` e2e ran (the first file 47/47 once its two new tests were set right; the four others green); web `title-aliases`, `book-page`, `session-client` and `books-client` 137/137; API and web typecheck and lint, `lint:deps`, `generate:api` (one description). `title-aliases` and `works` again on the committed code: 121/121. No browser check of the focus.
 

@@ -16,6 +16,8 @@
 - The list's `language` is that of the printing at `slug`; the page names the other one. An address is read up to 200 characters (a slug and its suffix pass 100).
 - The confirmation opens over the list, which stays open: « Annuler » comes back to the book picked.
 - Criterion 3's requests are tested in `test/one-book-two-titles.e2e-spec.ts` (its fixtures), not in `reader-requests.e2e-spec.ts`.
+- Review 1: « the owner's other links of either title » (step 4) includes a row on a third book that points at a printing of either, whatever that book's author, or the kept title, was corrected to since; its author's key is locked with the others, before any write. A row there whose title still names another title of the author stays: it is that title's link.
+- Review 1: `joinable` and the join's routes read the title, not only the printing the page's language chose: one in neither French nor English stands for its title's oldest printing in one of them. It replaces « the printing at the page's `slug` » below.
 
 ### The link, `linkTitles(tx, slug, otherSlug)`
 
@@ -93,7 +95,7 @@ Each proof is `file::test`.
 | 4 | what the route refuses | `apps/api/test/title-aliases.e2e-spec.ts::criterion 4: another author…`, `::criterion 4: joined by the owner already…` |
 | 5 | who may do it | `apps/api/test/title-aliases.e2e-spec.ts::criterion 5: a reader, a seller or nobody: 404…`; `apps/web/__tests__/title-aliases.test.tsx::criteria 5 and 7: the button on the admin's page only…`, `::no book, a failed read, no second factor…`; `apps/web/__tests__/book-page.test.tsx::story 15-16: the page gives an admin…` |
 | 6 | writes that cross | `apps/api/test/works.e2e-spec.ts::story 15-16 (criterion 6), twenty rounds…`, `::story 15-16: the owner’s join takes the author’s key…`, `::story 15-16: a join that loses a deadlock runs again…` |
-| 7 | the list, and where the button shows | `apps/api/test/title-aliases.e2e-spec.ts::criterion 7: the author’s books in the other language…`, `::criterion 7: nothing to list…`, `::criterion 7: every title of an author who has 500`, `::the owner joins titles of another volume, or with other numbers`; `apps/api/test/books.e2e-spec.ts::story 15-16: `joinable`…`; `apps/web/__tests__/title-aliases.test.tsx::the list, read on opening…`, `::no book, a failed read…`, `::criteria 5 and 7…` |
+| 7 | the list, and where the button shows | `apps/api/test/title-aliases.e2e-spec.ts::criterion 7: the author’s books in the other language…`, `::criterion 7: nothing to list…`, `::criterion 7: every title of an author who has 500`, `::the owner joins titles of another volume, or with other numbers`, `::a French title whose oldest printing has no language…`; `apps/api/test/books.e2e-spec.ts::story 15-16: `joinable`…`; `apps/web/__tests__/title-aliases.test.tsx::the list, read on opening…`, `::no book, a failed read…`, `::criteria 5 and 7…` |
 | 8 | the removal's sentence | `apps/web/__tests__/title-aliases.test.tsx::criterion 8: removing a pair says…` |
 | 9 | browser check | `tasks.md`, `## Result` |
 
@@ -125,3 +127,14 @@ The volume rule's exemption, in the database: `apps/api/test/migrations/one-book
 - [x] P3. The rule on numbers had no function for the list. Written twice, one test over both.
 - [x] P3. « Then two results » was false with a third link waiting. « No other sure link ».
 - [x] P3. A shop answering again overwrites its hidden answer (`requestAnswer.upsert`). Said in criterion 3.
+
+### Round 1 — PASS (spec and behaviour)
+
+- [x] P2-1. An earlier owner link could take the place back: its row on the third book survived a correction of that book's author, or of the kept title. Joining now takes away a row elsewhere that points at either title (`otherOwnerLinks`), that book's author's key locked before any write. The kept title corrected alone keeps its own row, so the join is still 409 « already joined »: the old row only stayed behind when the third title was corrected too.
+- [x] P3-1. The web read every 409 as « refused »: `REFERENCE_DECIDED` is a failure to try again.
+- [x] P3-2. A refused join read the list again, not the page.
+- [x] P3-3. `joinable` followed the printing chosen for the locale: no button on `/en` for a French title whose oldest printing is in no paired language.
+- [x] P3-4. The header of `title-aliases.ts` still said a removal separates two titles « for good ».
+- [x] P3-5. `title-links.e2e-spec.ts`: `aliasesOf` sorted by date only, which ties within one transaction.
+- [x] P3-6. After a join or a removal the keyboard's focus was lost.
+- [x] P3-7. No test held the author rule alone.
