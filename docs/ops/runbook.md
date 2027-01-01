@@ -78,7 +78,7 @@ relance, celui qui a arrêté tout le monde repart le premier.
 | Code | Ce qui s'est passé | Quoi faire |
 |---|---|---|
 | `MONEY_OUT_STOPPED_CEILING` | plafond MMGate atteint (305) | demander à MMGate de le relever. Si l'arrêt revient après une relance avec le même `disbursementId`, ce versement dépasse le plafond : **annuler ce versement-là** (story 08-19), puis relancer ; sinon il arrête tout à chaque relance |
-| `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | recharger le compte MMGate d'au moins le montant du versement nommé, puis relancer ; sinon annuler ce versement (story 08-19) |
+| `MONEY_OUT_STOPPED_BALANCE` | solde insuffisant (307) | avant de recharger, enregistrer les frais en retard et vérifier qu'aucun retrait ne dépasse « à vous » (la recharge elle-même n'a pas encore de ligne au grand livre, story 08-18). Puis recharger le compte MMGate d'au moins le montant du versement nommé et relancer ; sinon annuler ce versement (story 08-19) |
 | `MONEY_OUT_STOPPED_AUTH` | jeton refusé, ou la lecture du solde a répondu 500 ou 501 (problème partenaire chez MMGate) | vérifier `MMGATE_API_TOKEN` chez l'hébergeur ; s'il est bon, voir avec MMGate avant de relancer |
 | `MONEY_OUT_STOPPED_IDENTIFICATION` | MMGate ne reconnaît pas le partenaire ou le compte | voir avec MMGate |
 | `MONEY_OUT_STOPPED_UNKNOWN_ANSWER` | on ne sait pas si un envoi est parti | lire chez MMGate, puis l'inscrire (story 08-17) |
@@ -172,3 +172,16 @@ base met un moment à répondre. Attendre le contrôle suivant.
 1. Le journal du workflow GitHub en échec.
 2. Les secrets du workflow et le stockage (jeton expiré, bucket, quota).
 3. Relancer le workflow à la main ; sans sauvegarde de la nuit, le signaler au propriétaire.
+
+## L'argent de la plateforme (Guichet · Argent)
+
+Rien ici ne vient d'une alerte : ce sont les gestes du propriétaire pour que « à vous » reste juste
+(`/admin/money/entries`, story 08-16). La page écrit au grand livre et n'envoie rien.
+
+1. **Chaque lundi** : « Enregistrer des frais », avec les « Frais lus dans le tableau de bord
+   MMGate » pour les jours terminés qui ne sont pas encore enregistrés. Un jour sans frais s'inclut dans
+   la période voisine ; sinon annuler la voisine et la ressaisir plus large.
+2. **Un retrait** : l'enregistrer d'abord ici (« Enregistrer un retrait »), puis le faire chez MMGate,
+   du même montant. Un montant refusé ne se retire pas.
+3. **Une ligne fausse** : « Détail », puis « Annuler cette ligne », et saisir la bonne.
+4. **« Il manque … »** : ne rien retirer. Si l'argent est déjà sorti, le remettre chez MMGate.

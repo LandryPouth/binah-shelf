@@ -82,6 +82,11 @@ export type TranslationOverview = components['schemas']['TranslationOverviewDto'
 export type PricingSettings = components['schemas']['PricingSettingsDto'];
 /** The shop's part of the rates, public (`/v1/pricing`, story 08-12). */
 export type PublicPricing = components['schemas']['PublicPricingDto'];
+/** « Frais et retraits » of the desk (`/v1/admin/money/entries`, story 08-16): the owner's lines and what is theirs. */
+export type OwnerEntries = components['schemas']['OwnerEntriesDto'];
+export type OwnerEntry = components['schemas']['OwnerEntryDto'];
+export type OwnerEntryPreview = components['schemas']['OwnerEntryPreviewDto'];
+export type ExpectedFee = components['schemas']['ExpectedFeeDto'];
 /** Story 10-01: an idea of the help page, as the desk reads it, and the desk's list. */
 export type Idea = components['schemas']['IdeaDto'];
 export type IdeaList = components['schemas']['IdeaListDto'];

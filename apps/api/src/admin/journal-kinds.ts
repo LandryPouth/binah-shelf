@@ -70,6 +70,10 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   TRANSLATION_SWITCHED: 'settings',
   // The rates of « Frais de service » changed in the guichet (story 08-12).
   PRICING_CHANGED: 'settings',
+  // The owner records MMGate's fees and their own withdrawals, or undoes a line (story 08-16).
+  PROVIDER_FEE_BOOKED: 'payments',
+  OWNER_WITHDRAWAL_BOOKED: 'payments',
+  OWNER_ENTRY_UNDONE: 'payments',
   // The guichet's second factor (story 10-07).
   SECOND_FACTOR_ENROLLED: 'security',
   SECOND_FACTOR_VERIFIED: 'security',

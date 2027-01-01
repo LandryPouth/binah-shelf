@@ -216,7 +216,10 @@ argent, et une libération ne se reprend pas. `ESCROW_RELEASE_ENABLED=false` lai
    litiges ouverts depuis la sauvegarde (dans l'ancienne base si elle répond, sinon auprès des
    lecteurs et des boutiques) ; tant que l'un d'eux manque à la base restaurée et n'est pas réglé,
    le laisser à `false`.
-8. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
+8. **Obligatoire avant tout retrait** : ne rien retirer chez MMGate avant d'avoir relevé les retraits et les
+   commissions depuis la sauvegarde et de les avoir ressaisis dans « Frais et retraits ». Un retrait
+   refusé (les ventes perdues manquent aussi) : ne rien retirer tant que l'écart n'est pas expliqué.
+9. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
    sauvegarde n'est pas dans la nouvelle : au pire une journée.
 
 ## Conservation et vie privée
@@ -236,6 +239,10 @@ Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis
 ouverts depuis : retirer `MONEY_OUT` et poser `ESCROW_RELEASE_ENABLED=false` et
 `PAYOUT_BATCH_ENABLED=false` **avant**, puis, avant de les remettre, l'arrêt de l'étape 3 sur la base
 revenue, et la comparaison et la vérification des litiges de l'étape 7.
+
+**Obligatoire avant tout retrait**, ici aussi : ne rien retirer chez MMGate avant d'avoir relevé les retraits et les
+commissions depuis la sauvegarde et de les avoir ressaisis dans « Frais et retraits ». Un retrait
+refusé (les ventes perdues manquent aussi) : ne rien retirer tant que l'écart n'est pas expliqué.
 
 L'étape 3 se sert de deux variables que seule l'autre voie avait posées. Ici, dans bash, donner
 d'abord la chaîne de la base revenue, sans mot de passe, et son mot de passe, ligne par ligne :

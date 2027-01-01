@@ -4,5 +4,7 @@
  */
 export { LedgerModule } from '../ledger.module.js';
 export { balanceOf, Ledger, type LedgerOrigin, shopsWithAtLeast, totals } from '../ledger.service.js';
+// Story 08-16: what shops owe, and the first money received.
+export { firstCollectionAt, owedByShops } from '../ledger-reads.js';
 export { credit, debit, type LedgerLine, type LedgerOwner } from '../ledger-lines.js';
 export { LedgerAccount, LedgerOriginKind } from '../../generated/prisma/enums.js';
