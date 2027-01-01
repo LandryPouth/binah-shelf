@@ -12,9 +12,10 @@ const invalid = (field: string, rule: string) => new ApiError(HttpStatus.BAD_REQ
 const CONFLICT = HttpStatus.CONFLICT;
 const idTaken = () => new ApiError(CONFLICT, 'ENTRY_ID_TAKEN', 'Une autre ligne porte déjà cet identifiant : rien n’a été enregistré.');
 
-/** Both days named, `from` first: else the request is refused. */
+/** Both days named, `from` first, 92 at most, so every recorded fee can be compared: else refused. */
 function period(from: string, to: string): { from: string; to: string } {
   if (from > to) throw invalid('to', 'periodOrder');
+  if (daysBetween(from, to) > EXPECTED_DAYS_MAX) throw invalid('to', 'periodMax');
   return { from, to };
 }
 
@@ -52,9 +53,7 @@ export class AdminOwnerEntriesController {
   @ApiOkResponse({ type: ExpectedFeeDto })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: a day missing or wrong, the days backwards, or more than 92' })
   expectedFee(@Query() query: ExpectedFeeQueryDto): Promise<ExpectedFeeDto> {
-    const days = period(query.from, query.to);
-    if (daysBetween(days.from, days.to) > EXPECTED_DAYS_MAX) throw invalid('to', 'periodMax');
-    return this.entries.expectedFee(days);
+    return this.entries.expectedFee(period(query.from, query.to));
   }
 
   @Post('entries')

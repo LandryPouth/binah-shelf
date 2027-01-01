@@ -7,14 +7,14 @@ import { JournalActorDto } from './journal.dto.js';
 
 export const ENTRY_REASON_MIN = 10;
 export const ENTRY_REASON_MAX = 300;
-/** The most days « Attendu d’après vos taux » reads at once. */
+/** The most days one fee covers, and « Attendu d’après vos taux » reads at once. */
 export const EXPECTED_DAYS_MAX = 92;
 
 const KINDS = ['FEE', 'WITHDRAWAL'] as const;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const tidy = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value);
-/** No control or format character (an invisible character could hide in the journal). */
-const PLAIN_TEXT = /^[^\p{Cc}\p{Cf}]*$/u;
+/** No control, format or lone surrogate character (one could hide in the journal, or be kept as another). */
+const PLAIN_TEXT = /^[^\p{Cc}\p{Cf}\p{Cs}]*$/u;
 
 function compose(...decorators: PropertyDecorator[]): PropertyDecorator {
   return (target, property) => {
@@ -45,7 +45,7 @@ export class CreateOwnerEntryDto {
   @Day()
   periodFrom?: string;
 
-  @ApiPropertyOptional({ type: String, format: 'date', description: 'A fee only: its last day, yesterday at the latest' })
+  @ApiPropertyOptional({ type: String, format: 'date', description: 'A fee only: its last day, yesterday at the latest, 92 days at most from the first' })
   @ValidateIf((body: CreateOwnerEntryDto) => body.kind === 'FEE' || body.periodTo !== undefined)
   @Day()
   periodTo?: string;
@@ -110,7 +110,7 @@ export class OwnerEntriesDto {
   @ApiProperty({ description: '« À vous », never below 0: what a withdrawal may take' }) yourShareXaf: number;
   @ApiProperty({ description: 'What is missing when the share would be below 0, else 0' }) shortXaf: number;
   @ApiProperty({ type: String, format: 'date', description: 'Yesterday in Douala: the last day a fee may cover' }) lastOverDay: string;
-  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'The first day with no fee recorded, when more than 7 are over since' }) feesNotRecordedSince: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'The first finished day no fee covers since the first money received, when more than 7 are left uncovered in all' }) feesNotRecordedSince: string | null;
   @ApiProperty({ type: [OwnerEntryDto], description: 'Newest first, 30 a page' }) items: OwnerEntryDto[];
   @ApiProperty({ type: String, nullable: true }) nextCursor: string | null;
 }

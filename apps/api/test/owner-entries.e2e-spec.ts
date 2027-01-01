@@ -292,7 +292,7 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
       expect(await refused(fee(101, from, to)), `${from} ${to}`).toMatchObject({ code: 'PERIOD_OVERLAP' });
     await record(fee(102, '2026-01-16', '2026-01-20'));
     await record(fee(103, '2025-12-20', '2025-12-31'));
-    for (const to of [dayFromToday(0), dayFromToday(3)]) expect(await refused(fee(104, '2026-05-01', to)), to).toMatchObject({ code: 'PERIOD_NOT_OVER' });
+    for (const to of [dayFromToday(0), dayFromToday(3)]) expect(await refused(fee(104, dayFromToday(-3), to)), to).toMatchObject({ code: 'PERIOD_NOT_OVER' });
     await record(fee(105, dayFromToday(-1), dayFromToday(-1)));
     expect((await page()).lastOverDay).toBe(dayFromToday(-1));
     await undoOf(first.id).expect(200);
@@ -386,7 +386,7 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
     expect(await entries(body.id)).toEqual(firstEntry);
     const row = await prisma.ownerEntry.findUniqueOrThrow({ where: { id: undo.id } });
     expect(row).toMatchObject({ kind: 'WITHDRAWAL', amountXaf: 3000, reversesId: body.id, reason: 'retrait jamais fait' });
-    expect((await lines()).find((line) => line.subjectId === undo.id)).toMatchObject({ action: 'OWNER_ENTRY_UNDONE', reason: 'retrait jamais fait', before: { yourShareXaf: 708 }, after: { yourShareXaf: 3708, amountXaf: 3000 } });
+    expect((await lines()).find((line) => line.subjectId === undo.id)).toMatchObject({ action: 'OWNER_ENTRY_UNDONE', reason: 'retrait jamais fait', before: { yourShareXaf: 708 }, after: { yourShareXaf: 3708, amountXaf: 3000, kind: 'WITHDRAWAL', reversesId: body.id } });
     const byId = new Map(after.items.map((item: { id: string }) => [item.id, item]));
     expect(byId.get(undo.id)).toMatchObject({ reversesId: body.id, reversesAt: first.createdAt.toISOString(), undoneAt: null });
     expect(byId.get(body.id)).toMatchObject({ reversesId: null, undoneAt: row.createdAt.toISOString() });
@@ -522,6 +522,8 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
       { ...good, reason: 'trop bref' },
       { ...good, reason: 'x'.repeat(301) },
       { ...good, reason: 'retrait\u200Bdu mois' },
+      // Half of a pair: the database would keep another text, and the same request sent again would be refused.
+      { ...good, reason: 'retrait \uD800du mois' },
       { ...good, periodFrom: '2026-03-01', periodTo: '2026-03-02' },
       { ...good, confirmed: 'oui' },
       { ...good, account: 'PROVIDER_CASH' },
@@ -576,5 +578,48 @@ describe('the owner’s fees and withdrawals (story 08-16)', () => {
     const last = (await page()).items[0];
     await undoOf(last.id).expect(200);
     expect((await page()).feesNotRecordedSince).toBe(dayFromToday(-8));
+  });
+
+  /** The first money, written `days` ago. */
+  async function firstMoneyDaysAgo(days: number) {
+    await paid(orders[0]!);
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
+      await tx.ledgerTransaction.updateMany({ data: { createdAt: new Date(Date.now() - days * DAY) } });
+      await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" ENABLE TRIGGER USER');
+    });
+  }
+  const lateSince = async () => (await page()).feesNotRecordedSince;
+
+  it('a hole before the first recorded period is still late, and a period that old can be recorded', async () => {
+    await firstMoneyDaysAgo(200);
+    await record(fee(100, dayFromToday(-7), dayFromToday(-1)));
+    expect(await lateSince()).toBe(dayFromToday(-200));
+    // The first 92 days of the hole: the warning moves to the day after.
+    await record(fee(101, dayFromToday(-200), dayFromToday(-109)));
+    expect(await lateSince()).toBe(dayFromToday(-108));
+  });
+
+  it('a hole between two recorded periods is late; an undone period is a hole again', async () => {
+    await firstMoneyDaysAgo(40);
+    await record(fee(100, dayFromToday(-40), dayFromToday(-31)));
+    await record(fee(101, dayFromToday(-15), dayFromToday(-1)));
+    expect(await lateSince()).toBe(dayFromToday(-30));
+    const middle = fee(102, dayFromToday(-30), dayFromToday(-16));
+    await record(middle);
+    expect(await lateSince()).toBeNull();
+    await undoOf(middle.id).expect(200);
+    expect(await lateSince()).toBe(dayFromToday(-30));
+  });
+
+  it('a fee covers 92 days at most, recorded as previewed and compared', async () => {
+    await w0();
+    // 1 January to 3 April 2026 is 93 days.
+    expect((await post(fee(100, '2026-01-01', '2026-04-03')).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    const query = { kind: 'FEE', amountXaf: 100, from: '2026-01-01', to: '2026-04-03' };
+    expect((await http().get(PREVIEW).query(query).set('Cookie', owner.cookie).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    expect(await rows()).toEqual([]);
+    await preview({ ...query, to: '2026-04-02' });
+    await record(fee(100, '2026-01-01', '2026-04-02'));
   });
 });

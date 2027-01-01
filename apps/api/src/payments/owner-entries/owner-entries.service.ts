@@ -43,6 +43,8 @@ const LIVE = { reversesId: null, reversal: { is: null } } as const satisfies Pri
 
 const dateOf = (day: string): Date => new Date(`${day}T00:00:00Z`);
 const dayOf = (date: Date | null): string | null => date?.toISOString().slice(0, 10) ?? null;
+/** The days of a fee: the database gives every fee both. */
+const periodOf = (fee: { periodFrom: Date | null; periodTo: Date | null }): Period => ({ from: dayOf(fee.periodFrom)!, to: dayOf(fee.periodTo)! });
 
 export type OwnerEntryView = {
   id: string;
@@ -121,12 +123,12 @@ export class OwnerEntries {
       });
       const page = rows.slice(0, OWNER_ENTRIES_PAGE);
       const last = page.at(-1);
-      const covered = await tx.ownerEntry.findFirst({ where: { kind: 'FEE', ...LIVE }, orderBy: { periodTo: 'desc' }, select: { periodTo: true } });
+      const fees = await tx.ownerEntry.findMany({ where: { kind: 'FEE', ...LIVE }, select: { periodFrom: true, periodTo: true } });
       const firstMoney = await firstCollectionAt(tx);
       return {
         ...shownShare(shareXaf),
         lastOverDay: addDays(today, -1),
-        feesNotRecordedSince: uncoveredSince(dayOf(covered?.periodTo ?? null), firstMoney && doualaDay(firstMoney), today),
+        feesNotRecordedSince: uncoveredSince(fees.map(periodOf), firstMoney && doualaDay(firstMoney), today),
         rows: page.map(view),
         next: rows.length > page.length && last ? { createdAt: last.createdAt, id: last.id } : null,
       };
@@ -171,7 +173,7 @@ export class OwnerEntries {
         // A day is recorded once it is over, or its last fees would belong to no record.
         if (period.to >= doualaDay(now)) return { outcome: 'periodNotOver' };
         const fees = await tx.ownerEntry.findMany({ where: { kind: 'FEE', ...LIVE, periodTo: { gte: dateOf(period.from) } }, select: { periodFrom: true, periodTo: true } });
-        if (fees.some((fee) => daysOverlap({ from: dayOf(fee.periodFrom)!, to: dayOf(fee.periodTo)! }, period))) return { outcome: 'periodOverlap' };
+        if (fees.some((fee) => daysOverlap(periodOf(fee), period))) return { outcome: 'periodOverlap' };
       }
       const figures = await this.figures(tx);
       const refusal = refusalOf(kind, amountXaf, figures);
@@ -182,7 +184,7 @@ export class OwnerEntries {
       });
       // The journal code is a choice of two constants, which the web's scan of audit codes can read.
       const fee = kind === 'FEE';
-      await this.book(tx, { actorId, action: fee ? PROVIDER_FEE_BOOKED : OWNER_WITHDRAWAL_BOOKED, id, kind, amountXaf, reason, shareXaf: figures.shareXaf, undoing: false });
+      await this.book(tx, { actorId, action: fee ? PROVIDER_FEE_BOOKED : OWNER_WITHDRAWAL_BOOKED, id, kind, amountXaf, reason, shareXaf: figures.shareXaf });
       return { outcome: 'recorded' };
     });
   }
@@ -199,7 +201,7 @@ export class OwnerEntries {
       const { kind, amountXaf, periodFrom, periodTo } = first;
       const { shareXaf } = await this.figures(tx);
       await tx.ownerEntry.create({ data: { id, kind, amountXaf, periodFrom, periodTo, reversesId: entryId, reason, createdById: actorId, createdAt: await databaseNow(tx) }, select: { id: true } });
-      await this.book(tx, { actorId, action: OWNER_ENTRY_UNDONE, id, kind, amountXaf, reason, shareXaf, undoing: true });
+      await this.book(tx, { actorId, action: OWNER_ENTRY_UNDONE, id, kind, amountXaf, reason, shareXaf, reversesId: entryId });
       return 'recorded';
     });
   }
@@ -207,8 +209,9 @@ export class OwnerEntries {
   /** The journal line, then the ledger entry, last: a refused entry leaves neither row nor line. */
   private async book(
     tx: Prisma.TransactionClient,
-    { actorId, action, id, kind, amountXaf, reason, shareXaf, undoing }: { actorId: string; action: string; id: string; kind: OwnerEntryKind; amountXaf: number; reason: string; shareXaf: number; undoing: boolean },
+    { actorId, action, id, kind, amountXaf, reason, shareXaf, reversesId }: { actorId: string; action: string; id: string; kind: OwnerEntryKind; amountXaf: number; reason: string; shareXaf: number; reversesId?: string },
   ): Promise<void> {
+    const undoing = reversesId !== undefined;
     await this.audit.record(tx, {
       actorId,
       action,
@@ -216,7 +219,8 @@ export class OwnerEntries {
       subjectId: id,
       reason,
       before: { yourShareXaf: shownShare(shareXaf).yourShareXaf },
-      after: { yourShareXaf: shownShare(shareAfter(amountXaf, shareXaf, undoing)).yourShareXaf, amountXaf },
+      // An undo's action names neither its kind nor the line it undoes: both are here.
+      after: { yourShareXaf: shownShare(shareAfter(amountXaf, shareXaf, undoing)).yourShareXaf, amountXaf, ...(undoing && { kind, reversesId }) },
     });
     // The id is new under the lock: an entry already booked for it is a fault, never « done ».
     const posted = await this.ledger.post(tx, { origin: { kind: originKindOf(kind), id }, lines: linesOf(kind, amountXaf, undoing) });

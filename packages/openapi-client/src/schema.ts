@@ -7289,7 +7289,7 @@ export interface components {
             lastOverDay: string;
             /**
              * Format: date
-             * @description The first day with no fee recorded, when more than 7 are over since
+             * @description The first finished day no fee covers since the first money received, when more than 7 are left uncovered in all
              */
             feesNotRecordedSince: string | null;
             /** @description Newest first, 30 a page */
@@ -7339,7 +7339,7 @@ export interface components {
             periodFrom?: string;
             /**
              * Format: date
-             * @description A fee only: its last day, yesterday at the latest
+             * @description A fee only: its last day, yesterday at the latest, 92 days at most from the first
              */
             periodTo?: string;
             /** @example Relevé du tableau de bord. */

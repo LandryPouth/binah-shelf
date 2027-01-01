@@ -80,13 +80,33 @@ describe('the rule of an owner’s entry (story 08-16)', () => {
     expect(doualaDay(new Date('2026-12-31T23:00:00.000Z'))).toBe('2027-01-01');
   });
 
+  const period = (from: string, to: string) => ({ from, to });
+
   it('fees are late past 7 days that are over and recorded nowhere', () => {
-    // The last fee covers up to 1 January: on 9 January, 2 to 8 are 7 days; on the 10th, 8.
-    expect(uncoveredSince('2027-01-01', null, '2027-01-09')).toBeNull();
-    expect(uncoveredSince('2027-01-01', null, '2027-01-10')).toBe('2027-01-02');
+    // Money since 20 December, fees recorded up to 1 January: on 9 January, 2 to 8 are 7 days; on the 10th, 8.
+    const fees = [period('2026-12-20', '2027-01-01')];
+    expect(uncoveredSince(fees, '2026-12-20', '2027-01-09')).toBeNull();
+    expect(uncoveredSince(fees, '2026-12-20', '2027-01-10')).toBe('2027-01-02');
     // No fee yet: since the first money received.
-    expect(uncoveredSince(null, '2026-12-20', '2027-01-10')).toBe('2026-12-20');
-    expect(uncoveredSince(null, '2027-01-05', '2027-01-10')).toBeNull();
-    expect(uncoveredSince(null, null, '2027-01-10')).toBeNull();
+    expect(uncoveredSince([], '2026-12-20', '2027-01-10')).toBe('2026-12-20');
+    expect(uncoveredSince([], '2027-01-05', '2027-01-10')).toBeNull();
+    expect(uncoveredSince([], null, '2027-01-10')).toBeNull();
+    // Nothing was ever received: nothing is late, whatever the periods say.
+    expect(uncoveredSince(fees, null, '2027-03-01')).toBeNull();
+  });
+
+  it('a hole in the recorded periods is late too: the first day no fee covers', () => {
+    // Before the first period: 200 days of money, only last week recorded.
+    expect(uncoveredSince([period('2027-01-01', '2027-01-07')], '2026-06-20', '2027-01-08')).toBe('2026-06-20');
+    // Between two periods (given in any order): 11 to 19 December are 9 days.
+    const holed = [period('2026-12-20', '2027-01-09'), period('2026-12-01', '2026-12-10')];
+    expect(uncoveredSince(holed, '2026-12-01', '2027-01-10')).toBe('2026-12-11');
+    // Several small holes count together: 5 days (6 to 10) and 3 (21 to 23) are 8.
+    const two = [period('2026-12-01', '2026-12-05'), period('2026-12-11', '2026-12-20'), period('2026-12-24', '2027-01-09')];
+    expect(uncoveredSince(two, '2026-12-01', '2027-01-10')).toBe('2026-12-06');
+    // 7 days in all are not late yet.
+    expect(uncoveredSince([period('2026-12-01', '2026-12-05'), period('2026-12-13', '2027-01-09')], '2026-12-01', '2027-01-10')).toBeNull();
+    // A period that began before the first money covers from it; one that ended before changes nothing.
+    expect(uncoveredSince([period('2026-11-01', '2026-11-05'), period('2026-11-25', '2027-01-09')], '2026-12-01', '2027-01-10')).toBeNull();
   });
 });

@@ -63,11 +63,23 @@ export const shareAfter = (amountXaf: number, shareXaf: number, undoing: boolean
 export const shownShare = (shareXaf: number): { yourShareXaf: number; shortXaf: number } => ({ yourShareXaf: Math.max(0, shareXaf), shortXaf: Math.max(0, -shareXaf) });
 
 /**
- * The first day with no fee recorded, when more than 7 days are over since: after the last day a fee
- * covers, or else since the first money received. Null when the fees are up to date or nothing was
- * ever received.
+ * The first finished day no fee covers since the first money received, when more than 7 such days are
+ * left in all, wherever the holes are: fees recorded last week do not cover the months before. `covered`
+ * holds the periods of the fees that count (not undone). Null when the fees are up to date or nothing
+ * was ever received.
  */
-export function uncoveredSince(lastCoveredTo: string | null, firstMoneyDay: string | null, today: string): string | null {
-  const since = lastCoveredTo ? addDays(lastCoveredTo, 1) : firstMoneyDay;
-  return since && daysBetween(since, addDays(today, -1)) > FEES_LATE_DAYS ? since : null;
+export function uncoveredSince(covered: readonly Period[], firstMoneyDay: string | null, today: string): string | null {
+  if (!firstMoneyDay) return null;
+  let day = firstMoneyDay;
+  let first: string | null = null;
+  let uncovered = 0;
+  // Today closes the last hole: it is not over, so no fee covers it.
+  for (const { from, to } of [...covered, { from: today, to: today }].sort((a, b) => a.from.localeCompare(b.from))) {
+    if (from > day) {
+      first ??= day;
+      uncovered += daysBetween(day, addDays(from, -1));
+    }
+    if (to >= day) day = addDays(to, 1);
+  }
+  return uncovered > FEES_LATE_DAYS ? first : null;
 }

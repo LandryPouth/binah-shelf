@@ -25215,7 +25215,7 @@
             "type": "string",
             "format": "date",
             "nullable": true,
-            "description": "The first day with no fee recorded, when more than 7 are over since"
+            "description": "The first finished day no fee covers since the first money received, when more than 7 are left uncovered in all"
           },
           "items": {
             "description": "Newest first, 30 a page",
@@ -25361,7 +25361,7 @@
           "periodTo": {
             "type": "string",
             "format": "date",
-            "description": "A fee only: its last day, yesterday at the latest"
+            "description": "A fee only: its last day, yesterday at the latest, 92 days at most from the first"
           },
           "reason": {
             "type": "string",
