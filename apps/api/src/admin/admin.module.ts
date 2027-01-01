@@ -3,7 +3,7 @@ import { AuditModule } from '../audit/public/index.js';
 import { OwnerDisputesModule } from '../disputes/public/index.js';
 import { OwnerHandoverModule } from '../orders/public/index.js';
 import { PhoneCallbacksModule } from '../phone-verification/public/index.js';
-import { LateOrdersModule, OwnerEntriesModule, PayoutNumberOwnerModule } from '../payments/public/index.js';
+import { LateOrdersModule, OwnerEntriesModule, PayoutDeskModule, PayoutNumberOwnerModule } from '../payments/public/index.js';
 import { PricingModule } from '../pricing/public/index.js';
 import { RequestModerationModule } from '../requests/public/index.js';
 import { ShopReviewModule } from '../shops/public/index.js';
@@ -11,6 +11,8 @@ import { ContentTranslationModule } from '../translation/public/index.js';
 import { IsbnFactsModule } from '../catalog/public/index.js';
 import { AdminDisputesController } from './disputes.controller.js';
 import { AdminEscrowController } from './escrow.controller.js';
+import { AdminMoneyOutController } from './money-out.controller.js';
+import { AdminPayoutsController } from './payouts.controller.js';
 import { CallbackRequestsController } from './callback-requests.controller.js';
 import { IsbnFactsController } from './isbn-facts.controller.js';
 import { AdminRequestsController } from './requests.controller.js';
@@ -26,7 +28,7 @@ import { AdminPayoutNumbersController } from './payout-numbers.controller.js';
 
 /** The admin desk (epic 10). Every controller here carries `@Roles('ADMIN')`. */
 @Module({
-  imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, RequestModerationModule, AuditModule, IsbnFactsModule, OwnerHandoverModule, OwnerDisputesModule, PayoutNumberOwnerModule, PricingModule, OwnerEntriesModule, LateOrdersModule],
+  imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, RequestModerationModule, AuditModule, IsbnFactsModule, OwnerHandoverModule, OwnerDisputesModule, PayoutNumberOwnerModule, PricingModule, OwnerEntriesModule, LateOrdersModule, PayoutDeskModule],
   controllers: [
     AdminPingController,
     ShopApplicationsController,
@@ -41,6 +43,8 @@ import { AdminPayoutNumbersController } from './payout-numbers.controller.js';
     AdminPricingController,
     AdminOwnerEntriesController,
     AdminEscrowController,
+    AdminMoneyOutController,
+    AdminPayoutsController,
   ],
   providers: [JournalService],
 })

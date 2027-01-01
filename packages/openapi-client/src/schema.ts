@@ -2880,6 +2880,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/money-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminMoneyOutController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/money-out/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminMoneyOutController_restart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminPayoutsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminPayoutsController_resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminPayoutsController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/clear-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminPayoutsController_clearNumber"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7605,6 +7701,85 @@ export interface components {
         LateOrderCountDto: {
             /** @description Every paid order not handed over after 7 days, its money held */
             total: number;
+        };
+        MoneyOutQueuedDto: {
+            /** @description The transfers waiting, payouts and refunds alike */
+            count: number;
+            /** @description What of them was not paid yet, whole CFA francs */
+            amountXaf: number;
+        };
+        MoneyOutDto: {
+            /** @description `MONEY_OUT`: off, nothing leaves whatever the gate says */
+            enabled: boolean;
+            stopped: boolean;
+            stopCode: string | null;
+            /** Format: uuid */
+            stopId: string | null;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            /**
+             * Format: date-time
+             * @description `DAILY_LIMIT` only: before then, a restart stops again at once
+             */
+            roomAt: string | null;
+            queued: components["schemas"]["MoneyOutQueuedDto"];
+        };
+        RestartMoneyOutDto: {
+            /** @example Numéro vérifié au téléphone avec la boutique. */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description The stop the page showed (`stopId`): no other is lifted
+             */
+            stopId: string | null;
+        };
+        /** @enum {string} */
+        DeskPayoutStatus: "QUEUED" | "HELD" | "UNKNOWN" | "PAID" | "FAILED";
+        /**
+         * @description What the desk may do now; the API checks again
+         * @enum {string}
+         */
+        DeskPayoutAction: "resume" | "cancel" | "clearNumber";
+        /** @enum {string} */
+        PayoutPartState: "SENDING" | "ACCEPTED" | "PENDING" | "SUCCEEDED" | "CANCELLED" | "UNKNOWN" | "REQUIRES_REVIEW";
+        PayoutPartDto: {
+            amountXaf: number;
+            state: components["schemas"]["PayoutPartState"];
+            /** Format: date-time */
+            at: string;
+        };
+        DeskPayoutDto: {
+            /** Format: uuid */
+            id: string;
+            shopName: string;
+            /**
+             * Format: date
+             * @description Its day in Douala
+             */
+            day: string;
+            amountXaf: number;
+            /** @description What MMGate confirmed as paid so far */
+            sentXaf: number;
+            /** @example +237 6•• •• •• 21 */
+            numberMasked: string;
+            status: components["schemas"]["DeskPayoutStatus"];
+            /** @description Why it is held or failed */
+            reason: string | null;
+            /** @description What the desk may do now; the API checks again */
+            actions: components["schemas"]["DeskPayoutAction"][];
+            /** @description Each call to MMGate, oldest first */
+            parts: components["schemas"]["PayoutPartDto"][];
+        };
+        DeskPayoutListDto: {
+            /** @description Newest first, 20 a page */
+            items: components["schemas"]["DeskPayoutDto"][];
+            nextCursor: string | null;
+            /** @description How many need a decision, whatever the filter */
+            attentionCount: number;
+        };
+        DeskReasonDto: {
+            /** @example Numéro vérifié au téléphone avec la boutique. */
+            reason: string;
         };
     };
     responses: never;
@@ -18122,6 +18297,340 @@ export interface operations {
             };
             /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminMoneyOutController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOutDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminMoneyOutController_restart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestartMoneyOutDto"];
+            };
+        };
+        responses: {
+            /** @description The gate after: open; already open, the same, nothing written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyOutDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the reason not 10 to 300 characters, or no `stopId` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description STOP_CHANGED: a newer cause since the one shown; nothing restarts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminPayoutsController_list: {
+        parameters: {
+            query?: {
+                /** @description `attention`: held, unknown, and a refused number still blocking its shop */
+                state?: "attention" | "all";
+                /** @description The `nextCursor` of the page before */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskPayoutListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: another state, or a cursor this route did not write */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminPayoutsController_resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskReasonDto"];
+            };
+        };
+        responses: {
+            /** @description Queued again: only what was not paid leaves */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskPayoutDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the reason not 10 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYOUT_NOT_HELD; PAYOUT_NOT_PAYABLE: the shop cannot be paid to this number now; OWN_SHOP. Nothing written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminPayoutsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskReasonDto"];
+            };
+        };
+        responses: {
+            /** @description Failed, CANCELLED: what was not paid is the shop’s again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskPayoutDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the reason not 10 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYOUT_NOT_CANCELLABLE: sent, ended or unknown; OWN_SHOP. Nothing written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminPayoutsController_clearNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskReasonDto"];
+            };
+        };
+        responses: {
+            /** @description The next 10:00 batch pays the same number again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskPayoutDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the reason not 10 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYOUT_NUMBER_NOT_REFUSED: not the shop’s latest payout with a refused number, or already said good; OWN_SHOP */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

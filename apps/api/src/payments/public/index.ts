@@ -37,3 +37,7 @@ export { ESCROW_RELEASE_JOB, EscrowRelease } from '../escrow-release.service.js'
 export { LateOrdersModule } from '../late-orders.module.js';
 export { LateOrders } from '../late-orders.service.js';
 export { LateOrderCountDto, LateOrderListDto } from '../escrow.dto.js';
+// Story 08-19: « Le bureau des versements », for the admin desk.
+export { PayoutDeskModule } from '../payouts/payout-desk.module.js';
+export { PayoutDesk } from '../payouts/payout-desk.service.js';
+export { DeskPayoutDto, DeskPayoutListDto, DeskReasonDto, MoneyOutDto, PayoutListQueryDto, RestartMoneyOutDto } from '../payouts/payout-desk.dto.js';

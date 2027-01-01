@@ -1,0 +1,252 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { AuditService } from '../../audit/public/index.js';
+import { ApiError } from '../../common/errors/api-error.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { shopContacts } from '../../shops/public/index.js';
+import { databaseNow } from '../database-clock.js';
+import { nextPiece, paidOf } from '../disbursements/disbursement-rule.js';
+import { DisbursementRefused, Disbursements, type RefusalCode } from '../disbursements/disbursements.service.js';
+import { MONEY_OUT_CONFIG, type MoneyOutConfig } from '../disbursements/money-out.config.js';
+import { maskedNumber, payableNumberNow } from '../payout-number.js';
+import { DESK_PAGE, type DeskPayoutDto, type DeskPayoutListDto, type MoneyOutDto, type PayoutAction, type PayoutListState } from './payout-desk.dto.js';
+import { numberRefused } from './payout-rule.js';
+
+export const PAYOUT_RETRIED = 'PAYOUT_RETRIED';
+export const PAYOUT_CANCELLED = 'PAYOUT_CANCELLED';
+export const PAYOUT_NUMBER_CLEARED = 'PAYOUT_NUMBER_CLEARED';
+
+const DAY_MS = 24 * 3_600_000;
+
+const notHeld = () => new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NOT_HELD', 'Ce versement n’est plus en attente.');
+const notFound = () => new ApiError(HttpStatus.NOT_FOUND, 'PAYOUT_NOT_FOUND', 'Ce versement n’existe pas.');
+
+/** What 08-14's doors refuse, as the desk answers it. Any other refusal is a 500, reported. */
+const REFUSALS: Partial<Record<RefusalCode, () => ApiError>> = {
+  NOT_HELD: notHeld,
+  NOT_CANCELLABLE: () => new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NOT_CANCELLABLE', 'Ce versement ne peut plus être annulé.'),
+  STOP_CHANGED: () => new ApiError(HttpStatus.CONFLICT, 'STOP_CHANGED', 'Une nouvelle alerte est arrivée depuis.'),
+};
+
+async function through<T>(door: () => Promise<T>): Promise<T> {
+  try {
+    return await door();
+  } catch (error) {
+    const refusal = error instanceof DisbursementRefused ? REFUSALS[error.code] : undefined;
+    throw refusal ? refusal() : error;
+  }
+}
+
+/** A row of the list, with what says whether it may be resumed, cancelled, and its parts. */
+const ROW = {
+  id: true,
+  storeId: true,
+  day: true,
+  amountXaf: true,
+  status: true,
+  reason: true,
+  createdAt: true,
+  payoutNumber: { select: { msisdn: true } },
+  disbursement: { select: { status: true, operations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { amountXaf: true, state: true, createdAt: true } } } },
+} satisfies Prisma.PayoutSelect;
+type Row = Prisma.PayoutGetPayload<{ select: typeof ROW }>;
+
+/**
+ * « Le bureau des versements » (story 08-19): what the owner sees of the money going out, and what
+ * they may do about it. Money moves only through 08-14's doors, never from an amount or a number
+ * typed here: this service queues nothing. Each action is one transaction, **the disbursement's door
+ * first**, then the payout's row (ORDER.md), journaled with the reason in it; `restart` is 08-14's
+ * own transaction. A route's `ADMIN` guard is the controller's.
+ */
+@Injectable()
+export class PayoutDesk {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly doors: Disbursements,
+    @Inject(MONEY_OUT_CONFIG) private readonly money: MoneyOutConfig,
+  ) {}
+
+  /** Whether money leaves, why not, and what waits. */
+  async moneyOut(): Promise<MoneyOutDto> {
+    const gate = await this.doors.gate();
+    const waiting = await this.prisma.disbursement.findMany({
+      where: { status: 'QUEUED' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { amountXaf: true, pieceMaxXaf: true, operations: { select: { state: true, amountXaf: true } } },
+    });
+    const queued = waiting.map(({ amountXaf, pieceMaxXaf, operations }) => {
+      const done = operations.map((operation) => ({ state: operation.state, amountXaf: operation.amountXaf ?? 0 }));
+      const unpaidXaf = amountXaf - paidOf(done);
+      const pieceXaf = nextPiece(
+        unpaidXaf,
+        pieceMaxXaf,
+        done.map((operation) => operation.amountXaf),
+        done.filter((operation) => operation.state === 'SUCCEEDED').length,
+      );
+      return { unpaidXaf, pieceXaf };
+    });
+    const roomAt = gate.stopCode === 'DAILY_LIMIT' ? await this.roomAt(queued.map(({ pieceXaf }) => pieceXaf)) : null;
+    return {
+      enabled: this.money.enabled,
+      stopped: gate.stopped,
+      stopCode: gate.stopCode,
+      stopId: gate.stopId,
+      stoppedAt: gate.stoppedAt?.toISOString() ?? null,
+      roomAt: roomAt?.toISOString() ?? null,
+      queued: { count: queued.length, amountXaf: queued.reduce((sum, { unpaidXaf }) => sum + unpaidXaf, 0) },
+    };
+  }
+
+  /**
+   * From when the first transfer that waits fits in 08-14's 24 h (the job's own sum); null when it
+   * fits now. One whose next part is above the limit alone is held by the job, not waited for.
+   */
+  private async roomAt(pieces: (number | null)[]): Promise<Date | null> {
+    const limitXaf = this.money.dailyMaxXaf;
+    const pieceXaf = pieces.find((piece): piece is number => piece !== null && piece <= limitXaf);
+    if (pieceXaf === undefined) return null;
+    const now = await databaseNow(this.prisma);
+    const sent = await this.prisma.providerOperation.findMany({
+      where: { kind: 'DISBURSE', state: { not: 'CANCELLED' }, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
+      orderBy: { createdAt: 'asc' },
+      select: { amountXaf: true, createdAt: true },
+    });
+    let usedXaf = sent.reduce((sum, { amountXaf }) => sum + (amountXaf ?? 0), 0);
+    let roomAt: Date | null = null;
+    for (const { amountXaf, createdAt } of sent) {
+      if (usedXaf + pieceXaf <= limitXaf) break;
+      usedXaf -= amountXaf ?? 0;
+      roomAt = new Date(createdAt.getTime() + DAY_MS);
+    }
+    return roomAt;
+  }
+
+  /** Lets money leave again: the stop shown to the owner, no other. False at 08-14's door (already open) is not an error. */
+  async restart(actorId: string, reason: string, stopId: string | null): Promise<MoneyOutDto> {
+    await through(() => this.doors.restart(actorId, reason, stopId));
+    return this.moneyOut();
+  }
+
+  async list(state: PayoutListState, before?: { createdAt: Date; id: string }): Promise<Omit<DeskPayoutListDto, 'nextCursor'> & { next: { createdAt: Date; id: string } | null }> {
+    const blocking = await this.blockingRefusals();
+    const attention: Prisma.PayoutWhereInput = { OR: [{ status: { in: ['HELD', 'UNKNOWN'] } }, { id: { in: [...blocking] } }] };
+    const older: Prisma.PayoutWhereInput = before ? { OR: [{ createdAt: { lt: before.createdAt } }, { createdAt: before.createdAt, id: { lt: before.id } }] } : {};
+    const [found, attentionCount] = await Promise.all([
+      this.prisma.payout.findMany({ where: { AND: [state === 'attention' ? attention : {}, older] }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: DESK_PAGE + 1, select: ROW }),
+      this.prisma.payout.count({ where: attention }),
+    ]);
+    const rows = found.slice(0, DESK_PAGE);
+    const last = found.length > DESK_PAGE ? rows.at(-1)! : null;
+    return { items: await this.present(rows, blocking), attentionCount, next: last && { createdAt: last.createdAt, id: last.id } };
+  }
+
+  /** « Relancer »: a held payout goes again, the same disbursement and number, when the shop may be paid on it now. */
+  async resume(adminId: string, payoutId: string, reason: string): Promise<DeskPayoutDto> {
+    return this.act(adminId, payoutId, async (tx, { disbursementId }) => {
+      await through(() => this.doors.resume(tx, disbursementId));
+      const payout = await this.locked(tx, payoutId);
+      // Thrown, `resume` is rolled back with the rest.
+      if (payout.status !== 'HELD' || payout.disbursementId !== disbursementId) throw notHeld();
+      const payable = await payableNumberNow(tx, payout.storeId);
+      if (payable?.payoutNumberId !== payout.payoutNumberId || payable.msisdn !== payout.disbursement.msisdn)
+        throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NOT_PAYABLE', 'Cette boutique ne peut pas être payée sur ce numéro.');
+      await tx.payout.update({ where: { id: payoutId }, data: { status: 'QUEUED', reason: null } });
+      await this.audit.record(tx, { actorId: adminId, action: PAYOUT_RETRIED, subjectType: 'Store', subjectId: payout.storeId, reason, after: { payoutId, amountXaf: payout.amountXaf } });
+    });
+  }
+
+  /** « Annuler »: 08-14's `cancel`, whose hook writes the payout, the ledger and the shop's message. */
+  async cancel(adminId: string, payoutId: string, reason: string): Promise<DeskPayoutDto> {
+    return this.act(adminId, payoutId, async (tx, { disbursementId }) => {
+      await through(() => this.doors.cancel(tx, disbursementId));
+      const { storeId, amountXaf, paidXaf } = await this.locked(tx, payoutId);
+      await this.audit.record(tx, { actorId: adminId, action: PAYOUT_CANCELLED, subjectType: 'Store', subjectId: storeId, reason, after: { payoutId, amountXaf, paidXaf } });
+    });
+  }
+
+  /** « Le numéro est bon »: written once, on the shop's latest payout. It sends nothing: the next batch does. */
+  async clearNumber(adminId: string, payoutId: string, reason: string): Promise<DeskPayoutDto> {
+    return this.act(adminId, payoutId, async (tx) => {
+      const payout = await this.locked(tx, payoutId);
+      const later = await tx.payout.count({ where: { storeId: payout.storeId, day: { gt: payout.day } } });
+      if (payout.status !== 'FAILED' || payout.reason !== 'BAD_NUMBER' || payout.numberClearedAt || later)
+        throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NUMBER_NOT_REFUSED', 'Il n’y a plus de numéro refusé à confirmer.');
+      await tx.payout.update({ where: { id: payoutId }, data: { numberClearedAt: await databaseNow(tx) } });
+      await this.audit.record(tx, { actorId: adminId, action: PAYOUT_NUMBER_CLEARED, subjectType: 'Store', subjectId: payout.storeId, reason, after: { payoutId, amountXaf: payout.amountXaf } });
+    });
+  }
+
+  /**
+   * One action of one payout, whole or not at all, journaled on its shop as the payout's other lines
+   * (08-06): ids and amounts, never a number. Read without a lock first, so the disbursement's door is
+   * the first lock taken; who owns the shop does not change under it.
+   */
+  private async act(adminId: string, payoutId: string, step: (tx: Prisma.TransactionClient, payout: { storeId: string; disbursementId: string }) => Promise<void>): Promise<DeskPayoutDto> {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { storeId: true, disbursementId: true } });
+        if (!payout) throw notFound();
+        const shop = (await shopContacts(tx, [payout.storeId])).get(payout.storeId);
+        if (shop?.ownerId === adminId) throw new ApiError(HttpStatus.CONFLICT, 'OWN_SHOP', 'C’est votre boutique : un autre administrateur s’en occupe.');
+        await step(tx, payout);
+      },
+      // Each read after a lock sees what committed while it waited.
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+    const row = await this.prisma.payout.findUniqueOrThrow({ where: { id: payoutId }, select: ROW });
+    const [presented] = await this.present([row], await this.blockingRefusals());
+    return presented!;
+  }
+
+  /** The payout's row, locked, then read: what committed meanwhile is seen. */
+  private async locked(tx: Prisma.TransactionClient, payoutId: string) {
+    await tx.$queryRaw`SELECT "id" FROM "Payout" WHERE "id" = ${payoutId}::uuid FOR UPDATE`;
+    return tx.payout.findUniqueOrThrow({
+      where: { id: payoutId },
+      select: { storeId: true, disbursementId: true, status: true, reason: true, day: true, amountXaf: true, paidXaf: true, payoutNumberId: true, numberClearedAt: true, disbursement: { select: { msisdn: true } } },
+    });
+  }
+
+  /** The refused payouts that still hold their shop back: the batch's own rule (`numberRefused`), on the number paid now. */
+  private async blockingRefusals(): Promise<Set<string>> {
+    const latest = await this.prisma.$queryRaw<{ id: string; storeId: string; msisdn: string }[]>`
+      SELECT p."id", p."storeId", n."msisdn" FROM "Payout" p JOIN "PayoutNumber" n ON n."id" = p."payoutNumberId"
+      WHERE p."status" = 'FAILED' AND p."reason" = 'BAD_NUMBER' AND p."numberClearedAt" IS NULL
+        AND NOT EXISTS (SELECT 1 FROM "Payout" l WHERE l."storeId" = p."storeId" AND l."day" > p."day")`;
+    const blocking = await Promise.all(
+      latest.map(async ({ id, storeId, msisdn }) => {
+        const payable = await payableNumberNow(this.prisma, storeId);
+        const refused = { status: 'FAILED', reason: 'BAD_NUMBER', numberClearedAt: null, payoutNumber: { msisdn } };
+        return payable && numberRefused(refused, payable.msisdn) ? id : null;
+      }),
+    );
+    return new Set(blocking.filter((id): id is string => id !== null));
+  }
+
+  private async present(rows: Row[], blocking: Set<string>): Promise<DeskPayoutDto[]> {
+    const shops = await shopContacts(
+      this.prisma,
+      rows.map((row) => row.storeId),
+    );
+    return rows.map(({ id, storeId, day, amountXaf, status, reason, payoutNumber, disbursement }) => {
+      const parts = disbursement.operations.map(({ amountXaf: partXaf, state, createdAt }) => ({ amountXaf: partXaf ?? 0, state, at: createdAt.toISOString() }));
+      // Offered only where 08-14's door would open: nothing while a part is being asked, nor on an unknown one.
+      const held = status === 'HELD' && disbursement.status === 'HELD';
+      const waiting = held || (status === 'QUEUED' && disbursement.status === 'QUEUED');
+      const actions: PayoutAction[] = [...(held ? (['resume'] as const) : []), ...(waiting ? (['cancel'] as const) : []), ...(blocking.has(id) ? (['clearNumber'] as const) : [])];
+      return {
+        id,
+        shopName: shops.get(storeId)!.name,
+        day: day.toISOString().slice(0, 10),
+        amountXaf,
+        sentXaf: paidOf(parts),
+        numberMasked: maskedNumber(payoutNumber.msisdn),
+        status,
+        reason,
+        actions,
+        parts,
+      };
+    });
+  }
+}

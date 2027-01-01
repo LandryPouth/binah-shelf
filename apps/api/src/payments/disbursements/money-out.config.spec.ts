@@ -4,6 +4,8 @@ import { productionProblems } from '../../common/config/env.js';
 import { PaymentsModule } from '../payments.module.js';
 import { PAYMENT_PROVIDER } from '../provider/payment-provider.js';
 import { MONEY_OUT_CONFIG, moneyOutConfig } from './money-out.config.js';
+import { PaymentProviderModule } from '../provider/payment-provider.module.js';
+import { DisbursementDoorsModule } from './disbursement-doors.module.js';
 
 /**
  * Story 08-14, criterion 17: money leaves only where it is said to. Unset, `MONEY_OUT` is on in
@@ -62,7 +64,12 @@ describe('MONEY_OUT and MONEY_OUT_DAILY_MAX_XAF', () => {
 
   it('is read when the API starts: a wrong value stops it, naming the variable', async () => {
     const saved = { MONEY_OUT: process.env.MONEY_OUT, PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER };
-    const providers = (Reflect.getMetadata('providers', PaymentsModule) as Provider[]).filter((p) => typeof p === 'object' && (p.provide === PAYMENT_PROVIDER || p.provide === MONEY_OUT_CONFIG));
+    // The provider has its own module (08-09), the switch the doors' one (08-19); the payments import it.
+    expect(Reflect.getMetadata('imports', PaymentsModule)).toContain(DisbursementDoorsModule);
+    const providers = [PaymentProviderModule, DisbursementDoorsModule]
+      .flatMap((module) => Reflect.getMetadata('providers', module) as Provider[])
+      .filter((p) => typeof p === 'object' && (p.provide === PAYMENT_PROVIDER || p.provide === MONEY_OUT_CONFIG));
+    expect(providers).toHaveLength(2);
     try {
       process.env.MONEY_OUT = 'yes';
       process.env.PAYMENT_PROVIDER = 'simulated';

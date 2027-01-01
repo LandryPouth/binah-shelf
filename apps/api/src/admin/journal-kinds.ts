@@ -61,6 +61,10 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   PAYOUT_SENT: 'payments',
   PAYOUT_FAILED: 'payments',
   PAYOUT_HELD: 'payments',
+  // Story 08-19: what the owner decides on a payout.
+  PAYOUT_RETRIED: 'payments',
+  PAYOUT_CANCELLED: 'payments',
+  PAYOUT_NUMBER_CLEARED: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

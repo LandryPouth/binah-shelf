@@ -13011,6 +13011,433 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/money-out": {
+      "get": {
+        "operationId": "AdminMoneyOutController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOutDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money-out/restart": {
+      "post": {
+        "operationId": "AdminMoneyOutController_restart",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestartMoneyOutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The gate after: open; already open, the same, nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyOutDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 300 characters, or no `stopId`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STOP_CHANGED: a newer cause since the one shown; nothing restarts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payouts": {
+      "get": {
+        "operationId": "AdminPayoutsController_list",
+        "parameters": [
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "`attention`: held, unknown, and a refused number still blocking its shop",
+            "schema": {
+              "default": "attention",
+              "type": "string",
+              "enum": [
+                "attention",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the page before",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPayoutListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: another state, or a cursor this route did not write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payouts/{id}/resume": {
+      "post": {
+        "operationId": "AdminPayoutsController_resume",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued again: only what was not paid leaves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPayoutDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NOT_HELD; PAYOUT_NOT_PAYABLE: the shop cannot be paid to this number now; OWN_SHOP. Nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payouts/{id}/cancel": {
+      "post": {
+        "operationId": "AdminPayoutsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Failed, CANCELLED: what was not paid is the shop’s again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPayoutDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NOT_CANCELLABLE: sent, ended or unknown; OWN_SHOP. Nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/payouts/{id}/clear-number": {
+      "post": {
+        "operationId": "AdminPayoutsController_clearNumber",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The next 10:00 batch pays the same number again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskPayoutDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the reason not 10 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYOUT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYOUT_NUMBER_NOT_REFUSED: not the shop’s latest payout with a refused number, or already said good; OWN_SHOP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -26182,6 +26609,248 @@
         },
         "required": [
           "total"
+        ]
+      },
+      "MoneyOutQueuedDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "The transfers waiting, payouts and refunds alike"
+          },
+          "amountXaf": {
+            "type": "number",
+            "description": "What of them was not paid yet, whole CFA francs"
+          }
+        },
+        "required": [
+          "count",
+          "amountXaf"
+        ]
+      },
+      "MoneyOutDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "`MONEY_OUT`: off, nothing leaves whatever the gate says"
+          },
+          "stopped": {
+            "type": "boolean"
+          },
+          "stopCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "stopId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "stoppedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "roomAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "`DAILY_LIMIT` only: before then, a restart stops again at once"
+          },
+          "queued": {
+            "$ref": "#/components/schemas/MoneyOutQueuedDto"
+          }
+        },
+        "required": [
+          "enabled",
+          "stopped",
+          "stopCode",
+          "stopId",
+          "stoppedAt",
+          "roomAt",
+          "queued"
+        ]
+      },
+      "RestartMoneyOutDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Numéro vérifié au téléphone avec la boutique."
+          },
+          "stopId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The stop the page showed (`stopId`): no other is lifted"
+          }
+        },
+        "required": [
+          "reason",
+          "stopId"
+        ]
+      },
+      "DeskPayoutStatus": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "HELD",
+          "UNKNOWN",
+          "PAID",
+          "FAILED"
+        ]
+      },
+      "DeskPayoutAction": {
+        "type": "string",
+        "enum": [
+          "resume",
+          "cancel",
+          "clearNumber"
+        ],
+        "description": "What the desk may do now; the API checks again"
+      },
+      "PayoutPartState": {
+        "type": "string",
+        "enum": [
+          "SENDING",
+          "ACCEPTED",
+          "PENDING",
+          "SUCCEEDED",
+          "CANCELLED",
+          "UNKNOWN",
+          "REQUIRES_REVIEW"
+        ]
+      },
+      "PayoutPartDto": {
+        "type": "object",
+        "properties": {
+          "amountXaf": {
+            "type": "number"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutPartState"
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amountXaf",
+          "state",
+          "at"
+        ]
+      },
+      "DeskPayoutDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shopName": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Its day in Douala"
+          },
+          "amountXaf": {
+            "type": "number"
+          },
+          "sentXaf": {
+            "type": "number",
+            "description": "What MMGate confirmed as paid so far"
+          },
+          "numberMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskPayoutStatus"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why it is held or failed"
+          },
+          "actions": {
+            "type": "array",
+            "description": "What the desk may do now; the API checks again",
+            "items": {
+              "$ref": "#/components/schemas/DeskPayoutAction"
+            }
+          },
+          "parts": {
+            "description": "Each call to MMGate, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayoutPartDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "shopName",
+          "day",
+          "amountXaf",
+          "sentXaf",
+          "numberMasked",
+          "status",
+          "reason",
+          "actions",
+          "parts"
+        ]
+      },
+      "DeskPayoutListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first, 20 a page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeskPayoutDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "attentionCount": {
+            "type": "number",
+            "description": "How many need a decision, whatever the filter"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "attentionCount"
+        ]
+      },
+      "DeskReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Numéro vérifié au téléphone avec la boutique."
+          }
+        },
+        "required": [
+          "reason"
         ]
       }
     }
