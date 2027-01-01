@@ -115,9 +115,13 @@ Chaque nuit à 02:00 (Douala), la tâche 21 compare le solde MMGate à `PROVIDER
 (story 08-09). Elle ne déplace aucun argent et ne corrige rien. L'email, l'alerte Sentry
 `source:payment` (`errorCode` en `RECONCILIATION_…`) et la ligne du « Journal » partent quand le
 problème commence ou change, puis tous les 7 jours tant qu'il reste le même ; « Argent » du guichet
-le dit chaque jour. « Change » : un écart différent au franc près, d'autres identifiants, ou une
-autre raison de silence. Les frais pas encore enregistrés font bouger l'écart à chaque vente : un
-même manque est alors redit après chaque journée de ventes. Une nuit sans réponse garde dans
+le dit chaque jour. « Change » : d'autres identifiants, une autre raison de silence, ou un autre
+écart. L'écart est le même tant que ce qui manquait à coup sûr à la dernière alerte (l'écart, moins
+les frais possibles et les sorties en cours) reste entre le moins et le plus qui peuvent manquer
+cette nuit : les frais pas encore enregistrés ne le rendent pas nouveau, et un manque de plus n'est
+tu que s'il tient dans la marge de la nuit. Enregistrer des frais réduit la marge : le même manque
+peut alors être redit une fois. Limite connue : un manque proche de la marge, qui se lit `FEES` une
+nuit et `DRIFT` la suivante, peut être redit à chaque retour. Une nuit sans réponse garde dans
 « À traiter » le dernier écart vu. La comparaison n'est « dite » qu'une fois un email parti :
 aucun, et la nuit suivante la redit. Quand la comparaison de la nuit ne se fait plus, « À traiter » le dit : vérifier
 que l'API tournait entre 02:00 et 08:00. Avec le fournisseur simulé, la tâche ne tourne pas.
