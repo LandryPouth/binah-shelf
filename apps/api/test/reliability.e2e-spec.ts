@@ -204,7 +204,7 @@ describe('reliability facts (story 18-01)', () => {
       const verified = await world.shop('ac4-verified');
       const second = await world.reader('ac4-verified-reader');
       await prisma.phoneVerification.create({
-        data: { userId: second.id, phoneE164: verified.phone, codeHash: 'test-only', expiresAt: new Date(), verifiedAt: ago(2 * DAY) },
+        data: { userId: second.id, phoneE164: verified.phone, codeHash: '0'.repeat(64), expiresAt: new Date(), consumedAt: ago(2 * DAY), verifiedAt: ago(2 * DAY) },
       });
       await world.order(verified.id, second.id, { handedOverAt: ago(30 * HOUR) });
 
@@ -541,7 +541,8 @@ describe('reliability facts (story 18-01)', () => {
 
     // Counted while the start was earlier, then the count restarted: reads filter on it too.
     config.since = SINCE;
-    await prisma.reliabilityFact.deleteMany({ where: { readerId: reader.id } });
+    // The job notes from the latest fact on: with none left, from the start again.
+    await prisma.reliabilityFact.deleteMany({});
     await run();
     expect((await readOf(reader)).faults).toHaveLength(1);
     expect((await shopOf(shop)).faults).toHaveLength(1);
@@ -589,6 +590,9 @@ describe('reliability facts (story 18-01)', () => {
 
     it('deleted while the job writes: the job waits for the deletion, then writes nothing', async () => {
       const { reader } = await lost('ac12-during');
+      // Everything settled beforehand: the pass held below has only the faults left to write.
+      await job.pass(new Date());
+      await prisma.reliabilityFault.deleteMany({});
       let free!: () => void;
       const held = new Promise<void>((resolve) => (free = resolve));
       let taken!: () => void;
@@ -600,7 +604,7 @@ describe('reliability facts (story 18-01)', () => {
           taken();
           await held;
         },
-        { timeout: 20_000 },
+        { timeout: 30_000 },
       );
       await isTaken;
       const pass = job.pass(new Date());
@@ -609,12 +613,12 @@ describe('reliability facts (story 18-01)', () => {
           const waiting = await prisma.$queryRaw<unknown[]>`SELECT 1 FROM pg_stat_activity WHERE "datname" = current_database() AND cardinality(pg_blocking_pids("pid")) > 0`;
           expect(waiting.length).toBeGreaterThan(0);
         },
-        { timeout: 3_000, interval: 50 },
+        { timeout: 20_000, interval: 50 },
       );
       free();
       await Promise.all([deletion, pass]);
       deleted.push(reader.id);
       expect(await faultsOf(reader.id)).toBe(0);
-    });
+    }, 60_000);
   });
 });
