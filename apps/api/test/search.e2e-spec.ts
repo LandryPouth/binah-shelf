@@ -12,6 +12,11 @@ import { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
 import { createWork } from './fixtures/works.js';
+import { BooksService } from '../src/catalog/books.service.js';
+import { DiscoverService } from '../src/catalog/discover.service.js';
+import { HomeService } from '../src/catalog/home.service.js';
+import { bookCardsOf, pickCandidates } from '../src/catalog/reader-home-read.js';
+import { SitemapBooksService } from '../src/catalog/sitemap-books.service.js';
 
 const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
 
@@ -426,6 +431,7 @@ describe('GET /v1/search', () => {
   // stock summary (story 05-06), no longer every copy grouped per book, so the 150 ms the owner
   // allowed them on 06/12/2026 (story 04-10) is gone.
   const BUDGET_MS = 100;
+  const SITEMAP_BUDGET_MS = 300;
   it.runIf(process.env.CI === 'true')('p95 on 20 000 books: every search under 100 ms, with words, without and for suggest', async ({ annotate }) => {
     // 50 shops in both cities, and books spread over every rayon, condition and two languages
     // (review 06-02, P2-3): the facets' groups are measured at a real size, not at one value each.
@@ -635,13 +641,55 @@ describe('GET /v1/search', () => {
       sellerEditionsTwoLetters: await editionsP95(['de', 'ma']),
       sellerEditionsWords: await editionsP95([vocabulary[3]!, `${vocabulary[7]!.slice(0, 2)}z${vocabulary[7]!.slice(3)}`, sixWords[0]!]),
     });
+    // Story 15-14: every other list that shows a book, read with its memo off (the methods under the
+    // memo), on the same catalogue. Compared with the starting commit by hand (plan, « Speed »).
+    const measured = async (read: () => Promise<number>): Promise<number> => {
+      expect(await read(), 'an empty list measures nothing').toBeGreaterThan(0);
+      const timings: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        const started = performance.now();
+        await read();
+        timings.push(performance.now() - started);
+      }
+      timings.sort((a, b) => a - b);
+      return timings[Math.ceil(0.95 * timings.length) - 1]!;
+    };
+    const home = app.get(HomeService);
+    const discover = app.get(DiscoverService);
+    const rail = app.get(BooksService) as unknown as { readRail: (rayon: string, lang: string) => Promise<unknown[]> };
+    const sitemap = app.get(SitemapBooksService);
+    const pool = {
+      tasteRayons: ['ROMANS'] as const,
+      rayons: ['SCOLAIRE'] as const,
+      authorKeys: [books[0]!.author],
+      english: true,
+      used: true,
+      excludedBookIds: [],
+      order: 'signals' as const,
+      limit: 300,
+    };
+    // Read through a type of the branch's shape, so the same lines measure the starting code.
+    const cardsOf = bookCardsOf as (db: PrismaService, ids: string[], lang: string) => Promise<Map<string, unknown>>;
+    const lists = {
+      homeArrivals: await measured(async () => (await (home as unknown as { latestPerBook: (lang: string) => Promise<unknown[]> }).latestPerBook('fr')).length),
+      homeWhole: await measured(async () => (await home.home(new Date())).arrivals.items.length),
+      discover: await measured(async () => (await discover.discover(new Date())).popular.length),
+      rail: await measured(async () => (await rail.readRail('ROMANS', 'fr')).length),
+      forYou: await measured(async () => {
+        const candidates = (await pickCandidates(prisma, pool)) as Array<{ bookId?: string; workId?: string }>;
+        return (await cardsOf(prisma, candidates.slice(0, 4).map((c) => (c.workId ?? c.bookId)!), 'fr')).size;
+      }),
+      sitemapPage: await measured(async () => (await sitemap.page(undefined)).items.length),
+    };
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     const rounded = (measured: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])));
-    await annotate(`search p95 on ${BOOKS} books (built in ${built} s) (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
+    await annotate(`search p95 on ${BOOKS} books (built in ${built} s) (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}; lists: ${rounded(lists)}`);
     for (const [kind, value] of Object.entries({ ...withWords, ...noWords })) {
       expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${BUDGET_MS} ms`).toBeLessThan(BUDGET_MS);
     }
-  }, 180_000);
+    // Story 15-14: the sitemap's page does more than it did and is rebuilt hourly: a bound of its own.
+    expect(lists.sitemapPage, `sitemap page: ${lists.sitemapPage.toFixed(1)} ms`).toBeLessThan(SITEMAP_BUDGET_MS);
+  }, 240_000);
 
   it('the search index survives a restricted search_path (pg_restore, PG17+ maintenance)', async () => {
     await expect(
