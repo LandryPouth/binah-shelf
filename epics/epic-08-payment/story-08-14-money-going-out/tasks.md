@@ -1,6 +1,6 @@
 # Tasks — Story 08-14
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -27,7 +27,7 @@ Tests first in each step: see them fail for the right reason, then the code. Tar
 
 - [x] `generate:api` leaves no diff (no route)
 - [x] `pnpm run lint:deps` green with `.dependency-cruiser.cjs` untouched
-- [ ] Commands green via `heavy` (one verify at close). No browser
+- [x] Commands green via `heavy` (one verify at close). No browser
 
 ## Human to-do
 
