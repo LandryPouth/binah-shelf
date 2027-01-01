@@ -220,3 +220,32 @@ pnpm run test
 ## Rollback
 
 Revert. The table stays and nobody reads it; its `.down.sql` drops it, under one `DO` block. No money depends on it. To stop the night's run alone: no switch; it only reads.
+
+## Review findings
+
+### Round 1 — FAIL (independent, Sonnet 5.6 high, 01/01/2027)
+
+Fixed together with the merge of 08-16 (`cbcb063d`).
+
+- [ ] P1 `payments/reconciliation/reconciliation-facts.ts:57-58` — the margin M covers every success for ever: after 100 orders, 40 000 F missing reads `FEES` — fix: leave out of M each success whose settled Douala day is inside a live fee (`OwnerEntry` `kind='FEE'`, not a reversal, not reversed; day between `periodFrom` and `periodTo`). Not « after the last covered day »: 08-16 allows holes. Update the spec sentence.
+- [ ] P2 same lines, `reconciliation-rule.ts:44-45` — no fee margin for a payout in flight: false `DRIFT` — fix: add ceil(bps × amount) of each in-flight `DISBURSE` to M, spec too.
+- [ ] P2 `reconciliation.service.ts:238-246` — journal shows raw keys — fix: `journal.fields.*` and `values.verdict.*` in fr and en, web test.
+- [ ] P3 a stale run reads « Cette nuit », and « À traiter » stays silent when the job has stopped (`money-view.service.ts:29`, `admin-money.ts` `deskMoney`).
+- [ ] P3 `reconciliation.service.ts:172-175` — admins not found or every send failed: not retried, yet `toldAt` is set (7 days of silence).
+- [ ] P3 `:150` — the DB hour slightly behind at 08:00 loses the « no answer » alert.
+- [ ] P3 `MOVING`, `NOT_A_BALANCE` and a refused token all say « MMGate n'a pas répondu ».
+- [ ] P3 a payout stuck `UNKNOWN` lets a loss up to its amount read `IN_FLIGHT` without an email — fix: an age cap, plan corrected.
+- [ ] P3 troubles matched on counts, not ids: one replaced by another is not told for 7 days.
+- [ ] P3 `:163` the row update lacks `verdict: null`.
+- [ ] P3 plan lists files that were not changed; test removed in `admin-ideas.test.tsx` to restore or explain.
+
+Merge list for 08-16:
+
+1. `ledger-reads.ts`: this story's file, its one `owedByShops`, plus 08-16's `firstCollectionAt`; `ledger/public/index.ts` exports each once. `owner-share.ts` is identical.
+2. Both sides in `schema.prisma`, `admin.module.ts`, `payments/public/index.ts`, `payments-writes.spec.ts`, `client-messages.ts`, `business-rules.md` A5, `admin-ideas.test.tsx`, `admin-journal.test.tsx`; this story's own plan and tasks.
+3. `admin-nav.ts`: one `money` tab, to `routes.adminMoney`; a link from `/admin/money` to `/admin/money/entries` (otherwise unreachable); check `admin-nav.test.tsx`.
+4. Migration `20270101010000` renamed after every merged one (folder, rollback, `_prisma_migrations` name, header, test).
+5. `moneyDrift` mail (fr, en) and the runbook's `DRIFT` and `FEES` rows: a withdrawal can now be recorded.
+6. `openapi.json` and `schema.ts` regenerated.
+7. Tests: covered day leaves M; undone fee comes back; hole day stays; payout in flight with its fee. `wipe()` of `reconciliation.e2e-spec.ts` handles `OwnerEntry`.
+8. Rounding: fees are recorded in whole francs and `SOLDE` may have decimals — tolerate 1 F per live fee entry, so a residue never reads `DRIFT` (orchestrator's decision).
