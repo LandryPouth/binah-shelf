@@ -5432,7 +5432,8 @@
       "fees": "{when, select, night {Cette nuit, } other {À cette comparaison, }}MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés.",
       "drift": "Écart à comprendre : MMGate a {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre.",
       "failed": "{failure, select, moving {L’argent bougeait pendant la comparaison.} refused {MMGate a refusé notre accès : le jeton est à vérifier.} invalid {MMGate n’a pas donné de solde.} other {{when, select, night {MMGate n’a pas répondu cette nuit.} other {MMGate n’a pas répondu.}}}} {last, select, some {Dernière comparaison : {date}.} other {Aucune comparaison réussie pour l’instant.}}",
-      "stale": "La comparaison de la nuit n’a plus eu lieu depuis le {date}."
+      "stale": "La comparaison de la nuit n’a plus eu lieu depuis le {date}.",
+      "kept": "Dernier écart vu, le {date} : MMGate avait {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre."
     },
     "gaps": {
       "unbooked": "{count, plural, one {# paiement reçu sans écriture} other {# paiements reçus sans écriture}}",

@@ -41,6 +41,7 @@ One e2e file at a time through `binah-heavy`.
 - e2e, on a fresh `binah_s0809f2_test`: `reconciliation`, `money-view`, the `reconciliation-run` migration and 08-16's `owner-entries` and migration, 5 files, 89 tests.
 - Web: the desk's tab tests, `admin-money`, `admin-owner-entries`, `audit-actions`.
 - Typecheck of `api` and `web`, `pnpm run lint`, `pnpm run lint:deps`.
+- After review round 3: e2e `reconciliation` and `money-view` on a fresh `binah_s0809f3_test`, 2 files, 60 tests; web `admin-money` (38) and the messages tests (43); typecheck of `api` and `web`, oxlint of the files touched. P3-1 seen failing first; without `FEES`, without `IN_FLIGHT`, or with any comparison by hand counted, its test fails.
 
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 

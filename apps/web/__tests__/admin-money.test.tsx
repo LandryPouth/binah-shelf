@@ -120,6 +120,33 @@ describe("« Argent » (story 08-09)", () => {
     expect(plain(container)).toContain(sentence);
   });
 
+  /** A night MMGate did not answer, after one that saw money missing. */
+  const silentAfterGap = (over: Record<string, unknown> = {}) =>
+    view({
+      night: run({ at: "2027-01-03T07:00:00.000Z", verdict: null, failure: "UNREACHABLE", final: true, soldeXaf: null, differenceXaf: null }),
+      answeredNight: run({ verdict: "DRIFT", differenceXaf: -2_000 }),
+      ...over,
+    });
+
+  it.each([
+    ["fr", "Dernier écart vu, le 2 janv.", "MMGate avait 2 000 F de moins que notre grand livre."],
+    ["en", "Last gap seen, 2 Jan", "MMGate had 2,000 FCFA less than our ledger."],
+  ] as const)("keeps the last night’s gap, dated, under a failed night (review 3, %s)", async (locale, date, gap) => {
+    api.view = silentAfterGap();
+    const { container } = await show(MoneyPage, locale);
+    expect(plain(container)).toContain(date);
+    expect(plain(container)).toContain(gap);
+  });
+
+  it.each([
+    ["the last night that answered added up", { answeredNight: run() }],
+    ["a comparison by hand has answered since", { byHand: run({ at: "2027-01-03T13:00:00.000Z" }) }],
+  ])("keeps no gap under a failed night when %s", async (_, over) => {
+    api.view = silentAfterGap(over);
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).not.toContain("Dernier écart vu");
+  });
+
   it("never says « Cette nuit » of a night comparison older than the last one due", async () => {
     api.view = view({ night: run({ stale: true }) });
     const { container } = await show(MoneyPage);
@@ -221,6 +248,28 @@ describe("« À traiter » and the money (story 08-09)", () => {
     expect(said[0]).toContain("2 000 F d’écart");
     expect(said[1]).toContain("MMGate ne répond plus depuis le 2 janv.");
     expect(said).toHaveLength(2);
+  });
+
+  const silentSinceAGap = {
+    night: run({ at: "2027-01-03T07:00:00.000Z", verdict: null, failure: "UNREACHABLE", final: true }),
+    answeredNight: run({ verdict: "DRIFT", differenceXaf: -2_000 }),
+    silentSince: "2027-01-02T01:00:00.000Z",
+  };
+
+  it.each([
+    ["adds up", {}, []],
+    ["sees another gap", { verdict: "DRIFT", differenceXaf: -500 }, ["L’argent de MMGate et le grand livre ne disent pas la même chose : 500 F d’écart."]],
+    ["sees fees only", { verdict: "FEES", differenceXaf: -314 }, ["Frais MMGate à enregistrer : environ 314 F."]],
+  ])("takes a comparison by hand since the silence, which %s (review 3)", async (_, over, sentences) => {
+    api.view = view({ ...silentSinceAGap, byHand: run({ at: "2027-01-03T13:00:00.000Z", ...over }) });
+    await show(DeskPage);
+    expect(link().map(plain)).toEqual(sentences.map((sentence) => expect.stringContaining(sentence)));
+  });
+
+  it("keeps the gap and the silence when the comparison by hand got no answer either (review 3)", async () => {
+    api.view = view({ ...silentSinceAGap, byHand: run({ verdict: null, failure: "UNREACHABLE", soldeXaf: null, differenceXaf: null }) });
+    await show(DeskPage);
+    expect(link()).toHaveLength(2);
   });
 
   it.each([

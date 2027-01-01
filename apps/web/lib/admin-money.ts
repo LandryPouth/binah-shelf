@@ -40,18 +40,22 @@ export type DeskMoney =
   | { kind: "stopped"; since: string }
   | { kind: "gaps"; count: number };
 
-export function deskMoney(view: Pick<MoneyView, "simulated" | "night" | "answeredNight" | "silentSince"> | undefined): DeskMoney[] {
+export function deskMoney(view: Pick<MoneyView, "simulated" | "night" | "byHand" | "answeredNight" | "silentSince"> | undefined): DeskMoney[] {
   const night = view?.night;
   if (!night || view.simulated) return [];
   const said: DeskMoney[] = [];
+  // After a night with no verdict, a comparison by hand that got one (the API sends it only when newer)
+  // ends the silence: what it saw is what stands.
+  const byHand = !night.verdict && view.byHand?.verdict ? view.byHand : null;
+  const current = byHand ?? night;
   // A night with no verdict does not end a gap: the last night that had one still says it.
-  const seen = night.verdict ? night : view.answeredNight;
+  const seen = current.verdict ? current : view.answeredNight;
   if (seen?.verdict === "DRIFT") said.push({ kind: "drift", amountXaf: Math.abs(seen.differenceXaf ?? 0) });
   // What is missing beyond the money under way.
-  if (night.verdict === "FEES") said.push({ kind: "fees", amountXaf: -(night.differenceXaf ?? 0) - (night.inFlightOutXaf ?? 0) });
+  if (current.verdict === "FEES") said.push({ kind: "fees", amountXaf: -(current.differenceXaf ?? 0) - (current.inFlightOutXaf ?? 0) });
   // An old night: the job has stopped, whatever that night said.
   if (night.stale) said.push({ kind: "stopped", since: night.at });
-  else if (night.failure && night.final) said.push({ kind: "silent", since: view.silentSince ?? night.at, failure: moneyFailure(night.failure) });
+  else if (!byHand && night.failure && night.final) said.push({ kind: "silent", since: view.silentSince ?? night.at, failure: moneyFailure(night.failure) });
   const gaps = night.unbooked + night.stray + night.payouts;
   if (gaps > 0) said.push({ kind: "gaps", count: gaps });
   return said;

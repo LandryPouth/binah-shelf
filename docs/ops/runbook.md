@@ -119,10 +119,16 @@ le dit chaque jour. « Change » : d'autres identifiants, une autre raison de si
 écart. L'écart est le même tant que ce qui manquait à coup sûr à la dernière alerte (l'écart, moins
 les frais possibles et les sorties en cours) reste entre le moins et le plus qui peuvent manquer
 cette nuit : les frais pas encore enregistrés ne le rendent pas nouveau, et un manque de plus n'est
-tu que s'il tient dans la marge de la nuit. Enregistrer des frais réduit la marge : le même manque
-peut alors être redit une fois. Limite connue : un manque proche de la marge, qui se lit `FEES` une
-nuit et `DRIFT` la suivante, peut être redit à chaque retour. Une nuit sans réponse garde dans
-« À traiter » le dernier écart vu. La comparaison n'est « dite » qu'une fois un email parti :
+tu que s'il tient dans la marge de la nuit. Tout ce qui réduit la marge peut faire redire une fois
+le même manque : des frais enregistrés (à chaque fois, même chaque jour), un envoi ou un paiement en
+cours qui se termine ou passe 48 h. Une comparaison à la main faite depuis la dernière alerte et qui
+ne trouve rien (`MATCH`, `IN_FLIGHT` ou `FEES`, aucun trou) clôt le problème : le suivant est dit
+tout de suite. Limite connue : une nuit `FEES` ou `IN_FLIGHT` sans trou le clôt aussi, donc chaque
+retour à `DRIFT` est redit (un manque proche de la marge ; votre propre argent ajouté sur MMGate, les
+nuits où assez de paiements sont en cours puis ne le sont plus). La règle est gardée : taire de
+l'argent est pire qu'un email de trop. Une nuit sans réponse garde le dernier écart vu, dans
+« À traiter » et sous la nuit dans « Argent » ; une comparaison à la main qui obtient ensuite une
+réponse prend leur place. La comparaison n'est « dite » qu'une fois un email parti :
 aucun, et la nuit suivante la redit. Quand la comparaison de la nuit ne se fait plus, « À traiter » le dit : vérifier
 que l'API tournait entre 02:00 et 08:00. Avec le fournisseur simulé, la tâche ne tourne pas.
 

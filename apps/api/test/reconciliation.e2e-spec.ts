@@ -450,6 +450,69 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       expect(await told()).toHaveLength(3);
     });
 
+    /** The owner's « Comparer maintenant » while MMGate says `solde`: the row's id. */
+    async function compareByHand(solde: number) {
+      answers(solde);
+      const made = await reconciliation.byHand();
+      if (!('id' in made)) throw new Error('the comparison by hand was refused');
+      return made.id;
+    }
+    /** That comparison as made at `when`: the nights of this file are far ahead of the database's clock. */
+    const madeAt = (id: string, when: Date) => prisma.reconciliationRun.update({ where: { id }, data: { createdAt: when } });
+
+    it('lets a comparison by hand that adds up end the trouble (review 3)', async () => {
+      await received();
+      answers(L1 - 2_000);
+      await night();
+      await madeAt(await compareByHand(L1), at(14)());
+      // The same 2 000 F missing again: a new loss, not the one told.
+      answers(L1 - 2_000);
+      await night(2, 1);
+      expect(await told()).toHaveLength(2);
+    });
+
+    it('keeps the trouble when no comparison by hand since it was told adds up (review 3)', async () => {
+      await received();
+      // One that adds up, made before the night was told; one made since that sees the loss.
+      const older = await compareByHand(L1);
+      await madeAt(older, new Date(Date.now() - 3_600_000));
+      const later = await compareByHand(L1 - 2_000);
+      await madeAt(older, at(1, 0, 30)());
+      await madeAt(later, at(14)());
+      answers(L1 - 2_000);
+      await night();
+      await night(2, 1);
+      expect(await told()).toHaveLength(1);
+    });
+
+    // The known limit: any night without a `DRIFT` nor a hole ends the trouble.
+    it('says a loss again after a night that reads FEES (review 3)', async () => {
+      await received();
+      answers(L1 - 2_000);
+      await night();
+      answers(L1 - 314);
+      await night(2, 1);
+      expect(await lastRun()).toMatchObject({ verdict: 'FEES' });
+      answers(L1 - 2_000);
+      await night(2, 2);
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT' });
+      expect(await told()).toHaveLength(2);
+    });
+
+    it('says a surplus of the owner’s again after a night that reads IN_FLIGHT (review 3)', async () => {
+      await received();
+      answers(L1 + 2_000);
+      await night();
+      const waiting = await order('waiting');
+      await asks(waiting);
+      await night(2, 1);
+      expect(await lastRun()).toMatchObject({ verdict: 'IN_FLIGHT' });
+      await prisma.providerOperation.updateMany({ where: { intent: { orderId: waiting.id } }, data: { createdAt: new Date(Date.now() - 49 * 3_600_000) } });
+      await night(2, 2);
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT' });
+      expect(await told()).toHaveLength(2);
+    });
+
     it('keeps nothing as told when no email leaves, and says it the next night (review 1)', async () => {
       await received();
       answers(13_690);

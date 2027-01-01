@@ -132,7 +132,7 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - The simulated provider: the job does nothing (`skipped`), and a run made anyway tells nobody. Its balance is 0.
 - Money still moving: read again three times, a minute apart at night, 2 s apart when the owner waits.
 - `SOLDE` that no whole number holds exactly, or an answer that is no balance, reads `NOT_A_BALANCE`.
-- A night told: same verdict, difference (since review 2, as a range) and counts (a silence: same reason and holes) as the last told night less than 7 days before, with no fine night between, is not said again. With no `DRIFT` on either night (holes in the entries only), the counts alone are compared: the explained difference moves with every sale and would mean an email every night. A silent night is said after the 08:00 try, then every 7 days while no night answers; silent nights and differences do not reset one another. A silent night with holes in the entries is told with them.
+- A night told: same verdict, difference (since review 2, as a range) and counts (a silence: same reason and holes) as the last told night less than 7 days before, with no fine night between (nor, since review 3, a fine comparison by hand), is not said again. With no `DRIFT` on either night (holes in the entries only), the counts alone are compared: the explained difference moves with every sale and would mean an email every night. A silent night is said after the 08:00 try, then every 7 days while no night answers; silent nights and differences do not reset one another. A silent night with holes in the entries is told with them.
 - A trouble is journaled when told (actor: the system). A silent MMGate is emailed and reported (`RECONCILIATION_NO_ANSWER`), not journaled: no difference was found.
 - « One a minute » by hand: an advisory lock held across the comparison, then the age of the last `BY_HAND` row. 429 `RECONCILIATION_TOO_SOON` with `details.retryAt`.
 - « Opérations à vérifier » counts collections only, `REQUIRES_REVIEW` or `UNKNOWN` for over 1 h, without Orange codes nobody dialed (08-17 sets them apart). Payouts and refunds held or unknown are the other count.
@@ -159,11 +159,18 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 
 - A balance read that throws anything but `ProviderUnreachable` gives a `FAILED` run, `NOT_A_BALANCE`: no fifth reason, no schema change. The error is reported as `PROVIDER_ERROR`, as the other unexpected provider errors, not as a `RECONCILIATION_` code (it would alert at every hourly try).
 - A silence whose reason changes is told at once: a refused token is the owner's to fix.
-- A failed night keeps the last night's verdict and the last answer before it (`answeredNight`, `silentSince`): « À traiter » says the gap and a true date. A comparison by hand made since changes neither.
+- A failed night keeps the last night's verdict and the last answer before it (`answeredNight`, `silentSince`): « À traiter » says the gap and a true date. A comparison by hand made since changes neither in the API (since review 3, the web lets one with a verdict take their place).
 - An old comparison by hand was already left out by the API once a night is newer (`money-view.service.ts`): a test now holds it. With no night at all, the one by hand is shown: nothing is newer.
-- **« The same difference » is a range** (round 2, P2; orchestrator's decision). With a = −d − (Fo + M), the least surely missing, and b = −d + Fi, the most: a `DRIFT` is the one last told while a(tonight) ≤ a(told) ≤ b(tonight), against the last TOLD night, said again after 7 nights. A loss added since then stays unsaid only within tonight's margin. Recording fees narrows the margin, so the same loss may be said once more, at most once a recording. A surplus grows unsaid only within the margin of the night told.
+- **« The same difference » is a range** (round 2, P2; orchestrator's decision). With a = −d − (Fo + M), the least surely missing, and b = −d + Fi, the most: a `DRIFT` is the one last told while a(tonight) ≤ a(told) ≤ b(tonight), against the last TOLD night, said again after 7 nights. A loss added since then stays unsaid only within tonight's margin. Whatever narrows the margin (fees recorded, daily included; a payout or a payment under way that ends or passes 48 h) may make the same loss be said once more, with no cap of one a recording (corrected at review 3). A surplus grows unsaid only within the margin of the night told.
 - **Why not « the two ranges overlap »** (the fix the review proposed): a told night with a wide range hides a later loss far beyond tonight's margin. (a) Told with 1 256 F of fees not recorded, fees then recorded, 1 000 F more lost, margin 1 F: silent. (b) Told with 15 690 F under way in, 10 000 F more lost next night, margin 471 F: silent. (c) With the fee recorded, −2 000 and −2 001 touch, so the finding's own test could not pass. The raw difference told all three.
-- Known limit: a loss near the margin that flips between `FEES` and `DRIFT` can be emailed again at each return: a `FEES` night with no hole ends the trouble, as before this round.
+- Known limit: a `FEES` or `IN_FLIGHT` night with no hole ends the trouble, as before this round, so each return to `DRIFT` is emailed again: a loss near the margin, or the owner's own surplus on MMGate while money under way in comes and goes (`IN_FLIGHT` added at review 3).
+
+### Taken after review round 3 (01/01/2027)
+
+- A comparison by hand with a verdict `MATCH`, `IN_FLIGHT` or `FEES` and no hole, made after the last told night's email, ends that trouble, as a fine night does. It does not end a silence (unchanged: only a night's answer does).
+- The known limit stays a limit: the rule is not changed, because silencing money is worse than an extra email.
+- « Argent » and « À traiter » take a comparison by hand with a verdict, newer than a failed night, over what was kept: no silence line, no kept gap. A night that has its own verdict is said as before, whatever is compared by hand after it.
+- The kept gap in « Argent » is one sentence under the failed night (`adminMoney.run.kept`), styled as the « stale » line.
 
 ## Screens
 
@@ -287,3 +294,14 @@ Merge list for 08-16:
 - [x] P3 four mutations survive `reconciliation.e2e-spec.ts` (`reconciliation-facts.ts:68`; `reconciliation.service.ts:187`, `:193`, `:197`) — fix: one test each. Fixed. Tests in `reconciliation.e2e-spec.ts`, each seen failing on its mutation: ::adds no fee for a payout under way past 48 hours (`facts:68`); ::does not say a difference again because a silent night came between (`:187`); ::says a silence again once MMGate has answered in between (`:193`); ::tells a silent night’s holes again only when they change (`:197`).
 - [x] P3 `schema.prisma:2565` comment omits `REFUSED`. Fixed (a comment: no migration change).
 - [x] P3 `fr.json` `brief.moneySilent`, `brief.moneyStopped` — « depuis le … ». Fixed, the five phrases. Test: `admin-money.test.tsx`::says … and links to « Argent » (each ends « depuis le »).
+
+### Round 3 — PASS (silent losses, repeated mails, surfaces)
+
+Independent, a fresh Opus, 01/01/2027. Six P3, all settled.
+
+- [x] P3-1 `reconciliation.service.ts:199` — a comparison by hand that matches did not end the trouble: told, then `MATCH` by hand, then the same loss again was silent for 7 nights — fix: a `BY_HAND` run `MATCH`, `IN_FLIGHT` or `FEES` with no hole, made after the last `toldAt`, counts as fine. Fixed. Tests in `reconciliation.e2e-spec.ts`: ::lets a comparison by hand that adds up end the trouble (seen failing first); ::keeps the trouble when no comparison by hand since it was told adds up.
+- [x] P3-2 the known limit also exists with `IN_FLIGHT` (the owner's surplus, 4 emails in 7 nights) and was not written — fix: written in spec, here and the runbook; the rule is unchanged.
+- [x] P3-3 « said once more, at most once a recording » was incomplete: any narrowing of the margin repeats the email — fix: wording corrected in spec, here and the runbook.
+- [x] P3-4 `money-view.tsx` « Argent » ignored `answeredNight` — fix: the kept gap and its date under the failed night, fr and en. Fixed. Tests: `admin-money.test.tsx`::keeps the last night’s gap, dated, under a failed night; ::keeps no gap under a failed night when ….
+- [x] P3-5 `admin-money.ts` « À traiter » ignored a newer comparison by hand — fix: with a verdict, no silence line, and its verdict replaces the kept one. Fixed, spec and runbook aligned. Tests: ::takes a comparison by hand since the silence …; ::keeps the gap and the silence when the comparison by hand got no answer either.
+- [x] P3-6 no test held `verdict in [MATCH, IN_FLIGHT, FEES]` — fix: ::says a loss again after a night that reads FEES; ::says a surplus of the owner’s again after a night that reads IN_FLIGHT. Each seen failing without its value.

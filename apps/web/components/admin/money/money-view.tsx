@@ -26,8 +26,16 @@ const DETAIL = [
 
 const GAPS = ["unbooked", "stray", "payouts"] as const;
 
+type RunProps = {
+  run: MoneyRun;
+  when: "night" | "byHand";
+  lastComparedAt: string | null;
+  /** Under a night with no answer: the gap an earlier night saw, which the silence does not take away. */
+  kept?: MoneyRun | null;
+};
+
 /** One comparison in a sentence, its gaps, and its figures on tap. */
-function Run({ run, when, lastComparedAt }: { run: MoneyRun; when: "night" | "byHand"; lastComparedAt: string | null }) {
+function Run({ run, when, lastComparedAt, kept }: RunProps) {
   const t = useTranslations("adminMoney");
   const format = useFormat();
   const date = format.dateTime(run.at);
@@ -59,6 +67,15 @@ function Run({ run, when, lastComparedAt }: { run: MoneyRun; when: "night" | "by
       <p className={sectionTitle}>{t(`run.${when}`, { date })}</p>
       {run.stale ? <p className="mt-2 text-accent-strong">{t("run.stale", { date })}</p> : null}
       <p className={`mt-2 font-serif text-[22px] leading-snug ${trouble ? "text-accent-strong" : "text-ink"}`}>{sentence}</p>
+      {kept ? (
+        <p className="mt-2 text-accent-strong">
+          {t("run.kept", {
+            date: format.dateTime(kept.at),
+            direction: (kept.differenceXaf ?? 0) > 0 ? "more" : "less",
+            amount: format.price(Math.abs(kept.differenceXaf ?? 0)),
+          })}
+        </p>
+      ) : null}
       {GAPS.map((gap) =>
         run[gap] > 0 ? (
           <p key={gap} className="mt-2 text-ink">
@@ -87,10 +104,12 @@ function Run({ run, when, lastComparedAt }: { run: MoneyRun; when: "night" | "by
 /** The night's comparison, and the one by hand when newer. */
 export function Comparisons({ view }: { view: MoneyView }) {
   const t = useTranslations("adminMoney");
+  // A comparison by hand that answered since says what stands now: it replaces the kept gap.
+  const kept = !view.byHand?.verdict && view.answeredNight?.verdict === "DRIFT" ? view.answeredNight : null;
   return (
     <div className="flex flex-col gap-6">
       {view.simulated ? <p className="text-muted">{t("simulated")}</p> : null}
-      {view.night ? <Run run={view.night} when="night" lastComparedAt={view.lastComparedAt} /> : null}
+      {view.night ? <Run run={view.night} when="night" lastComparedAt={view.lastComparedAt} kept={kept} /> : null}
       {view.byHand ? <Run run={view.byHand} when="byHand" lastComparedAt={view.lastComparedAt} /> : null}
       {view.night || view.byHand ? null : <p className="text-ink">{t("run.none")}</p>}
     </div>

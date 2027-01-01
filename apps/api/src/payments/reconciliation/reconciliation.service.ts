@@ -194,9 +194,13 @@ export class Reconciliation {
       orderBy: { day: 'desc' },
     });
     if (!last || day.getTime() - last.day.getTime() >= REMIND_DAYS * DAY_MS) return true;
-    // A night since then that was fine: the trouble ended, this one starts. (A silent night says nothing either way.)
-    const fine: Prisma.ReconciliationRunWhereInput = silent ? { verdict: { not: null } } : { verdict: { in: ['MATCH', 'IN_FLIGHT', 'FEES'] }, gapCount: 0 };
-    if (await tx.reconciliationRun.count({ where: { ...fine, kind: 'NIGHTLY', day: { gt: last.day, lt: day } } })) return true;
+    // Fine since then: the trouble ended, this one starts. A night for either trouble (a silent one says
+    // nothing either way); a comparison by hand made since that email, for a difference or a hole.
+    const nights: Prisma.ReconciliationRunWhereInput = { kind: 'NIGHTLY', day: { gt: last.day, lt: day } };
+    const fine: Prisma.ReconciliationRunWhereInput = silent
+      ? { ...nights, verdict: { not: null } }
+      : { verdict: { in: ['MATCH', 'IN_FLIGHT', 'FEES'] }, gapCount: 0, OR: [nights, { kind: 'BY_HAND', createdAt: { gt: last.toldAt! } }] };
+    if (await tx.reconciliationRun.count({ where: fine })) return true;
     const { unbooked, stray, payouts } = outcome.gaps;
     const before = gapsOf(last.gaps);
     // Silent for another reason is another trouble: a refused token is the owner's to fix.
