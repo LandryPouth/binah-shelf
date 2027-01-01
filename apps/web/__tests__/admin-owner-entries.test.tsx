@@ -86,7 +86,7 @@ const pick = async (label: string, day: RegExp) => {
   fireEvent.keyDown(await screen.findByRole("option", { name: day }), { key: "Enter" });
 };
 const AMOUNT = "Montant retiré";
-const FEE_AMOUNT = "Commissions lues dans le tableau de bord MMGate";
+const FEE_AMOUNT = "Frais lus dans le tableau de bord MMGate";
 const preview = (yourShareXaf: number, yourShareAfterXaf: number, more: Record<string, unknown> = {}) => ({ yourShareXaf, yourShareAfterXaf, refusal: null, expected: null, ...more });
 
 /** The withdrawal form filled and taken to its confirmation. */

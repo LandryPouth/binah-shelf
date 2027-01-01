@@ -82,6 +82,29 @@ They are 08-04's closed list: **no migration of the ledger**.
 - Days that overlap are refused: the likeliest mistake is the same week booked twice.
 - The second factor is the desk's (12 h, rule D3). No new code at each record: nothing leaves MMGate from here.
 
+### Taken while implementing (assumption, owner absent, 01/01/2027)
+
+Differences with what this plan names, found against the code:
+
+- The request and answer shapes are in `admin/owner-entries.dto.ts`, as 08-12's `pricing.dto.ts` (the answer names the journal's actor), not in `payments/owner-entries/owner-entry.dto.ts`.
+- `OwnerEntriesModule` is a module of its own that `admin` imports; `payments.module.ts` is untouched.
+- `journal.presenter.ts` needs no change (the subject reads « other »). `legal-register.spec.ts` needs none either: the register (`docs/legal/registre-des-traitements.md`) gained its row.
+- `ledger-reads.ts` also has `firstCollectionAt`: from when fees are late while none is recorded.
+
+Choices the plan did not make:
+
+- `GET /v1/admin/money/entries/preview?kind&amountXaf&from&to`, not in the spec: the confirmation's « À vous : avant → après », the expected fee and the gap come from the API, so the page works no amount out. It writes nothing. `expected-fee` stays as specified and is read on a recorded fee's sheet.
+- Refusals are 409 with their own code: `ABOVE_YOUR_SHARE` and `ABOVE_CASH` (`details.amountXaf`: the most possible), `SAME_ENTRY_RECENTLY`, `PERIOD_OVERLAP`, `PERIOD_NOT_OVER`, `ENTRY_ID_TAKEN`, `ENTRY_ALREADY_UNDONE`, `ENTRY_NOT_UNDOABLE`; `ENTRY_NOT_FOUND` is 404.
+- A POST answers 200 with the first page again.
+- A day is chosen in a shadcn `Select` of the 92 days that are over (no date picker of the browser, no new dependency). Older days cannot be recorded from the page; the API takes them.
+- A line opens its sheet (« Détail »): reason, author, the comparison with the rates for a live fee, « Annuler cette ligne ».
+- One screen text more than the table: « Pas de réponse. Réessayez : la même ligne n’est jamais enregistrée deux fois. » after no answer or a 5xx, where « Rien n’a été enregistré » could be false.
+- « Fees late » is measured from the day after the latest live fee, else from the first money received, and shows when more than 7 days are over. A hole between two recorded periods is not seen.
+- The journal keeps « à vous » as the page shows it (never below 0).
+- The fee field says « Frais lus dans le tableau de bord MMGate » (« Fees read on MMGate’s dashboard »), not « Commissions lues… » as in the « Screens » table: 08-12’s guard (`service-fee-messages.test.ts`) forbids the word « commission » in new sentences, and the guard is left as it is.
+- The guichet’s tabs move into the bar from 1160 px (1101 px before): with the tenth tab, the account’s name was cut to « Ad… » at 1101 px in French. `admin-nav.test.tsx` expects the new value.
+- The `CHECK` keeps the reason's length (10 to 300); invisible characters are refused by the API.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`. Namespace `ownerEntries`. Page `/admin/money/entries`, reached from « Argent ».
@@ -133,7 +156,21 @@ They are 08-04's closed list: **no migration of the ledger**.
 
 ## Acceptance Traceability
 
-1. to 13. (filled by the implementer)
+`e2e` is `apps/api/test/owner-entries.e2e-spec.ts`, `web` is `apps/web/__tests__/admin-owner-entries.test.tsx`; test names start with the words given.
+
+1. e2e::AC 1: a withdrawal of 3 000 F; web::a withdrawal: the form, then its confirmation
+2. e2e::AC 2: one franc above « à vous »; web::says the most that can be withdrawn
+3. e2e::AC 3: a shop owing 3 000 F; e2e::AC 3: two withdrawals of 2 000 F at the same time; `payments/owner-share.spec.ts`
+4. e2e::AC 4: a fee is debited to the fees; e2e::AC 4: a fee of 13 620 F; web::a fee: its days
+5. e2e::AC 5: the days of two fees never overlap; `payments/owner-entries/owner-entry-rule.spec.ts`
+6. e2e::AC 6: the same request sent again; e2e::AC 6: two tabs with the same id; web::a retry after a lost answer; web::the second tap
+7. e2e::AC 7: the same id with another content; e2e::AC 7: another id, same kind and amount; e2e::AC 7: an entry of 25 h ago; web::the same amount within 24 h
+8. e2e::AC 8: an undo writes the reverse entry; e2e::AC 8: two undos; web::a fee's sheet; web::a line undone; web::undone meanwhile
+9. e2e::AC 9: a withdrawal and a fee at the same time
+10. `apps/api/test/migrations/owner-entry.e2e-spec.ts`
+11. e2e::AC 11: a reader, a seller, a visitor
+12. e2e::AC 12: a ledger line that fails or is refused; e2e::AC 12: the row, its journal line and its ledger entry are written by one database transaction
+13. web (texts, two steps, drawer); `apps/web/__tests__/admin-nav.test.tsx`::« Argent »; the browser check in tasks.md `## Result`
 
 ## Commands
 

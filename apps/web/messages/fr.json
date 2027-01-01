@@ -4930,7 +4930,7 @@
       "from": "Du",
       "to": "Au",
       "day": "Choisir un jour",
-      "feeAmount": "Commissions lues dans le tableau de bord MMGate",
+      "feeAmount": "Frais lus dans le tableau de bord MMGate",
       "withdrawalAmount": "Montant retiré",
       "currency": "F",
       "why": "Pourquoi",
@@ -4945,7 +4945,7 @@
       "cancel": "Annuler",
       "next": "Continuer"
     },
-    "expected": "Attendu d’après vos taux : {expected}. Écart : {gap}. Un écart est normal : MMGate prend aussi des frais sur la livraison et les remboursements.",
+    "expected": "Attendu d’après vos taux : {expected}. Écart : {gap}. Un écart est normal : MMGate prend aussi des frais sur la livraison et les remboursements.",
     "confirm": {
       "feeTitle": "Enregistrer {amount} de frais ?",
       "withdrawalTitle": "Enregistrer un retrait de {amount} ?",
