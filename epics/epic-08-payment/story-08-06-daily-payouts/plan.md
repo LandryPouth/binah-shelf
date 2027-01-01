@@ -359,3 +359,12 @@ pnpm run test
 - [x] P3 `spec.md:29` still says « the next shop is tried » without this rule — spec, batch, candidates and step 5; `PLANNED` in the shop's view: `next-payout.test.tsx::a planned amount is never a promise of the whole…`.
 - [x] P3 `PAYOUT_BATCH_WAITING` is lost when the 11:50 pass does not run — fix: also said by the next pass that runs, once a day — `test/payouts.e2e-spec.ts::a shop left waiting while the 11:50 pass did not run is said by the next pass, once a day`.
 - [x] P3 `docs/ops/backups.md` step 7 — name the story that records a payout by hand (08-18, `SHOP_PAID_BY_HAND`) — text only, no test.
+
+### Round 4 — PASS (queue simulation, money, tests)
+
+Independent reviewer (fresh Opus, last round), 01/01/2027: no P0, P1 or P2; four P3. Depths: architecture good, tests deep, security good, quality good, e2e deep (API).
+
+- [x] P3 `docs/ops/runbook.md` (`DAILY_LIMIT`, `ABOVE_DAILY_LIMIT`, `PAYOUT_BATCH_WAITING`) advised raising `MONEY_OUT_DAILY_MAX_XAF`, but `money-out.config.ts` refuses above 1 000 000 F and the API would not start — fixed: the variable only goes back up to 1 000 000 F; above it `DAILY_MAX_XAF` changes in code, by the owner's decision.
+- [x] P3 `payout-batch.service.ts` `pass` — `PAYOUT_BATCH_WAITING` names only the shop that holds the queue — fixed by one runbook sentence (others may wait behind it, and where to look); no code change.
+- [~] P3 the `overdue` input of `payoutTurn` earns little — kept: changing it would change the result of the spec's P9; candidate for later.
+- [x] P3 runbook « two empty days in a row, never » too strong (so is « never two in a row » under Decisions, which speaks of the simulations run then) — fixed: rare, seen only with failed or held payouts, or a stopped gate.
