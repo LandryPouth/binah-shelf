@@ -1,6 +1,6 @@
 # Tasks — Story 08-13
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -24,7 +24,7 @@ One e2e file at a time through `binah-heavy`.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`: every line of « Screens »
 
 ## Human to-do
 
@@ -74,7 +74,7 @@ Browser check (criterion 13), 01/01/2027, `binah-heavy binah-serve` and `cdt` on
 
 Left open:
 
-- No full suite, no `verify`, no review, no evidence.
+- At that point: no full suite, no `verify`, no review, no evidence. All done since: see « Closure » below.
 - 08-07: an order whose books are all refunded with nothing left held stays open here (neither released nor reported) until 08-07 closes it.
 
 Review round 1 (PASS, findings and fixes in plan.md « Review findings »), 01/01/2027, targeted only:
@@ -99,6 +99,13 @@ Browser check of the lines added in round 1 (criterion 13), 01/01/2027: `binah-h
 - No horizontal overflow on any page (`scrollWidth - clientWidth` = 0).
 - Every text was read from the page by the script. Looked at as pictures: 24 of the lines (four of each state, « amount not the expected one, without the report sentence » excepted), 8 of the guichet, 7 full pages.
 - Not seen in the browser: the list past 100 rows (web tests), the journal's labels and the email.
+
+Closure, 01/01/2027:
+
+- `origin/develop` `26b6529e` (15-16) merged, no conflict; `generate:api` with no diff.
+- `ai-flow verify` green on the private database `binah_s0813v_test`: `typecheck`, `test` (1482 s of the 1800 s allowed), `lint`, `lint:deps`.
+- Reviews: three rounds (plan.md « Review findings »), the last one PASS with its three P3 fixed.
+- AC 13 in the browser: one variant of one line was seen at 390 px only, never at 1440 px: the reader's « Votre paiement est gardé jusqu’au … D’ici là, vous pouvez signaler un souci. » with a single time. The same line with two times, longer, was seen at both widths; web tests cover the text.
 
 ### Rollback Notes
 

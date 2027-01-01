@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T13:43:07.593Z",
+  "story": "epics/epic-08-payment/story-08-13-escrow-release",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "deep"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T13:43:05.247Z",
+    "git": {
+      "commit": "b1b70c4df62c78547e349e1f5fb7799a3b2c0d84",
+      "shortCommit": "b1b70c4",
+      "branch": "story-08-13-escrow-release",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "fb9a75fa5028826dde97d5ac9c5f221e73b66426"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
