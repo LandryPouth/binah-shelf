@@ -177,7 +177,9 @@
     "shelf": "My shelf",
     "cart": "My cart, {count, plural, =0 {empty} one {# book} other {# books}}",
     "mobile": "Mobile navigation",
+    "toTop": "Back to top",
     "tabs": {
+      "top": "Top",
       "home": "Home",
       "search": "Search",
       "stores": "Booksellers",
@@ -189,7 +191,6 @@
     "searchClear": "Clear the search",
     "searchClose": "Close the search",
     "account": "My account",
-    "cartCount": ", {count, plural, one {# book} other {# books}}",
     "accountOf": "My account, {name}",
     "signIn": "Sign in",
     "searchCloseKey": "Esc"
@@ -357,93 +358,64 @@
       "find": "Find this book →"
     },
     "arrivals": {
-      "week": "Arrived this week",
-      "latest": "Latest arrivals",
-      "title": "Freshly placed <br></br>on the shelves",
-      "all": "The whole catalogue →",
-      "rail": "Books that arrived on the shelves",
       "empty": {
         "label": "Empty shelves",
         "title": "The first books are on their way.",
         "description": "Booksellers, second-hand sellers, resellers: post your copies, they will show up here.",
         "action": "Open my shop"
-      },
-      "tile": {
-        "title": "More copies arrive every week.",
-        "body": "Booksellers, second-hand sellers: your books belong here.",
-        "action": "Open my shop"
-      }
-    },
-    "principle": {
-      "eyebrow": "The Binah Shelf principle",
-      "title": "You see the copy, <br></br>not just the title.",
-      "body": "Every bookseller photographs the book they will send you, describes its condition and shows its flaws. What you see is what you open at handover.",
-      "condition": "Condition",
-      "photos": "Photos",
-      "photosValue": "The photo of the copy, taken by the shop",
-      "store": "The shop",
-      "photoTag": "Photo of the copy",
-      "photoAlt": "Photo of the copy taken by the shop",
-      "open": "See this book"
-    },
-    "steps": {
-      "eyebrow": "How it works",
-      "title": "Order without <br></br>sending ten messages",
-      "search": {
-        "title": "Search",
-        "body": "By title, author, ISBN or theme. You see at once who has it, in what condition, at what price and near you.",
-        "sample": "Houseboy"
-      },
-      "order": {
-        "title": "Order from one shop",
-        "body": "One cart, one shop. You choose delivery or pickup, and you pay on Binah Shelf. The money waits until you have your book.",
-        "delivery": "Delivery",
-        "pickup": "Pickup at the shop"
-      },
-      "code": {
-        "title": "Check, then give the code",
-        "body": "At handover, you open the parcel. If everything is right, you give your 4-digit code. Not before.",
-        "sampleLabel": "Sample code: 4 7 1 9",
-        "sample": "4719"
       }
     },
     "stores": {
-      "eyebrow": "They sell on Binah Shelf",
-      "title": "The booksellers",
-      "all": "All the shops →",
+      "title": "Bookshops near you",
+      "all": "All shops →",
       "count": "{count, plural, one {# book} other {# books}}",
-      "tile": {
-        "label": "A place on the shelf",
-        "title": "Your shop here.",
-        "body": "Post your copies: readers find you next to the other booksellers.",
-        "action": "Open my shop"
-      }
-    },
-    "phase2": {
-      "badge": "Phase 2",
-      "title": "Soon: booksellers on video, book events, the map.",
-      "clips": {
-        "title": "Clips",
-        "body": "Booksellers show their new arrivals in 30 seconds. You follow the ones you like."
-      },
-      "events": {
-        "title": "Book events",
-        "body": "Signings, fairs, reading clubs: the book calendar, city by city."
-      },
-      "map": {
-        "title": "The map",
-        "body": "The shops and pickup points around you, with their opening hours."
-      }
+      "choose": "Choose a bookshop",
+      "window": "In the window at {shop}",
+      "door": "Come in",
+      "enterShop": "Step inside {shop}"
     },
     "seller": {
-      "eyebrow": "Booksellers, second-hand sellers, resellers",
-      "title": "Open your shop in an afternoon.",
-      "free": "Posting is free, with no subscription during the launch.",
-      "payout": "Your money comes by Mobile Money after each handover.",
-      "control": "Your photos, your prices, your stock. You stay in control.",
+      "title": "Do you sell books? Open your shop.",
+      "body": "Listing is free. Your money arrives by Mobile Money after each handover.",
       "action": "Open my shop"
     },
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "picks": {
+      "title": "Something to read tonight",
+      "shelves": "Choose a shelf",
+      "popular": "Most wanted",
+      "new": "New in",
+      "shelf": "Books: {shelf}",
+      "catalogue": "The whole catalogue →",
+      "rayon": "All of {shelf} →",
+      "from": "from",
+      "priceFrom": "from {price}",
+      "unit": "FCFA",
+      "shops": "{count, plural, one {# shop} other {# shops}}"
+    },
+    "compare": {
+      "title": "For {price}, one book or two",
+      "body": "The same book, cheaper in another shop: the difference pays for a second one. Delivery and service fees not included.",
+      "or": "or",
+      "more": "{count, plural, one {See the offer} other {Compare all # offers}} →"
+    },
+    "promise": {
+      "title": "Your money waits until the book is in your hands",
+      "pay": "You pay with MTN MoMo or Orange Money, we keep the money.",
+      "check": "You open the parcel, you check your book.",
+      "code": "You give your code, and the shop will be paid.",
+      "refund": "Damaged, or the wrong book? Report it within 24 hours of the handover: the money stays on hold until it is settled.",
+      "sampleLabel": "Sample code: 4 7 1 9",
+      "sample": "4719"
+    },
+    "blocks": {
+      "label": "Go to a section",
+      "search": "Search",
+      "picks": "Something to read",
+      "prices": "Prices",
+      "money": "Your money",
+      "shops": "Bookshops"
+    }
   },
   "accountEmails": {
     "page": {
@@ -807,6 +779,8 @@
     "forYou": "{amount} for you"
   },
   "sellerNav": {
+    "top": "Top",
+    "toTop": "Back to top",
     "label": "Seller space",
     "space": "Seller space",
     "home": "Seller space, home",

@@ -14,7 +14,7 @@ const notices = () => document.querySelector<HTMLElement>("[data-slot=shell-noti
 
 /** The condition of the class that lifts the pills over a page's bar, as a selector on `<html>`. */
 function lifted(): boolean {
-  const rule = [...notices().classList].find((name) => name.endsWith("[--notice-lift:192px]"))!;
+  const rule = [...notices().classList].find((name) => name.endsWith("[--notice-lift:180px]"))!;
   return document.documentElement.matches(/\[(html.*)_&\]/.exec(rule)![1]!);
 }
 
@@ -35,7 +35,7 @@ describe("the shell's floating notices", () => {
   it("stay just above the tab bar on a page without one", () => {
     renderWithIntl(<ShellNotices emailUnconfirmed />);
     expect(lifted()).toBe(false);
-    expect(notices()).toHaveClass("[--notice-lift:92px]");
+    expect(notices()).toHaveClass("[--notice-lift:calc(var(--tab-bar-height)+12px)]");
   });
 
   it("take their own room at the page's end, so its last lines scroll clear", () => {

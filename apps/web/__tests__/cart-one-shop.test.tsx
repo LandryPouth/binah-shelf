@@ -24,7 +24,7 @@ vi.mock("@/lib/cart-count-server", () => ({ readCartCount: () => readCartCount()
 
 const { AddToCart } = await import("@/components/cart/add-to-cart");
 const { CartView } = await import("@/components/cart/cart-view");
-const { ReaderTabBar } = await import("@/components/shell/reader-navigation");
+const { ReaderTopNav } = await import("@/components/shell/reader-navigation");
 const { resetCartCount } = await import("@/lib/cart-count");
 const { resetShelfSync, keptState } = await import("@/lib/shelf-sync");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
@@ -296,7 +296,7 @@ describe("/cart (story 07-02): « Aussi chez », the empty cart", () => {
 });
 
 describe("the bag's count (story 07-02)", () => {
-  it("any page: the reader layout reads the real count, the bag shows it at both widths", async () => {
+  it("any page: the reader layout reads the real count, the top bar's bag shows it at both widths", async () => {
     getSessionUser.mockResolvedValueOnce({ id: "u1", name: "Aïcha Bello", email: "a@example.com", role: "READER", emailVerified: true });
     readCartCount.mockResolvedValueOnce(2);
     render(
@@ -304,9 +304,11 @@ describe("the bag's count (story 07-02)", () => {
         {await ReaderLayout({ children: <p>page</p> })}
       </NextIntlClientProvider>,
     );
-    // The top bar (computer) and the tab bar (phone).
-    expect(screen.getByRole("link", { name: "Mon panier, 2 livres" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Panier, 2 livres$/ })).toBeInTheDocument();
+    // One bag, in the top bar, on a phone as on a computer (owner, 01/01/2027): the tab bar has none.
+    const bag = screen.getByRole("link", { name: "Mon panier, 2 livres" });
+    expect(bag.querySelector("[data-count]")).toHaveTextContent("2");
+    expect(bag.closest(".hidden")).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Navigation mobile" })).queryByRole("link", { name: /panier/i })).toBeNull();
 
     // Signed out: no request, no count.
     getSessionUser.mockResolvedValueOnce(null);
@@ -327,8 +329,7 @@ describe("the bag's count (story 07-02)", () => {
         {await RoleSection({ section: "/seller", roles: ["SELLER"], space: "seller", children: () => <p>stock</p> })}
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole("link", { name: "Mon panier, 2 livres" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Panier, 2 livres$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Mon panier, 2 livres" }).querySelector("[data-count]")).toHaveTextContent("2");
     expect(screen.queryByText("stock")).toBeNull();
   });
 
@@ -337,11 +338,11 @@ describe("the bag's count (story 07-02)", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(json(200, cartOf([items[0]!])));
     render(
       <NextIntlClientProvider locale="fr" messages={messages}>
-        <ReaderTabBar user={{ name: "Aïcha Bello" }} cartCount={2} />
+        <ReaderTopNav user={{ name: "Aïcha Bello" }} cartCount={2} />
         <CartView cart={cartOf(items)} shop={SHOP} />
       </NextIntlClientProvider>,
     );
-    const bag = () => screen.getByRole("link", { name: /Panier/ });
+    const bag = () => screen.getByRole("link", { name: /^Mon panier/ });
     expect(bag()).toHaveTextContent("2");
     fireEvent.click(screen.getByRole("button", { name: "Retirer « Petit Pays » du panier" }));
     await waitFor(() => expect(bag()).toHaveTextContent("1"));
@@ -351,16 +352,17 @@ describe("the bag's count (story 07-02)", () => {
   it("signed out, the bag has no count; the server's next word wins over an answer", () => {
     const { rerender } = render(
       <NextIntlClientProvider locale="fr" messages={messages}>
-        <ReaderTabBar user={null} cartCount={null} />
+        <ReaderTopNav user={null} cartCount={null} />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole("link", { name: /Panier/ })).not.toHaveTextContent(/\d/);
+    const bag = () => screen.getByRole("link", { name: /^Mon panier/ });
+    expect(bag()).not.toHaveTextContent(/\d/);
     rerender(
       <NextIntlClientProvider locale="fr" messages={messages}>
-        <ReaderTabBar user={{ name: "Aïcha Bello" }} cartCount={3} />
+        <ReaderTopNav user={{ name: "Aïcha Bello" }} cartCount={3} />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole("link", { name: /Panier/ })).toHaveTextContent("3");
+    expect(bag()).toHaveTextContent("3");
   });
 });
 

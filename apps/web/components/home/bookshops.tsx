@@ -1,140 +1,144 @@
-import type { HomeStore } from "@binah/openapi-client";
 import { buttonVariants } from "@binah/ui/components/button";
-import { focusRing } from "@binah/ui/lib/focus";
+import { SlideRow } from "@binah/ui/components/slide-row";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
 import { cn } from "@binah/ui/lib/utils";
-import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { initialsOf } from "@/lib/initials";
+import { Link } from "@/i18n/navigation";
 import { routes } from "@/lib/navigation";
-import { storeHref } from "@/lib/stores";
-import { Storefront } from "@/components/stores/storefront";
+import type { ShopWindow } from "@/lib/shop-windows";
 import { HomeError } from "./home-error";
+import { MoreLink, fullBleed, fullScreen, homeTitle, homeBlock } from "./home-section";
 import { placeholder } from "./placeholder";
-import { SectionHead } from "./section-head";
+import { ShopFront } from "./shop-front";
+
+/** The names beside the shopfront on a wide screen, above it on the others. The front takes all the height that is left. */
+const STREET = "flex grow flex-col gap-4 max-desktop:[@media(max-height:700px)]:gap-1 desktop:gap-6 xl:grid xl:grid-cols-[minmax(0,430px)_minmax(0,1fr)] xl:gap-x-[clamp(40px,5vw,88px)]";
+/** The shop stands at the foot of its column, on the band under it. */
+const FRONT = "min-w-0 xl:-mr-(--side) xl:pr-10";
 
 /**
- * The columns the shops' last row leaves free (2 to a row on a phone, 4 on desktop), which
- * the bookshops' tile takes, so the grid never ends half way. Full classes, for Tailwind.
+ * Real shops with copies in stock, at most 6 (the day's turn, chosen by the API): their names on one side, and the
+ * front of the chosen one: its sign, its awning, books it really sells at the price it asks, and its door, which leads in.
+ * It stands on the sellers' band as on a pavement. A visitor looks into each shop without leaving the page. The section ends with the line for whoever sells books. No shop: that
+ * line alone. `null` (the API down): the error state above it.
  */
-const TILE_SPAN = {
-  mobile: ["hidden", "col-span-1", "col-span-2"],
-  desktop: ["desktop:hidden", "desktop:block desktop:col-span-1", "desktop:block desktop:col-span-2", "desktop:block desktop:col-span-3"],
-} as const;
-
-export function tileSpan(shops: number): { mobile: number; desktop: number } {
-  return { mobile: (2 - (shops % 2)) % 2, desktop: (4 - (shops % 4)) % 4 };
-}
-
-/**
- * « Les libraires » (board Main): real shops with copies in stock, at most 6 (the day's
- * turn, chosen by the API), laid on the shelf without a frame (`.k .scard`), four to a row
- * on desktop as on the board. « Suivre » is Phase 2: not shown. Each shop opens its page
- * (`/stores/<slug>`, story 03-05). The last row, when the
- * shops do not fill it, ends with a tile inviting bookshops (« Ouvrir ma boutique »). No
- * shop: the page leaves the section out. `null` (the API down): the error state in the
- * section's place.
- */
-export function Bookshops({ stores }: { stores: HomeStore[] | null }) {
-  if (stores === null)
+export function Bookshops({ shops }: { shops: ShopWindow[] | null }) {
+  const t = useTranslations("home.stores");
+  if (shops === null)
     return (
       <BookshopsSection>
         <HomeError titleId="libraires" />
       </BookshopsSection>
     );
-  const span = tileSpan(stores.length);
+  if (shops.length === 0) return <BookshopsSection />;
   return (
-    <BookshopsSection head>
-      <ul className={grid}>
-        {stores.map((store) => (
-          <li key={store.slug}>
-            <Shop store={store} />
-          </li>
+    <BookshopsSection>
+      <Tabs orientation="vertical" defaultValue={shops[0]!.slug} className={STREET}>
+        <div className="flex flex-col xl:justify-center xl:pb-5">
+          <StreetHead />
+          {/* One line of names that slides on a phone; all of them in view on the others. */}
+          <SlideRow phoneOnly edge="page" className="mt-2 max-desktop:-mx-(--side) xl:mt-[3.4svh]" viewportClassName="desktop:overflow-visible">
+            <TabsList variant="line" aria-label={t("choose")} className="h-auto w-full items-baseline justify-start gap-x-5 gap-y-0 p-0 group-data-vertical/tabs:flex-row desktop:flex-wrap xl:flex-nowrap xl:gap-0 xl:group-data-vertical/tabs:flex-col">
+              {shops.map(({ slug, name, district }) => (
+                <TabsTrigger
+                  key={slug}
+                  value={slug}
+                  className="group/name h-auto min-h-11 w-auto xl:min-h-9 flex-none items-baseline justify-start gap-4 rounded-sm border-0 p-0 font-serif text-[21px] font-normal text-muted after:hidden hover:text-ink data-[state=active]:text-accent-strong group-data-vertical/tabs:w-auto desktop:text-[26px] xl:rounded-none xl:border-b xl:border-line xl:py-[min(12px,1.1svh)] xl:text-[clamp(24px,3.5svh,34px)] xl:leading-[1.15] xl:group-data-vertical/tabs:w-full xl:group-data-vertical/tabs:justify-between"
+                >
+                  <span className="truncate motion-safe:transition-[translate] motion-safe:duration-300 motion-safe:ease-(--ease-spring) xl:group-data-[state=active]/name:translate-x-3">{name}</span>
+                  <span className="font-sans text-sm text-muted max-xl:hidden">{district}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </SlideRow>
+          <div className="max-xl:hidden xl:mt-[2svh]">
+            <MoreLink href={routes.stores}>{t("all")}</MoreLink>
+          </div>
+        </div>
+        {shops.map((shop, index) => (
+          <TabsContent key={shop.slug} value={shop.slug} tabIndex={-1} className={cn("flex text-base", FRONT)}>
+            <ShopFront shop={shop} index={index} />
+          </TabsContent>
         ))}
-        {span.mobile + span.desktop > 0 ? (
-          <li data-slot="shops-invite" className={cn(TILE_SPAN.mobile[span.mobile], TILE_SPAN.desktop[span.desktop])}>
-            <ShopTile />
-          </li>
-        ) : null}
-      </ul>
+      </Tabs>
     </BookshopsSection>
   );
 }
 
-/** While the home's data loads: the section's head and a row of shops drawn as placeholders. */
+/** The title and, where the names stand above the front, the way to every shop. */
+function StreetHead() {
+  const t = useTranslations("home.stores");
+  return (
+    <div className="relative flex items-end justify-between gap-x-8">
+      <h2 id="libraires" className={cn("text-ink max-desktop:max-w-[5.7em]", homeTitle)}>
+        {t("title")}
+      </h2>
+      {/* On a phone, at the end of the title's first line: the second is the longer. */}
+      <div className="max-desktop:absolute max-desktop:-top-1 max-desktop:right-0 xl:hidden">
+        <MoreLink href={routes.stores}>{t("all")}</MoreLink>
+      </div>
+    </div>
+  );
+}
+
+/** While the shops and their books load: the head, and the places of the names and of the window. */
 export function BookshopsLoading() {
   const t = useTranslations("home");
   return (
-    <BookshopsSection head>
-      <output className={grid}>
+    <BookshopsSection>
+      <output className={STREET}>
         <span className="sr-only">{t("loading")}</span>
-        {[0, 1, 2, 3].map((index) => (
-          <div key={index} aria-hidden="true" data-slot="placeholder" className={cn(index > 1 && "hidden desktop:block")}>
-            <div className={cn("h-[120px] desktop:h-[150px]", placeholder)} />
-            <div className="flex items-center gap-2.5 pt-4">
-              <span className={cn("size-9 shrink-0 rounded-full", placeholder)} />
-              <span className={cn("h-3 w-3/5 rounded-full", placeholder)} />
-            </div>
+        <div className="flex flex-col xl:justify-center xl:pb-10">
+          <StreetHead />
+          <div aria-hidden="true" data-slot="placeholder" className="mt-5 flex flex-wrap gap-x-5 gap-y-4 xl:mt-[5svh] xl:flex-col xl:gap-7">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className={cn("h-7 w-32 rounded-full xl:w-3/5", placeholder)} />
+            ))}
           </div>
-        ))}
+        </div>
+        <div aria-hidden="true" data-slot="placeholder" className={cn("min-h-[340px]", FRONT, placeholder)} />
       </output>
     </BookshopsSection>
   );
 }
 
-const grid = "grid grid-cols-2 gap-x-3.5 gap-y-8 desktop:grid-cols-4 desktop:gap-x-6 desktop:gap-y-9";
-
-function BookshopsSection({ head = false, children }: { head?: boolean; children: ReactNode }) {
-  const t = useTranslations("home.stores");
+function BookshopsSection({ children }: { children?: ReactNode }) {
   return (
-    <section aria-labelledby="libraires" className="pb-20 desktop:pb-[110px]">
-      {head ? <SectionHead id="libraires" eyebrow={t("eyebrow")} title={t("title")} more={{ href: routes.stores, label: t("all") }} /> : null}
-      {children}
+    <section
+      {...homeBlock}
+      aria-labelledby={children ? "libraires" : "vendre"}
+      className={cn(
+        fullBleed,
+        fullScreen,
+        // The words for sellers are the block's own foot: nothing under them but the footer.
+        "overflow-x-clip px-(--side) pb-0 max-desktop:[@media(max-height:700px)]:pb-0 desktop:pb-0",
+      )}
+    >
+      {/* A tall phone: what is left over goes above the title too, not only under the names. */}
+      <div className="flex grow flex-col max-desktop:pt-[clamp(0px,calc((100svh-764px)*0.45),48px)]">{children}</div>
+      <SellerLine />
     </section>
   );
 }
 
-function Shop({ store }: { store: HomeStore }) {
-  const t = useTranslations("home.stores");
-  return (
-    <Link data-slot="shop" href={storeHref(store.slug)} className={cn("group block rounded-sm text-ink no-underline", focusRing)}>
-      <Storefront slug={store.slug} />
-      <div className="flex items-center gap-2.5 pt-4">
-        <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-sky text-[13px] font-semibold text-ink">
-          {initialsOf(store.name)}
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{store.name}</span>
-          <span className="block text-[12.5px] text-muted">{store.district}</span>
-        </span>
-      </div>
-      <p className="mt-2.5 font-mono text-[13px] text-ink">{t("count", { count: store.inStock })}</p>
-    </Link>
-  );
-}
-
 /**
- * The free end of the last row: an empty storefront (its shelf outlined, no books) and the
- * invitation to open a shop. An action, never a made-up shop.
+ * The ground the shop window stands on, from one edge of the screen to the other: it parts the shops from the footer, and
+ * carries the word to bookshops, one line, since most visitors come to buy. When the seller is paid, no rate (08-03).
  */
-function ShopTile() {
-  const t = useTranslations("home.stores.tile");
+function SellerLine() {
+  const t = useTranslations("home.seller");
   return (
-    <div className="text-ink">
-      <div aria-hidden="true" className="flex h-[120px] flex-col border-b-8 border-ink desktop:h-[150px]">
-        <div className="flex-1 border-[1.5px] border-b-0 border-dashed border-muted" />
+    <div className="-mx-(--side) flex items-center justify-between gap-x-4 desktop:flex-wrap desktop:gap-x-12 desktop:gap-y-3 border-y border-line-strong bg-mist px-(--side) pt-4 pb-[calc(var(--tab-bar)+16px)] max-desktop:[@media(max-height:700px)]:pt-2.5 max-desktop:[@media(max-height:700px)]:pb-[calc(var(--tab-bar)+6px)] desktop:py-[max(22px,3.4svh)]">
+      <div>
+        <h2 id="vendre" className="font-serif text-[19px] leading-tight text-balance text-ink desktop:text-[36px]">
+          {t("title")}
+        </h2>
+        <p className="mt-2 max-w-[62ch] text-pretty text-ink-2 max-desktop:hidden">{t("body")}</p>
       </div>
-      <div className="pt-4">
-        <p className="font-mono text-xs text-muted">{t("label")}</p>
-        <p className="mt-1 font-serif text-[22px] leading-tight desktop:text-[26px]">{t("title")}</p>
-        <p className="mt-1.5 hidden max-w-[420px] text-[13.5px] text-muted desktop:block">{t("body")}</p>
-        <Link
-          href={routes.sell}
-          className={buttonVariants({ variant: "ink", className: "mt-3 h-11 px-4 text-[13.5px] no-underline desktop:h-[46px] desktop:px-[22px] desktop:text-[14.5px]" })}
-        >
-          {t("action")}
-        </Link>
-      </div>
+      <Link href={routes.sell} className={buttonVariants({ variant: "ink", className: "h-12 shrink-0 rounded-full px-4.5 text-[14.5px] no-underline desktop:px-6 desktop:text-[15px]" })}>
+        {t("action")}
+      </Link>
     </div>
   );
 }

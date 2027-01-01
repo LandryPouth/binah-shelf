@@ -51,6 +51,8 @@ const BOOKS: readonly Book[] = [
   { x: 950, width: 34, top: 130 },
   { x: 984, width: 54, top: 78 },
 ];
+/** Where the row the ribbon lives in begins. */
+const ROW = 3;
 /** Two books lying flat at the start of the shelf. */
 const LYING = [
   { x: 120, width: 190, height: 26 },
@@ -98,29 +100,38 @@ function Spine({ book, index }: { book: Book; index: number }) {
 }
 
 export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon, colophonEnd, linkAs: A = "a" }: SiteFooterProps) {
-  // At least the largest screen (`lvh`): on a phone the browser's toolbar hides at the page's
-  // end and the screen grows; with `svh` a strip of the page would show above the footer.
+  // The screen as it is now (`dvh`): on a phone the browser's toolbar hides at the page's end and the screen grows, and the
+  // footer with it: never more than a screen, never a strip of the page above (owner, 01/01/2027). Everything in it is
+  // sized on that height; on a phone held sideways the drawing leaves. Only a text enlarged by the
+  // reader makes it longer, never cut.
+  const longest = columns.reduce((best, column, index) => (column.links.length > columns[best]!.links.length ? index : best), 0);
   return (
-    <ColophonFrame className="relative isolate flex min-h-lvh flex-col overflow-hidden bg-paper pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto grid w-full max-w-[1320px] gap-10 px-[18px] pt-14 desktop:grid-cols-[minmax(0,1fr)_auto] desktop:gap-24 desktop:px-10 desktop:pt-24">
+    <ColophonFrame className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-paper pb-[env(safe-area-inset-bottom)] max-desktop:portrait:pb-(--tab-bar)">
+      <div className="mx-auto grid w-full max-w-[1320px] gap-[clamp(18px,4svh,40px)] px-[18px] pt-[clamp(20px,5svh,56px)] max-desktop:[@media(max-height:700px)]:pt-4 max-desktop:landscape:grid-cols-[minmax(0,2fr)_minmax(0,4fr)] max-desktop:landscape:gap-6 max-desktop:landscape:pt-3 desktop:[@media(max-height:500px)]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] desktop:[@media(max-height:500px)]:gap-10 desktop:[@media(max-height:500px)]:pt-5 desktop:px-10 wide:grid-cols-[minmax(0,1fr)_auto] wide:gap-16 xl:gap-24 desktop:pt-24">
         <div data-colophon="" style={play(`bs-pop 0.8s ${EASE} 0.1s both`)}>
-          <p className="font-serif text-[26px] leading-none text-ink">{name}</p>
-          <p className="mt-6 max-w-[16ch] font-serif text-[34px] leading-[1.02] text-balance text-ink desktop:text-[clamp(44px,4.4vw,64px)]">
+          <p className="font-serif text-[26px] leading-none text-ink max-desktop:sr-only">{name}</p>
+          <p className="font-serif text-[clamp(28px,4.6svh,38px)] leading-[1.02] desktop:mt-6 desktop:max-w-[16ch] text-balance text-ink desktop:text-[clamp(44px,4.4vw,64px)] desktop:[@media(max-height:500px)]:text-[30px] desktop:[@media(max-height:500px)]:mt-3">
             {slogan}
           </p>
-          <p className="mt-4 max-w-[46ch] text-[14.5px] text-muted">{subline}</p>
+          <p className="mt-4 max-w-[46ch] text-[14.5px] text-muted max-desktop:[@media(max-height:760px)]:sr-only desktop:[@media(max-height:500px)]:sr-only">{subline}</p>
         </div>
-        <nav aria-label={navLabel} className="grid grid-cols-2 gap-x-8 gap-y-8 desktop:grid-cols-3 desktop:gap-x-16">
+        <nav aria-label={navLabel} className="grid grid-cols-2 gap-x-6 desktop:grid-cols-3 desktop:gap-y-8 desktop:gap-x-16 desktop:[@media(max-height:500px)]:gap-x-6">
           {columns.map((column, index) => (
-            <div key={column.title} data-colophon="" style={play(`bs-pop 0.8s ${EASE} ${0.2 + index * 0.08}s both`)}>
-              <h2 className="mb-2 text-[11.5px] font-semibold tracking-[0.16em] text-muted uppercase desktop:mb-4">{column.title}</h2>
-              <ul className="flex flex-col desktop:gap-1">
+            <div
+              key={column.title}
+              data-colophon=""
+              // On a phone the longest list stands at the right, the others one under the other at the left.
+              className={index === longest ? "max-desktop:col-start-2 max-desktop:row-span-2 max-desktop:row-start-1" : "max-desktop:col-start-1 max-desktop:not-first:mt-3"}
+              style={play(`bs-pop 0.8s ${EASE} ${0.2 + index * 0.08}s both`)}
+            >
+              <h2 className="mb-1 text-sm font-medium text-muted desktop:mb-4 desktop:[@media(max-height:500px)]:mb-1">{column.title}</h2>
+              <ul className="flex flex-col desktop:gap-1 desktop:[@media(max-height:500px)]:gap-0">
                 {column.links.map((link) => (
                   <li key={link.label}>
                     <A
                       href={link.href}
                       className={cn(
-                        "inline-flex min-h-11 items-center rounded-button text-[15px] text-ink-2 underline-offset-4 hover:text-accent-strong hover:underline desktop:min-h-9",
+                        "inline-flex min-h-[clamp(28px,5svh,44px)] items-center rounded-button text-[15px] text-ink-2 underline-offset-4 hover:text-accent-strong hover:underline max-desktop:landscape:whitespace-nowrap desktop:min-h-9 desktop:[@media(max-height:500px)]:min-h-7",
                         focusRing,
                       )}
                     >
@@ -135,33 +146,39 @@ export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon,
       </div>
 
       {/* Keeps the words off the drawing on a short screen. */}
-      <div aria-hidden="true" className="min-h-10 flex-1" />
+      <div aria-hidden="true" className="min-h-4 flex-1 desktop:min-h-10 desktop:[@media(max-height:500px)]:min-h-3" />
 
       {/* The shelf: the books stand on the rule. Narrow screens keep the right-hand row. */}
-      <div className="mx-auto flex w-full max-w-[1320px] justify-end overflow-hidden px-[18px] desktop:px-10">
+      <div className="mx-auto flex w-full max-w-[1320px] justify-end overflow-hidden px-[18px] max-desktop:landscape:hidden max-desktop:[@media(max-height:600px)]:hidden desktop:px-10 desktop:[@media(max-height:500px)]:hidden">
         <svg
           viewBox={`0 0 1200 ${SHELF}`}
           aria-hidden="true"
           data-slot="colophon-shelf"
-          className="block w-[max(100%,720px)] max-w-none shrink-0 overflow-visible"
+          className="block w-[max(100%,min(720px,82svh))] max-w-none shrink-0 overflow-visible"
           fill="none"
           strokeLinejoin="round"
           strokeLinecap="round"
         >
-          {LYING.map((book, index) => (
-            <path
-              key={book.x}
-              d={lying(book, index === 0 ? 0 : LYING[0].height)}
-              pathLength={1}
-              strokeDasharray="1"
-              className={`fill-paper ${LINE}`}
-              strokeWidth={1.6}
-              data-colophon=""
-              style={draw(0.05 + index * 0.1)}
-            />
-          ))}
+          {/* A narrow screen keeps the right-hand row only: no book cut by its edge. */}
+          <g className="max-desktop:hidden">
+            {LYING.map((book, index) => (
+              <path
+                key={book.x}
+                d={lying(book, index === 0 ? 0 : LYING[0].height)}
+                pathLength={1}
+                strokeDasharray="1"
+                className={`fill-paper ${LINE}`}
+                strokeWidth={1.6}
+                data-colophon=""
+                style={draw(0.05 + index * 0.1)}
+              />
+            ))}
+            {BOOKS.slice(0, ROW).map((book, index) => (
+              <Spine key={book.x} book={book} index={index} />
+            ))}
+          </g>
           {BOOKS.map((book, index) =>
-            index === PICKED ? (
+            index < ROW ? null : index === PICKED ? (
               <g key={book.x} data-colophon="" data-picked="" style={play(`bs-lift 7s ease-in-out ${LOOP_AT}s infinite`)}>
                 <Spine book={book} index={index} />
                 <path
@@ -185,12 +202,11 @@ export function SiteFooter({ name, slogan, subline, columns, navLabel, colophon,
       </div>
       <div aria-hidden="true" className="border-b border-line" />
 
-      {/* The floating « Haut de page » rests at the screen's foot here (on a phone once the tab
-          bar steps aside): the line keeps room below for it at every width, so the pill never
-          covers its words, even where the centred pill meets the left-aligned line (~720 px). */}
+      {/* The floating « Haut de page » rests at the screen's foot here: beside this line on a phone (once the tab bar
+          steps aside), under it above, where it is centred. The line keeps the room, so the pill never covers its words. */}
       <div
         data-slot="colophon-line"
-        className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-[18px] pt-3 pb-[calc(84px+env(safe-area-inset-bottom))] text-[13px] text-muted desktop:px-10 desktop:pt-5"
+        className="mx-auto flex w-full max-w-[1320px] flex-col-reverse gap-x-6 gap-y-1.5 py-3 pr-[78px] pl-[18px] text-[13px] text-muted desktop:flex-row desktop:flex-wrap desktop:items-center desktop:justify-between desktop:px-10 desktop:pt-5 desktop:pb-[calc(84px+env(safe-area-inset-bottom))] desktop:[@media(max-height:500px)]:pt-3 desktop:[@media(max-height:500px)]:pb-4"
       >
         <p>{colophon}</p>
         {colophonEnd}

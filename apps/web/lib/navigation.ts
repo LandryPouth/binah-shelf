@@ -103,7 +103,7 @@ const READER_TABS: Rule<ReaderTab>[] = [
   { key: "search", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
   { key: "cart", prefixes: [routes.cart, routes.checkout] },
-  { key: "me", prefixes: [routes.account, routes.orders, routes.requests, routes.shelf, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
+  { key: "me", prefixes: [routes.account, routes.orders, routes.requests, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
 ];
 
 const READER_LINKS: Rule<ReaderLink>[] = [
