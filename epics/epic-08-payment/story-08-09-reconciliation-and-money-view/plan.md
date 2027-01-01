@@ -114,7 +114,7 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - **The comparison is a range, not one number.** We do not know when MMGate moves its balance: at the insertion, or at the confirmation (question for MMGate). A range is right in both cases.
 - **`FEES` is a verdict of its own.** MMGate takes its fee at once; the owner books it later. Without it, every night after a sale would be an alarm, and a real one would be missed. This changes the first spec (« drift ≠ 0 beyond the operations in flight → alert »). 3 % is supposed (08-04 supposes 2 % and 1 %): set it from the real test.
 - A gap in the entries is told even when the sums agree: two mistakes can cancel out.
-- The fee range uses the recorded days of 08-16. Merged without 08-16, it covers every operation; the second of the two to merge joins them.
+- The fee range leaves out the days whose fee 08-16 records (joined at the merge of 01/01/2027; spec, « Fees not booked »).
 - The comparison is `PROVIDER_CASH` against `SOLDE`, not the long formula of the first index.
 - « 403 » for a reader or a shop, in the first spec, becomes 404 (rule D2, 10-07).
 - No button to restart money, no « Relancer »: 08-19 and 08-20 own them. Here, counts only, each a link to their page once it exists.
@@ -127,8 +127,8 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - The story files in git were the 14/12 drafts; the detailed versions of the run's vault replaced them.
 - `ProviderOperation` of a payout carries `disbursementId` and `amountXaf`, as 08-14 merged it: P, Fo and list 3 read those.
 - `ledger-reads.ts` compares nothing: list 2 reads the entries by pages of 1 000, and list 1 and 3 ask it which origins are booked and what left the cash. `owedByShops` and `payments/owner-share.ts` are written as 08-16 writes them, to merge without a second rule.
-- 08-16 is not merged: M covers every successful operation. On a busy platform this margin grows (3 % of all that ever succeeded) and can hide a loss until 08-16 records the fees. The second of the two to merge leaves out the days whose fee is recorded.
-- The owner's own money added on or taken from MMGate cannot be recorded yet (08-18, 08-16). It reads `DRIFT`, which is honest: the email says it may be that, « Argent » and the runbook too, and it is said again only every 7 nights while unchanged. No verdict was added for it: a surplus of the owner's and a payment we never knew look the same.
+- Before 08-16 merged, M covered every successful operation for ever; see « Taken at the merge of 08-16 ».
+- The owner's own money added on MMGate cannot be recorded yet (08-18); a withdrawal can (08-16). An amount not recorded reads `DRIFT`, which is honest: the email says it may be that, « Argent » and the runbook too, and it is said again only every 7 nights while unchanged. No verdict was added for it: a surplus of the owner's and a payment we never knew look the same.
 - The simulated provider: the job does nothing (`skipped`), and a run made anyway tells nobody. Its balance is 0.
 - Money still moving: read again three times, a minute apart at night, 2 s apart when the owner waits.
 - `SOLDE` that no whole number holds exactly, or an answer that is no balance, reads `NOT_A_BALANCE`.
@@ -147,6 +147,13 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - A refused token is its own failure, `REFUSED` (the migration's CHECK holds it: not merged yet, edited in place).
 - The database's clock may be behind the job's at 08:00: the last try is the one within 5 minutes of it.
 - A night comparison is old once 3 h have passed since the next one was due; the API says it (`stale`), the web does not compute dates.
+
+### Taken at the merge of 08-16 (01/01/2027)
+
+- A success leaves M when the day in Douala it was settled is inside a live fee, not « before the last day recorded »: 08-16 allows holes.
+- Each payout or refund under way adds its own fee to M (same rate): MMGate may have taken both.
+- 1 F of rounding for each live fee (orchestrator's decision), on both sides of the difference: within it the verdict is `MATCH`, and it widens the other ranges by as much. It grows with the number of fees recorded (52 F after a year of weekly entries).
+- One « Argent » tab, to `/admin/money`; its page links to « Frais et retraits » (`/admin/money/entries`).
 
 ## Screens
 
@@ -236,8 +243,8 @@ Revert. The table stays and nobody reads it; its `.down.sql` drops it, under one
 
 Fixed together with the merge of 08-16 (`cbcb063d`).
 
-- [ ] P1 `payments/reconciliation/reconciliation-facts.ts:57-58` — the margin M covers every success for ever: after 100 orders, 40 000 F missing reads `FEES` — fix: leave out of M each success whose settled Douala day is inside a live fee (`OwnerEntry` `kind='FEE'`, not a reversal, not reversed; day between `periodFrom` and `periodTo`). Not « after the last covered day »: 08-16 allows holes. Update the spec sentence.
-- [ ] P2 same lines, `reconciliation-rule.ts:44-45` — no fee margin for a payout in flight: false `DRIFT` — fix: add ceil(bps × amount) of each in-flight `DISBURSE` to M, spec too.
+- [x] P1 `payments/reconciliation/reconciliation-facts.ts:57-58` — the margin M covers every success for ever: after 100 orders, 40 000 F missing reads `FEES` — fix: leave out of M each success whose settled Douala day is inside a live fee (`OwnerEntry` `kind='FEE'`, not a reversal, not reversed; day between `periodFrom` and `periodTo`). Not « after the last covered day »: 08-16 allows holes. Update the spec sentence. Fixed. Tests: `reconciliation.e2e-spec.ts`::leaves out a success whose day has its fee recorded; ::takes the day of an undone fee back; ::keeps a day in a hole between two recorded fees; ::never reads a franc of rounding; `reconciliation-rule.spec.ts`::a franc of rounding a recorded fee.
+- [x] P2 same lines, `reconciliation-rule.ts:44-45` — no fee margin for a payout in flight: false `DRIFT` — fix: add ceil(bps × amount) of each in-flight `DISBURSE` to M, spec too. Fixed. Test: `reconciliation.e2e-spec.ts`::allows the fee of a payout under way.
 - [x] P2 `reconciliation.service.ts:238-246` — journal shows raw keys — fix: `journal.fields.*` and `values.verdict.*` in fr and en, web test. Test: `admin-journal.test.tsx`::the money comparison's line reads in words.
 - [x] P3 a stale run reads « Cette nuit », and « À traiter » stays silent when the job has stopped (`money-view.service.ts:29`, `admin-money.ts` `deskMoney`). Fixed: `stale` from the API, « Argent » and « À traiter » say it. Tests: `admin-money.test.tsx`::never says « Cette nuit » of a night comparison older than the last one due; ::says a job that stopped; `money-view.e2e-spec.ts`::compares once a minute (`stale`).
 - [x] P3 `reconciliation.service.ts:172-175` — admins not found or every send failed: not retried, yet `toldAt` is set (7 days of silence). Fixed: `toldAt` and the journal line only once an email left. Test: `reconciliation.e2e-spec.ts`::keeps nothing as told when no email leaves.
@@ -246,7 +253,7 @@ Fixed together with the merge of 08-16 (`cbcb063d`).
 - [x] P3 a payout stuck `UNKNOWN` lets a loss up to its amount read `IN_FLIGHT` without an email — fix: an age cap, plan corrected. Fixed: 48 h. Test: ::stops explaining a difference with a payout under way for 48 hours.
 - [x] P3 troubles matched on counts, not ids: one replaced by another is not told for 7 days. Fixed: counts and ids. Tests: ::tells at once when one hole is replaced by another; `reconciliation-rule.spec.ts`::one hole replaced by another is a new trouble.
 - [x] P3 `:163` the row update lacks `verdict: null`. Fixed. Test: ::never writes over a verdict another try stored meanwhile.
-- [ ] P3 plan lists files that were not changed; test removed in `admin-ideas.test.tsx` to restore or explain.
+- [x] P3 plan lists files that were not changed; test removed in `admin-ideas.test.tsx` to restore or explain. Fixed: the list matches the files. No test was removed: against both `bb909790` and develop after 08-16, `admin-ideas.test.tsx` changes only one test's title and expected tabs; all its tests run.
 
 Merge list for 08-16:
 

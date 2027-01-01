@@ -16,7 +16,11 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 - **In flight, out** (Fo): the amounts of the `DISBURSE` operations in `SENDING`, `ACCEPTED`, `PENDING`, `UNKNOWN`, `REQUIRES_REVIEW`, for 48 h after their creation. We do not know whether MMGate has taken them yet. A payout stuck past 48 h explains nothing any more: if MMGate did take it, it reads `DRIFT`.
 - **In flight, in** (Fi): the amounts of the `COLLECT` operations in the same states (the amount is the intent's), for 48 h after their creation. An Orange code nobody dialed stays « waiting » for ever: past 48 h it explains nothing any more.
 - **Difference** (d) = SOLDE − (Cash − P).
-- **Fees not booked** (M): MMGate takes its fee from our balance by itself, and no route says how much. M = the most it can be: `RECONCILIATION_FEE_MAX_BPS` (300 = 3 %) of each `SUCCEEDED` operation, rounded up, settled after the last day covered by a recorded fee (08-16); all of them while none is recorded.
+- **Fees not booked** (M): MMGate takes its fee from our balance by itself, and no route says how much. M = the most it can be, the sum of:
+  - `RECONCILIATION_FEE_MAX_BPS` (300 = 3 %), rounded up, of each `SUCCEEDED` operation, except those settled on a day of Douala that a live fee covers (08-16: an `OwnerEntry` `FEE` that undoes nothing and is not undone, `periodFrom` ≤ day ≤ `periodTo`). A day in a hole between two fees stays; an undone fee's days come back;
+  - the same rate, rounded up, of each `DISBURSE` counted in Fo: MMGate may already have taken it;
+  - R.
+- **Rounding** (R): 1 F for each live fee. Fees are recorded in whole francs and `SOLDE` may have decimals: a residue is never an alarm.
 
 ## Requirements
 
@@ -28,9 +32,9 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 
 | Verdict | When | Owner told |
 |---|---|---|
-| `MATCH` | d = 0 | no |
-| `IN_FLIGHT` | 0 < d ≤ Fi, or −Fo ≤ d < 0 | no |
-| `FEES` | −(Fo + M) ≤ d < −Fo | a sentence in « À traiter », no email |
+| `MATCH` | −R ≤ d ≤ R | no |
+| `IN_FLIGHT` | R < d ≤ Fi + R, or −(Fo + R) ≤ d < −R | no |
+| `FEES` | −(Fo + M) ≤ d < −(Fo + R) | a sentence in « À traiter », no email |
 | `DRIFT` | anything else | email, Sentry, journal, « À traiter » |
 
 - MMGate unreachable, our token refused, an answer that is not a balance, or figures still moving: the run is `FAILED`, and says which of the four. It is tried again each hour until 08:00, on the same row. After the 08:00 try (to 5 minutes: the database's clock may be behind the job's), still failed: the owner is told once.
@@ -70,7 +74,7 @@ By hand, from 08-04's « Numbers ».
 | R9 | L1, and N2 waiting for its code, rate 0 | 15 690 | 0 | 0 | 14 845 | 0 | 30 535 | +14 845 | `IN_FLIGHT` |
 | R10 | R9, 1 F more | 15 690 | 0 | 0 | 14 845 | 0 | 30 536 | +14 846 | `DRIFT` |
 
-471 = 15 690 × 3 % = 470,7, rounded up. R1 is after the fees are booked: 15 690 − 14 000 − 454.
+No fee is recorded in R2 to R10: R = 0, and no payout under way adds to M when the rate is 0. 471 = 15 690 × 3 % = 470,7, rounded up. R1 is after the fees are booked: 15 690 − 14 000 − 454.
 
 ## Acceptance Criteria
 

@@ -36,19 +36,22 @@ One e2e file at a time through `binah-heavy`.
 
 **Built.** The comparison of each night (`payments/reconciliation/`, cron lock 21, 02:00 then hourly to 08:00 in Douala), its table `ReconciliationRun` (migration `20270101030000`, with its rollback), who is told (email fr/en, Sentry, journal, « À traiter »), `GET /v1/admin/money`, `GET /v1/admin/money/shops`, `POST /v1/admin/money/compare`, the « Argent » page and its tab, and the docs. It moves no money and changes no ledger function.
 
-**Tested** (01/01/2027, on `binah_s0809_test`; never MMGate, never the dev database).
-- Rule: 17 unit tests. The API commit's hook ran the API unit suite and passed.
-- e2e: `reconciliation` 25, `money-view` 7, migration 5.
-- Web: `admin-money` with the desk's tab tests, 63 in 4 files. The related run (95 files, 1 998 tests) had 3 failures, all lists of the desk's tabs without « Argent », since updated.
-- Typecheck of `api` and `web`.
+**Tested** (01/01/2027, after review round 1 and the merge of 08-16; never MMGate, never the dev database).
+- Unit: API `payments`, `ledger`, `admin`, `common/mail`, 31 files, 548 tests.
+- e2e, on a fresh `binah_s0809f2_test`: `reconciliation`, `money-view`, the `reconciliation-run` migration and 08-16's `owner-entries` and migration, 5 files, 89 tests.
+- Web: the desk's tab tests, `admin-money`, `admin-owner-entries`, `audit-actions`.
+- Typecheck of `api` and `web`, `pnpm run lint`, `pnpm run lint:deps`.
 
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 
 **Not checked.** « Argent » in a browser at 390 and 1440 px, `/fr` and `/en` (AC 14: overflow and the board). `ai-flow verify`, the full e2e suite, `ai-flow harness preflight --story`.
 
 **Left open.**
-- Until 08-16 records the fees, M covers every successful operation: it grows and can hide a loss. With a real provider, a withdrawal or the owner's own money reads `DRIFT`, and since unrecorded fees move the difference after each sale, it would be emailed again on each night it moved.
+- A day whose fee is not recorded yet keeps 3 % of its successes in M: a loss under it reads `FEES` until the fee is written.
+- The 1 F of rounding for each live fee grows with the number of fees recorded.
+- An email that never leaves (no admin with a confirmed address, Resend down) makes each night try again and report again to Sentry.
+- A list of holes keeps 100 ids: one replaced by another beyond them is not seen as a change.
 - An error of the balance read that is not « unreachable » fails the try and is reported by the cron; at 08:00 no « no answer » email leaves for it.
-- Set the migration's time again if a later one is merged first.
+- Set the migration's time again if a later one than `20270101030000` is merged first.
 
 ### Rollback Notes

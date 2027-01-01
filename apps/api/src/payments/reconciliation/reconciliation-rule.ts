@@ -16,22 +16,24 @@ export type Figures = {
   inFlightOutXaf: bigint;
   /** Fi: asked to come in, nobody knows yet whether it did (48 h at most). */
   inFlightInXaf: bigint;
-  /** M: the most MMGate's fees not booked can be. */
+  /** M: the most MMGate's fees not booked can be, R included. */
   feeMaxXaf: bigint;
+  /** R: 1 F for each fee recorded, whole francs against a balance with decimals. */
+  roundingXaf: bigint;
   /** `SOLDE`, rounded down. */
   soldeXaf: bigint;
 };
 
-/** d = SOLDE − (Cash − P), and what explains it. */
-export function verdictOf({ cashXaf, paidNotBookedXaf, inFlightOutXaf, inFlightInXaf, feeMaxXaf, soldeXaf }: Figures): { differenceXaf: bigint; verdict: ReconciliationVerdict } {
+/** d = SOLDE − (Cash − P), and what explains it. Within R either way, nothing is to explain. */
+export function verdictOf({ cashXaf, paidNotBookedXaf, inFlightOutXaf, inFlightInXaf, feeMaxXaf, roundingXaf, soldeXaf }: Figures): { differenceXaf: bigint; verdict: ReconciliationVerdict } {
   const differenceXaf = soldeXaf - (cashXaf - paidNotBookedXaf);
   const verdict = ((): ReconciliationVerdict => {
-    if (differenceXaf === 0n) return 'MATCH';
+    const gap = differenceXaf < 0n ? -differenceXaf : differenceXaf;
+    if (gap <= roundingXaf) return 'MATCH';
     // More at MMGate than we count: only money coming in explains it. Never fees.
-    if (differenceXaf > 0n) return differenceXaf <= inFlightInXaf ? 'IN_FLIGHT' : 'DRIFT';
-    const missing = -differenceXaf;
-    if (missing <= inFlightOutXaf) return 'IN_FLIGHT';
-    return missing <= inFlightOutXaf + feeMaxXaf ? 'FEES' : 'DRIFT';
+    if (differenceXaf > 0n) return gap <= inFlightInXaf + roundingXaf ? 'IN_FLIGHT' : 'DRIFT';
+    if (gap <= inFlightOutXaf + roundingXaf) return 'IN_FLIGHT';
+    return gap <= inFlightOutXaf + feeMaxXaf ? 'FEES' : 'DRIFT';
   })();
   return { differenceXaf, verdict };
 }
@@ -62,8 +64,8 @@ export function isSameTrouble(a: Trouble, b: Trouble): boolean {
 
 /**
  * Assumption (unconfirmed, owner absent 01/01/2027): MMGate takes at most 3 % of an operation. To be
- * set from the real-money test. Too high hides a real loss until the fees are booked (08-16); too low
- * raises an alarm for fees alone.
+ * set from the real-money test. Too high hides a real loss on a day whose fee is not recorded yet
+ * (08-16); too low raises an alarm for fees alone.
  */
 export const FEE_MAX_BPS_DEFAULT = 300;
 const FEE_MAX_BPS_LIMIT = 1_000;

@@ -63,6 +63,11 @@ describe('« Argent » (story 08-09)', () => {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER USER');
       await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
+      // The owner's fees and withdrawals (08-16) are append-only: a live fee changes the margin.
+      await tx.$executeRawUnsafe('ALTER TABLE "OwnerEntry" DISABLE TRIGGER USER');
+      await tx.ownerEntry.deleteMany({ where: { reversesId: { not: null } } });
+      await tx.ownerEntry.deleteMany();
+      await tx.$executeRawUnsafe('ALTER TABLE "OwnerEntry" ENABLE TRIGGER USER');
       await tx.orderEscrow.deleteMany();
       await tx.ledgerEntry.deleteMany();
       await tx.ledgerTransaction.deleteMany();

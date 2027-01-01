@@ -10,7 +10,7 @@ import { MailSender } from '../src/common/mail/mail-sender.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { credit, debit, Ledger, type LedgerLine } from '../src/ledger/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
-import { PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable, Reconciliation, RECONCILIATION_JOB, ReconciliationJob } from '../src/payments/public/index.js';
+import { OwnerEntries, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable, Reconciliation, RECONCILIATION_JOB, ReconciliationJob } from '../src/payments/public/index.js';
 import { Pricing } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
@@ -45,6 +45,7 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
   const world = cartWorld(PREFIX, () => app, () => prisma);
   const { http } = world;
   let adminEmail = '';
+  let adminId = '';
   /** An order and its shop nothing else uses: a line of the ledger must name real ones. */
   let spare: { id: string; storeId: string };
 
@@ -68,6 +69,7 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
     reconciliation.pauses.nightMs = 0;
     reconciliation.pauses.byHandMs = 0;
     const admin = await world.reader('admin');
+    adminId = admin.id;
     await prisma.user.update({ where: { id: admin.id }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
     adminEmail = (await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).email;
     spare = await order('spare');
@@ -79,6 +81,11 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER USER');
       await tx.$executeRawUnsafe('ALTER TABLE "LedgerTransaction" DISABLE TRIGGER USER');
+      // The owner's fees and withdrawals (08-16) are append-only: a live fee changes the margin.
+      await tx.$executeRawUnsafe('ALTER TABLE "OwnerEntry" DISABLE TRIGGER USER');
+      await tx.ownerEntry.deleteMany({ where: { reversesId: { not: null } } });
+      await tx.ownerEntry.deleteMany();
+      await tx.$executeRawUnsafe('ALTER TABLE "OwnerEntry" ENABLE TRIGGER USER');
       await tx.orderEscrow.deleteMany();
       await tx.ledgerEntry.deleteMany();
       await tx.ledgerTransaction.deleteMany();
@@ -321,6 +328,73 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       // Listed as old, which is not a hole in the entries.
       expect(run.gaps).toMatchObject({ old: { count: 1 } });
       expect(run.gapCount).toBe(0);
+    });
+  });
+
+  describe('the margin for fees not recorded (review 1)', () => {
+    /** The day in Douala, `ago` days before today, by the database's clock as near as the tests'. */
+    const dayAgo = (ago: number) => new Date(Date.now() + 3_600_000 - ago * 86_400_000).toISOString().slice(0, 10);
+    const settledAt = (operationId: string, at: string) => prisma.providerOperation.update({ where: { id: operationId }, data: { settledAt: new Date(at) } });
+    /** The owner records MMGate's fee of the days `from` to `to`, through 08-16's own service. */
+    async function fee(amountXaf: number, from: string, to = from) {
+      const id = randomUUID();
+      const done = await app.get(OwnerEntries).record(adminId, { id, kind: 'FEE', amountXaf, period: { from, to }, reason: 'Frais lus chez MMGate', confirmed: true });
+      expect(done).toEqual({ outcome: 'recorded' });
+      return id;
+    }
+    const verdictWith = async (solde: number, day: number) => {
+      answers(solde);
+      await night(2, day);
+      return (await lastRun()).verdict;
+    };
+
+    it('leaves out a success whose day has its fee recorded, by the day in Douala', async () => {
+      const paid = await received();
+      // 23:30 UTC is already the next day in Douala: the fee of that day covers it.
+      await settledAt(paid.operationId, `${dayAgo(3)}T23:30:00.000Z`);
+      await fee(314, dayAgo(2));
+      expect(await verdictWith(L1 - 314, 0)).toBe('MATCH');
+      expect(await lastRun()).toMatchObject({ cashXaf: 15_376n, feeMaxXaf: 1n });
+      // A loss the margin of 471 F used to hide.
+      expect(await verdictWith(L1 - 314 - 100, 1)).toBe('DRIFT');
+    });
+
+    it('takes the day of an undone fee back into the margin', async () => {
+      const paid = await received();
+      await settledAt(paid.operationId, `${dayAgo(3)}T10:00:00.000Z`);
+      const id = await fee(314, dayAgo(3));
+      expect(await app.get(OwnerEntries).undo(adminId, id, { id: randomUUID(), reason: 'Mauvais montant saisi' })).toBe('recorded');
+      expect(await verdictWith(L1 - 471, 0)).toBe('FEES');
+      expect(await lastRun()).toMatchObject({ cashXaf: 15_690n, feeMaxXaf: 471n });
+    });
+
+    it('keeps a day in a hole between two recorded fees in the margin', async () => {
+      const paid = await received();
+      await settledAt(paid.operationId, `${dayAgo(4)}T10:00:00.000Z`);
+      await fee(10, dayAgo(6), dayAgo(5));
+      await fee(10, dayAgo(3), dayAgo(2));
+      // 471 for the success in the hole, and 1 F of rounding for each of the two fees.
+      expect(await verdictWith(L1 - 20 - 473, 0)).toBe('FEES');
+      expect(await lastRun()).toMatchObject({ feeMaxXaf: 473n });
+      expect(await verdictWith(L1 - 20 - 474, 1)).toBe('DRIFT');
+    });
+
+    it('allows the fee of a payout under way', async () => {
+      await received();
+      await disbursement('IN_PROGRESS', 14_000, [[14_000, 'ACCEPTED']]);
+      // 420 for the payout under way (3 %), 471 for the payment received.
+      expect(await verdictWith(L1 - 14_000 - 891, 0)).toBe('FEES');
+      expect(await lastRun()).toMatchObject({ inFlightOutXaf: 14_000n, feeMaxXaf: 891n });
+      expect(await verdictWith(L1 - 14_000 - 892, 1)).toBe('DRIFT');
+    });
+
+    it('never reads a franc of rounding a recorded fee as a difference', async () => {
+      const paid = await received();
+      await settledAt(paid.operationId, `${dayAgo(3)}T10:00:00.000Z`);
+      await fee(314, dayAgo(3));
+      for (const [day, solde] of [L1 - 314 - 0.4, L1 - 314 - 1, L1 - 314 + 1].entries()) expect(await verdictWith(solde, day)).toBe('MATCH');
+      expect(await verdictWith(L1 - 314 - 2, 3)).toBe('DRIFT');
+      expect(await verdictWith(L1 - 314 + 2, 4)).toBe('DRIFT');
     });
   });
 

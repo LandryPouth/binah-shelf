@@ -1,13 +1,14 @@
 import { type Figures, feeMaxBps, isSameTrouble, isTrouble, verdictOf } from './reconciliation-rule.js';
 
 /** The figures of one row of the story's « Numbers » table. */
-const figures = (cash: number, paid: number, out: number, inn: number, fee: number, solde: number): Figures => ({
+const figures = (cash: number, paid: number, out: number, inn: number, fee: number, solde: number, rounding = 0): Figures => ({
   cashXaf: BigInt(cash),
   paidNotBookedXaf: BigInt(paid),
   inFlightOutXaf: BigInt(out),
   inFlightInXaf: BigInt(inn),
   feeMaxXaf: BigInt(fee),
   soldeXaf: BigInt(solde),
+  roundingXaf: BigInt(rounding),
 });
 
 describe('the verdict of a comparison (story 08-09)', () => {
@@ -37,6 +38,15 @@ describe('the verdict of a comparison (story 08-09)', () => {
   it('with money going out, fees start past it and stop at it plus the most they can be', () => {
     const at = (solde: number) => verdictOf(figures(20_000, 0, 5_000, 0, 300, solde)).verdict;
     expect([at(15_000), at(14_999), at(14_700), at(14_699)]).toEqual(['IN_FLIGHT', 'FEES', 'FEES', 'DRIFT']);
+  });
+
+  it('a franc of rounding a recorded fee, on either side, is no difference (review 1)', () => {
+    // Two live fee entries: M holds their 2 F, beside the money under way.
+    const at = (solde: number, out = 0, inn = 0) => verdictOf(figures(10_000, 0, out, inn, 2, solde, 2)).verdict;
+    expect([at(9_997), at(9_998), at(10_000), at(10_002), at(10_003)]).toEqual(['DRIFT', 'MATCH', 'MATCH', 'MATCH', 'DRIFT']);
+    // The residue adds to what money under way explains.
+    expect([at(10_000 - 500 - 2, 500), at(10_000 - 500 - 3, 500)]).toEqual(['IN_FLIGHT', 'DRIFT']);
+    expect([at(10_000 + 500 + 2, 0, 500), at(10_000 + 500 + 3, 0, 500)]).toEqual(['IN_FLIGHT', 'DRIFT']);
   });
 
   it('sums above 32 bits are exact', () => {

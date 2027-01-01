@@ -20,7 +20,10 @@ export type Found = { count: number; ids: string[] };
  */
 export type Gaps = { unbooked: Found; stray: Found; payouts: Found; old: Found };
 
-export type Facts = Money & { feeMaxXaf: bigint; gaps: Gaps };
+/** The margin for what MMGate took by itself: M, and the rounding R it holds. */
+type Margin = { feeMaxXaf: bigint; roundingXaf: bigint };
+
+export type Facts = Money & Margin & { gaps: Gaps };
 
 /** Ids kept for each list of a run. */
 export const IDS_KEPT = 100;
@@ -42,26 +45,38 @@ function add(list: Found, id: string): void {
 export const sameMoney = (a: Money, b: Money): boolean =>
   a.cashXaf === b.cashXaf && a.paidNotBookedXaf === b.paidNotBookedXaf && a.inFlightOutXaf === b.inFlightOutXaf && a.inFlightInXaf === b.inFlightInXaf;
 
-/** Our figures, and M: `feeMaxBps` of each operation that succeeded, rounded up one by one. */
-async function figures(tx: Prisma.TransactionClient, feeMaxBps: number): Promise<Money & { feeMaxXaf: bigint }> {
+/**
+ * Our figures, and the margin. M is `feeMaxBps`, rounded up one by one, of each operation that
+ * succeeded on a day of Douala no live fee covers (08-16: recorded, not an undo, not undone), and of
+ * each payout under way, which MMGate may already have charged; plus R, 1 F for each live fee.
+ */
+async function figures(tx: Prisma.TransactionClient, feeMaxBps: number): Promise<Money & Margin> {
   const now = await databaseNow(tx);
   const recent = new Date(now.getTime() - IN_FLIGHT_HOURS * 3_600_000);
-  const [row] = await tx.$queryRaw<{ paid: bigint; out: bigint; inn: bigint; fee: bigint }[]>`
+  const [row] = await tx.$queryRaw<{ paid: bigint; out: bigint; inn: bigint; fee: bigint; recorded: bigint }[]>`
+    WITH fees AS (
+      SELECT f."periodFrom", f."periodTo" FROM "OwnerEntry" f
+      WHERE f."kind" = 'FEE' AND f."reversesId" IS NULL AND NOT EXISTS (SELECT 1 FROM "OwnerEntry" u WHERE u."reversesId" = f."id")
+    )
     SELECT
       COALESCE(SUM(o."amountXaf") FILTER (WHERE o."kind" = 'DISBURSE' AND o."state" = 'SUCCEEDED' AND d."status" NOT IN ('SUCCEEDED', 'FAILED')), 0)::bigint AS "paid",
       COALESCE(SUM(o."amountXaf") FILTER (WHERE o."kind" = 'DISBURSE' AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW') AND o."createdAt" > ${recent}), 0)::bigint AS "out",
       COALESCE(SUM(i."amountXaf") FILTER (WHERE o."kind" = 'COLLECT' AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW') AND o."createdAt" > ${recent}), 0)::bigint AS "inn",
-      -- Fees not booked: every success. 08-16 will leave out the days whose fee is recorded.
-      COALESCE(SUM((COALESCE(o."amountXaf", i."amountXaf")::bigint * ${feeMaxBps}::int + 9999) / 10000) FILTER (WHERE o."state" = 'SUCCEEDED'), 0)::bigint AS "fee"
+      COALESCE(SUM((COALESCE(o."amountXaf", i."amountXaf")::bigint * ${feeMaxBps}::int + 9999) / 10000) FILTER (WHERE
+        -- Douala is UTC+1 all year; settledAt is written in UTC.
+        (o."state" = 'SUCCEEDED' AND NOT EXISTS (SELECT 1 FROM fees WHERE (o."settledAt" + INTERVAL '1 hour')::date BETWEEN fees."periodFrom" AND fees."periodTo"))
+        OR (o."kind" = 'DISBURSE' AND o."state" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN', 'REQUIRES_REVIEW') AND o."createdAt" > ${recent})
+      ), 0)::bigint AS "fee",
+      (SELECT count(*) FROM fees) AS "recorded"
     FROM "ProviderOperation" o
     LEFT JOIN "Disbursement" d ON d."id" = o."disbursementId"
     LEFT JOIN "PaymentIntent" i ON i."id" = o."intentId"`;
   const cash = (await totals(tx)).PROVIDER_CASH;
-  return { cashXaf: BigInt(cash), paidNotBookedXaf: row!.paid, inFlightOutXaf: row!.out, inFlightInXaf: row!.inn, feeMaxXaf: row!.fee };
+  return { cashXaf: BigInt(cash), paidNotBookedXaf: row!.paid, inFlightOutXaf: row!.out, inFlightInXaf: row!.inn, feeMaxXaf: row!.fee + row!.recorded, roundingXaf: row!.recorded };
 }
 
 export async function moneyOf(tx: Prisma.TransactionClient): Promise<Money> {
-  const { feeMaxXaf: _, ...money } = await figures(tx, 0);
+  const { feeMaxXaf: _, roundingXaf: __, ...money } = await figures(tx, 0);
   return money;
 }
 
