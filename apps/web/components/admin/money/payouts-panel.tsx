@@ -55,7 +55,8 @@ export function PayoutsPanel({ initialMoney, initialList }: { initialMoney: Mone
 
   async function act(send: () => Promise<DeskOutcome>, done: string) {
     const outcome = await send();
-    if (outcome.ok) toast.success(done);
+    // `waiting`: only « Relancer » can queue a payout while nothing leaves.
+    if (outcome.ok) toast.success(outcome.waiting ? t("actions.resume.doneWaiting") : done);
     else if (outcome.error === "refused") toast.error(outcome.code === "OWN_SHOP" ? t("ownShop") : all(`errors.${outcome.code}`));
     else if (outcome.error === "failed") toast.error(t("failed"));
     else if (outcome.error === "unanswered") toast.error(t("unanswered"));
@@ -82,7 +83,7 @@ export function PayoutsPanel({ initialMoney, initialList }: { initialMoney: Mone
 
   return (
     <div className="flex flex-col gap-8 desktop:gap-10">
-      <GateBand money={money} onRestart={(stopId, reason) => void act(() => restartMoneyOut(stopId, reason), t("band.restarted"))} />
+      <GateBand money={money} onRestart={(stopId, reason) => void act(() => restartMoneyOut(stopId, reason), money.enabled ? t("band.restarted") : t("band.restartedOff"))} />
 
       {stale ? (
         <div className="flex flex-col items-start gap-3">

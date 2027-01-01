@@ -52,12 +52,13 @@ export const DESK_REFUSALS = ["STOP_CHANGED", "PAYOUT_NOT_PAYABLE", "PAYOUT_NOT_
 export type DeskRefusal = (typeof DESK_REFUSALS)[number];
 
 /** `unanswered`: no answer, or a broken server's: it may have been done, and the page reads again. */
-export type DeskOutcome = { ok: true } | { ok: false; error: "signedOut" | "failed" | "unanswered" } | { ok: false; error: "refused"; code: DeskRefusal };
+export type DeskOutcome = { ok: true; waiting: boolean } | { ok: false; error: "signedOut" | "failed" | "unanswered" } | { ok: false; error: "refused"; code: DeskRefusal };
 
 async function post(url: string, body: object, send: typeof fetch): Promise<DeskOutcome> {
   try {
     const res = await fetchWithSession(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, send);
-    if (res.ok) return { ok: true };
+    // A payout sent again answers its row, which says whether it can leave now.
+    if (res.ok) return { ok: true, waiting: ((await res.json().catch(() => null)) as Partial<DeskPayout> | null)?.waiting === true };
     if (await refusedByAdminGate(res)) return { ok: false, error: "signedOut" };
     const code = await errorCodeOf(res);
     const known = DESK_REFUSALS.find((refusal) => refusal === code);

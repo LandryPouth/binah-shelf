@@ -8,7 +8,8 @@ import { useFormat } from "@/lib/format";
 import { DeskConfirm } from "./desk-confirm";
 
 /** The causes of a stop with their own sentence; any other is a transfer to check at MMGate. */
-const CAUSES = ["CEILING", "BALANCE", "DAILY_LIMIT", "AUTH", "IDENTIFICATION"] as const;
+// `RESTORE` is written by hand after a database restore (docs/ops/backups.md, step 3).
+const CAUSES = ["CEILING", "BALANCE", "DAILY_LIMIT", "AUTH", "IDENTIFICATION", "RESTORE"] as const;
 
 /**
  * Whether money leaves the platform, why not, and « Relancer les sorties » (story 08-19). The restart
@@ -21,11 +22,15 @@ export function GateBand({ money, onRestart }: { money: MoneyOut; onRestart: (st
   const [asking, setAsking] = useState<{ stopId: string | null } | null>(null);
   const cause = CAUSES.find((code) => code === money.stopCode);
   const waiting = { count: money.queued.count, amount: format.price(money.queued.amountXaf) };
+  /** Stopped with no date: the gate's line is missing (the database keeps a stop and its date together), and a restart would fail. */
+  const missing = money.stopped && !money.stoppedAt;
 
   return (
     <div className="flex flex-col items-start gap-3 border-t border-line pt-6" data-gate={money.stopped ? "stopped" : "open"}>
       {!money.enabled ? <p className="text-[15.5px] font-medium text-ink">{t("off")}</p> : null}
-      {money.stopped ? (
+      {missing ? (
+        <p className="max-w-[640px] text-[15.5px] text-danger">{t("missing")}</p>
+      ) : money.stopped ? (
         <>
           <p className="max-w-[640px] font-serif text-[26px] leading-tight text-ink desktop:text-[30px]">
             {t("stopped", { ...waiting, date: money.stoppedAt ? format.date(money.stoppedAt) : "", time: money.stoppedAt ? format.clockAt(money.stoppedAt) : "" })}

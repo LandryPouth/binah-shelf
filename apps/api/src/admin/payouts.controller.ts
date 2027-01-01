@@ -51,7 +51,7 @@ export class AdminPayoutsController {
 
   @Post(':id/clear-number')
   @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({ type: DeskPayoutDto, description: 'The next 10:00 batch pays the same number again' })
+  @ApiOkResponse({ type: DeskPayoutDto, description: 'The batch may pay the same number again, from its next pass' })
   @ApiBadRequestResponse(BAD_REASON)
   @ApiNotFoundResponse(NOT_FOUND)
   @ApiConflictResponse({ type: ApiErrorDto, description: 'PAYOUT_NUMBER_NOT_REFUSED: not the shop’s latest payout with a refused number, or already said good; OWN_SHOP' })

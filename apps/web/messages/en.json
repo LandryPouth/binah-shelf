@@ -4972,14 +4972,17 @@
         "DAILY_LIMIT": "The limit for 24 hours ({limit}) is reached. Check the transfers, then restart.",
         "AUTH": "MMGate refuses our access. Check our account and its key before restarting.",
         "IDENTIFICATION": "MMGate refuses our access. Check our account and its key before restarting.",
+        "RESTORE": "The database was restored from a backup: it could send again money that has already left. Do not restart before checking against it every transfer that went to MMGate since the backup (step 7 of the restore).",
         "other": "A transfer got no certain answer. Check it at MMGate before restarting. ({code})"
       },
       "noRoom": "Before {at}, it will stop again at once.",
+      "missing": "The record of money going out is missing from the database: nothing leaves, and this page cannot restart it. Follow the runbook, “L’argent ne sort plus” (MONEY_OUT_STOPPED_GATE_MISSING).",
       "restart": "Restart money going out",
       "restartTitle": "Restart money going out?",
-      "restartWaiting": "{count, plural, =0 {No transfer is waiting.} one {The waiting transfer will leave at once.} other {The # waiting transfers will leave at once.}}",
+      "restartWaiting": "{count, plural, =0 {No transfer is waiting.} one {The waiting transfer will leave, within the 24-hour limit.} other {The # waiting transfers will leave, within the 24-hour limit.}}",
       "restartOff": "Money going out is switched off: nothing will leave while it stays so.",
-      "restarted": "Money is going out again."
+      "restarted": "Money is going out again.",
+      "restartedOff": "The stop is lifted. Money going out is still switched off: nothing leaves."
     },
     "filters": {
       "label": "Which payouts to show",
@@ -5001,6 +5004,7 @@
     "ownShop": "This is your shop: another administrator handles it.",
     "states": {
       "QUEUED": "On its way",
+      "WAITING": "Waiting to leave",
       "HELD": "Held",
       "UNKNOWN": "No certain answer",
       "PAID": "Paid",
@@ -5027,21 +5031,23 @@
         "title": "Send this payout again?",
         "description": "Send {amount} again to {shop}, to {number}?",
         "confirm": "Send again",
-        "done": "Payout sent again."
+        "done": "Payout sent again.",
+        "doneWaiting": "Payout queued again: it waits, nothing leaves for now.",
+        "notOffered": "“Send again” is not offered: the shop cannot be paid to this number at the moment."
       },
       "cancel": {
         "button": "Cancel",
         "title": "Cancel this payout?",
-        "description": "{amount} goes back to {shop} and will leave again tomorrow morning. To prevent it, block its number or suspend the shop.",
+        "description": "{amount} goes back to {shop} and can leave again with the next payout, maybe within minutes. To prevent it, first block its number or suspend the shop.",
         "confirm": "Cancel the payout",
         "done": "Payout cancelled."
       },
       "clearNumber": {
         "button": "The number is good",
         "title": "Confirm this number?",
-        "description": "{shop} will be paid to {number} at the next 10:00 payout.",
+        "description": "{shop} can be paid to {number} from the next payout, maybe within minutes.",
         "confirm": "The number is good",
-        "done": "Number confirmed: the shop will be paid at the next payout."
+        "done": "Number confirmed: the shop can be paid again."
       }
     },
     "confirm": {
@@ -5061,8 +5067,9 @@
       "NOT_SENT": "A part did not leave after a doubt. Check at MMGate, then try again.",
       "UNKNOWN": "Nobody knows whether this money left. It will never be sent again without your answer.",
       "BAD_NUMBER": "The operator refused {number}. The shop has been told.",
-      "REFUSED": "The operator refused. The money is back with the shop and leaves with the next payout.",
-      "CANCELLED": "Cancelled by you. The money is back with the shop."
+      "REFUSED": "The operator refused. The money went back to the shop’s balance.",
+      "REFUSED_NOT_PAYABLE": "The operator refused. The money went back to the shop’s balance, and the shop cannot be paid at the moment.",
+      "CANCELLED": "Cancelled. What had not been sent is back with the shop."
     },
     "other": "A reason this page does not know ({code}). Check at MMGate."
   },

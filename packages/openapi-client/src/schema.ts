@@ -7769,6 +7769,10 @@ export interface components {
             reason: string | null;
             /** @description What the desk may do now; the API checks again */
             actions: components["schemas"]["DeskPayoutAction"][];
+            /** @description Held, and the shop cannot be paid on this number now (« Relancer » is not offered); or refused (`REFUSED`), and the shop cannot be paid on any number now */
+            notPayable: boolean;
+            /** @description Queued, and nothing of it leaves now: the gate stopped or `MONEY_OUT` off */
+            waiting: boolean;
             /** @description Each call to MMGate, oldest first */
             parts: components["schemas"]["PayoutPartDto"][];
         };
@@ -18595,7 +18599,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The next 10:00 batch pays the same number again */
+            /** @description The batch may pay the same number again, from its next pass */
             200: {
                 headers: {
                     [name: string]: unknown;

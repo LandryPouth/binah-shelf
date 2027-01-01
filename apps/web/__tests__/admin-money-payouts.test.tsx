@@ -44,6 +44,8 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   status: "HELD",
   reason: "ORIGIN_REFUSED",
   actions: ["resume", "cancel"],
+  notPayable: false,
+  waiting: false,
   parts: [],
   ...overrides,
 });
@@ -112,6 +114,7 @@ describe("/admin/money/payouts: the band (story 08-19)", () => {
     ["IDENTIFICATION", "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer."],
     ["UNKNOWN_ANSWER", "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (UNKNOWN_ANSWER)"],
     ["MISMATCH", "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (MISMATCH)"],
+    ["RESTORE", "La base a été restaurée depuis une sauvegarde : elle peut renvoyer de l’argent déjà parti. Ne relancez pas avant d’avoir comparé avec elle chaque envoi parti chez MMGate depuis la sauvegarde (étape 7 de la restauration)."],
   ])("says why it stopped: %s", async (stopCode, sentence) => {
     const { container } = await show(stopped({ stopCode }));
     expect(loose(container.textContent)).toContain(sentence);
@@ -123,10 +126,34 @@ describe("/admin/money/payouts: the band (story 08-19)", () => {
     expect(loose(container.textContent)).toMatch(/Avant le .*2 janv.*, l’arrêt reviendra aussitôt\./);
   });
 
+  it("after a restore: says to compare every transfer, in English too", () => {
+    const t = createTranslator({ locale: "en", messages: en, namespace: "adminPayouts.band.causes" });
+    expect(t("RESTORE")).toBe("The database was restored from a backup: it could send again money that has already left. Do not restart before checking against it every transfer that went to MMGate since the backup (step 7 of the restore).");
+  });
+
+  it("the gate’s line missing: no restart button, which could only fail; the runbook instead", async () => {
+    const { container } = await show(stopped({ stopCode: null, stopId: null, stoppedAt: null }));
+    expect(loose(container.textContent)).toContain("L’état des sorties d’argent est introuvable dans la base : rien ne part, et cette page ne peut pas relancer. Suivez le guide d’exploitation, « L’argent ne sort plus » (MONEY_OUT_STOPPED_GATE_MISSING).");
+    expect(screen.queryByRole("button", { name: "Relancer les sorties" })).toBeNull();
+    expect(loose(container.textContent)).not.toContain("arrêtées depuis le");
+  });
+
+  it("restarted while MONEY_OUT is off: never says money leaves again", async () => {
+    await show(stopped({ enabled: false }));
+    open("Relancer les sorties");
+    expect(loose(dialog().textContent)).toContain("rien ne partira tant qu’elles le restent.");
+    because(WHY);
+    reply({ ...OPEN, enabled: false });
+    reread({ ...OPEN, enabled: false }, page([]));
+    press("Relancer les sorties");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("L’arrêt est levé. Les sorties d’argent restent désactivées : rien ne part."));
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
   it("restarts the stop on screen, with its reason; a short one keeps the dialog open", async () => {
     await show(stopped());
     open("Relancer les sorties");
-    expect(loose(dialog().textContent)).toContain("Les 2 envois en attente partiront aussitôt.");
+    expect(loose(dialog().textContent)).toContain("Les 2 envois en attente partiront, dans la limite des 24 h.");
     because("trop");
     press("Relancer les sorties");
     expect(within(dialog()).getByRole("alert")).toHaveTextContent("Écrivez une raison de 10 à 300 caractères.");
@@ -162,8 +189,8 @@ describe("/admin/money/payouts: the rows", () => {
     ["HELD", "TRIES_EXHAUSTED", "En attente", "Trop de refus en 24 h."],
     ["HELD", "NOT_SENT", "En attente", "Une partie n’est pas partie après un doute."],
     ["FAILED", "BAD_NUMBER", "Refusé", "L’opérateur a refusé le +237 6•• •• •• 21. La boutique est prévenue."],
-    ["FAILED", "REFUSED", "Refusé", "L’opérateur a refusé. L’argent est revenu à la boutique"],
-    ["FAILED", "CANCELLED", "Annulé", "Annulé par vous."],
+    ["FAILED", "REFUSED", "Refusé", "L’opérateur a refusé. L’argent est revenu dans le solde de la boutique."],
+    ["FAILED", "CANCELLED", "Annulé", "Annulé. La part non envoyée est revenue à la boutique."],
   ])("%s %s: the state and the reason in plain words, never the code", async (status, reason, state, sentence) => {
     const { container } = await show(OPEN, page([row({ status, reason, actions: [] })]));
     expect(screen.getByText(state)).toBeInTheDocument();
@@ -177,6 +204,45 @@ describe("/admin/money/payouts: the rows", () => {
     expect(screen.getByText(/Personne ne sait si cet argent est parti\./)).toBeInTheDocument();
     for (const name of ["Relancer", "Annuler", "Le numéro est bon"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(loose(screen.getByRole("list", { name: "Envois à MMGate" }).textContent)).toContain("14 000 F · sans réponse sûre");
+  });
+
+  it("a held payout of a shop that cannot be paid now: no « Relancer », and why", async () => {
+    const { container } = await show(OPEN, page([row({ actions: ["cancel"], notPayable: true, reason: "TRIES_EXHAUSTED" })]));
+    expect(screen.queryByRole("button", { name: "Relancer" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Annuler" })).toBeInTheDocument();
+    expect(loose(container.textContent)).toContain("« Relancer » n’est pas proposé : la boutique ne peut pas être payée sur ce numéro pour le moment.");
+  });
+
+  it("a refused payout promises no next one, and says when the shop cannot be paid now", async () => {
+    const refused = { status: "FAILED", reason: "REFUSED", actions: [] };
+    const first = await show(OPEN, page([row(refused)]));
+    expect(loose(first.container.textContent)).not.toMatch(/prochain envoi|ne peut pas être payée/);
+    first.unmount();
+    const { container } = await show(OPEN, page([row({ ...refused, notPayable: true })]));
+    expect(loose(container.textContent)).toContain("L’argent est revenu dans le solde de la boutique, qui ne peut pas être payée pour le moment.");
+    expect(loose(container.textContent)).not.toContain("« Relancer »");
+    expect(container.textContent).not.toContain("REFUSED");
+    expect(en.heldReasons.why.REFUSED).toBe("The operator refused. The money went back to the shop’s balance.");
+    expect(en.heldReasons.why.REFUSED_NOT_PAYABLE).toBe("The operator refused. The money went back to the shop’s balance, and the shop cannot be paid at the moment.");
+  });
+
+  it("a payout sent again while nothing can leave is said to wait, never sent", async () => {
+    await show({ ...OPEN, enabled: false });
+    open("Relancer");
+    because(WHY);
+    reply(row({ status: "QUEUED", reason: null, actions: ["cancel"], waiting: true }));
+    reread({ ...OPEN, enabled: false }, page([]));
+    press("Relancer");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Versement relancé : il attend, rien ne part pour le moment."));
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(en.adminPayouts.actions.resume.doneWaiting).toBe("Payout queued again: it waits, nothing leaves for now.");
+  });
+
+  it("a queued payout while nothing leaves says it waits, not that it is on its way", async () => {
+    await show({ ...OPEN, enabled: false }, page([row({ status: "QUEUED", reason: null, actions: ["cancel"], waiting: true })]));
+    expect(screen.getByText("Attend de partir")).toBeInTheDocument();
+    expect(screen.queryByText("En route")).toBeNull();
+    expect(en.adminPayouts.states.WAITING).toBe("Waiting to leave");
   });
 
   it("shows the masked number, what was already sent, and sends back only the rest", async () => {
@@ -193,10 +259,13 @@ describe("/admin/money/payouts: the rows", () => {
     expect(posts()).toEqual([{ method: "POST", url: `/api/v1/admin/payouts/${row().id}/resume`, body: { reason: WHY } }]);
   });
 
-  it("cancels after saying the money leaves again tomorrow", async () => {
+  it("cancels after saying the money can leave again within minutes", async () => {
     await show();
     open("Annuler");
-    expect(loose(dialog().textContent)).toContain("14 000 F reviennent à Page 237 et repartiront demain matin.");
+    expect(loose(dialog().textContent)).toContain(
+      "14 000 F reviennent à Page 237 et peuvent repartir dès le prochain envoi, peut-être dans les minutes qui suivent. Pour l’empêcher, bloquez d’abord son numéro ou suspendez d’abord la boutique.",
+    );
+    expect(loose(dialog().textContent)).not.toContain("demain");
     because(WHY);
     reply(row({ status: "FAILED", reason: "CANCELLED" }));
     reread(OPEN, page([]));
@@ -208,7 +277,7 @@ describe("/admin/money/payouts: the rows", () => {
   it("confirms a refused number", async () => {
     await show(OPEN, page([row({ status: "FAILED", reason: "BAD_NUMBER", actions: ["clearNumber"] })]));
     open("Le numéro est bon");
-    expect(loose(dialog().textContent)).toContain("Page 237 sera payée sur le +237 6•• •• •• 21 au prochain envoi de 10 h.");
+    expect(loose(dialog().textContent)).toContain("Page 237 pourra être payée sur le +237 6•• •• •• 21 dès le prochain envoi, peut-être dans les minutes qui suivent.");
     because(WHY);
     reply(row());
     reread(OPEN, page([]));
@@ -301,6 +370,14 @@ describe("« À traiter » and the tab (story 08-19)", () => {
     for (const path of ["/admin/money/payouts", "/fr/admin/money/payouts", "/admin/money/entries"]) expect(currentAdminTab(items, path, null)).toBe("money");
   });
 
+  it.each([
+    ["fr", fr],
+    ["en", en],
+  ] as const)("no sentence of a decision names tomorrow or 10:00 (%s)", (_, messages) => {
+    const { cancel, clearNumber } = messages.adminPayouts.actions;
+    for (const text of [cancel.description, clearNumber.description, clearNumber.done]) expect(text).not.toMatch(/demain|tomorrow|10 h|10:00/);
+  });
+
   it("every cause and reason the API writes has its sentence in both languages", () => {
     const source = readText(join(import.meta.dirname, "..", "..", "api"), "src/payments/disbursements/disbursement-rule.ts");
     const union = (name: string) => [...new RegExp(`\\btype ${name} = ([^;]+);`).exec(source)![1]!.matchAll(/'([A-Z_]+)'/g)].map((found) => found[1]!);
@@ -309,7 +386,9 @@ describe("« À traiter » and the tab (story 08-19)", () => {
       expect(reasons.filter((reason) => !(reason in messages.heldReasons.why))).toEqual([]);
       // Any cause without its own line reads « other » (plan): the five of today that have one.
       for (const cause of ["CEILING", "BALANCE", "DAILY_LIMIT", "AUTH", "IDENTIFICATION"]) expect(union("GateStopCode")).toContain(cause);
-      expect(Object.keys(messages.adminPayouts.band.causes).sort()).toEqual(["AUTH", "BALANCE", "CEILING", "DAILY_LIMIT", "IDENTIFICATION", "other"]);
+      // `RESTORE` is written by hand, in the restore's step 3 (docs/ops/backups.md): it has its own line too.
+      expect(readText(join(import.meta.dirname, "..", "..", ".."), "docs/ops/backups.md")).toContain(`"stopCode" = 'RESTORE'`);
+      expect(Object.keys(messages.adminPayouts.band.causes).sort()).toEqual(["AUTH", "BALANCE", "CEILING", "DAILY_LIMIT", "IDENTIFICATION", "RESTORE", "other"]);
     }
   });
 });

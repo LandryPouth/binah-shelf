@@ -10,8 +10,8 @@ import { rowClass } from "../desk-row";
 import { HeldReason } from "./held-reason";
 import { PayoutActions } from "./payout-actions";
 
-/** The state a row says: a payout given up is « Annulé », not refused. */
-const stateOf = (item: DeskPayout) => (item.status === "FAILED" && item.reason === "CANCELLED" ? "CANCELLED" : item.status);
+/** The state a row says: a payout given up is « Annulé », not refused; a queued one no send can take is not « En route ». */
+const stateOf = (item: DeskPayout) => (item.status === "FAILED" && item.reason === "CANCELLED" ? "CANCELLED" : item.waiting ? "WAITING" : item.status);
 
 /**
  * The payouts, newest first: state and day, the shop with why it waits and each call to MMGate, the
@@ -26,7 +26,7 @@ export function PayoutList({ items, label, onDecide }: { items: DeskPayout[]; la
     <ul aria-label={label} className="border-t-2 border-ink">
       {items.map((item) => {
         // An unknown answer has no reason of its own: its state says it.
-        const why = item.status === "UNKNOWN" ? "UNKNOWN" : item.reason;
+        const why = item.status === "UNKNOWN" ? "UNKNOWN" : item.reason === "REFUSED" && item.notPayable ? "REFUSED_NOT_PAYABLE" : item.reason;
         return (
           <li key={item.id} className={rowClass} data-payout={item.id}>
             <span>
@@ -42,6 +42,7 @@ export function PayoutList({ items, label, onDecide }: { items: DeskPayout[]; la
                   <HeldReason reason={why} number={unbroken(item.numberMasked)} />
                 </span>
               ) : null}
+              {item.status === "HELD" && item.notPayable ? <span className="mt-1 block text-[14px] break-words text-ink-2">{t("actions.resume.notOffered")}</span> : null}
               {item.parts.length ? (
                 <ul aria-label={t("parts.label")} className="mt-1.5 text-[13px] text-muted">
                   {item.parts.map((part, index) => (

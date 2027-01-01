@@ -38,7 +38,7 @@ describe('the payouts desk (story 08-19)', () => {
   const moneyOut = async () => (await http().get('/v1/admin/money-out').set('Cookie', admin.cookie).expect(200)).body as Record<string, unknown>;
   const restart = (stopId: unknown, body: Record<string, unknown> = {}, cookie = admin.cookie) =>
     http().post('/v1/admin/money-out/restart').set('Cookie', cookie).send({ reason: REASON, stopId, ...body });
-  type Row = { id: string; status: string; reason: string | null; actions: string[]; amountXaf: number; sentXaf: number; numberMasked: string; shopName: string; day: string; parts: { amountXaf: number; state: string; at: string }[] };
+  type Row = { id: string; status: string; reason: string | null; actions: string[]; notPayable: boolean; waiting: boolean; amountXaf: number; sentXaf: number; numberMasked: string; shopName: string; day: string; parts: { amountXaf: number; state: string; at: string }[] };
   type Page = { items: Row[]; nextCursor: string | null; attentionCount: number };
   const list = async (query: Record<string, string> = {}) => (await http().get('/v1/admin/payouts').query(query).set('Cookie', admin.cookie).expect(200)).body as Page;
   const rowOf = async (payoutId: string) => (await list({ state: 'all' })).items.find((item) => item.id === payoutId)!;
@@ -230,6 +230,97 @@ describe('the payouts desk (story 08-19)', () => {
       // Room for it now: no date to give.
       world.money.dailyMaxXaf = 1_000_000;
       expect(await moneyOut()).toMatchObject({ roomAt: null });
+    });
+  });
+
+  describe('what the desk offers and says (review 1)', () => {
+    it('a held payout of a shop that cannot be paid now offers no « Relancer », and says so', async () => {
+      const { page, payout } = await heldBeforeAnyCall('offers');
+      const offered = async () => {
+        const { actions, notPayable } = await rowOf(payout.id);
+        return { actions, notPayable };
+      };
+      const no = { actions: ['cancel'], notPayable: true };
+      const yes = { actions: ['resume', 'cancel'], notPayable: false };
+      expect(await offered()).toEqual(no);
+      await reinstate(page.id);
+      expect(await offered()).toEqual(yes);
+      await world.prisma.payoutNumber.updateMany({ where: { storeId: page.id, status: 'ACTIVE' }, data: { status: 'REFUSED' } });
+      expect(await offered()).toEqual(no);
+      await changeNumber(page.id, msisdn(0));
+      expect(await offered()).toEqual(no);
+    });
+
+    it('a refused payout says when its shop cannot be paid now, on any number', async () => {
+      const page = await shop('refused-note');
+      await released(page.id);
+      answers(inserted('refused'));
+      await pass();
+      await send();
+      const { id } = await only(page.id);
+      const said = async () => {
+        const { status, reason, actions, notPayable } = await rowOf(id);
+        expect({ status, reason, actions }).toEqual({ status: 'FAILED', reason: 'REFUSED', actions: [] });
+        return notPayable;
+      };
+      expect(await said()).toBe(false);
+      await suspend(page.id);
+      expect(await said()).toBe(true);
+      await reinstate(page.id);
+      await world.prisma.payoutNumber.updateMany({ where: { storeId: page.id, status: 'ACTIVE' }, data: { status: 'REFUSED' } });
+      expect(await said()).toBe(true);
+      // Another number: the next payout would go to it.
+      await changeNumber(page.id, msisdn(0));
+      expect(await said()).toBe(false);
+    });
+
+    it('a queued payout says it waits while the gate is stopped or MONEY_OUT is off, never while a part is under way', async () => {
+      const page = await shop('waits');
+      await released(page.id);
+      await pass();
+      const { id } = await only(page.id);
+      expect(await rowOf(id)).toMatchObject({ status: 'QUEUED', waiting: false });
+      world.money.enabled = false;
+      expect(await rowOf(id)).toMatchObject({ waiting: true });
+      world.money.enabled = true;
+      await world.app.get(DisbursementBook).stopGate('BALANCE', (time) => time);
+      expect(await rowOf(id)).toMatchObject({ waiting: true });
+      await restart((await moneyOut()).stopId).expect(200);
+      expect(await rowOf(id)).toMatchObject({ waiting: false });
+      answers(inserted('ignored'));
+      await tick();
+      await world.app.get(DisbursementBook).stopGate('BALANCE', (time) => time);
+      expect(await rowOf(id)).toMatchObject({ status: 'QUEUED', actions: [], waiting: false });
+    });
+
+    it('« Relancer » while nothing can leave answers a row that waits, which the desk says', async () => {
+      const { page, payout } = await heldBeforeAnyCall('resumed-waiting');
+      await reinstate(page.id);
+      world.money.enabled = false;
+      const row = (await act('resume', payout.id).expect(200)).body as Row;
+      expect(row).toMatchObject({ status: 'QUEUED', waiting: true });
+      expect(amounts()).toEqual([]);
+    });
+
+    it('held yesterday, cancelled today between two passes: the next pass, ten minutes later, pays it again', async () => {
+      const page = await shop('between-passes');
+      await released(page.id);
+      await pass(-1);
+      await suspend(page.id);
+      await send();
+      const held = await only(page.id);
+      expect(held).toMatchObject({ status: 'HELD' });
+      await reinstate(page.id);
+      // Nothing while it is held: a shop has one unfinished payout.
+      await pass(0, '10:10');
+      expect(await payouts(page.id)).toHaveLength(1);
+      await act('cancel', held.id).expect(200);
+      await pass(0, '10:20');
+      expect((await payouts(page.id)).at(-1)).toMatchObject({ day: new Date(`${world.today}T00:00:00Z`), amountXaf: 14_000, status: 'QUEUED' });
+      await send();
+      expect((await payouts(page.id)).at(-1)).toMatchObject({ status: 'PAID' });
+      expect(amounts()).toEqual([14_000]);
+      await checkLedger(page.id);
     });
   });
 
@@ -536,7 +627,9 @@ describe('the payouts desk (story 08-19)', () => {
         numberMasked: `+237 6•• •• •• ${heldShop.msisdn.slice(-2)}`,
         status: 'HELD',
         reason: 'ORIGIN_REFUSED',
-        actions: ['resume', 'cancel'],
+        actions: ['cancel'],
+        notPayable: true,
+        waiting: false,
         parts: [],
       });
       expect(all.items.find((item) => item.id === paid.id)).toMatchObject({ status: 'PAID', sentXaf: 14_000, actions: [], parts: [{ amountXaf: 14_000, state: 'SUCCEEDED' }] });

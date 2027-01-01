@@ -79,6 +79,8 @@ export class DeskPayoutDto {
   @ApiProperty({ enum: PayoutStatus, enumName: 'DeskPayoutStatus' }) status!: PayoutStatus;
   @ApiProperty({ type: String, nullable: true, description: 'Why it is held or failed' }) reason!: string | null;
   @ApiProperty({ enum: PAYOUT_ACTIONS, enumName: 'DeskPayoutAction', isArray: true, description: 'What the desk may do now; the API checks again' }) actions!: PayoutAction[];
+  @ApiProperty({ description: 'Held, and the shop cannot be paid on this number now (« Relancer » is not offered); or refused (`REFUSED`), and the shop cannot be paid on any number now' }) notPayable!: boolean;
+  @ApiProperty({ description: 'Queued, and nothing of it leaves now: the gate stopped or `MONEY_OUT` off' }) waiting!: boolean;
   @ApiProperty({ type: [PayoutPartDto], description: 'Each call to MMGate, oldest first' }) parts!: PayoutPartDto[];
 }
 

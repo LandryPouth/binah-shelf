@@ -37,6 +37,15 @@ async function through<T>(door: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Whether the shop may be paid now on a payout's own number: the sender's rule (`payableNumberNow`),
+ * the same row and the same digits. « Relancer » is offered and done by this one.
+ */
+async function payableOn(db: Pick<Prisma.TransactionClient, '$queryRaw'>, { storeId, payoutNumberId, disbursement }: { storeId: string; payoutNumberId: string; disbursement: { msisdn: string } }): Promise<boolean> {
+  const payable = await payableNumberNow(db, storeId);
+  return payable?.payoutNumberId === payoutNumberId && payable.msisdn === disbursement.msisdn;
+}
+
 /** A row of the list, with what says whether it may be resumed, cancelled, and its parts. */
 const ROW = {
   id: true,
@@ -46,8 +55,9 @@ const ROW = {
   status: true,
   reason: true,
   createdAt: true,
+  payoutNumberId: true,
   payoutNumber: { select: { msisdn: true } },
-  disbursement: { select: { status: true, operations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { amountXaf: true, state: true, createdAt: true } } } },
+  disbursement: { select: { status: true, msisdn: true, operations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { amountXaf: true, state: true, createdAt: true } } } },
 } satisfies Prisma.PayoutSelect;
 type Row = Prisma.PayoutGetPayload<{ select: typeof ROW }>;
 
@@ -149,8 +159,7 @@ export class PayoutDesk {
       const payout = await this.locked(tx, payoutId);
       // Thrown, `resume` is rolled back with the rest.
       if (payout.status !== 'HELD' || payout.disbursementId !== disbursementId) throw notHeld();
-      const payable = await payableNumberNow(tx, payout.storeId);
-      if (payable?.payoutNumberId !== payout.payoutNumberId || payable.msisdn !== payout.disbursement.msisdn)
+      if (!(await payableOn(tx, payout)))
         throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NOT_PAYABLE', 'Cette boutique ne peut pas être payée sur ce numéro.');
       await tx.payout.update({ where: { id: payoutId }, data: { status: 'QUEUED', reason: null } });
       await this.audit.record(tx, { actorId: adminId, action: PAYOUT_RETRIED, subjectType: 'Store', subjectId: payout.storeId, reason, after: { payoutId, amountXaf: payout.amountXaf } });
@@ -226,16 +235,26 @@ export class PayoutDesk {
   }
 
   private async present(rows: Row[], blocking: Set<string>): Promise<DeskPayoutDto[]> {
-    const shops = await shopContacts(
-      this.prisma,
-      rows.map((row) => row.storeId),
-    );
-    return rows.map(({ id, storeId, day, amountXaf, status, reason, payoutNumber, disbursement }) => {
+    const [shops, gate] = await Promise.all([
+      shopContacts(
+        this.prisma,
+        rows.map((row) => row.storeId),
+      ),
+      this.doors.gate(),
+    ]);
+    const stopped = !this.money.enabled || gate.stopped;
+    return Promise.all(rows.map(async (row) => {
+      const { id, storeId, day, amountXaf, status, reason, payoutNumber, disbursement } = row;
       const parts = disbursement.operations.map(({ amountXaf: partXaf, state, createdAt }) => ({ amountXaf: partXaf ?? 0, state, at: createdAt.toISOString() }));
       // Offered only where 08-14's door would open: nothing while a part is being asked, nor on an unknown one.
       const held = status === 'HELD' && disbursement.status === 'HELD';
-      const waiting = held || (status === 'QUEUED' && disbursement.status === 'QUEUED');
-      const actions: PayoutAction[] = [...(held ? (['resume'] as const) : []), ...(waiting ? (['cancel'] as const) : []), ...(blocking.has(id) ? (['clearNumber'] as const) : [])];
+      const queued = status === 'QUEUED' && disbursement.status === 'QUEUED';
+      // One read for each held or refused row, 20 a page at most. A refused one's money is back with
+      // the shop: any number the shop may be paid on would take it, not only the refused payout's.
+      const notPayable = held
+        ? !(await payableOn(this.prisma, row))
+        : status === 'FAILED' && reason === 'REFUSED' && !(await payableNumberNow(this.prisma, storeId));
+      const actions: PayoutAction[] = [...(held && !notPayable ? (['resume'] as const) : []), ...(held || queued ? (['cancel'] as const) : []), ...(blocking.has(id) ? (['clearNumber'] as const) : [])];
       return {
         id,
         shopName: shops.get(storeId)!.name,
@@ -246,8 +265,11 @@ export class PayoutDesk {
         status,
         reason,
         actions,
+        notPayable,
+        // A part handed over is on its way whatever stops the next ones.
+        waiting: queued && stopped,
         parts,
       };
-    });
+    }));
   }
 }

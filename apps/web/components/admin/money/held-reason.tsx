@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
-/** The reasons 08-14 and 08-06 write, each with its sentence in `heldReasons.why`. */
-const REASONS = ["ORIGIN_REFUSED", "ABOVE_DAILY_LIMIT", "IDENTIFICATION", "INVALID_REQUEST", "TRIES_EXHAUSTED", "NOT_SENT", "UNKNOWN", "BAD_NUMBER", "REFUSED", "CANCELLED"] as const;
+/** The reasons 08-14 and 08-06 write, each with its sentence in `heldReasons.why`; and a refusal whose shop cannot be paid now. */
+const REASONS = ["ORIGIN_REFUSED", "ABOVE_DAILY_LIMIT", "IDENTIFICATION", "INVALID_REQUEST", "TRIES_EXHAUSTED", "NOT_SENT", "UNKNOWN", "BAD_NUMBER", "REFUSED", "REFUSED_NOT_PAYABLE", "CANCELLED"] as const;
 
 /**
  * Why a transfer waits or failed, in plain words, for the desk's payouts (story 08-19) and refunds
