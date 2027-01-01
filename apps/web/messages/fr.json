@@ -5468,7 +5468,8 @@
       "deleted": "Compte supprimé",
       "refund": "Remboursement accordé",
       "answer": "Réponse de {shop}",
-      "more": "Voir plus d'avis"
+      "more": "Voir plus d'avis",
+      "today": "aujourd'hui"
     },
     "seller": {
       "storefrontLine": "Voir les avis de vos lecteurs",

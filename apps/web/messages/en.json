@@ -5468,7 +5468,8 @@
       "deleted": "Deleted account",
       "refund": "Refund granted",
       "answer": "{shop}'s reply",
-      "more": "See more ratings"
+      "more": "See more ratings",
+      "today": "today"
     },
     "seller": {
       "storefrontLine": "See your readers' ratings",

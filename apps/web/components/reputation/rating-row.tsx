@@ -11,6 +11,7 @@ const RELATIVE_DAYS = 30;
 
 /** « il y a 3 jours » from the day of publication (board Vendeur-vitrine), weeks after seven days, then the date. */
 function useAge(now: string) {
+  const t = useTranslations("ratings.store");
   const relative = useFormatter();
   const format = useFormat();
   return (day: string): string => {
@@ -19,6 +20,7 @@ function useAge(now: string) {
     const current = new Date(`${today}T12:00:00Z`);
     const days = Math.round((current.getTime() - published.getTime()) / 86_400_000);
     if (today === null || !(days < RELATIVE_DAYS)) return format.calendarDay(day, { year: true });
+    if (days <= 0) return t("today");
     // « hier », « il y a 3 jours », then « la semaine dernière », as the board words it.
     return relative.relativeTime(published, { now: current, unit: days < 7 ? "day" : "week" });
   };

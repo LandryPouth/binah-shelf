@@ -69,6 +69,11 @@ describe("a shop's public ratings (story 18-04)", () => {
     expect(container.querySelector("[aria-hidden=true]")).not.toBeNull();
   });
 
+  it("says « aujourd'hui » on the day of publication, never « dans 0 jour »", () => {
+    show({ ...RATED, items: [row({ at: "2027-01-12" })] });
+    expect(screen.getByText("Aïcha N. · aujourd'hui")).toBeInTheDocument();
+  });
+
   it("in English", () => {
     show(RATED, false, "en");
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBeTruthy();

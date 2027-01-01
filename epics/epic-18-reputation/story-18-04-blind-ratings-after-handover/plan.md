@@ -221,6 +221,29 @@ What was typed stays after a failure. Numbers and plurals go through the catalog
 - **The comment is not translated:** the words are a person's own, and each translation is paid.
 - **Tags of one shop are never shown alone,** even to the reader.
 
+Owner's decisions (01/01/2027, every recommendation of ORDER.md « Questions for the owner »):
+
+- The rows with a source count now, though a shop has more of them than a reader (18-01).
+- A deadline that ends at night is judged at 10:00 (18-01).
+- « Pickup missed » is a small story after 18-05.
+- Ratings are signed « Aïcha N. », said before sending.
+- A hidden comment leaves its stars.
+- The privacy page gains its sentences without asking accounts to accept again while the site is not open; the version is raised once, at opening.
+
+Taken while coding (18-04):
+
+- The order's rating view also gives `signature` (the reader's side only), computed by the API: one implementation of « Aïcha N. ».
+- `open` is false once sent, for the buyer's own shop, and on the shop's side when the buyer's account is gone.
+- An order that is not paid (not PAID, ACCEPTED, READY_FOR_HANDOVER nor HANDED_OVER) answers 404.
+- The order's facts are read before the advisory lock (its id is the lock's key); the clock is read after it.
+- Two small seams the boundaries needed: `approvedShopBySlug` in `shops/public`, `fullRefundsAmong` in `disputes/public`. `doualaDay` is in the API's `common/format`.
+- The journal line's subject is the shop; `ratingId` is not shown on `/admin/journal`. Only a published reader's comment can be hidden.
+- On `/seller/ratings` the shop's answer is headed « Votre réponse » (the list carries no shop name); « Réponse de {shop} » is the public page's.
+- `/seller/ratings` without an approved shop shows « Ma vitrine »'s own empty state; a suspended shop reads without « Répondre »; the page marks the « Ma vitrine » tab.
+- A date in a sentence is written with its weekday (« avant le vendredi 8 janvier »): the short month's point would double the full stop. A comment older than 30 days carries its date instead of « il y a N jours ».
+- The account's section also has its line in the desktop table of contents, « Avis des boutiques ».
+- The privacy sentences are the item « e » of « Vos commandes et vos livres »; the pinned hash of version 1 is replaced, as `legal-version.test.ts` says for a text not yet published.
+
 ## Security Questions
 
 - Can either side learn the other's rating, or that it exists, before publication: by an answer, an error, a count, a time?
@@ -254,23 +277,23 @@ Fixture: `test/fixtures/rating-world.ts`; `handedOverAt` and `publishAt` written
 
 ## Acceptance Traceability
 
-| AC | Tests |
+| AC | Tests (`file::test`) |
 |---|---|
-| 1 | `test/ratings.e2e-spec.ts`::AC 1 (only reader, only shop, both, 7 days; every answer and the public page read by the other side) |
-| 2 | `rating-rules.spec.ts`::smoothed mean; e2e::AC 2; `apps/web/__tests__/store-ratings.test.tsx` |
-| 3 | e2e::AC 3 (comment, answer; each kind) |
-| 4 | `rating-rules.spec.ts`::the window's two ends; e2e::AC 4 |
-| 5 | e2e::AC 5 (the first transaction held open) |
-| 6 | e2e::AC 6 |
-| 7 | e2e::AC 7 |
-| 8 | e2e::AC 8; `roles-coverage.spec.ts` |
-| 9 | e2e::AC 9 (two at once included) |
-| 10 | e2e::AC 10 (older comment does not return; not an admin; no second factor) |
-| 11 | e2e::AC 11 (before and after publication; the shop rating a deleted reader) |
-| 12 | e2e::AC 12 |
-| 13 | `rate-shop.test.tsx`, `rate-reader.test.tsx`, `store-ratings.test.tsx`, `shop-ratings.test.tsx`, `account.test.tsx`; browser at 390 and 1440, fr and en |
+| 1 | `apps/api/test/ratings.e2e-spec.ts::only the reader: nothing is public nor told to the shop`; `apps/api/test/ratings.e2e-spec.ts::only the shop: nothing is told to the reader`; `apps/api/test/ratings.e2e-spec.ts::when the second rates, both are published at once`; `apps/api/test/ratings.e2e-spec.ts::when the 7 days are over, a lone rating is public` |
+| 2 | `apps/api/test/ratings.e2e-spec.ts::AC 2: no stars for 2 readers; from 3, the smoothed mean (5, 5 and 2 read 4)`; `apps/api/src/reputation/ratings/rating-rules.spec.ts::the smoothed mean: prior 4.0 × 5, one decimal`; `apps/web/__tests__/store-ratings.test.tsx::under 3 readers, no star anywhere, and says from when they appear` |
+| 3 | `apps/api/test/ratings.e2e-spec.ts::AC 3: a comment or an answer with a phone number, a link, an email, HTML or a hidden character is refused, nothing written` |
+| 4 | `apps/api/test/ratings.e2e-spec.ts::after the 7 days, or before the handover, is 409 RATING_WINDOW_CLOSED; just inside is taken`; `apps/api/test/ratings.e2e-spec.ts::a second rating of the same side, replayed or from another tab, is 409 RATING_ALREADY_SENT and the first unchanged`; `apps/api/src/reputation/ratings/rating-rules.spec.ts::the window’s two ends are in: from the handover to 7 × 24 h after it` |
+| 5 | `apps/api/test/ratings.e2e-spec.ts::AC 5: both sides rating at the same instant are both kept and published` |
+| 6 | `apps/api/test/ratings.e2e-spec.ts::AC 6: a reader with 4 orders at one shop counts once, with the latest` |
+| 7 | `apps/api/test/ratings.e2e-spec.ts::AC 7: a reader sees the tags of 3 shops or more, each shop once; no one else can read them` |
+| 8 | `apps/api/test/ratings.e2e-spec.ts::another reader’s order, another shop’s, an unpaid or unknown ref: the same 404`; `apps/api/test/ratings.e2e-spec.ts::a suspended shop reads and does not write: 403`; `apps/api/test/ratings.e2e-spec.ts::the shop’s owner who bought from it cannot rate: 409 RATING_OWN_SHOP` |
+| 9 | `apps/api/test/ratings.e2e-spec.ts::AC 9: the shop answers a published comment once; not published, hidden, another shop’s or unknown is 404` |
+| 10 | `apps/api/test/ratings.e2e-spec.ts::AC 10: the owner hides a comment: text and answer leave every page, the stars stay, one journal line` |
+| 11 | `apps/api/test/ratings.e2e-spec.ts::AC 11: a deleted account takes its unpublished ratings and the tags it received; published ones stay, unsigned` |
+| 12 | `apps/api/test/ratings.e2e-spec.ts::AC 12: a rating of an order wholly refunded by a dispute stays, counts and says so` |
+| 13 | `apps/web/__tests__/rate-shop.test.tsx::says what the shop sees and until when, and how the rating is signed`; `apps/web/__tests__/rate-reader.test.tsx::two tags only, no star, and says the shop's name is not shown`; `apps/web/__tests__/store-ratings.test.tsx::no rating: the title, an empty shelf and one sentence`; `apps/web/__tests__/shop-ratings.test.tsx::no rating: the drawn empty state`; `apps/web/__tests__/account.test.tsx::says from how many shops the mentions appear, on the desktop section and the phone's drawer`; browser at 390 and 1440 px, fr and en (tasks.md « Result ») |
 
-Also: `rating-writes.spec.ts`, `test/migrations/ratings.e2e-spec.ts` (up, each CHECK, down), `journal-kinds.spec.ts`, `error-codes.spec.ts`, `env-list.spec.ts`, `per-account-limits.e2e-spec.ts` (`perUserRating`).
+Also: `apps/api/src/reputation/ratings/rating-writes.spec.ts`, `apps/api/test/migrations/ratings.e2e-spec.ts` (up, each CHECK, down), `error-codes.spec.ts`, `env-list.spec.ts`, `apps/api/test/per-account-limits.e2e-spec.ts` (`perUserRating`), `apps/api/test/journal.e2e-spec.ts`.
 
 ## Performance
 

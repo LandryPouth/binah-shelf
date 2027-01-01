@@ -73,8 +73,9 @@ function RateForm({ orderRef, view, onSent }: { orderRef: string; view: OrderRat
         </FieldLegend>
         <RadioGroup value={stars === null ? "" : String(stars)} onValueChange={(value) => setStars(Number(value))} aria-label={tRatings("starsLegend")} className="flex w-fit gap-1">
           {STARS.map((n) => (
-            <Label key={n} className="flex size-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
-              <RadioGroupItem value={String(n)} aria-label={tRatings("starsValue", { n })} className="sr-only" />
+            <Label key={n} className="relative flex size-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
+              {/* The radio fills its 44 px star, unseen: a real target, its hit area not spilling on the next one. */}
+              <RadioGroupItem value={String(n)} aria-label={tRatings("starsValue", { n })} className="absolute inset-0 size-full opacity-0 after:hidden" />
               <Star filled={stars !== null && n <= stars} className="size-8" />
             </Label>
           ))}
