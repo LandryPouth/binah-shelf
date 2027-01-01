@@ -184,6 +184,38 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(calls).toEqual([]);
   });
 
+  it("story 18-01: the false-statement tick shows once a side is chosen, is unticked when the side changes, said in the confirmation and sent", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    await page();
+    const tick = () => screen.queryByRole("checkbox", { name: /fausse déclaration \(compte double\)/ });
+    await user.click(screen.getByRole("radio", { name: "Ne pas rembourser" }));
+    expect(tick()).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "De la boutique" }));
+    expect(tick()).toHaveAccessibleName("Le lecteur a fait une fausse déclaration (compte double)");
+    await user.click(tick()!);
+    // « Sans suite » is against no one: no tick; back to a side, it starts unticked.
+    await user.click(screen.getByRole("radio", { name: "Sans suite" }));
+    expect(tick()).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "De la boutique" }));
+    expect(tick()).not.toBeChecked();
+    await user.click(tick()!);
+    // The other outcome drops the side, and the tick with it.
+    await user.click(screen.getByRole("radio", { name: "Rembourser toute la commande" }));
+    expect(tick()).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Du lecteur" }));
+    expect(tick()).toHaveAccessibleName("La boutique a fait une fausse déclaration (compte double)");
+    expect(tick()).not.toBeChecked();
+    await user.click(tick()!);
+    await user.type(screen.getByRole("textbox", { name: "Raison" }), REASON);
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Fausse déclaration : la décision compte double.");
+    await user.click(within(dialog).getByRole("button", { name: "Trancher" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toEqual({ outcome: "REFUND_ALL", decidedAgainst: "SHOP", reason: REASON, badFaith: true });
+  });
+
   it("review 09-05 round 1: no outcome nor side is chosen at first; sending without an outcome is refused; « Rembourser toute la commande » names every book in the confirmation", async () => {
     setViewport(1440);
     const user = userEvent.setup();

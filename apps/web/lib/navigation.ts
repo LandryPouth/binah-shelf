@@ -22,6 +22,8 @@ export const routes = {
   /** « On cherche… », ask for a book and « Mes demandes » (story 11-01). */
   requests: "/requests",
   account: "/account",
+  /** « Ma fiabilité » (story 18-01). */
+  reliability: "/account/reliability",
   login: "/login",
   signup: "/signup",
   forgotPassword: "/forgot-password",
@@ -48,6 +50,8 @@ export const routes = {
   sellerRequests: "/seller/requests",
   sellerMoney: "/seller/money",
   sellerSettings: "/seller/settings",
+  /** « Fiabilité de la boutique » (story 18-01), reached from « Ma vitrine ». */
+  sellerReliability: "/seller/reliability",
   admin: "/admin",
   /** The desk's « Idées » (story 10-01). */
   adminIdeas: "/admin/ideas",
@@ -115,7 +119,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
 ];
 
 const SELLER_TABS: Rule<SellerTab>[] = [
-  { key: "storefront", exact: [routes.seller] },
+  { key: "storefront", exact: [routes.seller], prefixes: [routes.sellerReliability] },
   { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks, routes.sellerStudio] },
   { key: "orders", prefixes: [routes.sellerOrders] },
   { key: "requests", prefixes: [routes.sellerRequests] },

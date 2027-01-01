@@ -196,6 +196,8 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
   // Nothing chosen at first (review 09-05 round 1): a verdict is never recorded by a radio left as it was.
   const [outcome, setOutcome] = useState<DisputeDecisionOutcome | null>(null);
   const [side, setSide] = useState<DisputeDecidedAgainstName | null>(null);
+  // « Fausse déclaration » (story 18-01): of the side chosen now, never carried to the other one.
+  const [badFaith, setBadFaith] = useState(false);
   const [books, setBooks] = useState<string[]>(() => concerned.map((item) => item.id));
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<"outcome" | "side" | "short" | "books" | null>(null);
@@ -210,8 +212,13 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
   function choose(next: DisputeDecisionOutcome) {
     setOutcome(next);
     // A side that does not go with the new outcome is dropped, never replaced by another: the owner picks it.
-    if (side && !sidesOf(next).includes(side)) setSide(null);
+    if (side && !sidesOf(next).includes(side)) chooseSide(null);
     setProblem(null);
+  }
+
+  function chooseSide(next: DisputeDecidedAgainstName | null) {
+    if (next !== side) setBadFaith(false);
+    setSide(next);
   }
 
   function ask() {
@@ -228,7 +235,7 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
 
   async function send() {
     if (!outcome || !side) return;
-    const answer = await trackLoading(decideDispute(dispute.id, { outcome, decidedAgainst: side, reason, ...(outcome === "REFUND_ITEMS" ? { itemIds: books } : {}) }));
+    const answer = await trackLoading(decideDispute(dispute.id, { outcome, decidedAgainst: side, reason, ...(badFaith ? { badFaith } : {}), ...(outcome === "REFUND_ITEMS" ? { itemIds: books } : {}) }));
     if (answer.ok) toast.success(t("done", { ref: dispute.orderRef }));
     // Refused by the desk's gate: the page read again shows the 404 or the code screen, nothing to say here.
     else if (answer.error !== "refused") toast[answer.error === "failed" || answer.error === "invalid" ? "error" : "info"](tAdmin(`errors.${answer.error}`));
@@ -293,7 +300,7 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
           {outcome ? (
             <FieldSet className="gap-0">
               <FieldLegend variant="label" className="mb-0 text-[13px] font-normal text-muted">{t("side")}</FieldLegend>
-              <RadioGroup value={side ?? ""} onValueChange={(value) => setSide(value as DisputeDecidedAgainstName)} aria-label={t("side")} className="mt-2 gap-0 border-t border-line">
+              <RadioGroup value={side ?? ""} onValueChange={(value) => chooseSide(value as DisputeDecidedAgainstName)} aria-label={t("side")} className="mt-2 gap-0 border-t border-line">
                 {sides.map((value) => (
                   <Label key={value} htmlFor={`${id}-side-${value}`} className="grid cursor-pointer grid-cols-[20px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-3.5 font-normal">
                     <RadioGroupItem id={`${id}-side-${value}`} value={value} />
@@ -302,6 +309,12 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
                 ))}
               </RadioGroup>
               <p className="mt-1.5 text-[12.5px] text-muted">{t("sideHelp")}</p>
+              {side === "SHOP" || side === "READER" ? (
+                <Label htmlFor={`${id}-bad-faith`} className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-normal text-ink">
+                  <Checkbox id={`${id}-bad-faith`} checked={badFaith} onCheckedChange={(checked) => setBadFaith(checked === true)} />
+                  {t(`badFaith.${side}`)}
+                </Label>
+              ) : null}
               {problem === "side" ? (
                 <p role="alert" className="mt-1.5 text-[13px] text-danger">
                   {t("sideNone")}
@@ -346,7 +359,7 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
         title={t("confirm.title", { ref: dispute.orderRef })}
         description={
           shownOutcome && side
-            ? `${t("confirm.choice", { outcome: t(`outcomes.${shownOutcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${t("confirm.description")}`
+            ? `${t("confirm.choice", { outcome: t(`outcomes.${shownOutcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${badFaith ? `${t("confirm.badFaith")} ` : ""}${t("confirm.description")}`
             : t("confirm.description")
         }
         cancelLabel={t("confirm.cancel")}

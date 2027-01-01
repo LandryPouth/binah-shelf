@@ -802,7 +802,8 @@
       "notifications": "Notifications",
       "security": "Données & sécurité",
       "orders": "Mes commandes ↗",
-      "shelf": "Mon étagère ↗"
+      "shelf": "Mon étagère ↗",
+      "reliability": "Ma fiabilité ↗"
     },
     "groups": {
       "profile": "Profil",
@@ -930,7 +931,12 @@
       "tap": "Mes commandes",
       "hint": "Suivre, annuler ou remettre dans le panier"
     },
-    "sellerSpace": "Aller à mon espace vendeur"
+    "sellerSpace": "Aller à mon espace vendeur",
+    "reliability": {
+      "title": "Ma fiabilité",
+      "hint": "Vos commandes, et ce qui compte contre vous",
+      "see": "Voir"
+    }
   },
   "onboarding": {
     "title": "Ouvrir ma boutique",
@@ -4925,12 +4931,17 @@
         "choice": "{outcome}{count, plural, =0 {} one { (# livre)} other { (# livres)}} · {side}.",
         "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus. Aucun argent ne bouge ici.",
         "cancel": "Revenir",
-        "action": "Trancher"
+        "action": "Trancher",
+        "badFaith": "Fausse déclaration : la décision compte double."
       },
       "done": "Litige {ref} tranché.",
       "noMoney": "Aucun argent ne part d’ici : tout remboursement décidé reste dû au lecteur.",
       "outcomeNone": "Choisissez une décision.",
-      "sideNone": "Choisissez en faveur de qui."
+      "sideNone": "Choisissez en faveur de qui.",
+      "badFaith": {
+        "SHOP": "La boutique a fait une fausse déclaration (compte double)",
+        "READER": "Le lecteur a fait une fausse déclaration (compte double)"
+      }
     },
     "errors": {
       "refused": "Votre session de guichet a expiré.",
@@ -5180,7 +5191,8 @@
             "a": "Données : panier, livres gardés, nom et numéro de la personne qui reçoit, adresse, historique des commandes.",
             "b": "Pourquoi : préparer et remettre vos commandes.",
             "c": "Base : votre accord.",
-            "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée."
+            "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée.",
+            "e": "Fiabilité : un niveau est calculé à partir de vos commandes remises et de vos litiges tranchés, et pour une boutique des commandes acceptées trop tard et des annonces retirées comme trompeuses ; vous seul voyez le vôtre, et chaque élément cesse de compter après 12 mois."
           }
         },
         "shops": {
@@ -5420,5 +5432,51 @@
       "lastFailed": "Le versement du {date} n’est pas passé. {amount} sont de nouveau disponibles.",
       "lastPart": "{paid} envoyés le {date}. Les {amount} restants sont de nouveau disponibles."
     }
+  },
+  "reliability": {
+    "title": "Ma fiabilité",
+    "shopTitle": "Fiabilité de la boutique",
+    "loading": "Lecture de la fiabilité…",
+    "sellerLine": "Fiabilité de la boutique : {level}. <link>Voir le détail</link>",
+    "levels": {
+      "NEW": "Nouveau",
+      "VERY_RELIABLE": "Très fiable",
+      "RELIABLE": "Fiable",
+      "TO_WATCH": "À surveiller"
+    },
+    "sentences": {
+      "NEW": "Pas encore assez de commandes pour un niveau. Cela ne vous pénalise pas.",
+      "VERY_RELIABLE": "Vos commandes se passent très bien.",
+      "RELIABLE": "Vos commandes se passent bien.",
+      "TO_WATCH": "Plusieurs commandes se sont mal passées. Vous seul voyez ce niveau."
+    },
+    "count": "{count, plural, one {# commande comptée sur 12 mois} other {# commandes comptées sur 12 mois}}",
+    "faults": {
+      "title": "Ce qui compte contre vous",
+      "none": "Rien ne compte contre vous.",
+      "more": "{count, plural, one {Et # autre faute plus ancienne.} other {Et # autres fautes plus anciennes.}}",
+      "kinds": {
+        "DISPUTE_LOST": "Litige tranché contre vous",
+        "DISPUTE_BAD_FAITH": "Litige tranché contre vous, fausse déclaration",
+        "ACCEPT_DEADLINE_MISSED": "Commande acceptée trop tard, ou pas acceptée",
+        "LISTING_MISLEADING": "Annonce trompeuse retirée : {title}"
+      }
+    },
+    "dates": "Le {date}. Ne comptera plus après le {until}.",
+    "seeOrder": "Voir la commande",
+    "how": {
+      "title": "Comment c’est compté",
+      "handover": "Une commande remise compte 24 h après la remise, s’il n’y a pas de litige ouvert.",
+      "pair": "Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres.",
+      "refund": "Une commande remboursée en entier ne compte pas. Une commande entre deux comptes qui partagent un numéro non plus.",
+      "same": "La règle est la même pour les lecteurs et les boutiques. Tout s’efface après 12 mois."
+    },
+    "improve": {
+      "title": "Comment progresser",
+      "reader": "Donnez le code seulement quand vous avez les livres en main. Signalez un souci avec des photos fidèles.",
+      "shop": "Acceptez les commandes à temps. Décrivez l’état réel des livres et montrez vos propres photos."
+    },
+    "emptyTitle": "Votre historique commence à la première commande remise.",
+    "error": "Votre fiabilité n’a pas pu être lue."
   }
 }

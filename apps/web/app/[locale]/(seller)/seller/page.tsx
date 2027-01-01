@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { ReliabilityLine } from "@/components/reputation/reliability-entry";
 import { PayoutNotice } from "@/components/seller/payout-notice";
 import { StockToday, StockTodayLoading } from "@/components/seller/stock-today";
 import { SuspendedState } from "@/components/seller/suspended-state";
@@ -83,9 +84,15 @@ export default async function SellerStorefrontPage() {
         cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}
         today={
           // « Aujourd'hui, N livres sont presque épuisés. » (story 05-04): streamed, the page does not wait for it.
-          <Suspense fallback={<StockTodayLoading />}>
-            <StockToday />
-          </Suspense>
+          <>
+            <Suspense fallback={<StockTodayLoading />}>
+              <StockToday />
+            </Suspense>
+            {/* Story 18-01: one line, absent when it cannot be read. */}
+            <Suspense>
+              <ReliabilityLine />
+            </Suspense>
+          </>
         }
       />
     </ClientMessages>

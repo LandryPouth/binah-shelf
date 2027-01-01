@@ -52,7 +52,7 @@ export function decisionReasonFits(value: string): boolean {
   return length >= DISPUTE_DECISION_RULES.reasonMin && length <= DISPUTE_DECISION_RULES.reasonMax;
 }
 
-export type DisputeDecision = { outcome: DisputeDecisionOutcome; itemIds?: string[]; decidedAgainst: DisputeDecidedAgainstName; reason: string };
+export type DisputeDecision = { outcome: DisputeDecisionOutcome; itemIds?: string[]; decidedAgainst: DisputeDecidedAgainstName; reason: string; badFaith?: boolean };
 
 /** Keys of `adminDisputes.errors`. */
 export type DecisionError = "refused" | "alreadyDecided" | "notEscalated" | "ownOrder" | "invalid" | "missing" | "failed";
