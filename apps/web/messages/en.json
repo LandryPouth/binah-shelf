@@ -191,7 +191,8 @@
     "account": "My account",
     "cartCount": ", {count, plural, one {# book} other {# books}}",
     "accountOf": "My account, {name}",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "searchCloseKey": "Esc"
   },
   "footer": {
     "label": "Footer",
@@ -331,9 +332,8 @@
   },
   "home": {
     "hero": {
-      "eyebrow": "New & used books · in Cameroon",
-      "title": "Your booksellers’ books, <em>on a single shelf.</em>",
-      "lede": "Bookshops and second-hand sellers post their real copies, with their own photos and prices. You see the copy you will receive, you order from the shop, you pay on Binah Shelf.",
+      "title": "Your booksellers’ books, on a single shelf.",
+      "lede": "New or used, in Cameroon. You see the copy you will receive, and its price, before you order.",
       "searchLabel": "Search for a book",
       "placeholder": "Title, author, ISBN, publisher…",
       "submit": "Search",
@@ -354,25 +354,12 @@
         "comics": {
           "label": "Comics & manga",
           "query": "BD mangas"
-        },
-        "english": {
-          "label": "In English",
-          "query": "anglais"
         }
       }
     },
     "shelf": {
-      "label": "The shelf: books in stock",
-      "word": "Binah",
-      "open": "See the book →",
-      "hint": "Run along the shelf: each book slides out.",
-      "scroll": "Scroll",
-      "invite": {
-        "spine": "Your book here",
-        "title": "Are you a bookseller?",
-        "body": "Put your books on this shelf.",
-        "action": "Open my shop →"
-      }
+      "label": "The shelf: books to search for",
+      "find": "Find this book →"
     },
     "arrivals": {
       "week": "Arrived this week",
@@ -604,9 +591,15 @@
       "recent": "Recent",
       "clearRecent": "Clear",
       "clearRecentLabel": "Clear recent searches",
-      "bar": "Title, author, ISBN…"
+      "bar": "Title, author, ISBN…",
+      "shelves": "The shelves",
+      "shelfFailed": "The shelf could not be shown.",
+      "shelfRetry": "Try again",
+      "try": "Try"
     },
-    "from": "from"
+    "from": "from",
+    "open": "See the book →",
+    "ask": "Ask the bookshops for this book"
   },
   "language": {
     "label": "Language",

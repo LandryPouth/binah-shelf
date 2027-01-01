@@ -31,6 +31,7 @@ import { RecentShelves } from "@/components/search/recent-shelves";
 import { getDiscover } from "@/lib/discover";
 import type { Metadata } from "next";
 import { pageAlternates } from "@/lib/seo";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 type Props = { params?: Promise<{ locale?: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -100,7 +101,7 @@ function NoResults({ query }: { query: string }) {
   const t = useTranslations("search.empty");
   return (
     <EmptyState
-      linkAs={Link}
+      linkAs={LinkOrSearch}
       level={1}
       label={t("label")}
       title={t("title", { query })}

@@ -8,7 +8,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { createElement, useMemo } from "react";
 import { LanguagesLine, saysLanguages } from "@/components/catalog/languages-line";
 import { MatchedShort } from "@/components/catalog/title-alias";
-import { initialsOf } from "@/lib/initials";
+import { routes } from "@/lib/navigation";
+import { realCover } from "@/lib/kept-covers";
 import { addRecentSearch } from "@/lib/recent-searches";
 import { bookHref, type PageLanguage, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
 import { useFormat } from "@/lib/format";
@@ -57,14 +58,13 @@ export function useLiveSearchSource(): LiveSearchSource {
         languages: saysLanguages(item.languages, item.titleLanguage) ? createElement(LanguagesLine, { languages: item.languages, titleLanguage: item.titleLanguage }) : undefined,
         price: t("price", { price: format.priceDigits(item.minPriceXaf) }),
         from: item.shopsCount > 1 ? t("from") : undefined,
-        photo: item.photoUrl,
+        photo: realCover(item) ?? item.photoUrl,
       })),
       // A name the search would refuse as a query (over SEARCH_RULES.queryMax) would open an error page: not offered.
       authors: results.authors.filter((author) => searchQueryText(author.name) !== null).map((author) => ({
         id: `author:${author.name}`,
         href: searchHref(author.name),
         name: author.name,
-        initials: initialsOf(author.name),
         meta: t("authorMeta", { books: author.books, shops: author.shops }),
       })),
     });
@@ -72,6 +72,7 @@ export function useLiveSearchSource(): LiveSearchSource {
       read: suggestQueryText,
       fetch: async (query, signal) => toAnswer(await askSuggest(query, signal, lang)),
       resultsHref: searchHref,
+      askHref: routes.requests,
       navigate: (href) => router.push(href),
       onSearch: addRecentSearch,
       linkAs: Link,
@@ -84,6 +85,8 @@ export function useLiveSearchSource(): LiveSearchSource {
         seeAllShort: (total) => t("seeAllShort", { total }),
         enterHint: t("enterHint"),
         empty: (query) => t("empty", { query }),
+        open: t("open"),
+        ask: t("ask"),
         clear: t("clear"),
         announce: (total, query) => t("announce", { total, query }),
       },

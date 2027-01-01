@@ -8,15 +8,15 @@ import { SearchSuggestions } from "@/components/search/search-suggestions";
 
 /**
  * `/search` before a query (story 06-05, board Recherche-mobile, idle part): « Chercher »,
- * the hint, then the suggestion chips and « Récentes » (`SearchSuggestions`, which the phone's
- * search drawer shows too). On a computer the chips wrap, in the results' place.
+ * the hint, then the suggestion chips and « Récentes » (`SearchSuggestions`). On a computer the
+ * chips wrap, in the results' place.
  *
  * Never blank (story 16-03): under them, `shelves` (from the page): a shelf per recent search of
  * this browser (`RecentShelves`), then the server's « Les plus demandés » and rayons (the board's
  * « Ce qu'on cherche à Yaoundé », fed by real counts of paid orders, never invented).
  *
  * On a phone the board's floating glass bar (« Titre, auteur, ISBN… ») sits above the tab
- * bar, under the thumb: only a trigger, it opens the search drawer (decision of 30/11/2026;
+ * bar, under the thumb: only a trigger, it opens the search panel (decision of 30/11/2026;
  * review 06-05: the page had no search entry of its own on a phone). Its filter button waits
  * for story 06-02's filters, like the filter chips. Without JavaScript it links here; the
  * page is also where direct links land.

@@ -3,7 +3,6 @@ import { Suspense, use } from "react";
 import { Arrivals, ArrivalsLoading } from "@/components/home/arrivals";
 import { Bookshops, BookshopsLoading } from "@/components/home/bookshops";
 import { Hero } from "@/components/home/hero";
-import { HeroShelf, HeroShelfLoading } from "@/components/home/hero-shelf";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { PhaseTwo } from "@/components/home/phase-two";
 import { Principle } from "@/components/home/principle";
@@ -25,19 +24,13 @@ function loadHome(): HomeAnswer {
  * the signed-in reader the connected home). One API call feeds the data sections, streamed in:
  * the static sections render at once, each data section shows its placeholders while the
  * call runs, then its data, its drawn fallback for little or no data, or — the API down —
- * the error state in its place (shelf, arrivals, shops). Never an empty box.
+ * the error state in its place (arrivals, shops). Never an empty box.
  */
 export function PublicHome() {
   const home = loadHome();
   return (
     <>
-      <Hero
-        shelf={
-          <Suspense fallback={<HeroShelfLoading />}>
-            <ShelfData home={home} />
-          </Suspense>
-        }
-      />
+      <Hero />
       <Suspense fallback={<ArrivalsLoading />}>
         <ArrivalsData home={home} />
       </Suspense>
@@ -52,11 +45,6 @@ export function PublicHome() {
       <SellerCall />
     </>
   );
-}
-
-function ShelfData({ home }: { home: HomeAnswer }) {
-  const data = use(home);
-  return <HeroShelf books={data?.shelf ?? null} failed={data === null} />;
 }
 
 function ArrivalsData({ home }: { home: HomeAnswer }) {

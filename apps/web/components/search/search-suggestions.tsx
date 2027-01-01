@@ -1,6 +1,6 @@
 "use client";
 
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -21,38 +21,30 @@ const ROWS = [
 ] as const;
 
 /**
- * What a search shows before anything is typed: the suggestion chips and « Récentes », the
- * last searches of this browser. The idle `/search` page and the phone's search drawer both
- * show it (decision of 30/11/2026: the drawer loses nothing of the page). On a phone the
- * chips run in three rows that scroll sideways, the middle one shifted left as on the board;
- * on a computer they wrap. `onPick`: a chip or a recent search was opened (the drawer closes).
+ * What the idle `/search` page shows before anything is typed: the suggestion chips and « Récentes », the
+ * last searches of this browser (the search panel has its own, `SearchPanel`). On a phone the
+ * chips run in three rows that slide sideways, the middle one shifted left as on the board;
+ * on a computer they wrap.
  */
-export function SearchSuggestions({ onPick, className }: { onPick?: () => void; className?: string }) {
+export function SearchSuggestions({ className }: { className?: string }) {
   const t = useTranslations("liveSearch.idle");
   return (
     <div className={className}>
       <nav aria-label={t("suggestions")} className="-mx-[18px] flex flex-col gap-2.5 desktop:mx-0 desktop:flex-row desktop:flex-wrap desktop:gap-2">
         {ROWS.map((row, index) => (
-          // A row scrolls sideways in a ScrollArea on a phone; on a computer the area and the row
-          // dissolve (`contents`, the viewport's inner box too), so the chips wrap in the nav.
-          <ScrollArea
-            key={row[0]}
-            orientation="horizontal"
-            className="desktop:contents"
-            viewportClassName="desktop:contents desktop:[&>div]:contents!"
-          >
+          // A row slides sideways on a phone; on a computer it dissolves (`contents`), so the chips wrap in the nav.
+          <SlideRow key={row[0]} phoneOnly edge="page" className="desktop:contents" viewportClassName="desktop:contents">
             <ul
               className={cn(
-                "flex gap-2 px-[18px] desktop:contents",
+                "gap-2 desktop:contents!",
                 // The board's middle row starts further left, so the rows do not line up (nothing cut off).
-                index === 1 && "pl-2",
+                index === 1 && "max-desktop:[&>*:first-child]:ml-2!",
               )}
             >
               {row.map((chip) => (
                 <li key={chip} className="shrink-0">
                   <SearchLink
                     query={t(`chips.${chip}.query`)}
-                    onClick={onPick}
                     className={cn(
                       "inline-flex h-11 items-center rounded-full bg-surface px-3.5 text-[13.5px] font-medium whitespace-nowrap text-ink-2 no-underline shadow-line hover:text-ink desktop:h-10",
                       focusRing,
@@ -63,10 +55,10 @@ export function SearchSuggestions({ onPick, className }: { onPick?: () => void; 
                 </li>
               ))}
             </ul>
-          </ScrollArea>
+          </SlideRow>
         ))}
       </nav>
-      <RecentSearches onPick={onPick} />
+      <RecentSearches />
     </div>
   );
 }

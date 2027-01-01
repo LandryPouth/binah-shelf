@@ -13,9 +13,9 @@ import { useCartCount } from "@/lib/cart-count";
 import { activeReaderLink, activeReaderTab, currentPathOf, isHome, routes } from "@/lib/navigation";
 import { initialsOf } from "@/lib/initials";
 import { modalHref } from "@/lib/overlays";
-import { SearchSuggestions } from "@/components/search/search-suggestions";
+import { SearchPanel } from "@/components/search/search-panel";
 import { useLiveSearchSource } from "@/components/search/use-live-search";
-import { closeSearchDrawer, openSearchDrawer, setSearchDrawerOpen, useSearchDrawerOpen } from "@/lib/search-drawer";
+import { closeSearchDrawer, mountSearchPanel, openSearchDrawer, setSearchDrawerOpen, useSearchDrawerOpen } from "@/lib/search-drawer";
 
 /** What the bars show of the signed-in reader: never more than their name. */
 export type ShellUser = { name: string };
@@ -33,8 +33,8 @@ export function ReaderTopNav({ user = null, cartCount = null }: BarProps) {
   const params = useSearchParams();
   const search = params.toString();
   const live = useLiveSearchSource();
-  const tLive = useTranslations("liveSearch");
   const drawerOpen = useSearchDrawerOpen();
+  useEffect(mountSearchPanel, []);
   // The drawer lives with this bar: gone with it (a seller page), it is not found open on the way back.
   useEffect(() => closeSearchDrawer, []);
   return (
@@ -56,17 +56,17 @@ export function ReaderTopNav({ user = null, cartCount = null }: BarProps) {
         submitLabel: t("search"),
         clearLabel: t("searchClear"),
         closeLabel: t("searchClose"),
-        hint: tLive("hint"),
+        closeKey: t("searchCloseKey"),
         live,
-        // The page's one search drawer, which the tab bar's « Chercher » and the home's hero open too.
-        // Before typing it shows what the idle search page shows (decision of 30/11/2026).
-        drawer: { open: drawerOpen, onOpenChange: setSearchDrawerOpen, idle: <SearchSuggestions onPick={closeSearchDrawer} /> },
+        // The page's one search panel, which the tab bar's « Chercher » and the home's hero open too.
+        // Before typing it shows the shelves in stock and a few searches (`SearchPanel`).
+        drawer: { open: drawerOpen, onOpenChange: setSearchDrawerOpen, idle: <SearchPanel onPick={closeSearchDrawer} /> },
         // Read like the results' heading (trimmed, same bounds), so the bar shows only what the page searched.
         value: pathname === routes.search ? (searchQueryText(params.get("q")) ?? "") : "",
       }}
       sell={{ href: routes.sell, label: t("sell") }}
-      shelf={{ href: routes.shelf, label: t("shelf") }}
-      cart={{ href: routes.cart, label: t("cart", { count }), count }}
+      shelf={{ href: routes.shelf, label: t("shelf"), text: t("shelf") }}
+      cart={{ href: routes.cart, label: t("cart", { count }), count, text: t("tabs.cart") }}
       account={
         user
           ? { href: routes.account, label: t("accountOf", { name: user.name }), initials: initialsOf(user.name) }
