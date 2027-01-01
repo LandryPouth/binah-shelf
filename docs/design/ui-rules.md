@@ -37,7 +37,7 @@ Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité 
 | `Rail` | rangée de couvertures, sur `SlideRow` | `.rail` |
 | `SlideRow` | toute rangée qui défile de côté (ci-dessous) | — |
 | `Logo` | marque + wordmark « BiShlf » (abréviation **uniquement** dans le logo ; partout ailleurs « Binah Shelf ») | `Logo` |
-| `TopNav` / `TabBar` / `SellerNav` | navigation lecteur et vendeur ; un seul `TabBar` sert aux lecteurs et aux vendeurs (les boards `Tabbar` et `SellerTabbar` ne diffèrent que par leurs onglets) ; l'élément courant porte `aria-current="page"` ; dans `TopNav`, un seul style sur toutes les pages publiques : liens gris à côté du logo, trait dessiné sous le lien courant, recherche au centre (absente tant que celle du hero est à l'écran), icônes nommées dès 1280 px ; `TabBar` et `SellerNav` gardent le signet accent (`Signet`) ; compteurs en pastille accent, cibles ≥ 44 px | `Nav`, `Tabbar`, `SellerNav`, `SellerTabbar` ; section « Navigation signet » de `binah.css` |
+| `TopNav` / `TabBar` / `SellerNav` | navigation lecteur et vendeur ; un seul `TabBar` sert aux lecteurs et aux vendeurs (les boards `Tabbar` et `SellerTabbar` ne diffèrent que par leurs onglets) ; l'élément courant porte `aria-current="page"` ; dans `TopNav`, un seul style sur toutes les pages publiques : liens gris à côté du logo, trait dessiné sous le lien courant, recherche au centre (absente tant que celle du hero est à l'écran), icônes nommées dès 1280 px ; `SellerNav` garde le signet accent (`Signet`) sur ordinateur ; compteurs en pastille accent, cibles ≥ 44 px | `Nav`, `Tabbar`, `SellerNav`, `SellerTabbar` ; section « Navigation signet » de `binah.css` |
 | `EmptyState` / `ErrorState` / `OfflineState` | états vides, erreur, hors ligne, 404 | `Etats` |
 | `GlassBar` | barre fixe en verre (achat, recherche au pouce, paiement) | `.glass-panel` |
 
@@ -62,10 +62,12 @@ un second champ ni une liste déroulante. Avant la saisie, le panneau montre les
 stock et quelques recherches (`SearchPanel`) ; un nouveau « Chercher un livre » passe par
 `LinkOrSearch`.
 
-**Barre d’onglets mobile** : une pilule ronde (`rounded-full`) qui flotte à 16 px des bords,
-420 px au plus ; le signet de l’onglet courant pend du bord haut de la pilule, court (13 px),
-au-dessus de l’icône, dans la partie droite du bord (12 px de marge intérieure sur les côtés),
-jamais sur l’arrondi.
+**Navigation mobile** (décision du propriétaire, 01/01/2027). La barre du haut : le logo à
+gauche, l’étagère et le panier (avec son compte) à droite, cibles de 48 px. La barre d’onglets
+(lecteur : Accueil, Chercher, Libraires, Moi) est ancrée au pied de l’écran, d’un bord à
+l’autre, toujours visible (sauf au pied de page sur un téléphone tenu en largeur) ; elle est
+dessinée comme une étagère, l’onglet courant est un livre debout, et loin dans une page il
+devient « Haut », le retour en haut. Ce qui flotte au-dessus se place depuis `--tab-bar`.
 
 **Hauteur des pages** : chaque page fait au moins la hauteur de l’écran, même vide ; le pied
 de page commence au bas de l’écran au plus tôt, jamais au milieu (décision de l’utilisateur,

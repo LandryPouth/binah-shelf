@@ -89,6 +89,23 @@
   }
   /* The search's band holds under the nav too: the rayon strip on a phone (39 px), the
      7rem band and its border from 701 px. */
+  /* The home's blocks, one by one under a finger (the mouse has HomeBlocks). Only where they fit: on a
+     shorter screen the page scrolls freely. */
+  @media (pointer: coarse) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    html:has([data-slot="home-blocks"]) {
+      scroll-snap-type: y mandatory;
+    }
+    html:has([data-slot="home-blocks"]) [data-slot="footer-hold"] > * {
+      scroll-snap-align: end;
+      /* As the other blocks (`snapBlock`): gives back the room kept under the bar, or the footer could rest that much too high. */
+      scroll-margin-top: -60px;
+    }
+  }
+  @media (pointer: coarse) and (min-height: 640px) and (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+    html:has([data-slot="home-blocks"]) [data-slot="footer-hold"] > * {
+      scroll-margin-top: -70px;
+    }
+  }
   html:has([data-slot="search-band"]) {
     scroll-padding-top: calc(60px + 39px);
   }

@@ -194,7 +194,7 @@ function SearchDrawerField({
               node.dispatchEvent(new Event("input", { bubbles: true }));
               node.focus();
             }}
-            className={cn("grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-mist hover:text-ink", focusRing)}
+            className={cn("grid size-11 shrink-0 place-items-center desktop:size-9 rounded-full text-muted hover:bg-mist hover:text-ink", focusRing)}
           >
             <XIcon size={16} strokeWidth={1.8} aria-hidden="true" />
           </Button>

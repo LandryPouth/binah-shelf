@@ -24,11 +24,6 @@ function Icon({ size = 22, strokeWidth = 1.7, children, ...props }: IconProps) {
   );
 }
 
-export const HomeIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4 11 12 4l8 7v9H4Z" />
-  </Icon>
-);
 export const SearchIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="11" cy="11" r="7" />
@@ -42,22 +37,10 @@ export const StoreIcon = (p: IconProps) => (
     <path d="M10 20v-6h4v6" />
   </Icon>
 );
-export const CartIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z" />
-    <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-  </Icon>
-);
 export const PersonIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="8" r="4" />
     <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-  </Icon>
-);
-export const ShelfIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M5 4v15M9 4v15M14 5.5l3.5 13.5" />
-    <path d="M3 20h18" />
   </Icon>
 );
 /** The seller's storefront (board `SellerTabbar`). */
