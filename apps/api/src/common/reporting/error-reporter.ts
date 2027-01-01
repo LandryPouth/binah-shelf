@@ -42,7 +42,8 @@ const SAME_AGAIN_AFTER_MS = 15 * 60_000;
 const SENT_REMEMBERED_MAX = 1_000;
 /**
  * Never held back, beside every `MONEY_OUT_STOPPED_…`: each of these has its own timer (the money
- * going out's reminders) or is said once of an operation. A money alert is never swallowed.
+ * going out's reminders, the release's 10 min job, story 08-13) or is said once of an operation. A
+ * money alert is never swallowed.
  * `PAYMENT_POLL_FAILED` is not one of them: it comes back at every read that fails.
  */
 const NEVER_HELD_BACK: ReadonlySet<string> = new Set([
@@ -55,6 +56,8 @@ const NEVER_HELD_BACK: ReadonlySet<string> = new Set([
   'PAYMENT_IDOPER_TAKEN',
   'PAYMENT_SENDING_STALE',
   'PAYMENT_REQUIRES_REVIEW',
+  'ESCROW_MISMATCH',
+  'ESCROW_RELEASE_FAILED',
 ]);
 
 const neverHeldBack = ({ source, errorCode = '' }: ErrorContext) =>

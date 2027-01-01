@@ -187,6 +187,15 @@ describe('SentryErrorReporter: the same failure is sent once in 15 min (story 08
     expect(sent()).toBe(codes.length * 2);
   });
 
+  it('the release’s alerts all leave, at every run of its 10 min job (story 08-13)', () => {
+    const reporter = reporterAt();
+    const error = thrown([LIBRARY]);
+    for (let run = 0; run < 6; run++, time += 10 * MINUTE) {
+      for (const errorCode of ['ESCROW_MISMATCH', 'ESCROW_RELEASE_FAILED']) reporter.capture(error, { source: 'payment', errorCode, operationId: 'op-1' });
+    }
+    expect(sent()).toBe(12);
+  });
+
   it('a failure that repeats is held back, the failed polls of one payment included', () => {
     const reporter = reporterAt();
     const codes = ['DISBURSEMENT_JOB_FAILED', 'DISBURSEMENT_HOOK_FAILED', 'DISBURSEMENT_SEND_FAILED', 'DISBURSEMENT_END_FAILED', 'PAYMENT_POLL_FAILED', 'PROVIDER_ERROR', 'PROVIDER_UNKNOWN'];

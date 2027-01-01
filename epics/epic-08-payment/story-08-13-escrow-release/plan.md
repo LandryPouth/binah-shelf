@@ -188,6 +188,14 @@ One P2 (a flaky test), no defect in how money is released.
 - [x] P3-3 AC 11 of spec.md says « 404 or 401 »: a reader on the seller's route gets 403 from the role guard, whatever the ref. Fix: say so.
 - [~] P3-4 `DisputesService` exported by `disputes/public` for the e2e only: stays set aside, with the reviewer's agreement.
 
+### Round 3 — PASS (Opus, merge and both money stories together)
+
+Three P3.
+
+- [x] P3-1 The release job runs every 10 min and `SentryErrorReporter` sends the same failure once per 15 min (08-14), so every other `ESCROW_MISMATCH`, and a repeated `ESCROW_RELEASE_FAILED`, is not sent, against « told once per run » (spec.md). Fixed: both codes in `NEVER_HELD_BACK`; unit test with the real reporter and 10 min steps, red first (6 sent of 12); `ESCROW_` named in the Sentry rule « L'argent qui sort ».
+- [x] P3-2 The runbook's list of jobs has no 15, 16 or 17 and nothing says what to do for the two codes. Fixed: the three jobs and « Le séquestre n'est pas libéré » in `docs/ops/runbook.md`.
+- [x] P3-3 The restore procedure stops payouts, not releases: a dispute opened since the backup is lost and its money would be released. Fixed: `docs/ops/backups.md` sets `ESCROW_RELEASE_ENABLED=false` before a restore (or a return to a past instant), until those disputes are checked.
+
 ## Merge of origin/develop
 
 01/01/2027, `12d0bd7f` (08-14, PR #185, and 15-14, PR #186) merged into `a18d1f59`. Seven conflicts, each two additions at the same place: both sides kept, nothing dropped.
