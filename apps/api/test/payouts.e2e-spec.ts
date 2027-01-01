@@ -341,6 +341,24 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     expect(await view(waiting)).toMatchObject({ state: 'NUMBER_LATER', numberMasked: masked(next), at: coming.activeFrom!.toISOString() });
   });
 
+  it('a replacement not confirmed yet is said as such, not as refused nor missing', async () => {
+    const page = await shop('310-pending', { digit: 8 });
+    await released(page.id);
+    await pass();
+    await send();
+    const next = msisdn(0);
+    const typed = (storeId: string, number: string) => world.prisma.payoutNumber.create({ data: { storeId, operator: 'MTN', msisdn: number } });
+    const row = await typed(page.id, next);
+    expect(await view(page)).toMatchObject({ state: 'NUMBER_PENDING', numberMasked: masked(next), at: null });
+    // The refused digits typed again replace nothing.
+    await world.prisma.payoutNumber.update({ where: { id: row.id }, data: { status: 'CANCELLED' } });
+    await typed(page.id, page.msisdn);
+    expect(await view(page)).toMatchObject({ state: 'NUMBER_REFUSED', numberMasked: masked(page.msisdn) });
+    const first = await shop('first-pending', { number: 'unconfirmed' });
+    await released(first.id);
+    expect(await view(first)).toMatchObject({ state: 'NUMBER_PENDING', numberMasked: masked(first.msisdn) });
+  });
+
   it('a queued payout says it waits while no send leaves; handed over, it is on its way', async () => {
     const page = await shop('waiting');
     await released(page.id);
@@ -443,21 +461,22 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   });
 
   it('criterion 9: the shop waiting longest since its last paid payout goes first', async () => {
-    const [first, second] = await inIdOrder(['order-a', 'order-b']);
-    await released(first!.id, 10_000);
-    await released(second!.id, 10_000);
+    // The lower id is the one paid last, so that the ids alone give the other order.
+    const [recent, longest] = await inIdOrder(['order-a', 'order-b']);
+    await released(recent!.id, 10_000);
+    await released(longest!.id, 10_000);
     await pass();
     await send();
-    // Paid at 10:00 both; the second again the next day, so the first waits longer.
-    await released(second!.id, 1_000);
+    // Paid at 10:00 both; the lower one again the next day, so the other waits longer.
+    await released(recent!.id, 1_000);
     answers(inserted('pays'));
     await pass(1);
     await send();
-    await released(first!.id, 500_000);
-    await released(second!.id, 500_000);
+    await released(recent!.id, 500_000);
+    await released(longest!.id, 500_000);
     world.money.dailyMaxXaf = 556_000;
     await pass(4);
-    expect([(await payouts(first!.id)).length, (await payouts(second!.id)).length]).toEqual([2, 2]);
+    expect([(await payouts(recent!.id)).length, (await payouts(longest!.id)).length]).toEqual([2, 2]);
   });
 
   it('criterion 9: P10, what was asked in the last 24 h is taken off the room, refunds too', async () => {
@@ -494,6 +513,106 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     await refund(400_000, 'HELD');
     await pass();
     expect(await statuses(page.id)).toEqual([[300_000, 'QUEUED']]);
+  });
+
+  /** Everything queued leaves at `asked` and is confirmed, without the job: the room counts it at that instant. */
+  async function paidAt(asked: Date) {
+    for (const d of await world.prisma.disbursement.findMany({ where: { status: 'QUEUED', kind: 'SHOP' }, orderBy: { createdAt: 'asc' } })) {
+      await world.prisma.$transaction(async (tx) => {
+        await tx.providerOperation.create({ data: { disbursementId: d.id, kind: 'DISBURSE', state: 'SUCCEEDED', amountXaf: d.amountXaf, idoper: `OP-${randomUUID()}`, createdAt: asked, settledAt: asked } });
+        await tx.disbursement.update({ where: { id: d.id }, data: { status: 'SUCCEEDED', settledAt: asked } });
+        await world.hook.settled(tx, { id: d.id, kind: 'SHOP', originId: d.originId, amountXaf: d.amountXaf, paidXaf: d.amountXaf, unpaidXaf: 0, outcome: 'paid' });
+      });
+    }
+  }
+  const noRoom = () => world.captured.mock.calls.map(([, context]) => context).filter((context) => context.errorCode === 'PAYOUT_BATCH_WAITING');
+  const PASSES = ['10:00', '10:10', '10:20', '10:30', '10:40', '10:50', '11:00', '11:10', '11:20', '11:30', '11:40', '11:50'];
+
+  it('a large shop is paid within days, however small shops refill the day’s limit', async () => {
+    const small = [await shop('turn-a'), await shop('turn-b'), await shop('turn-c')];
+    for (const s of small) await released(s.id, 150_000);
+    await pass();
+    await paidAt(at(0, '10:01'));
+    const big = await shop('turn-big');
+    await released(big.id, 500_000);
+    for (const day of [1, 2]) {
+      for (const s of small) await released(s.id, 150_000);
+      for (const time of PASSES) {
+        await pass(day, time);
+        await paidAt(new Date(at(day, time).getTime() + 60_000));
+      }
+    }
+    expect(await statuses(big.id)).toEqual([[500_000, 'PAID']]);
+    await checkLedger(big.id, ...small.map((s) => s.id));
+  });
+
+  it('a shop without room since an earlier day keeps its turn, and is reported at the last pass', async () => {
+    const [big, small, behind] = await inIdOrder(['keep-big', 'keep-small', 'keep-behind']);
+    await released(big!.id, 500_000);
+    await released(small!.id, 300_000);
+    await refund(500_000, 'SUCCEEDED', at(-1, '11:55'));
+    // The first day: the next one is tried, and nothing is said while passes are left.
+    await pass(0, '11:40');
+    expect([await statuses(big!.id), await statuses(small!.id)]).toEqual([[], [[300_000, 'QUEUED']]]);
+    expect(noRoom()).toEqual([]);
+    await pass(0, '11:50');
+    expect(noRoom()).toEqual([{ source: 'payment', errorCode: 'PAYOUT_BATCH_WAITING', storeId: big!.id }]);
+    // Two days on, still no room: nothing behind it is queued.
+    await released(behind!.id, 1_000);
+    await refund(500_000, 'SUCCEEDED', at(1, '11:55'));
+    await pass(2);
+    expect([await statuses(big!.id), await statuses(behind!.id)]).toEqual([[], []]);
+    await pass(2, '11:50');
+    expect(noRoom()).toHaveLength(2);
+    expect(await statuses(behind!.id)).toEqual([]);
+    await pass(3);
+    expect([await statuses(big!.id), await statuses(behind!.id)]).toEqual([[[500_000, 'QUEUED']], [[1_000, 'QUEUED']]]);
+    await checkLedger(big!.id, small!.id, behind!.id);
+  });
+
+  it('what is left of a shop paid yesterday was not due yet: the next one is tried', async () => {
+    const [large, behind] = await inIdOrder(['rest-large', 'rest-behind']);
+    await released(large!.id, 700_000);
+    await released(behind!.id, 1_000);
+    await pass(2);
+    // Confirmed in this order: the large one has waited longer.
+    await paidAt(at(2, '10:01'));
+    await released(behind!.id, 1_000);
+    // 99 000 F of room: too little for the 200 000 F left, enough for the other.
+    await refund(300_000, 'SUCCEEDED', at(2, '10:30'));
+    await pass(3);
+    expect([await statuses(large!.id), await statuses(behind!.id)]).toEqual([
+      [[500_000, 'PAID']],
+      [
+        [1_000, 'PAID'],
+        [1_000, 'QUEUED'],
+      ],
+    ]);
+    await checkLedger(large!.id, behind!.id);
+  });
+
+  it('a gate stopped during a pass queues nothing more', async () => {
+    const [first, second] = await inIdOrder(['stop-a', 'stop-b']);
+    for (const s of [first!, second!]) await released(s.id);
+    const queue = world.doors.queue.bind(world.doors);
+    vi.spyOn(world.doors, 'queue').mockImplementationOnce(async (tx, request) => {
+      await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: new Date(), stopCode: 'CEILING', stopId: randomUUID() } });
+      return queue(tx, request);
+    });
+    await pass();
+    expect([await statuses(first!.id), await statuses(second!.id)]).toEqual([[[14_000, 'QUEUED']], []]);
+    expect(await available(second!.id)).toBe(14_000);
+  });
+
+  it('a payout under way says what of it was already sent', async () => {
+    const page = await shop('part-sent');
+    await released(page.id);
+    await pass();
+    const row = await only(page.id);
+    await world.prisma.providerOperation.create({ data: { disbursementId: row.disbursementId, kind: 'DISBURSE', state: 'SUCCEEDED', amountXaf: 9_999, idoper: `OP-${randomUUID()}`, createdAt: new Date(), settledAt: new Date() } });
+    expect(await view(page)).toMatchObject({ state: 'SENDING', amountXaf: 14_000, sentXaf: 9_999 });
+    await world.prisma.payout.update({ where: { id: row.id }, data: { status: 'HELD', reason: 'NOT_SENT' } });
+    expect(await view(page)).toMatchObject({ state: 'CHECKING', amountXaf: 14_000, sentXaf: 9_999 });
   });
 
   it.each([
@@ -711,7 +830,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   it('criterion 18: each state of the shop’s view, its own shop only, every number masked', async () => {
     const page = await shop('c18');
     const other = await shop('c18-other');
-    expect(await view(page)).toEqual({ availableXaf: 0, state: 'BELOW_MIN', amountXaf: null, at: null, numberMasked: masked(page.msisdn), last: null });
+    expect(await view(page)).toEqual({ availableXaf: 0, state: 'BELOW_MIN', amountXaf: null, sentXaf: 0, at: null, numberMasked: masked(page.msisdn), last: null });
     await released(page.id);
     // Today's 10:00 until the 11:50 pass by the database's clock, else tomorrow's.
     const planned = await view(page);

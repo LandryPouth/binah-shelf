@@ -43,6 +43,8 @@ export function NextPayout({ payout, now }: { payout: NextPayoutView; now: Date 
         return t("numberLater", { amount, date: format.date(payout.at!), time: format.clockAt(payout.at!) });
       case "NUMBER_REFUSED":
         return t("numberRefused", { amount, number });
+      case "NUMBER_PENDING":
+        return t("numberPending", { amount, number });
       default:
         return t("paused", { amount });
     }
@@ -73,7 +75,9 @@ export function NextPayout({ payout, now }: { payout: NextPayoutView; now: Date 
       ) : (
         <p className={LINE}>{line()}</p>
       )}
-      {state === "NO_NUMBER" || state === "NUMBER_REFUSED" ? (
+      {/* A payout under way that left in part: the figure above is the whole of it. */}
+      {payout.sentXaf > 0 ? <p className="mt-1 max-w-[560px] text-[15px] text-ink-2 tabular-nums">{t("sent", { amount: format.price(payout.sentXaf) })}</p> : null}
+      {state === "NO_NUMBER" || state === "NUMBER_REFUSED" || state === "NUMBER_PENDING" ? (
         <Button asChild variant="ink" className="mt-5 h-11.5 rounded-full px-5.5 no-underline">
           <Link href={settings}>{state === "NO_NUMBER" ? t("addNumber") : t("seeNumber")}</Link>
         </Button>

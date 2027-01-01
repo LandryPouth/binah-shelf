@@ -38,7 +38,7 @@ One e2e file at a time through `binah-heavy`.
 - [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too (thirteen or none).
 - [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too. The whole list is in ORDER.md.
 - [ ] (before: later) Say what happens to the money of a shop that stays suspended for good (proposed: you pay it by hand, and 08-18 records it).
-- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`, `binah_s0806f1_test`).
+- [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`, `binah_s0806f1_test`, `binah_s0806f2_test`).
 
 ## Result
 
@@ -71,6 +71,10 @@ Own database `binah_s0806_browser`, demo bookseller of Bastos, Playwright on the
 ### Review round 1 fixes
 
 The 4 P2 and 5 P3 of plan.md « Round 1 » fixed, decisions under plan.md « Decisions ». Run: `payouts.e2e` 46, `payouts-races.e2e` 13, `disbursements` (4 files), `payout-rule.spec` 21, `next-payout.test.tsx` 46; typecheck of `api`, `web`, `openapi-client`; lint of `api` and `web`, `check-messages`, `api:check`, `check-project-name`, `lint:deps`. Each new test failed on the old code. The new `WAITING` and « past 10:00 » lines were not looked at in a browser. Database `binah_s0806f1_test` left to drop.
+
+### Review round 2 fixes
+
+develop merged (08-13 in). The P2 and the P3 of plan.md « Round 2 » fixed, one carried to 08-07; decisions under « Review round 2 ». New: state `NUMBER_PENDING`, field `sentXaf`, `balanceOf(…, until)`, Sentry `PAYOUT_BATCH_WAITING`; no migration. Run: `payouts.e2e`, `payouts-races.e2e`, `migrations/payouts.e2e`, `escrow.e2e`, `ledger.e2e` (130 tests); API unit tests of payments and ledger (510); web `next-payout`, messages (97); `backup.test.mjs` (37); typecheck and lint of `api` and `web`, `api-check`, `lint:deps`, message, token, native-element, project-name and pinned-action checks. With their fix removed, the five new or changed batch tests failed. `NUMBER_PENDING` and the « already sent » line were not looked at in a browser.
 
 ### Rollback Notes
 

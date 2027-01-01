@@ -51,17 +51,25 @@ export const batchHour = (at: Date): boolean => {
   return hour >= PAYOUT_HOUR && hour <= LAST_PASS_HOUR;
 };
 
+/** The last pass, 11:50, of `at`'s day in Douala. */
+const lastPassMs = (at: Date): number => Date.parse(`${doualaDay(at)}T${PAYOUT_HOUR}:00:00+01:00`) + (LAST_PASS_HOUR - PAYOUT_HOUR) * 3_600_000 + LAST_PASS_MINUTE * 60_000;
+
+/** Whether no pass is left today after this one. */
+export const isLastPass = (at: Date): boolean => at.getTime() >= lastPassMs(at);
+
+/** The last pass of the day before: money already available then was due before today. */
+export const previousLastPassAt = (at: Date): Date => new Date(lastPassMs(at) - DAY_MS);
+
 /**
  * The 10:00 of the passes a shop can next be paid at: today's until the last pass (11:50), even once
  * past, unless today has its payout; else tomorrow's.
  */
 export function nextPayoutAt(now: Date, paidToday: boolean): Date {
   const today = Date.parse(`${doualaDay(now)}T${PAYOUT_HOUR}:00:00+01:00`);
-  const lastPass = today + (LAST_PASS_HOUR - PAYOUT_HOUR) * 3_600_000 + LAST_PASS_MINUTE * 60_000;
-  return new Date(!paidToday && now.getTime() < lastPass ? today : today + DAY_MS);
+  return new Date(!paidToday && !isLastPass(now) ? today : today + DAY_MS);
 }
 
-export type PayoutState = 'SENDING' | 'WAITING' | 'CHECKING' | 'SUSPENDED' | 'OWING' | 'BELOW_MIN' | 'NUMBER_REFUSED' | 'NO_NUMBER' | 'NUMBER_LATER' | 'PAUSED' | 'PLANNED';
+export type PayoutState = 'SENDING' | 'WAITING' | 'CHECKING' | 'SUSPENDED' | 'OWING' | 'BELOW_MIN' | 'NUMBER_REFUSED' | 'NO_NUMBER' | 'NUMBER_LATER' | 'NUMBER_PENDING' | 'PAUSED' | 'PLANNED';
 
 export type PayoutFacts = {
   /** A payout is QUEUED. */
@@ -78,6 +86,8 @@ export type PayoutFacts = {
   payable: boolean;
   /** A confirmed number waits for its date. */
   scheduled: boolean;
+  /** A number typed and not confirmed yet: its code, its holder check, the shop's « Oui » or the admin. */
+  pending: boolean;
   /** The gate stopped, `MONEY_OUT` off or the batch disabled. */
   paused: boolean;
 };
@@ -90,8 +100,11 @@ export function payoutState(facts: PayoutFacts): PayoutState {
   if (facts.availableXaf < 0) return 'OWING';
   if (facts.suspended) return 'SUSPENDED';
   if (facts.availableXaf < PAYOUT_MIN_XAF) return 'BELOW_MIN';
-  // A replacement already confirmed: the shop has done what « refused » asks.
-  if (facts.payable && facts.refused) return facts.scheduled ? 'NUMBER_LATER' : 'NUMBER_REFUSED';
-  if (!facts.payable) return facts.scheduled ? 'NUMBER_LATER' : 'NO_NUMBER';
+  // A replacement, confirmed or not: the shop has done what « refused » or « add a number » asks.
+  if (!facts.payable || facts.refused) {
+    if (facts.scheduled) return 'NUMBER_LATER';
+    if (facts.pending) return 'NUMBER_PENDING';
+    return facts.payable ? 'NUMBER_REFUSED' : 'NO_NUMBER';
+  }
   return facts.paused ? 'PAUSED' : 'PLANNED';
 }

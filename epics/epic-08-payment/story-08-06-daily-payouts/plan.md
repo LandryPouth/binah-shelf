@@ -164,6 +164,14 @@ Review round 1 (01/01/2027):
 - A refused number with a scheduled replacement reads `NUMBER_LATER`.
 - A shop skipped for lack of room has no guaranteed turn: « oldest due first » needs the date each balance passed 500 F. The runbook says so instead.
 
+Review round 2 (01/01/2027):
+
+- **Refines the spec's batch step 5** (« the next shop is tried »): that stays for a shop whose money is due today. A shop without room whose money was already due (500 F available at the previous day's 11:50 pass, and no payout that day) ends the pass: nothing behind it is queued, so the room that frees itself is its own. Cost: a day where less than the room leaves, and large daily refunds can hold every shop behind one large payout; `PAYOUT_BATCH_WAITING` says it at each 11:50.
+- « Already due » is read from the ledger as it stood then (`balanceOf(…, until)`), not stored. A shop not payable the day before (number waiting, batch stopped) counts as due too: prudent side.
+- `PAYOUT_BATCH_WAITING` (with `storeId`) is reported for every shop without room at the last pass, first day included.
+- The gate and the switches are read again before each shop.
+- New state `NUMBER_PENDING` (a replacement typed, not confirmed); new `sentXaf` in the shop's view (what of the payout under way was confirmed).
+
 ## Two stories at once (08-07)
 
 08-06 and 08-07 can be coded at the same time; either merges first. Neither calls the other.
@@ -193,7 +201,7 @@ Review round 1 (01/01/2027):
 | `SENDING` | {amount} en cours d’envoi vers le {number}. | {amount} on its way to {number}. |
 | `WAITING` | Votre versement de {amount} vers le {number} attend : les versements sont en pause. Votre argent reste à vous. | Your payout of {amount} to {number} is waiting: payouts are paused. Your money stays yours. |
 | `PLANNED`, past 10:00 | Aujourd’hui avant 12 h, sinon demain à 10 h, sur le {number}. | Today before 12:00, or else tomorrow at 10:00, to {number}. |
-| `CHECKING` | {amount} en cours de vérification. Votre argent est suivi, rien n’est perdu. | {amount} being checked. Your money is tracked, nothing is lost. |
+| `CHECKING` | Votre versement de {amount} est en cours de vérification. Votre argent est suivi, rien n’est perdu. | Your payout of {amount} is being checked. Your money is tracked, nothing is lost. |
 | `BELOW_MIN` | {amount} disponibles. Un versement part à partir de 500 F. | {amount} available. A payout leaves from 500 F. |
 | `OWING` | À rembourser : {amount}, déduits de vos prochaines ventes. | To pay back: {amount}, taken from your next sales. |
 | `NO_NUMBER` | {amount} disponibles. Ajoutez votre numéro de versement pour les recevoir. | {amount} available. Add your payout number to receive it. |
@@ -201,6 +209,8 @@ Review round 1 (01/01/2027):
 | `NUMBER_LATER` | {amount} disponibles. Votre numéro pourra être payé à partir du {date} à {time}. | {amount} available. Your number can be paid from {date} at {time}. |
 | `NUMBER_REFUSED` | {amount} disponibles. L’opérateur a refusé le {number} : vérifiez-le ou changez-le. | {amount} available. The operator refused {number}: check it or change it. |
 | button | Voir mon numéro | See my number |
+| `NUMBER_PENDING` (button « Voir mon numéro ») | {amount} disponibles. Votre numéro {number} attend encore sa confirmation. | {amount} available. Your number {number} is still waiting to be confirmed. |
+| `SENDING`, `WAITING`, `CHECKING`, a part already sent | Dont {amount} déjà envoyés. | {amount} of it already sent. |
 | `SUSPENDED` | {amount} gardés. Les versements reprennent quand votre boutique est réactivée. | {amount} kept. Payouts start again when your shop is reinstated. |
 | `PAUSED` | {amount} disponibles. Les versements sont en pause ; votre argent reste à vous. | {amount} available. Payouts are paused; your money stays yours. |
 | `last`, paid | Dernier versement : {amount}, le {date}. | Last payout: {amount}, on {date}. |
@@ -307,10 +317,10 @@ pnpm run test
 
 ### Round 2 — FAIL (independent, Opus 5.6, 01/01/2027; no double payment, no wrong number)
 
-- [ ] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:115-117` — at the default limits, a shop with a large balance skipped for room can wait for ever, silently, while small shops refill the 24 h window each day — fix (a): when a shop is skipped for room and its money was already due on an earlier day, queue nothing for the shops behind it in that pass (a first-day skip still tries the next shop; refines the spec's line, note it); (b) report `PAYOUT_BATCH_WAITING` with the `storeId` when a shop is still skipped at the last pass, runbook. Test: three small shops at 150 000 F a day, one never-paid shop at 500 000 F, paid within days.
-- [ ] P3 `test/payouts.e2e-spec.ts` criterion 9 order test passes with the order removed — fix: the lower-id shop is the recently paid one.
-- [ ] P3 a refund over the 10 % margin stops the gate — carried to 08-07 (room checked before queueing, or the refund waits).
-- [ ] P3 `next-payout.service.ts` — `CHECKING` and `WAITING` show the whole amount when a part was already paid — fix: the part confirmed, or « versement de … ».
-- [ ] P3 a replacement number awaiting the admin reads `NUMBER_REFUSED` — fix: a line for the other in-progress states.
-- [ ] P3 `payout-batch.service.ts` `pass` — the gate is read once per pass — fix: read again per shop.
-- [ ] P3 `docs/ops/backups.md` step 7 — name the 10:00 batch and `PAYOUT_BATCH_ENABLED=false`.
+- [x] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:115-117` — at the default limits, a shop with a large balance skipped for room can wait for ever, silently, while small shops refill the 24 h window each day — fix (a): when a shop is skipped for room and its money was already due on an earlier day, queue nothing for the shops behind it in that pass (a first-day skip still tries the next shop; refines the spec's line, note it); (b) report `PAYOUT_BATCH_WAITING` with the `storeId` when a shop is still skipped at the last pass, runbook. Test: three small shops at 150 000 F a day, one never-paid shop at 500 000 F, paid within days.
+- [x] P3 `test/payouts.e2e-spec.ts` criterion 9 order test passes with the order removed — fix: the lower-id shop is the recently paid one.
+- [~] P3 a refund over the 10 % margin stops the gate — carried to 08-07 (room checked before queueing, or the refund waits).
+- [x] P3 `next-payout.service.ts` — `CHECKING` and `WAITING` show the whole amount when a part was already paid — fix: the part confirmed, or « versement de … ».
+- [x] P3 a replacement number awaiting the admin reads `NUMBER_REFUSED` — fix: a line for the other in-progress states.
+- [x] P3 `payout-batch.service.ts` `pass` — the gate is read once per pass — fix: read again per shop.
+- [x] P3 `docs/ops/backups.md` step 7 — name the 10:00 batch and `PAYOUT_BATCH_ENABLED=false`.

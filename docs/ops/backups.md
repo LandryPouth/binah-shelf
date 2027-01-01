@@ -141,7 +141,7 @@ Il faut `psql` et `pg_restore` (version de la base ou plus récente), `age`, la 
 envois partis depuis la sauvegarde : elle les croit à faire et les **renverrait**. Avant de
 restaurer quoi que ce soit (la sauvegarde ci-dessous, ou un retour à un instant passé chez Neon),
 retirer `MONEY_OUT` du service de l'API sur Render, y poser `ESCROW_RELEASE_ENABLED=false` et
-attendre le redéploiement. Les deux ne reviennent qu'à l'étape 7.
+`PAYOUT_BATCH_ENABLED=false`, et attendre le redéploiement. Les trois ne reviennent qu'à l'étape 7.
 
 **Les libérations du séquestre (story 08-13) ne s'arrêtent pas avec `MONEY_OUT`.** Une base restaurée
 ne connaît pas les litiges ouverts depuis la sauvegarde : 24 h après la remise, elle libérerait leur
@@ -208,6 +208,9 @@ argent, et une libération ne se reprend pas. `ESCROW_RELEASE_ENABLED=false` lai
    peut repartir, **ne pas remettre `MONEY_OUT` et ne pas relancer** (inscrire un résultat à la
    main arrive avec la story 08-09). Une fois chaque envoi expliqué : remettre `MONEY_OUT=on` (s'il
    l'était avant), puis relancer ([runbook.md](runbook.md), « L'argent ne sort plus »).
+   `PAYOUT_BATCH_ENABLED` : **le lot de 10 h** (story 08-06) voit encore disponible l'argent d'un
+   versement parti depuis la sauvegarde et le **paierait une deuxième fois**. Ne le remettre à
+   `true` (ou le retirer) qu'une fois chacun de ces versements inscrit au grand livre.
    `ESCROW_RELEASE_ENABLED` : ne le remettre à `true` (ou le retirer) qu'une fois vérifiés les
    litiges ouverts depuis la sauvegarde (dans l'ancienne base si elle répond, sinon auprès des
    lecteurs et des boutiques) ; tant que l'un d'eux manque à la base restaurée et n'est pas réglé,
@@ -229,9 +232,9 @@ dépend de l'offre : la vérifier dans la console. C'est le premier recours apr�
 récente ; la sauvegarde chiffrée sert quand le compte ou le projet lui-même est perdu.
 
 Un retour à un instant passé oublie lui aussi les envois d'argent faits depuis, et les litiges
-ouverts depuis : retirer `MONEY_OUT` et poser `ESCROW_RELEASE_ENABLED=false` **avant**, puis, avant de
-les remettre, l'arrêt de l'étape 3 sur la base revenue, et la comparaison et la vérification des
-litiges de l'étape 7.
+ouverts depuis : retirer `MONEY_OUT` et poser `ESCROW_RELEASE_ENABLED=false` et
+`PAYOUT_BATCH_ENABLED=false` **avant**, puis, avant de les remettre, l'arrêt de l'étape 3 sur la base
+revenue, et la comparaison et la vérification des litiges de l'étape 7.
 
 L'étape 3 se sert de deux variables que seule l'autre voie avait posées. Ici, dans bash, donner
 d'abord la chaîne de la base revenue, sans mot de passe, et son mot de passe, ligne par ligne :

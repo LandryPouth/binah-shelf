@@ -27,7 +27,7 @@ const { default: SellerMoneyPage } = await import("@/app/[locale]/(seller)/selle
 const NUMBER = "+237 6•• •• •• 08";
 /** 09:00 in Douala on 3 January. */
 const NOW = new Date("2027-01-03T08:00:00.000Z");
-const view = (more: Partial<NextPayoutView>): NextPayoutView => ({ availableXaf: 14_000, state: "PLANNED", amountXaf: null, at: null, numberMasked: NUMBER, last: null, ...more });
+const view = (more: Partial<NextPayoutView>): NextPayoutView => ({ availableXaf: 14_000, state: "PLANNED", amountXaf: null, sentXaf: 0, at: null, numberMasked: NUMBER, last: null, ...more });
 const section = () => document.querySelector<HTMLElement>('[data-slot="next-payout"]')!;
 /** The section's text, its no-break spaces read as spaces. */
 const said = () => section().textContent!.replace(/\s+/g, " ");
@@ -47,12 +47,13 @@ const STATES: [string, Partial<NextPayoutView>, string, string][] = [
   ["PLANNED above 500 000 F", { availableXaf: 700_000, state: "PLANNED", amountXaf: 500_000, at: "2027-01-04T09:00:00.000Z" }, "Le reste part le jour suivant : 500 000 F au plus par jour.", "The rest leaves the next day: 500,000 FCFA a day at most."],
   ["SENDING", { availableXaf: 0, state: "SENDING", amountXaf: 14_000 }, "14 000 F en cours d’envoi vers le +237 6•• •• •• 08.", "14,000 FCFA on its way to +237 6•• •• •• 08."],
   ["WAITING", { availableXaf: 0, state: "WAITING", amountXaf: 14_000 }, "Votre versement de 14 000 F vers le +237 6•• •• •• 08 attend : les versements sont en pause. Votre argent reste à vous.", "Your payout of 14,000 FCFA to +237 6•• •• •• 08 is waiting: payouts are paused. Your money stays yours."],
-  ["CHECKING", { availableXaf: 0, state: "CHECKING", amountXaf: 14_000 }, "14 000 F en cours de vérification. Votre argent est suivi, rien n’est perdu.", "14,000 FCFA being checked. Your money is tracked, nothing is lost."],
+  ["CHECKING", { availableXaf: 0, state: "CHECKING", amountXaf: 14_000 }, "Votre versement de 14 000 F est en cours de vérification. Votre argent est suivi, rien n’est perdu.", "Your payout of 14,000 FCFA is being checked. Your money is tracked, nothing is lost."],
   ["BELOW_MIN", { availableXaf: 300, state: "BELOW_MIN" }, "300 F disponibles. Un versement part à partir de 500 F.", "300 FCFA available. A payout leaves from 500 FCFA."],
   ["OWING", { availableXaf: -3_000, state: "OWING" }, "À rembourser : 3 000 F, déduits de vos prochaines ventes.", "To pay back: 3,000 FCFA, taken from your next sales."],
   ["NO_NUMBER", { state: "NO_NUMBER", numberMasked: null }, "14 000 F disponibles. Ajoutez votre numéro de versement pour les recevoir.", "14,000 FCFA available. Add your payout number to receive it."],
   ["NUMBER_LATER", { state: "NUMBER_LATER", at: "2027-01-06T10:05:00.000Z" }, "14 000 F disponibles. Votre numéro pourra être payé à partir du 6 janv. 2027 à 11 h 05.", "14,000 FCFA available. Your number can be paid from 6 Jan 2027 at 11:05."],
   ["NUMBER_REFUSED", { state: "NUMBER_REFUSED" }, "14 000 F disponibles. L’opérateur a refusé le +237 6•• •• •• 08 : vérifiez-le ou changez-le.", "14,000 FCFA available. The operator refused +237 6•• •• •• 08: check it or change it."],
+  ["NUMBER_PENDING", { state: "NUMBER_PENDING" }, "14 000 F disponibles. Votre numéro +237 6•• •• •• 08 attend encore sa confirmation.", "14,000 FCFA available. Your number +237 6•• •• •• 08 is still waiting to be confirmed."],
   ["SUSPENDED", { state: "SUSPENDED", numberMasked: null }, "14 000 F gardés. Les versements reprennent quand votre boutique est réactivée.", "14,000 FCFA kept. Payouts start again when your shop is reinstated."],
   ["PAUSED", { state: "PAUSED" }, "14 000 F disponibles. Les versements sont en pause ; votre argent reste à vous.", "14,000 FCFA available. Payouts are paused; your money stays yours."],
 ];
@@ -69,6 +70,21 @@ describe("« Prochain versement » (story 08-06)", () => {
       expect(screen.getByRole("heading", { level: 2, name: "Next payout" })).toBeInTheDocument();
       expect(said()).toContain(en);
     });
+  });
+
+  it.each(["SENDING", "WAITING", "CHECKING"] as const)("%s with a part already sent says how much", (state) => {
+    show(view({ availableXaf: 0, state, amountXaf: 14_000, sentXaf: 9_999 }), "fr");
+    expect(said()).toContain("Dont 9 999 F déjà envoyés.");
+  });
+
+  it("with a part already sent, in English", () => {
+    show(view({ availableXaf: 0, state: "CHECKING", amountXaf: 14_000, sentXaf: 9_999 }), "en");
+    expect(said()).toContain("9,999 FCFA of it already sent.");
+  });
+
+  it("says nothing about a part when none was sent", () => {
+    show(view({ availableXaf: 0, state: "CHECKING", amountXaf: 14_000 }), "fr");
+    expect(said()).not.toContain("déjà envoyés");
   });
 
   it("says nothing about « the rest » when the whole balance leaves", () => {
@@ -95,6 +111,7 @@ describe("« Prochain versement » (story 08-06)", () => {
   it.each([
     ["NO_NUMBER", "Ajouter un numéro"],
     ["NUMBER_REFUSED", "Voir mon numéro"],
+    ["NUMBER_PENDING", "Voir mon numéro"],
   ] as const)("%s leads to the payout number", (state, name) => {
     show(view({ state }), "fr");
     expect(within(section()).getByRole("link", { name }).getAttribute("href")).toMatch(/\/seller\/settings\?tab=payout$/);

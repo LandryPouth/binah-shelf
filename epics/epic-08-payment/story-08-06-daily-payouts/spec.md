@@ -65,9 +65,10 @@ The hook of kind `SHOP`, registered at start, runs in 08-14's transaction.
 | `OWING` | the balance is below 0 |
 | `SUSPENDED` | the shop is suspended |
 | `BELOW_MIN` | the balance is from 0 to 499 F |
-| `NUMBER_REFUSED` | MMGate refused this number, and no replacement with other digits is scheduled (else `NUMBER_LATER`) |
-| `NO_NUMBER` | no payable number, none scheduled |
-| `NUMBER_LATER` | no payable number, one scheduled; `at` = its date |
+| `NUMBER_REFUSED` | MMGate refused this number, and no replacement with other digits is scheduled or being confirmed |
+| `NO_NUMBER` | no payable number, none scheduled or being confirmed |
+| `NUMBER_LATER` | no payable number, or a refused one, and a replacement scheduled; `at` = its date |
+| `NUMBER_PENDING` | no payable number, or a refused one, and a replacement not confirmed yet (code, holder check, « Oui », admin) |
 | `PAUSED` | gate stopped, `MONEY_OUT` off or batch disabled |
 | `PLANNED` | none of these: `amountXaf` (the batch's amount), `at` = today's 10:00 until the 11:50 pass, even once past (unless today has its payout), else tomorrow's |
 

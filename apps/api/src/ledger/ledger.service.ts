@@ -57,12 +57,13 @@ export class Ledger {
 
 /**
  * The balance of `account`, on its natural side, of one order or shop when asked. A key given without
- * a value is refused: it would answer everyone's money for one.
+ * a value is refused: it would answer everyone's money for one. `until`: as it stood then, by the
+ * time each transaction was written.
  */
-export async function balanceOf(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>, account: LedgerAccount, of: LedgerOwner = {}): Promise<number> {
+export async function balanceOf(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>, account: LedgerAccount, of: LedgerOwner = {}, until?: Date): Promise<number> {
   for (const [key, value] of Object.entries(of)) if (!value) throw new Error(`balanceOf: ${key} is given without a value`);
   const { _sum } = await db.ledgerEntry.aggregate({
-    where: { account, ...(of.orderId ? { orderId: of.orderId } : {}), ...(of.storeId ? { storeId: of.storeId } : {}) },
+    where: { account, ...(of.orderId ? { orderId: of.orderId } : {}), ...(of.storeId ? { storeId: of.storeId } : {}), ...(until ? { transaction: { createdAt: { lte: until } } } : {}) },
     _sum: { amountXaf: true },
   });
   return naturalXaf(account, francs(_sum.amountXaf));

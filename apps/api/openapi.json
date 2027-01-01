@@ -20494,6 +20494,7 @@
               "NUMBER_REFUSED",
               "NO_NUMBER",
               "NUMBER_LATER",
+              "NUMBER_PENDING",
               "PAUSED",
               "PLANNED"
             ],
@@ -20503,6 +20504,10 @@
             "type": "number",
             "nullable": true,
             "description": "SENDING, WAITING, CHECKING: the payout under way; PLANNED: what leaves next"
+          },
+          "sentXaf": {
+            "type": "number",
+            "description": "Of the payout under way, what the provider confirmed already sent, in F; else 0"
           },
           "at": {
             "type": "string",
@@ -20529,6 +20534,7 @@
           "availableXaf",
           "state",
           "amountXaf",
+          "sentXaf",
           "at",
           "numberMasked",
           "last"

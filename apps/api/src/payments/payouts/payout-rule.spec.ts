@@ -1,5 +1,5 @@
 import { DISBURSEMENT_MAX_XAF } from '../disbursements/disbursement-rule.js';
-import { batchHour, batchLimitXaf, doualaDay, nextPayoutAt, numberRefused, PAYOUT_MAX_XAF, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, payoutState, type PayoutFacts } from './payout-rule.js';
+import { batchHour, batchLimitXaf, doualaDay, isLastPass, nextPayoutAt, numberRefused, PAYOUT_MAX_XAF, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, payoutState, previousLastPassAt, type PayoutFacts } from './payout-rule.js';
 
 /*
  * The 10:00 batch's rules (story 08-06), pure: the amount (P5, P6), the share of the day's limit (P9
@@ -48,11 +48,17 @@ describe('the days and hours, in Douala (UTC+1)', () => {
     expect(next('2027-01-04T23:59:00')).toBe('2027-01-05T09:00:00.000Z');
     expect(next('2027-01-04T08:00:00', true)).toBe('2027-01-05T09:00:00.000Z');
   });
+
+  it('the last pass is 11:50; money available at yesterday’s was due before today', () => {
+    const last = (time: string) => isLastPass(new Date(`2027-01-04T${time}+01:00`));
+    expect([last('10:00:00'), last('11:49:59'), last('11:50:00'), last('11:59:59')]).toEqual([false, false, true, true]);
+    for (const time of ['00:00:00', '10:00:00', '11:50:00', '23:59:59']) expect(previousLastPassAt(new Date(`2027-01-04T${time}+01:00`)).toISOString()).toBe('2027-01-03T10:50:00.000Z');
+  });
 });
 
 describe('what a shop reads: the first state that is true', () => {
   /** Everything true at once: each line below removes the winner and reads the next one. */
-  const all: PayoutFacts = { sending: true, waiting: true, checking: true, suspended: true, availableXaf: -1, refused: true, payable: false, scheduled: true, paused: true };
+  const all: PayoutFacts = { sending: true, waiting: true, checking: true, suspended: true, availableXaf: -1, refused: true, payable: false, scheduled: true, pending: true, paused: true };
   /** Nothing under way, no debt, not suspended. */
   const idle = { sending: false, checking: false, suspended: false };
 
@@ -67,9 +73,13 @@ describe('what a shop reads: the first state that is true', () => {
     ['BELOW_MIN', { ...idle, availableXaf: 0 }],
     // The replacement of a refused number waits: nothing left to check or change.
     ['NUMBER_LATER', { ...idle, availableXaf: 500, payable: true }],
-    ['NUMBER_REFUSED', { ...idle, availableXaf: 500, payable: true, scheduled: false }],
+    // A replacement typed and not confirmed yet, of a refused number or of none.
+    ['NUMBER_PENDING', { ...idle, availableXaf: 500, payable: true, scheduled: false }],
+    ['NUMBER_REFUSED', { ...idle, availableXaf: 500, payable: true, scheduled: false, pending: false }],
     ['NUMBER_LATER', { ...idle, availableXaf: 500, refused: false }],
-    ['NO_NUMBER', { ...idle, availableXaf: 500, refused: false, scheduled: false }],
+    ['NUMBER_PENDING', { ...idle, availableXaf: 500, refused: false, scheduled: false }],
+    ['NO_NUMBER', { ...idle, availableXaf: 500, refused: false, scheduled: false, pending: false }],
+    // A number that can be paid is paid, whatever change is under way.
     ['PAUSED', { ...idle, availableXaf: 500, refused: false, payable: true }],
     ['PLANNED', { ...idle, availableXaf: 500, refused: false, payable: true, paused: false }],
   ])('%s', (state, change) => {
