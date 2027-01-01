@@ -112,7 +112,7 @@ describe('« Argent » (story 08-09)', () => {
       ['post', '/v1/admin/money/compare'],
     ] as const;
 
-    it.each(routes)('%s %s: 401 or 404 signed out, 404 for a reader and a seller, 403 without the second factor', async (method, path) => {
+    it.each(routes)('%s %s: 404 signed out, 404 for a reader and a seller, 403 without the second factor', async (method, path) => {
       const call = (cookie?: string) => (cookie ? request(app.getHttpServer())[method](path).set('Cookie', cookie) : request(app.getHttpServer())[method](path));
       await call().expect(404);
       const reader = await world.reader('reader');
@@ -122,7 +122,7 @@ describe('« Argent » (story 08-09)', () => {
       const fresh = await world.reader('second-admin');
       await prisma.user.update({ where: { id: fresh.id }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
       const res = await call(fresh.cookie).expect(403);
-      expect(res.body.code).toBe('SECOND_FACTOR_REQUIRED');
+      expect(res.body.error.code).toBe('SECOND_FACTOR_REQUIRED');
       expect(await prisma.reconciliationRun.count()).toBe(0);
     });
   });
@@ -226,7 +226,7 @@ describe('« Argent » (story 08-09)', () => {
     const answers = await Promise.all([compare(), compare()]);
     expect(answers.map((res) => res.status).sort((a, b) => a - b)).toEqual([200, 429]);
     const refused = answers.find((res) => res.status === 429)!;
-    expect(refused.body).toMatchObject({ code: 'RECONCILIATION_TOO_SOON', details: { retryAt: expect.any(String) } });
+    expect(refused.body.error).toMatchObject({ code: 'RECONCILIATION_TOO_SOON', details: { retryAt: expect.any(String) } });
     expect(balance).toHaveBeenCalledTimes(1);
     const done = answers.find((res) => res.status === 200)!;
     expect(done.body.run).toMatchObject({ verdict: 'DRIFT', soldeXaf: 100, cashXaf: 0, differenceXaf: 100 });

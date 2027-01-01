@@ -51,10 +51,18 @@ describe('the verdict of a comparison (story 08-09)', () => {
     for (const verdict of ['MATCH', 'IN_FLIGHT', 'FEES'] as const) expect(isTrouble({ verdict, gapCount: 0 })).toBe(false);
   });
 
-  it('the same trouble: same verdict, difference and counts; anything else is a new one', () => {
+  it('the same unexplained difference: same difference and counts; anything else is a new one', () => {
     const told = { verdict: 'DRIFT', differenceXaf: -2_000n, unbooked: 0, stray: 1, payouts: 0 } as const;
     expect(isSameTrouble(told, { ...told })).toBe(true);
     for (const other of [{ differenceXaf: -2_001n }, { stray: 2 }, { unbooked: 1 }, { payouts: 1 }, { verdict: 'MATCH' as const }]) expect(isSameTrouble(told, { ...told, ...other })).toBe(false);
+  });
+
+  it('a hole in the entries stays the same trouble while the explained difference moves with each sale', () => {
+    const gap = { verdict: 'FEES', differenceXaf: -471n, unbooked: 1, stray: 0, payouts: 0 } as const;
+    expect(isSameTrouble(gap, { ...gap, differenceXaf: -942n })).toBe(true);
+    expect(isSameTrouble(gap, { ...gap, verdict: 'MATCH', differenceXaf: 0n })).toBe(true);
+    expect(isSameTrouble(gap, { ...gap, unbooked: 2 })).toBe(false);
+    expect(isSameTrouble(gap, { ...gap, verdict: 'DRIFT', differenceXaf: -2_000n })).toBe(false);
   });
 
   it('the most MMGate takes: 300 basis points by default, 0 to 1 000, whole, anything else refused at start', () => {

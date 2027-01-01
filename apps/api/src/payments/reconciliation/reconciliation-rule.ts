@@ -42,8 +42,12 @@ export const isTrouble = ({ verdict, gapCount }: { verdict: ReconciliationVerdic
 /** What makes two nights' trouble one and the same. */
 export type Trouble = { verdict: ReconciliationVerdict; differenceXaf: bigint; unbooked: number; stray: number; payouts: number };
 
-export const isSameTrouble = (a: Trouble, b: Trouble): boolean =>
-  a.verdict === b.verdict && a.differenceXaf === b.differenceXaf && a.unbooked === b.unbooked && a.stray === b.stray && a.payouts === b.payouts;
+export function isSameTrouble(a: Trouble, b: Trouble): boolean {
+  // The difference is the trouble only when nothing explains it. Explained (fees, money under way),
+  // it moves with every sale, and a hole in the entries would be said again every night.
+  const unexplained = a.verdict === 'DRIFT' || b.verdict === 'DRIFT';
+  return a.unbooked === b.unbooked && a.stray === b.stray && a.payouts === b.payouts && (!unexplained || (a.verdict === b.verdict && a.differenceXaf === b.differenceXaf));
+}
 
 /**
  * Assumption (unconfirmed, owner absent 01/01/2027): MMGate takes at most 3 % of an operation. To be
