@@ -9,7 +9,7 @@ Proposed on 14/12/2026, **decided by the owner the same day** (decisions below, 
 - Problem: a reader can place an order (epic 07) and the shop can hand it over with the code (09-01), but nobody can pay. `markPaid` runs only through the dev script `order:mark-paid`; no shop is ever paid, no reader is ever refunded, and the commission of rule A1 is a number no money follows. *(repo-observed: `apps/api/src/orders/mark-paid.ts` « for epic 08's verified webhook and, until then, the dev script »; `apps/api/src/orders/commission.ts` « the payout is epic 08's »; user-stated: `docs/product/business-rules.md` A1–A12, owner decisions of 14/12/2026)*
 - Actors: a reader paying with MTN MoMo or Orange Money on a phone; a shop owner paid once a day by Mobile Money; the Binah Shelf owner, alone, who sets the rates, sees the money and the alerts, and decides the rare manual cases; MMGate (v2 API: collect, pay out, read an operation, read our balance — no webhook, no escrow, no refund, no sandbox).
 - Success signal: Aïcha pays `BNH-1512-0001` (13 000 F of books, 1 000 F delivery, 1 690 F « Frais de service ») with MTN and the order reads « Payée » within a minute; Page 237 hands it over with her code; 24 h later 14 000 F becomes *available* to Page 237 and leaves at 10:00 the next morning to its verified number; Page 237 reads it in « Relevés »; the nightly reconciliation finds our ledger equal to MMGate's `SOLDE`. Works at 390 px and 1440 px, in `/fr` and `/en`. *(user-stated: owner decisions 3, 6, 8)*
-- Appetite: 12 stories (10 planned; on 30/12/2026, 08-11 split from 08-02 and 08-12 from 08-03; above the usual 7: one money path cannot ship half-built; see Decisions).
+- Appetite: 15 stories (10 planned; on 30/12/2026, 08-11 split from 08-02 and 08-12 from 08-03; on 31/12/2026, 08-13 from 08-04, 08-14 from 08-06 and 08-15 from 08-07; above the usual 7: one money path cannot ship half-built; see Decisions).
 - No-gos: cards and bank transfers; another provider (the adapter keeps the door open); v1 SMS; MMGate's referral programme; a payout sent from an admin form; immediate payouts (even with the trust option); returns with shipping back (epic 17); points and sanctions (epic 18); invoices and tax documents. Must not change: 07-06's `markPaid` contract (it stays the only way an order becomes `PAID`); 09-01's code and `HANDED_OVER`; 09-04/09-05's dispute module owning the dispute (08 only reads its outcome); the journal's append-only contract.
 - Assumptions: (feasibility, riskiest) polling `GET /v2/transactions/{IDOPER}` confirms a collection fast enough for checkout (G1) — tested by 08-01 with the simulated provider, then in the real-money test plan; (feasibility) a payout outbox absorbs 311/305/307 without losing money — tested by 08-06; (value) a reader accepts paying a visible « Frais de service » — tested in the pilot (abandoned checkouts after the fee line, 08-03).
 
@@ -59,53 +59,49 @@ Each gap of MMGate and what we build (study §4). Story in the last column.
 
 ### Escrow (G4) — ours
 
-Integer francs, append-only `LedgerEntry` (double entry, each with an origin: rule A5). Accounts: `provider_cash`, `escrow_held[order]`, `shop_available[shop]` (may go **negative**: the debt of decision 5), `shop_paid_out`, `platform_revenue`, `provider_fees`, `refunds_pending`, `suspense`.
+Integer francs, append-only double entry (`LedgerTransaction` + `LedgerEntry`, 08-04), each transaction with one origin, unique (rule A5). **A debit is positive, a credit is negative**, and every transaction sums to 0; callers say `debit` or `credit` with a positive amount; `balanceOf` answers each account on its natural side. Accounts: `PROVIDER_CASH` (our MMGate balance as we count it, debit), `ESCROW_HELD` (order, shop), `SUSPENSE` (order), `SHOP_AVAILABLE` (shop; negative: the debt of decision 5), `PAYOUT_IN_FLIGHT` (shop), `REFUNDS_PENDING` (order), `PLATFORM_REVENUE` (all credit), `PROVIDER_FEES` and `OWNER_WITHDRAWN` (debit).
 
-1. **PAID** (collection 400): `provider_cash` +total, `escrow_held[order]` +total.
-2. **Released** 24 h after `HANDED_OVER` (09-01) or 09-03's manual confirmation — **at the handover** when the trust option is on (08-08) — and never while a dispute is open: `escrow_held` −total; `shop_available` +shop share; `platform_revenue` +service fees (reader part + shop part). The commission is final only here (rule A6).
-3. **Not handed over**: never released; owner alert at 7 days after payment, then refund (08-07).
-4. **Refund** (whole or some books, 08-07): from `escrow_held` while held; after release, `shop_available` is debited (it may go negative) and the reader's refund waits until the debt is covered, or the owner decides.
-5. **Paid out** at 10:00 (08-06): `shop_available` → `shop_paid_out` on 400; a failure reverses the entry.
-- Balances are sums over entries, never an editable number. Invariant (08-09): `Σ escrow_held + Σ max(shop_available, 0) + Σ refunds_pending + platform_revenue (not withdrawn) + suspense − provider_fees ≈ SOLDE`, any drift alerts.
+Origins: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry). The accounts and side each may write: a closed list the database holds (08-04's spec.md, « What each entry may write »).
+
+1. **PAID** (collection 400): debit `PROVIDER_CASH` +total, credit `ESCROW_HELD[order, shop]` −total; one `OrderEscrow` row. A success that paid nothing goes to `SUSPENSE[order]` instead.
+2. **Released** 24 h after `HANDED_OVER` (09-01) or 09-03's manual confirmation — **at the handover** when the trust option is on (08-08) — and never while a dispute is open or a refund is owed (08-13): debit `ESCROW_HELD`; credit `SHOP_AVAILABLE` the shop's share and `PLATFORM_REVENUE` the service fees (reader part + shop part). The commission is final only here (rule A6).
+3. **Not handed over**: never released; owner alert at 7 days after payment (08-13), then refund (08-07).
+4. **Refund** (whole or some books, 08-07): from `ESCROW_HELD` while held; after release, `SHOP_AVAILABLE` is debited (it may go negative) and the reader's refund waits until the debt is covered, or the owner decides (08-15).
+5. **Paid out** at 10:00 (08-06): `SHOP_AVAILABLE` → `PAYOUT_IN_FLIGHT` → `PROVIDER_CASH` on 400; a failure reverses the entry.
+- Balances are sums over entries, never an editable number. Invariant (08-09): balance of `PROVIDER_CASH` = MMGate's `SOLDE`, but for the operations in flight; any drift alerts.
 
 ## Backbone
 
 Backbone: the reader pays (MTN) → Orange → a probable duplicate → the fees are right, and the owner can change them → the money is held, then released → the shop's number is verified → the shop is paid at 10:00 → refunds, whole or partial, and debts → trust in a shop → the owner reconciles → the shop reads its statements
 
 ```text
-s1
-├── s2
-│   └── s11
-├── s3
-│   └── s12
-└── s4
-    ├── s5
-    │   └── s6
-    │       ├── s7
-    │       └── s10
-    ├── s8
-    └── s9
+s1 ── s2 ── s11
+s3 ── s12 ─────────────┐
+s3 ── s4 ── s13 ───────┴── s8
+      s4 + s14 ── s7 ──┐
+      s4 + s14 + s5 ── s6 ── s15
+      s4 ── s9
+      s4 ── s10
 ```
 
 - s1 is the walking skeleton: « Payer avec MTN » on the order page → `POST /v1/orders/{ref}/payments` → `PaymentIntent` + `ProviderOperation` → `SimulatedProvider` (or MMGate v2) → the polling job → `markPaid` → the order reads « Payée » on both sides.
 - s2 (Orange), then s11 (duplicate, 600), and s3 (the fee on the order) then s12 (rates in the guichet) deepen checkout after s1. s2 and s11 touch the same payment files: one at a time. s3 starts from s2's end, does not touch `payments`, and changes how an order is created: never at the same time as another story changing `orders.service.ts` or the cart. s4 reads the fees s3 stores.
-- s4 (ledger) starts after s1; everything that moves money builds on it.
-- s5 → s6: no payout to an unverified number. s7 (refunds) needs s6's outbox (a refund is a payout). s10 reads paid-out lines.
-- s14 (money going out, split from s6 on 31/12/2026) needs s1 only, landed: neither the ledger nor a verified number. s6 and s7 send through it and start after it.
-- s8 (trust option) needs s4's release rule and epic 09's disputes (09-04, 09-05) landed. s9 (reconciliation) needs s4.
-- Migrations: s1 (`PaymentIntent`, `ProviderOperation`), s2 (two columns for the code to dial; s11 none), s3 (order rates and fees, old orders filled), s12 (`PricingSetting`), s4 (`LedgerEntry`, `EscrowRelease`), s5 (`PayoutNumber`), s6 (`Payout`), s7 (`Refund`, `RefundItem`), s8 (`ShopTrust`, `Store.partner`, switch), s9 (`ReconciliationRun`). Each picks its timestamp when it starts.
+- s4 (ledger, money in) starts after s1 and reads s3's fees; everything that moves money builds on it. s13 (release, 7 days, order pages) builds on s4.
+- s14 (money going out) needs only s1. s5 → s6: no payout to an unverified number. s6 and s7 (a refund is a payout) need s14's outbox. s10 reads the ledger.
+- s8 (trust option) needs s13's release rule, s12's « Réglages » and epic 09's disputes (09-04, 09-05) landed; its switch stays « Off » until s15 (the shop's debt). s9 (reconciliation) needs s4.
+- Migrations: s1 (`PaymentIntent`, `ProviderOperation`), s2 (two columns for the code to dial; s11 none), s3 (order rates and fees, old orders filled), s12 (`PricingSetting`), s4 (`LedgerTransaction`, `LedgerEntry`, `OrderEscrow`), s5 (`PayoutNumber`), s14 (`Disbursement`, `MoneyOutGate`), s6 (`Payout`), s7 (`Refund`, `RefundItem`), s8 (`ShopTrust`, `Store.partner`, switch), s9 (`ReconciliationRun`). Each picks its timestamp when it starts.
 
 ## Boundaries
 
 - allowed:
   - `apps/api/src/payments` (new, s1) → `orders/public` (`markPaid`, an order's amounts, parties, status, `handedOverAt`), `identity/public`, `notifications/public`, `audit/public`, `common` (cron lock, limits, text guard), `prisma`, `packages/shared`. It owns the provider adapter, intents, operations, refunds and payouts.
-  - `apps/api/src/ledger` (new, s4) → `prisma`, `audit/public`; called by `payments` only through `ledger/public` (`post(entries)`, `balanceOf(account)`).
+  - `apps/api/src/ledger` (new, s4), a leaf → `prisma` only (the caller writes the journal); called by `payments` only through `ledger/public` (`Ledger.post(tx, { origin, lines })`, `balanceOf`, `totals`).
   - `payments` → `disputes/public` (open dispute on an order, its outcome and refunded items) and `shops/public` (approval date, partner flag, payout number owner).
   - `apps/api/src/admin` → `payments/public`, `ledger/public` (owner's money view, settings).
   - `apps/api/src/pricing` (new, s3), a leaf → `prisma`, `common` (and `audit/public`, s12): the rates of now, the one fee calculation, the shop's share, the fees of a partial refund. `cart`, `orders`, `payments` and `admin` read it through `pricing/public`. Amended on 30/12/2026: `orders` → `payments` would be a cycle (`payments` already uses `orders/public`).
-- writes: `PaymentIntent`, `ProviderOperation`, `Payout`, `Refund*`, `PayoutNumber`, `ShopTrust`, `ReconciliationRun` only from `payments`; `PricingSetting` only from `pricing`; `LedgerEntry` only from `ledger`; `Order.status` still only from `orders` (`markPaid`).
-- forbidden: `ledger` → anything but `prisma` and `audit`; `orders` → `ledger` or `payments`; `disputes` → `payments` or `ledger` (08 reads the dispute's outcome, never the reverse); `apps/web` computing an amount, a fee, a release date or eligibility (one exception, s3: the checkout adds the delivery fee it shows to the API's total, each part being compared when the order is created); any route sending a payout from a request body.
-- enforced by dependency-cruiser: `payments-boundaries`, `ledger-only-from-payments`, `payments-public-only` (s1, s4), `pricing-boundaries`, `pricing-public-only` (s3); a spec that only `ledger` writes `LedgerEntry` and that no UPDATE/DELETE touches it.
+- writes: `PaymentIntent`, `ProviderOperation`, `Payout`, `Refund*`, `PayoutNumber`, `ShopTrust`, `ReconciliationRun`, `OrderEscrow` only from `payments`; `PricingSetting` only from `pricing`; `LedgerTransaction` and `LedgerEntry` only from `ledger`; `Order.status` still only from `orders` (`markPaid`).
+- forbidden: `ledger` → anything but `prisma`; `orders` → `ledger` or `payments`; `disputes` → `payments` or `ledger` (08 reads the dispute's outcome, never the reverse); `apps/web` computing an amount, a fee, a release date or eligibility (one exception, s3: the checkout adds the delivery fee it shows to the API's total, each part being compared when the order is created); any route sending a payout from a request body.
+- enforced by dependency-cruiser: `payments-boundaries`, `ledger-only-from-payments`, `payments-public-only` (s1, s4), `pricing-boundaries`, `pricing-public-only` (s3); a spec that only `ledger` writes `LedgerTransaction` and `LedgerEntry` and that no UPDATE/DELETE touches them; the database's triggers (08-04).
 - account deletion: `payments` registers an `AccountDeletionHooks` hook that keeps money rows (commercial and accounting record) and anonymises the person, as orders do.
 
 approved by: Assumption (owner absent 14/12): approved as planned — same split as `disputes` (epic 09); the ledger isolated because rule A5 is the one rule nothing may bypass.
@@ -115,7 +111,7 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 1. [story-08-01-pay-with-mtn](story-08-01-pay-with-mtn/spec.md) — walking skeleton: « Payer avec MTN », the adapter (v2 + simulated), intents and operations, polling, `markPaid`, « Payée » on both sides *(STRICT)*
 2. [story-08-02-orange-and-duplicates](story-08-02-orange-and-duplicates/spec.md) — Orange's passive USSD flow: the operator follows the number, checkbox, one checked code and its countdown, what to do when time is over *(STRICT)*
 3. [story-08-03-service-fees-and-rates](story-08-03-service-fees-and-rates/spec.md) — « Frais de service » (10 % + the provider's fee) paid by the reader at launch, seen from the cart on, copied at order creation; every « vous recevez » of the shop true *(STRICT)*
-4. [story-08-04-ledger-and-escrow](story-08-04-ledger-and-escrow/spec.md) — the ledger; money held at payment, released 24 h after the code, frozen by a dispute, never released without handover (alert at 7 days) *(STRICT)*
+4. [story-08-04-ledger-and-escrow](story-08-04-ledger-and-escrow/spec.md) — the ledger: every payment received booked in balanced, unchangeable entries, held for its order or set aside *(STRICT)*
 5. [story-08-05-verified-payout-number](story-08-05-verified-payout-number/spec.md) — the shop's payout number: WhatsApp code, holder's name through MMGate, 72 h protection on change *(STRICT)*
 6. [story-08-06-daily-payouts](story-08-06-daily-payouts/spec.md) — one payout per shop per day at 10:00 (min 500 F), outbox with 311/305/307 handling, debts deducted *(STRICT)*
 7. [story-08-07-refunds-whole-or-partial](story-08-07-refunds-whole-or-partial/spec.md) — refunds of an order or some of its books, from a cancellation, a dispute (09-04/09-05), 7 days without handover, or a late payment; the shop's debt after release *(STRICT)*
@@ -124,11 +120,13 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 10. [story-08-10-shop-statements](story-08-10-shop-statements/spec.md) — the shop's « Relevés »: held, available, paid out, « à rembourser », next payout, per order *(STANDARD)*
 11. [story-08-11-duplicate-payments](story-08-11-duplicate-payments/spec.md) — ETAT 600: the 5-minute wait, another number, « Payer quand même » with confirmation, and the same payment on another of her orders; run right after 08-02 *(STRICT)*
 12. [story-08-12-adjust-rates](story-08-12-adjust-rates/spec.md) — « Réglages »: the commission, the provider's fee and the reader's share, with a reason and a history (folds 10-06); run right after 08-03 *(STRICT)*
+13. [story-08-13-escrow-release](story-08-13-escrow-release/spec.md) — split from 08-04: the release 24 h after the code, the freeze by a dispute or a refund owed, the 7-day alert, the line on the order pages *(STRICT)*
 14. [story-08-14-money-going-out](story-08-14-money-going-out/spec.md) — the one door money leaves by, for payouts (08-06) and refunds (08-07): written before each call, never resent when unknown, 311 split, 305 / 307 stop, a switch off by default outside development; nothing visible, no route *(STRICT)*
+15. story-08-15-shop-debt — split from 08-07: the shop's debt after a release, deducted from its next payouts *(STRICT)*
 
 ## Context Strategy
 
-- Default execution mode: `STRICT` for s1–s9, s11 and s12 (money, a secret token, another party's money, irreversible payouts); s10 `STANDARD` (read-only on the ledger).
+- Default execution mode: `STRICT` for s1–s9 and s11–s15 (money, a secret token, another party's money, irreversible payouts); s10 `STANDARD` (read-only on the ledger).
 - Scout pre-step: s1 (every reader and writer of `Order.status` and `markPaid`, checkout 07-04, the order page 07-05) and s4 (every place that reads `shopFeeXaf`, `buyerFeeXaf` or `shopShareXaf`).
 - Patterns in the repo: `orders/mark-paid.ts` (the only way to `PAID`), `orders/payment.config.ts` (env refused at start), `pricing/service-fees.ts` (s3: the only fee calculation), `common/cron-lock` (14-04), `common/throttler/per-user-limits.ts` (14-03), `phone-verification` (WhatsApp code), `notifications/public` (epic 11), `audit` `AUDIT_KINDS` (10-02), the guichet's tab list (10-01), `AlertOverlay` reason pattern (10-03).
 - Boards: Paiement, Paiement-mobile, Checkout-payer-mobile (s1–s3; Orange's code and the duplicate screens are not drawn: 08-02's and 08-11's plan.md list them; nor are the fee line and « Réglages »: 08-03's and 08-12's do), Vendeur-releves, Vendeur-releves-mobile (s10), Vendeur-reglages (s5), Admin-guichet (s8, s9, s12). A screen with no board follows the closest one and `docs/design/ui-rules.md`.
@@ -162,7 +160,7 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 - Assumption (owner absent 30/12): the cross-order rule applies to the first « Payer » too (08-11).
 - Assumption (owner absent 30/12): 08-03 split into the fee on the order (08-03) and the rates in the guichet (08-12): the first is what readers and shops see and pay, the second a tool for the owner.
 - Assumption (owner absent 30/12): the provider's rate is one percentage on the books (dearer collection + dearer payout). What MMGate takes on the delivery and on the fee itself is ours. With 2 % and 1 % supposed: about 454 F of an order of 13 000 F + 1 000 F, whose fees are 1 690 F; about 11 F lost on 500 F of books delivered for 2 000 F; about 471 F lost on that first order if it is refunded in full. No minimum fee. To confirm with the owner.
-- Twelve stories in one epic: the money path is one bounded context with one invariant; split into two epics, the first would end with money held that nobody can pay out or refund. The doctor's size warning is accepted for this reason.
+- Twelve stories in one epic (fifteen since 31/12/2026): the money path is one bounded context with one invariant; split into two epics, the first would end with money held that nobody can pay out or refund. The doctor's size warning is accepted for this reason.
 - Assumption (owner absent 14/12): the global rate applies to the books only (rule A1: never on delivery); MMGate's fee on the delivery part is ours. Reading of decision 8 « le client paie tout »: the reader pays the 10 % and the provider fees as « Frais de service », the shop receives its full book price and delivery fee at launch (study §9). To confirm with the owner.
 - Assumption (owner absent 14/12): a full refund returns everything the reader paid, service fees included; a partial refund returns the chosen books and their share of the service fees; refund payout fees are ours (Vinted refunds its protection fee the same way: study §10).
 - Assumption (owner absent 14/12): the dispute window is 24 h after handover, aligned on the escrow release (09-04 changed from 48 h), so an ordinary dispute never creates a debt. To confirm with the owner.

@@ -126,6 +126,12 @@ main :
 - [ ] (before: deploy) In the real-money tests: is the payer charged exactly the amount asked, or more? Read MMGate's fees for a collection and for a payout, MTN and Orange, then set the provider rate (dearer collection + dearer payout) in « Réglages » (08-12), or `PROVIDER_FEE_BPS` (3 % = 300) if 08-12 is not there yet.
 - [ ] (before: deploy) Deploying 08-03, in this order: check that payment is still closed and nobody orders; Manual Deploy of `binah-api` (its pre-deploy applies `20261231120000_order_service_fees` while the old API serves: every « Payer » answers 500 until the new one takes over); then at once Promote the web build (until then an old page's « Payer » answers 400; a page left open is reloaded). No order is written in that window. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
 
+#### 08-04 · Le grand livre ([story](../epics/epic-08-payment/story-08-04-ledger-and-escrow/))
+
+- [ ] (before: deploy) Before this migration: payment closed, no collection already succeeded, and, when the migration of 08-03 is already applied, no order whose fees are not its rates (two queries in `docs/deployment.md`, « Paiement (epic 08) »).
+- [ ] (before: deploy) After this deploy, once the old API is stopped: run the query of the successful collections with no ledger entry; it returns nothing (`docs/deployment.md`, « Paiement (epic 08) »).
+- [ ] (before: deploy) The privacy page says we keep the record of money received, held and paid, without a name or a number: one change with 08-01's to-do on the legal texts.
+
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 
 - [ ] (before: deploy) `MMGATE_V1_USER` and `MMGATE_V1_PASSWORD` of the « binah-api » MMGate user on the API host (never the owner's admin login): the API refuses to start in production without them.

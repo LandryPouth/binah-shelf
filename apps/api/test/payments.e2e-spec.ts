@@ -11,6 +11,7 @@ import { OrderPayments } from '../src/orders/public/index.js';
 import { databaseNow, MmgateProvider, PAYMENT_POLL_JOB, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
+import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'payments-e2e-';
@@ -52,6 +53,8 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
   afterAll(async () => {
     const mine = { order: { store: { slug: { startsWith: PREFIX } } } };
     const orders = await prisma.order.findMany({ where: mine.order, select: { id: true } });
+    // The ledger refuses a DELETE: its rows go first, with its triggers off (story 08-04).
+    await forgetLedger(prisma, orders.map((o) => o.id));
     await prisma.providerOperation.deleteMany({ where: { intent: mine } });
     await prisma.paymentIntent.deleteMany({ where: mine });
     await prisma.auditEntry.deleteMany({ where: { subjectType: 'Order', subjectId: { in: orders.map((o) => o.id) } } });
@@ -819,5 +822,11 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     } finally {
       process.env.PAYMENT_ACCOUNT_LIMIT = before;
     }
+  });
+
+  // Story 08-04: kept last, so it reads what every test above left.
+  it('the ledger is what the orders and payments of this file say (story 08-04)', async () => {
+    const orders = await prisma.order.findMany({ where: { store: { slug: { startsWith: PREFIX } } }, select: { id: true } });
+    expect((await expectLedger(prisma, orders.map((o) => o.id))).successes).toBeGreaterThan(0);
   });
 });

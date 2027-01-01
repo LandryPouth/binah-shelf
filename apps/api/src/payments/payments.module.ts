@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule, IdentityProofModule } from '../identity/public/index.js';
+import { LedgerModule } from '../ledger/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
 import { DisbursementBook } from './disbursements/disbursement-book.js';
@@ -31,7 +32,8 @@ import { createPaymentProvider } from './provider/provider.config.js';
 /**
  * Payments (epic 08): a reader's Mobile Money payment of an order, asked by « Payer » and confirmed
  * by the polling job alone. Owns the provider adapter (`provider/`), `PaymentIntent` and
- * `ProviderOperation` (`payments-writes.spec.ts`). Uses `orders/public`, `audit/public`,
+ * `ProviderOperation` (`payments-writes.spec.ts`), and `OrderEscrow`; the money of each success is
+ * booked through `ledger/public` (story 08-04). Uses `orders/public`, `audit/public`,
  * `identity/public`, prisma and common (`payments-boundaries`); others use only `payments/public`.
  * The provider is read once at start: a wrong or missing variable stops the API, naming it.
  * It registers what a deleted account keeps (`forgetPayer`), and that an order whose payment is under
@@ -45,7 +47,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
  * with `phone-verification/public`, `notifications/public` and `shops/public`.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule],
   controllers: [PaymentsController, SellerPayoutNumberController],
   providers: [
     PaymentsService,
