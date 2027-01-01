@@ -1,3 +1,5 @@
+import type { InStockOffer } from '../catalog/public/index.js';
+
 /**
  * A reader's request (story 11-01): the bounds the API enforces, the same as `REQUEST_RULES` of
  * packages/shared, which the web form keeps to (request-rules.spec.ts checks they agree), and
@@ -111,4 +113,18 @@ export function suggestedPrice(offerPrices: readonly number[]): number | null {
       ? sorted[middle]!
       : (sorted[middle - 1]! + sorted[middle]!) / 2;
   return Math.max(SUGGESTED_MIN_XAF, Math.floor(median / 100) * 100);
+}
+
+/** What a found request snapshots of the offers that fit, for « Trouvé chez … »; read live by the lists too (story 11-09 review). */
+export function foundFacts(fitting: InStockOffer[]) {
+  const cheapest = fitting.reduce((low, offer) => (offer.priceXaf < low.priceXaf ? offer : low));
+  const shops = new Set(fitting.map((offer) => offer.storeId)).size;
+  return {
+    foundShops: shops,
+    foundPriceXaf: cheapest.priceXaf,
+    foundShopName: shops === 1 ? cheapest.storeName : null,
+    foundCondition: shops === 1 ? cheapest.condition : null,
+    // Story 15-12: the printings it was found with (`FOUND_WITH_ANOTHER_WORK`).
+    foundBookIds: [...new Set(fitting.map((offer) => offer.bookId))],
+  };
 }

@@ -26,7 +26,7 @@ const results: SearchResults = {
   shops: 3,
   next: null,
   items: [
-    { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 3000, matchedAlias: null, languages: ["fr"] },
+    { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 3000, matchedAlias: null, titleLanguage: null, languages: ["fr"] },
     {
       slug: "chemin-d-europe",
       title: "Chemin d’Europe",
@@ -35,7 +35,7 @@ const results: SearchResults = {
       photoIsCover: false,
       shopsCount: 1,
       minPriceXaf: 2800,
-      matchedAlias: null,
+      matchedAlias: null, titleLanguage: null,
       languages: ["fr"],
     },
   ],

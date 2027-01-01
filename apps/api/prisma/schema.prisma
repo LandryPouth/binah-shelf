@@ -187,7 +187,8 @@ model Book {
   workAuthor     String?            @default(dbgenerated("binah_work_author(author)")) @ignore
   workKey        String?            @default(dbgenerated("binah_work_key(title, author)")) @ignore
   /// The id of the work's oldest printing (its own when alone), and the rayon of the oldest printing
-  /// that has one: kept by the database's triggers (CHECK Book_workId_set).
+  /// that has one: kept by the database's triggers (CHECK Book_workId_set). Story 15-12: the printings
+  /// of one key, or of the two keys of a French and an English title paired by a sure link.
   workId         String?            @db.Uuid @ignore
   workRayon      Rayon?             @ignore
   /// The summaries of the work this printing heads (story 15-11), kept by the database.
@@ -213,6 +214,8 @@ model Book {
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
   @@index([workKey])
   @@index([workId])
+  /// Story 15-12: the pairs are computed per compared author.
+  @@index([workAuthor])
 }
 
 /// One edition of a work (story 04-01): what a seller sells and a copy names. Bounded by CHECK
@@ -1323,6 +1326,8 @@ enum BookTitleAliasSource {
   BNF
   SELLER
   CATALOGUE_MATCH
+  /// Story 15-12: the owner's own title, by hand (story 15-16 writes it): sure by itself, first among the links.
+  OWNER
 }
 
 /// A book's title as published in another language (story 15-03), never machine-translated.
@@ -1373,11 +1378,14 @@ model BookTitleAliasClaim {
 /// Every shop that ever vouched for an alias (review round 3 of 15-03): written with each claim, kept
 /// when the claim goes. A shop that took part in a link never makes it hold on its own.
 model BookTitleAliasVoucher {
-  aliasId   String         @db.Uuid
-  alias     BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
-  storeId   String         @db.Uuid
-  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  createdAt DateTime       @default(now())
+  aliasId     String         @db.Uuid
+  alias       BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  storeId     String         @db.Uuid
+  store       Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime       @default(now())
+  /// Story 15-12: the day a published copy of the shop first carried the title, its vote for a pair;
+  /// null while the shop typed it on drafts only.
+  publishedAt DateTime?      @default(now())
 
   @@id([aliasId, storeId])
   @@index([storeId])
@@ -1429,6 +1437,9 @@ model BookRequest {
   foundPriceXaf     Int?
   foundShopName     String?
   foundCondition    BookCondition?
+  /// Story 15-12: the printings of the copies it was found with; the sweep opens it again once one
+  /// left the work of the book asked for.
+  foundBookIds      String[]          @default([]) @db.Uuid
   /// Hidden by the owner after the fact (audited): out of every list, its answers stay.
   hiddenAt          DateTime?
   /// « Une photo de la couverture ? » (story 11-04): the reader's upload, one per request, and its

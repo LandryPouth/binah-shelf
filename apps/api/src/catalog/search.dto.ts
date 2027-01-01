@@ -153,9 +153,16 @@ export class BookCardDto {
   @ApiProperty({
     type: () => MatchedAliasDto,
     nullable: true,
-    description: "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+    description: "The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found",
   })
   matchedAlias: MatchedAliasDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given',
+    example: 'fr',
+  })
+  titleLanguage: string | null;
   @ApiProperty({
     type: [String],
     description:

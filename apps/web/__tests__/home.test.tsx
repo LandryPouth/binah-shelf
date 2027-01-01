@@ -46,7 +46,7 @@ const card = (item: SearchItem, index: number): BookCard => ({
   photoIsCover: false,
   shopsCount: 1 + (index % 2),
   minPriceXaf: item.priceXaf,
-  matchedAlias: null,
+  matchedAlias: null, titleLanguage: null,
   languages: ["fr"],
 });
 

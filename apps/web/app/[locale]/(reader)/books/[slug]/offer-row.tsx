@@ -80,20 +80,26 @@ export function OfferRow({ offer, title, author, where, shopHref, language, edit
   // Measured while clamped; once opened, « Réduire » stays.
   const clamped = useOverflows(description, !expanded);
   const shop = offer.store.name;
+  // Story 15-12: a copy under the book's other title keeps that title, on its row, its cover and in its names.
+  const copyTitle = offer.title ?? title;
+  const titled = offer.title && language
+    ? t.rich("offers.otherTitle", { title: offer.title, language, i: (chunks) => <i>{chunks}</i> })
+    : null;
   const condition = t(`conditions.${offer.condition}`);
   const alt = t("photoAlt", { shop });
   // The last picture is the edition's cover its seller kept (story 15-01, review P2-4): named as the book's cover, never as the copy's photo.
-  const coverAlt = offer.coverIncluded ? t("coverAlt", { title }) : undefined;
+  const coverAlt = offer.coverIncluded ? t("coverAlt", { title: copyTitle }) : undefined;
   // Story 11-05: the copy's table of contents, shown last in « L'exemplaire », named as such.
   const pictures = offer.tableOfContentsUrl ? [...offer.photos, offer.tableOfContentsUrl] : offer.photos;
   const alts = offer.tableOfContentsUrl
-    ? pictures.map((_, index) => (index === pictures.length - 1 ? t("tableOfContentsAlt", { title }) : coverAlt && index === offer.photos.length - 1 ? coverAlt : alt))
+    ? pictures.map((_, index) => (index === pictures.length - 1 ? t("tableOfContentsAlt", { title: copyTitle }) : coverAlt && index === offer.photos.length - 1 ? coverAlt : alt))
     : undefined;
   const main = offer.photos[0];
   const mainAlt = coverAlt && offer.photos.length === 1 ? coverAlt : alt;
   const last = lastCopy;
-  // In a button's name the language follows the condition when the offers' differ (story 15-11).
-  const priced = { condition: language ? t("offers.conditionAndLanguage", { condition, language }) : condition, price: format.price(offer.priceXaf) };
+  // In a button's name the language follows the condition when the offers' differ (story 15-11), the other title before it (15-12).
+  const said = [offer.title, language].filter(Boolean).join(", ");
+  const priced = { condition: said ? t("offers.conditionAndLanguage", { condition, language: said }) : condition, price: format.price(offer.priceXaf) };
 
   useEffect(() => {
     // The offer a shared link, the shelf or a shop page pointed to: brought into view once.
@@ -121,7 +127,7 @@ export function OfferRow({ offer, title, author, where, shopHref, language, edit
         className={cn("block self-start rounded-tile desktop:cursor-zoom-in", focusRing)}
       >
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
-          <BookCover title={title} author={author} photo={main ? { src: main, alt: mainAlt } : undefined} className={main ? "w-full" : "w-[70%]"} />
+          <BookCover title={copyTitle} author={author} photo={main ? { src: main, alt: mainAlt } : undefined} className={main ? "w-full" : "w-[70%]"} />
         </span>
       </Button>
 
@@ -140,7 +146,7 @@ export function OfferRow({ offer, title, author, where, shopHref, language, edit
         <span className="block text-[12.5px] text-muted desktop:text-[13px]">{where}</span>
         {language ? (
           <span data-slot="offer-language" className="block text-[12.5px] text-ink-2 desktop:text-[13px]">
-            {language}
+            {titled ?? language}
           </span>
         ) : null}
         {edition ? <span className="block">{edition}</span> : null}
@@ -251,14 +257,14 @@ export function OfferRow({ offer, title, author, where, shopHref, language, edit
       >
         <div data-slot="offer-copy">
           <div className="hidden desktop:block">
-            {open ? <CopyStand key={open.photo} title={title} author={author} photos={pictures} alt={alt} coverAlt={coverAlt} alts={alts} initial={open.photo} /> : null}
+            {open ? <CopyStand key={open.photo} title={copyTitle} author={author} photos={pictures} alt={alt} coverAlt={coverAlt} alts={alts} initial={open.photo} /> : null}
           </div>
           <div className="desktop:hidden">
             {pictures.length ? (
               <CopyPhotoList photos={pictures} alt={alt} coverAlt={coverAlt} alts={alts} />
             ) : (
               <div className="mb-4 flex w-[96px] justify-center">
-                <BookCover title={title} author={author} className="w-full" />
+                <BookCover title={copyTitle} author={author} className="w-full" />
               </div>
             )}
           </div>
@@ -276,6 +282,14 @@ export function OfferRow({ offer, title, author, where, shopHref, language, edit
             <div className="mt-2.5 border-b border-line py-3">
               <span className="block text-[12.5px] text-muted">{t("offers.shopWords")}</span>
               <ShopWords field={offer.description} className="mt-1 whitespace-pre-line text-ink [overflow-wrap:anywhere]" />
+            </div>
+          ) : null}
+          {offer.title ? (
+            <div className="flex items-baseline justify-between gap-4 border-b border-line py-3 text-sm">
+              <span className="text-muted">{t("offers.titleRow")}</span>
+              <span className="text-right">
+                <i>{offer.title}</i>
+              </span>
             </div>
           ) : null}
           {language ? (

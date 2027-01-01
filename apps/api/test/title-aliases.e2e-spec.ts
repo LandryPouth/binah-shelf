@@ -194,7 +194,7 @@ describe('a book found by its title in another language (story 15-03)', () => {
 
     // 9. The book page lists the title, with a link to the linked book on sale, and the JSON-LD's source.
     const page = await http().get(`/v1/books/${vie.slug}`).expect(200);
-    expect(page.body.otherTitles).toEqual([{ id: expect.any(String), title: `Houseboy ${TOKEN}`, language: 'en', linkedSlug: house.slug, fullWeight: true }]);
+    expect(page.body.otherTitles).toEqual([{ id: expect.any(String), title: `Houseboy ${TOKEN}`, language: 'en', linkedSlug: house.slug, fullWeight: true, separates: false }]);
   });
 
   it('3b. a book created later links to a title already typed', async () => {

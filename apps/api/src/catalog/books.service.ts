@@ -138,13 +138,15 @@ export class BooksService {
         tableOfContentsUrl: photos.get(o.listingId)?.tableOfContentsUrl ?? null,
         coverIncluded: o.keptCoverUrl !== null && allowedPhotoUrl(o.keptCoverUrl) !== null,
         language: o.language,
+        // The copy's own title when it is the book's other one (story 15-12).
+        title: o.workKey === head.workKey ? null : o.title,
         description: descriptions.get(o.listingId) ?? null,
         handover: handovers.get(o.storeId) ?? NO_HANDOVER,
         ...label(o.editionId),
       })),
       ...offerSummary(offers),
       sameRayon,
-      otherTitles: titles.map(({ id, title, language, linkedSlug, fullWeight }) => ({ id, title, language, linkedSlug, fullWeight })),
+      otherTitles: titles.map(({ id, title, language, linkedSlug, fullWeight, separates }) => ({ id, title, language, linkedSlug, fullWeight, separates })),
     };
   }
 

@@ -9,6 +9,7 @@ import { configureApp } from '../src/app.setup.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import type { BookCondition, City, Rayon, Role } from '../src/generated/prisma/enums.js';
+import { createAlias, releaseClaims, setCopyOtherTitle } from '../src/catalog/title-aliases/title-aliases.js';
 import { StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { TERMS_VERSION } from '../src/identity/public/index.js';
@@ -306,6 +307,369 @@ describe('the printings of one work (story 15-11)', () => {
     });
   });
 
+  describe('one book, two titles (story 15-12): a French and an English title are one work when the link is sure', () => {
+    const AUTHOR = `Ferdinand Oyono ${TOKEN}`;
+    /** A copy of `of` put in the studio by `by` with the title `other`: a draft, or published at once. */
+    async function listed(by: { cookie: string; store: { id: string } }, of: { title: string; language: string }, other: { title: string; language: string } | null, publish: boolean) {
+      const photo = await upload(by.store.id);
+      ip = nextIp();
+      const res = await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', by.cookie)
+        .send({ book: { title: of.title, author: AUTHOR, language: of.language }, condition: 'GOOD', priceXaf: 900, publish, photoUploadIds: [photo.id], ...(other && { otherTitle: other }) })
+        .expect(201);
+      return res.body.id as string;
+    }
+    type Made = Awaited<ReturnType<typeof printing>>;
+    /** Letters only: a title's digits are compared (the volumes' rule). */
+    const letters = (length: number) => randomUUID().slice(0, length).replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!);
+    const name = (label: string) => `${label} ${TOKEN} ${letters(8)}`;
+    const fr = (t: string, author = AUTHOR, data: Partial<Printing> = {}) => printing({ title: t, author, language: 'fr', ...data });
+    const en = (t: string, author = AUTHOR, data: Partial<Printing> = {}) => printing({ title: t, author, language: 'en', ...data });
+
+    /** An open source gives `from` the other title `other`, as the title job writes it. */
+    const source = (from: Made, other: Pick<Made, 'title'>, language = 'en', by: 'OPEN_LIBRARY' | 'WIKIDATA' = 'OPEN_LIBRARY', kind: 'TRANSLATION' | 'VARIANT' = 'TRANSLATION') =>
+      prisma.$transaction((tx) => createAlias(tx, from.id, { title: other.title, language, source: by, sourceRef: `/books/${randomUUID().slice(0, 8)}`, kind }));
+
+    /** The shop `shop` types `other` on a copy of `from`; answers the copy, the one that carries the title. */
+    async function typed(shopOf: { store: { id: string } }, from: Made, other: Pick<Made, 'title'>, language = 'en') {
+      const listing = await copy(from, shopOf.store.id);
+      await prisma.$transaction((tx) => setCopyOtherTitle(tx, from.id, { listingId: listing.id, storeId: shopOf.store.id }, { title: other.title, language }));
+      return listing;
+    }
+
+    async function together(a: Made, b: Made, expected: boolean, label = '') {
+      const [x, y] = await worksOf(a.id, b.id);
+      expect(x === y, `one work ${label}: « ${a.title} » and « ${b.title} »`).toBe(expected);
+      await right([a.id, b.id], label);
+    }
+
+    it('criterion 4: one shop alone never, on one book or on both; a second shop on either book joins them, and they stay joined when both leave', async () => {
+      const [one, two, third] = await Promise.all([shop('pair-one'), shop('pair-two'), shop('pair-third')]);
+      for (const side of ['fr', 'en'] as const) {
+        const f = await fr(name('Une vie de boy'));
+        const e = await en(name('Houseboy'));
+        await copy(f, third.store.id);
+        await copy(e, third.store.id);
+        const first = await typed(one, f, e);
+        await together(f, e, false, 'one shop, one book');
+        // Again, on another copy and on the other book: still one shop.
+        const again = await typed(one, f, e);
+        const reverse = await typed(one, e, f, 'fr');
+        await together(f, e, false, 'one shop, both books');
+        const second = side === 'fr' ? await typed(two, f, e) : await typed(two, e, f, 'fr');
+        await together(f, e, true, `two shops, the second on ${side}`);
+        // Every copy withdrawn or its field cleared: the link stays.
+        await prisma.$transaction(async (tx) => {
+          for (const listing of [first, again, reverse]) await releaseClaims(tx, listing.id);
+          await setCopyOtherTitle(tx, side === 'fr' ? f.id : e.id, { listingId: second.id, storeId: two.store.id }, null);
+        });
+        await prisma.listing.deleteMany({ where: { id: { in: [first.id, again.id, reverse.id, second.id] } } });
+        await together(f, e, true, 'both left');
+        expect((await scopesOf((await worksOf(f.id))[0]!)).map((w) => [w.scope, w.shopsCount])).toEqual([['*', 1], ['en', 1], ['fr', 1]]);
+      }
+    });
+
+    it('two shop-made printings of a pair: the emptied one stays while the other has a copy, and both go with the last one', async () => {
+      const [one, two] = [await shop('orphan-one'), await shop('orphan-two')];
+      const [frTitle, enTitle, author] = [name('Une vie de boy'), name('Houseboy'), `Oyono ${TOKEN} ${letters(8)}`];
+      // Drafts: deleted below (a published copy is never). A draft vouches for nothing, so an open source pairs the two.
+      const draft = async (by: typeof one, title: string, language: string) => {
+        ip = nextIp();
+        const res = await http()
+          .post('/v1/seller/listings')
+          .set('Cookie', by.cookie)
+          .send({ book: { title, author, language }, condition: 'GOOD', priceXaf: 900, publish: false })
+          .expect(201);
+        return res.body.id as string;
+      };
+      const french = await draft(one, frTitle, 'fr');
+      const english = await draft(two, enTitle, 'en');
+      const [frBook, enBook] = [await bookOfListing(french), await bookOfListing(english)];
+      await source({ id: frBook } as Made, { title: enTitle });
+      expect(new Set(await worksOf(frBook, enBook)).size).toBe(1);
+
+      ip = nextIp();
+      await http().delete(`/v1/seller/listings/${english}`).set('Cookie', two.cookie).expect(204);
+      expect(await prisma.book.count({ where: { id: { in: [frBook, enBook] } } })).toBe(2);
+      expect(new Set(await worksOf(frBook, enBook)).size).toBe(1);
+
+      ip = nextIp();
+      await http().delete(`/v1/seller/listings/${french}`).set('Cookie', one.cookie).expect(204);
+      expect(await prisma.book.count({ where: { id: { in: [frBook, enBook] } } })).toBe(0);
+    });
+
+    it.each(['« Publier »', 'a studio draft’s « Publier »', 'a title typed on a published copy'] as const)('review P2-4: a draft vouches for nothing; the vote is written at %s', async (path) => {
+      const [one, two] = await Promise.all([shop(`draft-one`), shop(`draft-two`)]);
+      const f = await fr(name('Brouillon'));
+      const e = await en(name('Draft'));
+      const french = { title: f.title, language: 'fr' };
+      const english = { title: e.title, language: 'en' };
+      await listed(one, french, english, true);
+      const draft = await listed(two, english, french, false);
+      await together(f, e, false, 'the second shop has a draft only');
+      ip = nextIp();
+      if (path === '« Publier »') await http().post(`/v1/seller/listings/${draft}/publish`).set('Cookie', two.cookie).expect(200);
+      else if (path === 'a studio draft’s « Publier »') {
+        const change = await http().post(`/v1/seller/listings/${draft}/draft`).set('Cookie', two.cookie).expect(200);
+        await http().post(`/v1/seller/drafts/${change.body.id}/publish`).set('Cookie', two.cookie).expect(200);
+      } else {
+        // A published copy of the second shop, then the title typed on it.
+        const published = await listed(two, english, null, true);
+        await together(f, e, false, 'no title yet');
+        ip = nextIp();
+        await http().patch(`/v1/seller/listings/${published}`).set('Cookie', two.cookie).send({ otherTitle: french }).expect(200);
+      }
+      await together(f, e, true, `voted by ${path}`);
+    });
+
+    it('a sure link in one direction only joins, from either side; an open source alone is enough', async () => {
+      const f = await fr(name('Le Vieux Nègre'));
+      const e = await en(name('The Old Man'));
+      await source(e, f, 'fr');
+      await together(f, e, true, 'from the English printing');
+      const f2 = await fr(name('Chemin d’Europe'));
+      const e2 = await en(name('Road to Europe'));
+      await source(f2, e2, 'en', 'WIKIDATA');
+      await together(f2, e2, true, 'from the French printing');
+    });
+
+    it.each<[string, { author?: string; language?: string | null; title?: string }, { author?: string; language?: string | null; title?: string }, boolean]>([
+      ['another author', {}, { author: `Mongo Beti ${TOKEN}` }, false],
+      ['an initial', {}, { author: `F. Oyono ${TOKEN}` }, false],
+      ['« Collectif »', { author: 'Collectif' }, { author: 'Collectif' }, false],
+      ['a language unknown', {}, { language: null }, false],
+      ['two titles in one language', {}, { language: 'fr' }, false],
+      ['« Tome 1 » and « Volume 2 »', { title: 'Tome 1' }, { title: 'Volume 2' }, false],
+      ['a volume in one title only', { title: 'Les Misérables, tome 2' }, { title: 'Les Misérables' }, false],
+      ['other numbers', { title: 'Sept 7' }, { title: 'Nine 9' }, false],
+      ['« Oyono, Ferdinand »', {}, { author: `Oyono, Ferdinand ${TOKEN}` }, true],
+      ['« 1984 » and « Nineteen Eighty-Four »', { title: '1984' }, { title: 'Nineteen Eighty-Four' }, true],
+      ['« Tome II » and « Volume 2 »', { title: 'Tome II' }, { title: 'Volume 2' }, true],
+      ['« t. 3 » and « Book III »', { title: 't. 3' }, { title: 'Book III' }, true],
+      ['« Livre civil » has no volume', { title: 'Livre civil' }, { title: 'Civil law' }, true],
+      ['« Vol 714 » is a flight, « vol » as the first word', { title: 'Vol 714 pour Sydney' }, { title: 'Flight 714 to Sydney' }, true],
+      ['« vol. 2 » after a title is a volume', { title: 'Histoire, vol. 2' }, { title: 'History' }, false],
+      ['a thousands space', { title: '20 000 lieues' }, { title: '20000 Leagues' }, true],
+      ['a narrow space and a comma', { title: '20\u202f000 lieues' }, { title: '20,000 Leagues' }, true],
+      ['« Partie I » and « Part II »', { title: 'Dune, partie I' }, { title: 'Dune, part II' }, false],
+      ['« Partie II » and « Part 2 »', { title: 'Dune, partie II' }, { title: 'Dune, part 2' }, true],
+      ['every volume number', { title: 'Tome I, volume II' }, { title: 'Volume I, book III' }, false],
+    ])('criterion 5, %s', async (_, left, right_, joined) => {
+      const tag = letters(6);
+      const named = (t: string | undefined, fallback: string) => `${t ?? fallback} ${TOKEN}${tag}`;
+      const f = await printing({ title: named(left.title, 'Une vie'), author: left.author ?? AUTHOR, language: left.language === undefined ? 'fr' : left.language });
+      const e = await printing({ title: named(right_.title, 'A life'), author: right_.author ?? AUTHOR, language: right_.language === undefined ? 'en' : right_.language });
+      await source(f, e, e.language ?? 'en');
+      await together(f, e, joined);
+    });
+
+    it('criterion 5: an open source takes the place of two shops’ pair; a source’s pair is never replaced', async () => {
+      const [one, two] = await Promise.all([shop('boy-one'), shop('boy-two')]);
+      const f = await fr(name('Une vie de boy'));
+      const boy = await en(name('Boy!'));
+      const houseboy = await en(name('Houseboy'));
+      await typed(one, f, boy);
+      await typed(two, f, boy);
+      await together(f, boy, true, 'two shops');
+      await source(f, houseboy);
+      await together(f, houseboy, true, 'the source takes the place');
+      await together(f, boy, false, 'Boy! apart');
+
+      const f2 = await fr(name('Une vie de boy'));
+      const first = await en(name('Houseboy'));
+      const later = await en(name('Boy!'));
+      await source(f2, first);
+      await source(f2, later, 'en', 'WIKIDATA', 'VARIANT');
+      await together(f2, first, true, 'the first source kept');
+      await together(f2, later, false, 'a later source changes nothing');
+      await typed(one, f2, later);
+      await typed(two, f2, later);
+      await together(f2, first, true, 'two shops change nothing');
+      await together(f2, later, false);
+    });
+
+    it('the links of one kind: the one sure first; two titles given at once, the translation before the variant; an old one-shop title lifted by a source is dated that day', async () => {
+      const one = await shop('order-one');
+      const f = await fr(name('Ordre'));
+      const x = await en(name('First'));
+      const y = await en(name('Second'));
+      await source(f, x, 'en', 'OPEN_LIBRARY', 'VARIANT');
+      await source(f, y, 'en', 'OPEN_LIBRARY', 'TRANSLATION');
+      await together(f, x, true, 'the first source, though a variant');
+      const f2 = await fr(name('Ensemble'));
+      const variant = await en(name('Variant'));
+      const main = await en(name('Main'));
+      await prisma.$transaction(async (tx) => {
+        for (const [other, kind] of [[variant, 'VARIANT'], [main, 'TRANSLATION']] as const)
+          await createAlias(tx, f2.id, { title: other.title, language: 'en', source: 'OPEN_LIBRARY', sourceRef: '/books/OL1M', kind });
+      });
+      await together(f2, main, true, 'at once, the translation');
+      // A title one shop typed long ago, lifted by a source after another source's: it is not the older link.
+      const f3 = await fr(name('Ancien'));
+      const old = await en(name('Old'));
+      const kept = await en(name('Kept'));
+      await typed(one, f3, old);
+      await prisma.bookTitleAlias.updateMany({ where: { bookId: f3.id }, data: { createdAt: new Date(Date.UTC(2025, 0, 1)) } });
+      await source(f3, kept);
+      await source(f3, old, 'en', 'WIKIDATA');
+      await together(f3, kept, true, 'the source in place keeps its title');
+      await together(f3, old, false);
+    });
+
+    it('a book listed after its link never takes a title’s partner, however old the link', async () => {
+      const f = await fr(name('Liste'));
+      const absent = { title: name('Absent') };
+      const present = await en(name('Present'));
+      await source(f, absent);
+      await prisma.bookTitleAlias.updateMany({ where: { bookId: f.id }, data: { createdAt: new Date(Date.UTC(2025, 0, 1)) } });
+      await source(f, present, 'en', 'WIKIDATA');
+      await together(f, present, true);
+      const listed = await en(absent.title);
+      await together(f, present, true, 'the partner is kept');
+      await together(f, listed, false);
+    });
+
+    it('an OWNER title written by hand takes the place of a source’s (15-16 relies on it)', async () => {
+      const f = await fr(name('Patron'));
+      const sourced = await en(name('Sourced'));
+      const chosen = await en(name('Chosen'));
+      await source(f, sourced);
+      await together(f, sourced, true);
+      await prisma.$executeRaw`INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source")
+        VALUES (gen_random_uuid(), ${f.id}::uuid, ${chosen.title}, 'en', 'OWNER')`;
+      await together(f, chosen, true, 'the owner’s');
+      await together(f, sourced, false);
+    });
+
+    it('a removed title refuses the pair in its own language only, on either book', async () => {
+      const admin = await account('refusal-admin', 'ADMIN');
+      const remove = (bookId: string, t: string, language: string) =>
+        prisma.$executeRaw`INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source", "removedAt", "removedBy")
+          VALUES (gen_random_uuid(), ${bookId}::uuid, ${t}, ${language}, 'SELLER', now(), ${admin.id}::uuid)
+          ON CONFLICT ("bookId", "language", "searchTitle") DO UPDATE SET "removedAt" = now(), "removedBy" = EXCLUDED."removedBy"`;
+      const f = await fr(name('Refus'));
+      const e = await en(name('Refusal'));
+      await source(f, e);
+      await remove(f.id, e.title, 'de');
+      await together(f, e, true, 'removed in German');
+      await remove(e.id, f.title, 'fr');
+      await together(f, e, false, 'removed on the other book');
+    });
+
+    it('review P1-2: a removed row on a German printing of the title refuses nothing: the pair stays, a later link joins', async () => {
+      const admin = await account('german-admin', 'ADMIN');
+      const removedOn = (bookId: string, t: string) =>
+        prisma.$executeRaw`INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source", "removedAt", "removedBy")
+          VALUES (gen_random_uuid(), ${bookId}::uuid, ${t}, 'fr', 'CATALOGUE_MATCH', now(), ${admin.id}::uuid)`;
+      const german = (t: string) => printing({ title: t, author: AUTHOR, language: 'de' });
+      const f = await fr(name('Deutsch'));
+      const e = await en(name('German'));
+      const d = await german(e.title);
+      await source(f, e);
+      await removedOn(d.id, f.title);
+      await together(f, e, true, 'the pair stays');
+      const f2 = await fr(name('Deutsch'));
+      const e2 = await en(name('German'));
+      await removedOn((await german(e2.title)).id, f2.title);
+      await source(f2, e2);
+      await together(f2, e2, true, 'a later link joins');
+    });
+
+    it.each(['en', 'fr'] as const)('review P1-1: one shop typed the title first, then an open source answers for the %s edition: it counts', async (side) => {
+      const one = await shop(`lifted-${side}`);
+      const f = await fr(name('Une vie de boy'));
+      const e = await en(name('Houseboy'));
+      await typed(one, f, e);
+      await together(f, e, false, 'one shop');
+      const [from, other, language] = side === 'en' ? ([e, f, 'fr'] as const) : ([f, e, 'en'] as const);
+      await source(from, other, language);
+      expect(await prisma.bookTitleAlias.findMany({ where: { bookId: from.id }, select: { source: true, sourceRef: true } })).toEqual([{ source: 'OPEN_LIBRARY', sourceRef: expect.any(String) }]);
+      await together(f, e, true, `the source on the ${side} edition`);
+    });
+
+    /** The author as the other side spells it: compared the same, never linked by 15-03's catalogue match. */
+    const REVERSED = `Oyono, Ferdinand ${TOKEN}`;
+    const released = (...ids: string[]) =>
+      prisma.$transaction(async (tx) => {
+        for (const id of ids) await releaseClaims(tx, id);
+      });
+    const titlesOn = async (bookId: string) => (await prisma.bookTitleAlias.findMany({ where: { bookId }, select: { title: true } })).map((a) => a.title).sort();
+
+    it('review P2-5: a released title is kept while it names the other title of its own work', async () => {
+      const one = await shop('keep-same-work');
+      const f = await fr(name('Garde'));
+      const e = await en(name('Keep'), REVERSED);
+      await source(f, e);
+      await together(f, e, true);
+      const listing = await typed(one, e, f, 'fr');
+      await released(listing.id);
+      expect(await titlesOn(e.id)).toEqual([f.title]);
+    });
+
+    it('review 2 P3-6: a draft’s vote keeps no released title: one shop published it and another had it on a draft only', async () => {
+      const [one, two] = await Promise.all([shop('draft-vote-one'), shop('draft-vote-two')]);
+      const f = await fr(name('Brouillon gardé'));
+      const e = await en(name('Kept Draft'), REVERSED);
+      const published = await typed(one, f, e);
+      const draft = await copy(f, two.store.id);
+      await prisma.listing.update({ where: { id: draft.id }, data: { status: 'DRAFT', publishedAt: null } });
+      await prisma.$transaction((tx) => setCopyOtherTitle(tx, f.id, { listingId: draft.id, storeId: two.store.id }, { title: e.title, language: 'en' }));
+      await together(f, e, false, 'one vote only');
+      await released(published.id);
+      expect(await titlesOn(f.id), 'the draft still claims it').toEqual([e.title]);
+      await released(draft.id);
+      expect(await titlesOn(f.id)).toEqual([]);
+    });
+
+    it('review P2-5: a released title two shops typed is kept, even replaced by a source’s pair', async () => {
+      const [one, two] = await Promise.all([shop('keep-one'), shop('keep-two')]);
+      const f = await fr(name('Deux'));
+      const boy = await en(name('Boy!'), REVERSED);
+      const houseboy = await en(name('Houseboy'), REVERSED);
+      const first = await typed(one, f, boy);
+      const second = await typed(two, f, boy);
+      await together(f, boy, true, 'two shops');
+      await source(f, houseboy);
+      await together(f, boy, false, 'replaced');
+      await released(first.id, second.id);
+      expect(await titlesOn(f.id)).toEqual([boy.title, houseboy.title].sort());
+    });
+
+    it('the pair ends with a printing deleted, a language or a title corrected, and comes back with them', async () => {
+      const f = await fr(name('Fin'));
+      const e = await en(name('End'));
+      const bystander = await en(name('Bystander'));
+      await source(f, e);
+      await together(f, e, true);
+      await prisma.book.update({ where: { id: e.id }, data: { language: 'de' } });
+      await together(f, e, false, 'another language');
+      await prisma.book.update({ where: { id: e.id }, data: { language: 'en' } });
+      await together(f, e, true);
+      await prisma.book.update({ where: { id: e.id }, data: { title: bystander.title } });
+      await together(f, e, false, 'another title');
+      await prisma.book.update({ where: { id: e.id }, data: { title: e.title.toUpperCase() } });
+      await together(f, e, true, 'the same title, other case');
+      await prisma.book.update({ where: { id: e.id }, data: { author: `Mongo Beti ${TOKEN}` } });
+      await together(f, e, false, 'another author');
+      await prisma.book.update({ where: { id: e.id }, data: { author: AUTHOR } });
+      await together(f, e, true);
+      await prisma.book.delete({ where: { id: e.id } });
+      expect(await worksOf(f.id)).toEqual([f.id]);
+      await right([f.id]);
+    });
+
+    it('« Deep Work » in both languages and a French title linked to it: one book, three printings', async () => {
+      const t = name('Deep Work');
+      const a = await fr(t);
+      const b = await en(t);
+      const c = await fr(name('Travail en profondeur'));
+      await source(c, a);
+      expect(new Set(await worksOf(a.id, b.id, c.id)).size).toBe(1);
+      await right([a.id]);
+    });
+  });
+
   /** A ready upload of the shop, as the photo routes leave it. */
   const upload = (storeId: string) =>
     prisma.photoUpload.create({
@@ -525,6 +889,111 @@ describe('the printings of one work (story 15-11)', () => {
       }
       // Every write went through (moved 200, created and held 201, corrected and deleted 204).
       expect([...statuses].sort()).toEqual([200, 201, 204]);
+    });
+  });
+
+  describe('writes that cross, two titles of one book (story 15-12)', () => {
+    const aliasFree = (bookId: string) => ({ sql: 'SELECT 1 FROM "BookTitleAlias" WHERE "bookId" = $1 FOR UPDATE NOWAIT', params: [bookId] });
+    const source = (bookId: string, other: string, language = 'en') =>
+      prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT public.binah_lock_works(ARRAY[${bookId}::uuid], NULL, NULL)`;
+        return createAlias(tx, bookId, { title: other, language, source: 'OPEN_LIBRARY', sourceRef: '/books/OL1M' });
+      });
+    const letters = () => randomUUID().slice(0, 8).replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!);
+    /** A French and an English printing of one author of their own, a copy of each in two shops, paired by a source. */
+    async function paired(a: { store: { id: string } }, b: { store: { id: string } }) {
+      const author = `Oyono ${TOKEN} ${letters()}`;
+      const fr = await printing({ title: `Vie ${TOKEN} ${letters()}`, author, language: 'fr' });
+      const en = await printing({ title: `Boy ${TOKEN} ${letters()}`, author, language: 'en' });
+      const [onFr, onEn] = [await copy(fr, a.store.id, { quantity: 5 }), await copy(en, b.store.id, { quantity: 5 })];
+      await source(fr.id, en.title);
+      return { author, fr, en, onFr, onEn };
+    }
+    const aliasOn = (bookId: string) => prisma.bookTitleAlias.findFirstOrThrow({ where: { bookId, removedAt: null }, select: { id: true } });
+
+    it('the admin’s removal and a seller’s other title take the work’s key before any title or book row (the one lock order)', async () => {
+      const [a, b, admin] = [await shop('order-fr'), await shop('order-en'), await account('order-admin', 'ADMIN')];
+      for (const probe of ['book', 'alias'] as const) {
+        const pair = await paired(a, b);
+        const alias = await aliasOn(pair.fr.id);
+        ip = nextIp();
+        const removal = await whileWorkKeyHeld(pair.fr.id, () => http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).then((res) => res), probe === 'alias' ? aliasFree(pair.fr.id) : undefined);
+        expect([removal.bookRowFree, removal.answer.status], `removal, ${probe}`).toEqual([true, 204]);
+        await right([pair.fr.id, pair.en.id]);
+
+        const typed = await paired(a, b);
+        const photo = await upload(a.store.id);
+        ip = nextIp();
+        const edit = await whileWorkKeyHeld(typed.fr.id, () => http().patch(`/v1/seller/listings/${typed.onFr.id}`).set('Cookie', a.cookie).send({ otherTitle: { title: typed.en.title, language: 'en' }, photoUploadIds: [photo.id] }).then((res) => res), probe === 'alias' ? aliasFree(typed.fr.id) : undefined);
+        expect([edit.bookRowFree, edit.answer.status], `edit, ${probe}`).toEqual([true, 200]);
+      }
+    });
+
+    it('review P2-1: a sold-out copy withdrawn takes the work’s key before it holds its title, a link arriving meanwhile', async () => {
+      const seller = await shop('sold-out');
+      const title_ = `Épuisé ${TOKEN} ${letters()}`;
+      const fr = await printing({ title: title_, author: `Oyono ${TOKEN} ${letters()}`, language: 'fr' });
+      const listing = await copy(fr, seller.store.id);
+      const other = `Sold Out ${TOKEN} ${letters()}`;
+      await prisma.$transaction((tx) => setCopyOtherTitle(tx, fr.id, { listingId: listing.id, storeId: seller.store.id }, { title: other, language: 'en' }));
+      await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 0 } });
+      ip = nextIp();
+      const withdrawn = await whileWorkKeyHeld(fr.id, () => http().post(`/v1/seller/listings/${listing.id}/withdraw`).set('Cookie', seller.cookie).then((res) => res), aliasFree(fr.id));
+      expect([withdrawn.bookRowFree, withdrawn.answer.status]).toEqual([true, 200]);
+      expect(await prisma.bookTitleAlias.count({ where: { bookId: fr.id } })).toBe(0);
+    });
+
+    it('review 2 P2-3: publishing a sold-out draft takes the work’s key before it holds its shop’s vote', async () => {
+      const seller = await shop('vote-key');
+      const author = `Oyono ${TOKEN} ${letters()}`;
+      const fr = await printing({ title: `Brouillon ${TOKEN} ${letters()}`, author, language: 'fr' });
+      const draft = await copy(fr, seller.store.id, { quantity: 0 });
+      const photo = await upload(seller.store.id);
+      await prisma.listing.update({ where: { id: draft.id }, data: { status: 'DRAFT', publishedAt: null } });
+      ip = nextIp();
+      await http().patch(`/v1/seller/listings/${draft.id}`).set('Cookie', seller.cookie).send({ photoUploadIds: [photo.id], otherTitle: { title: `Draft ${TOKEN} ${letters()}`, language: 'en' } }).expect(200);
+      const vote = { sql: 'SELECT 1 FROM "BookTitleAliasVoucher" WHERE "storeId" = $1 FOR UPDATE NOWAIT', params: [seller.store.id] };
+      ip = nextIp();
+      const published = await whileWorkKeyHeld(fr.id, () => http().post(`/v1/seller/listings/${draft.id}/publish`).set('Cookie', seller.cookie).then((res) => res), vote);
+      expect([published.bookRowFree, published.answer.status]).toEqual([true, 200]);
+      expect(await prisma.bookTitleAliasVoucher.count({ where: { storeId: seller.store.id, publishedAt: { not: null } } })).toBe(1);
+    });
+
+    it('criterion 8, twenty rounds: a link, two printings created by two shops, a title and an author corrected, a title removed and stock held on both, at once', { timeout: 300_000 }, async () => {
+      const [a, b, admin] = [await shop('cross-fr'), await shop('cross-en'), await account('cross-admin', 'ADMIN')];
+      const [one, two] = [client(), client()];
+      for (let round = 0; round < 20; round++) {
+        const pair = await paired(a, b);
+        const { author } = pair;
+        const arriving = { fr: `Route ${TOKEN} ${letters()}`, en: `Road ${TOKEN} ${letters()}` };
+        const older = await printing({ title: `Ancien ${TOKEN} ${letters()}`, author, language: 'fr' });
+        const retitled = await printing({ title: `Autre ${TOKEN} ${letters()}`, author, language: 'en' });
+        const moved = await printing({ title: pair.en.title, author: `Beti ${TOKEN} ${letters()}`, language: 'en' });
+        const alias = await aliasOn(pair.fr.id);
+        /** A correction as the app writes it: the works' keys first. */
+        const correct = (id: string, data: { title?: string; author?: string }, t: string, w: string) =>
+          prisma.$transaction(async (tx) => {
+            await tx.$executeRaw`SELECT public.binah_lock_works(ARRAY[${id}::uuid], ${t}::text, ${w}::text)`;
+            await tx.book.update({ where: { id }, data });
+          });
+        ip = nextIp();
+        const [linked, first, second, , , removed, held, other] = await Promise.all([
+          source(older.id, arriving.en),
+          publish(a, { title: arriving.fr, author, language: 'fr' }),
+          publish(b, { title: arriving.en, author, language: 'en' }),
+          correct(retitled.id, { title: arriving.en }, arriving.en, author),
+          correct(moved.id, { author }, moved.title, author),
+          http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie),
+          new StockHolds(one).reserve(ask([[pair.onFr.id, 1], [pair.onEn.id, 1]])),
+          new StockHolds(two).reserve(ask([[pair.onEn.id, 1], [pair.onFr.id, 1]])),
+        ]);
+        const label = `round ${round}`;
+        expect([linked.outcome, first.status, second.status, removed.status, held.ok, other.ok], label).toEqual(['created', 201, 201, 204, true, true]);
+        const ids = [pair.fr.id, pair.en.id, older.id, retitled.id, moved.id, await bookOfListing(first.body.id), await bookOfListing(second.body.id)];
+        const [x, y] = await worksOf(pair.fr.id, pair.en.id);
+        expect(x, label).not.toBe(y);
+        await right(ids, label);
+      }
     });
   });
 });

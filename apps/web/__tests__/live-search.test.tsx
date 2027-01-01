@@ -41,7 +41,7 @@ const items = TITLES.map((title, index) => ({
   photoIsCover: false,
   shopsCount: [3, 1, 2, 2][index]!,
   minPriceXaf: [2000, 6500, 3000, 4200][index]!,
-  matchedAlias: null,
+  matchedAlias: null, titleLanguage: null,
   languages: ["fr"],
 }));
 const suggestion = (query: string): SuggestResults => ({ query, total: 9, items, authors: [{ name: "Mongo Beti", books: 9, shops: 5 }] });
@@ -73,6 +73,21 @@ describe("the live search in the bar at 1440 px", () => {
     const list = await screen.findByRole("listbox", { name: "Résultats pour « mongo »" });
     const books = within(within(list).getByRole("group", { name: "Livres" })).getAllByRole("option");
     expect(books[0]).toHaveTextContent("Langues : Français, anglais");
+    expect(books[1]).not.toHaveTextContent("Langues");
+  });
+
+  it("story 15-12: one language that is not the title's is said; the title's own is not", async () => {
+    suggestListings.mockImplementation(async (q) => ({
+      ...suggestion(q),
+      items: [{ ...items[0]!, titleLanguage: "fr", languages: ["en"] }, { ...items[1]!, titleLanguage: "fr", languages: ["fr"] }],
+    }));
+    location.pathname = "/books/une-vie-de-boy";
+    const user = userEvent.setup();
+    render(withIntl(<ReaderTopNav />));
+    await user.type(screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" }), "mongo");
+    const list = await screen.findByRole("listbox", { name: "Résultats pour « mongo »" });
+    const books = within(within(list).getByRole("group", { name: "Livres" })).getAllByRole("option");
+    expect(books[0]).toHaveTextContent("Langues : Anglais");
     expect(books[1]).not.toHaveTextContent("Langues");
   });
 

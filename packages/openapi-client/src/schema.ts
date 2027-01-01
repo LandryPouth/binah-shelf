@@ -2915,6 +2915,11 @@ export interface components {
              * @example fr
              */
             language: string | null;
+            /**
+             * @description The title of the copy's printing when it is the book's other title (story 15-12); null: the page's title
+             * @example Houseboy
+             */
+            title: string | null;
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
@@ -2954,8 +2959,13 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number;
-            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given
+             * @example fr
+             */
+            titleLanguage: string | null;
             /**
              * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
              * @example [
@@ -2982,6 +2992,8 @@ export interface components {
             linkedSlug: string | null;
             /** @description Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it */
             fullWeight: boolean;
+            /** @description The other title of the book itself (story 15-12): removing it makes it a book of its own again */
+            separates: boolean;
         };
         BookPageDto: {
             /** @example les-impatientes */
@@ -3271,8 +3283,13 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number;
-            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given
+             * @example fr
+             */
+            titleLanguage: string | null;
             /**
              * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
              * @example [
@@ -3872,8 +3889,13 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number;
-            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given
+             * @example fr
+             */
+            titleLanguage: string | null;
             /**
              * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
              * @example [
