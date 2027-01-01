@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
@@ -36,6 +36,13 @@ describe("states", () => {
     expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
     // Inside the reader's frame, like every board of `Etats`.
     expect(screen.getByRole("navigation", { name: "Principale" })).toBeInTheDocument();
+  });
+
+  it("« Chercher un livre » on the 404 opens the search panel, its field focused", async () => {
+    renderWithIntl(await NotFound());
+    fireEvent.click(screen.getByRole("link", { name: "Chercher un livre" }));
+    const panel = await screen.findByRole("dialog", { name: "Rechercher" });
+    await waitFor(() => expect(within(panel).getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" })).toHaveFocus());
   });
 
   it("the 404 renews a guichet session only when the gate says it may help, and draws the same 404 (story 10-07)", async () => {

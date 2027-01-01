@@ -62,7 +62,7 @@ const descriptionClass = "mt-2.5 text-[14.5px] text-muted";
  * No close button is drawn (Escape, the backdrop and, on mobile, the handle close). One
  * stays last in the tab order for keyboards and screen readers, and shows when focused.
  */
-const hiddenClose =
+export const hiddenClose =
   "sr-only rounded-full bg-mist font-medium text-ink focus-visible:not-sr-only focus-visible:absolute focus-visible:top-3 focus-visible:right-3 focus-visible:inline-flex focus-visible:h-11 focus-visible:items-center focus-visible:px-4 focus-visible:ring-2 focus-visible:ring-accent";
 
 /** Keeps an overlay that cannot be dismissed open: the event that would close it is refused. */

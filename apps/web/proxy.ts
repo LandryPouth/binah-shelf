@@ -92,6 +92,6 @@ function pageResponse(request: NextRequest, headers: Headers): NextResponse {
 export const config = {
   matcher: [
     "/api/v1/:path*",
-    "/((?!(?:api|_next|_vercel|webhooks)/|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md))$).*)",
+    "/((?!(?:api|_next|_vercel|webhooks)/|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|hero-books|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md))$).*)",
   ],
 };

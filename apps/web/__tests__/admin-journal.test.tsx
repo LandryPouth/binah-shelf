@@ -31,6 +31,18 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 // The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
 vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
+// The sliding row itself, with the `current` it was handed recorded.
+const slideRows = vi.hoisted(() => vi.fn((_current: string | null | undefined) => {}));
+vi.mock("@binah/ui/components/slide-row", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@binah/ui/components/slide-row")>();
+  return {
+    SlideRow: (props: Parameters<typeof actual.SlideRow>[0]) => {
+      slideRows(props.current);
+      return actual.SlideRow(props);
+    },
+  };
+});
+
 const { default: JournalPage } = await import("@/app/[locale]/(admin)/admin/journal/page");
 const { JournalList, valueLabel } = await import("@/components/admin/journal/journal-list");
 const { AdminNavLinks } = await import("@/components/admin/admin-nav-links");
@@ -85,21 +97,15 @@ describe("the guichet's « Journal » tab (story 10-02)", () => {
     expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("on a phone's strip, the current tab is scrolled into view: « Journal » sits past the edge", () => {
-    const scrolled = vi.fn();
-    HTMLElement.prototype.scrollIntoView = scrolled;
+  it("on a phone's strip, the row is told which tab is current: « Journal » sits past the edge", () => {
+    // `SlideRow` brings its `current` item into view, and leaves a slid row alone until it changes
+    // (packages/ui slide-row.test.tsx): jsdom has no layout, so what the strip hands it is checked here.
     const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
-    const view = renderWithIntl(<AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, null)} />);
-    expect(scrolled).toHaveBeenCalledTimes(1);
-    expect(scrolled.mock.contexts[0]).toHaveTextContent("Journal");
-    // A re-render (an unread count arriving) leaves a swiped strip where it is (review 1, P3).
-    view.rerender(
-      <NextIntlClientProvider locale="fr" messages={messages}>
-        <AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, 3)} />
-      </NextIntlClientProvider>,
-    );
-    expect(scrolled).toHaveBeenCalledTimes(1);
-    Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    renderWithIntl(<AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, null)} />);
+    const strip = screen.getByRole("navigation", { name: "Guichet, navigation mobile" });
+    expect(strip.querySelector("[data-slot=slide-row]")).not.toBeNull();
+    expect(slideRows.mock.lastCall![0]).toBe("journal");
+    expect(within(strip).getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
   });
 });
 

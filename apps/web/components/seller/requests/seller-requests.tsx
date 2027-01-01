@@ -3,7 +3,7 @@
 import type { SellerRequest, SellerRequestCounts } from "@binah/openapi-client";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button, buttonVariants } from "@binah/ui/components/button";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { Tabs, TabsList, TabsTrigger } from "@binah/ui/components/tabs";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -29,16 +29,16 @@ export function SellerRequestTabs({ tab, counts }: { tab: SellerRequestTab; coun
   const router = useRouter();
   return (
     <Tabs value={tab} onValueChange={(value) => router.replace(value === "popular" ? routes.sellerRequests : `${routes.sellerRequests}?tab=${value}`, { scroll: false })}>
-      {/* Four tabs overflow a phone: they scroll sideways, the bar flush on the list's edge. */}
-      <ScrollArea orientation="horizontal" className="mt-7 w-full">
-        <TabsList variant="line" aria-label={t("tabs.label")} className="h-auto w-max justify-start gap-1 p-0">
+      {/* Four tabs overflow a phone: they slide sideways. */}
+      <SlideRow current={tab} className="mt-7">
+        <TabsList variant="line" aria-label={t("tabs.label")} className="h-auto justify-start gap-1 p-0">
           {TABS.map((name) => (
             <TabsTrigger key={name} value={name} className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink">
               {t(`tabs.${name}`, { count: counts[COUNT_KEY[name]] })}
             </TabsTrigger>
           ))}
         </TabsList>
-      </ScrollArea>
+      </SlideRow>
     </Tabs>
   );
 }

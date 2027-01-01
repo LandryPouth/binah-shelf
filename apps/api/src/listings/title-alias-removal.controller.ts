@@ -15,7 +15,7 @@ const aliasIdPipe = new ParseUUIDPipe({ exceptionFactory: aliasNotFound });
  * « Retirer ce titre » (story 15-03), from a book page seen as admin: no queue, no page of its own,
  * after the fact only. The title becomes a tombstone (never matched, never written again by a seller,
  * a catalogue match or an open source), with the reverse title of the book it linked; journaled.
- * Story 15-12: two titles that were one book are separated for good, and `requests` hears of it in
+ * Story 15-12: two titles that were one book are separated until the owner joins them again, and `requests` hears of it in
  * the same transaction (run once more when Postgres breaks a deadlock against it).
  * It lives in listings, beside the sellers' title suggestions: the desk (admin/) never reads the catalogue
  * (`admin-no-catalog-listings`), and the catalogue never reads identity (`catalog-no-shelf-no-identity`).

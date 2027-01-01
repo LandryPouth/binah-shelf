@@ -191,7 +191,8 @@
     "account": "My account",
     "cartCount": ", {count, plural, one {# book} other {# books}}",
     "accountOf": "My account, {name}",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "searchCloseKey": "Esc"
   },
   "footer": {
     "label": "Footer",
@@ -331,9 +332,8 @@
   },
   "home": {
     "hero": {
-      "eyebrow": "New & used books · in Cameroon",
-      "title": "Your booksellers’ books, <em>on a single shelf.</em>",
-      "lede": "Bookshops and second-hand sellers post their real copies, with their own photos and prices. You see the copy you will receive, you order from the shop, you pay on Binah Shelf.",
+      "title": "Your booksellers’ books, on a single shelf.",
+      "lede": "New or used, in Cameroon. You see the copy you will receive, and its price, before you order.",
       "searchLabel": "Search for a book",
       "placeholder": "Title, author, ISBN, publisher…",
       "submit": "Search",
@@ -354,25 +354,12 @@
         "comics": {
           "label": "Comics & manga",
           "query": "BD mangas"
-        },
-        "english": {
-          "label": "In English",
-          "query": "anglais"
         }
       }
     },
     "shelf": {
-      "label": "The shelf: books in stock",
-      "word": "Binah",
-      "open": "See the book →",
-      "hint": "Run along the shelf: each book slides out.",
-      "scroll": "Scroll",
-      "invite": {
-        "spine": "Your book here",
-        "title": "Are you a bookseller?",
-        "body": "Put your books on this shelf.",
-        "action": "Open my shop →"
-      }
+      "label": "The shelf: books to search for",
+      "find": "Find this book →"
     },
     "arrivals": {
       "week": "Arrived this week",
@@ -604,9 +591,15 @@
       "recent": "Recent",
       "clearRecent": "Clear",
       "clearRecentLabel": "Clear recent searches",
-      "bar": "Title, author, ISBN…"
+      "bar": "Title, author, ISBN…",
+      "shelves": "The shelves",
+      "shelfFailed": "The shelf could not be shown.",
+      "shelfRetry": "Try again",
+      "try": "Try"
     },
-    "from": "from"
+    "from": "from",
+    "open": "See the book →",
+    "ask": "Ask the bookshops for this book"
   },
   "language": {
     "label": "Language",
@@ -1158,6 +1151,17 @@
         "held": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number in {minutes, plural, one {# minute} other {# minutes}} at most.",
         "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}."
       }
+    },
+    "escrow": {
+      "held": "Your payment is held until the handover.",
+      "until": "Your payment is held until {date} at {time}. Until then, you can report a problem.",
+      "untilOnly": "Your payment is held until {date} at {time}.",
+      "report": "You can report a problem until {date} at {time}.",
+      "releasing": "Your payment is on its way to the bookshop.",
+      "stopped": "Your payment is held.",
+      "dispute": "Your payment is held during the dispute.",
+      "refund": "Your payment is held: a refund is due to you.",
+      "released": "Payment credited to the bookshop on {date}."
     }
   },
   "serviceFee": {
@@ -2593,7 +2597,8 @@
       "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
       "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
       "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}.",
-      "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}"
+      "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}",
+      "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}"
     },
     "filters": {
       "label": "Filter the desk",
@@ -3203,7 +3208,16 @@
       "delivery": "Delivery",
       "pickup": "Pickup",
       "shopFee": "Service fee, your part",
-      "forYou": "Yours, after handover"
+      "forYou": "Yours, after handover",
+      "escrow": {
+        "held": "Held by Binah Shelf until the handover.",
+        "until": "Available from {date} at {time}, unless there is a dispute.",
+        "releasing": "On its way to you.",
+        "stopped": "Held by Binah Shelf.",
+        "dispute": "Held during the dispute.",
+        "refund": "Held: a refund is due to the reader.",
+        "released": "Available since {date}."
+      }
     },
     "errors": {
       "notPicked": "Tick every book before marking the parcel ready.",
@@ -3248,6 +3262,8 @@
     "ABOVE_YOUR_SHARE": "That is more than what is yours.",
     "ALIAS_SAME_AS_TITLE": "This is already the book’s title.",
     "ALIAS_SAME_LANGUAGE": "This title must be in another language than the book.",
+    "TITLES_NOT_LINKABLE": "These two titles can't be joined.",
+    "TITLE_ALREADY_JOINED": "One of these titles is already joined to another: remove that one first.",
     "ALREADY_PUBLISHED": "This book is already online.",
     "APPLICATION_EXISTS": "You have already asked for a shop: an account has only one.",
     "APPLICATION_INCOMPLETE": "The request is incomplete: fill in the shop’s presentation.",
@@ -3582,11 +3598,25 @@
     "remove": "Remove this title",
     "removeTitle": "Remove “{title}”?",
     "removeDescription": "This title will no longer be searched or shown, and nobody can create it again.",
-    "separatesDescription": "“{title}” will be a separate book again, with its own copies. These two titles will not be joined again.",
+    "separatesDescription": "“{title}” will be a separate book again, with its own copies. Only you can join these two titles again.",
     "cancel": "Cancel",
     "removed": "Title removed.",
     "failed": "The title could not be removed. Try again.",
-    "secondFactor": "Open the desk (/admin) to enter your code, then try again."
+    "secondFactor": "Open the desk (/admin) to enter your code, then try again.",
+    "join": "Join with another title",
+    "sameBook": "The same book in {language}",
+    "byAuthor": "Books by {author} in the catalogue.",
+    "joinedWith": "Already joined with “{title}”",
+    "noCandidates": "No other book by this author in that language.",
+    "loading": "Loading the books…",
+    "loadFailed": "The list could not be loaded. Try again.",
+    "close": "Close",
+    "joinTitle": "Join “{title}” and “{other}”?",
+    "joinDescription": "Readers will see one book, with the copies of both. Readers who asked for one may be told the other is available.",
+    "joinConfirm": "Join",
+    "joined": "The two titles are joined.",
+    "joinRefused": "These two titles can't be joined.",
+    "joinFailed": "The titles could not be joined. Try again."
   },
   "isbnFirst": {
     "hint": "On the back of the book, above the barcode.",
@@ -4190,6 +4220,7 @@
       "REPORT_CLOSED_REMOVED": "Reports closed (copy already removed)",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
+      "TITLE_ALIAS_ADDED": "Titles joined",
       "ORDER_HANDED_OVER": "Parcel handed over",
       "HANDOVER_CODE_RENEWED": "New handover code asked",
       "ORDER_HANDED_OVER_BY_ADMIN": "Handover confirmed by Binah Shelf",
@@ -4201,6 +4232,8 @@
       "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
       "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
+      "ESCROW_RELEASED": "Money released to the bookshop",
+      "ORDER_NOT_HANDED_OVER_SEVEN_DAYS": "Order not handed over after 7 days",
       "MONEY_OUT_STOPPED": "Money going out stopped",
       "MONEY_OUT_RESTARTED": "Money going out restarted",
       "PAYOUT_NUMBER_SET": "Payout number set",
@@ -4453,6 +4486,13 @@
       "notReady": "This order is no longer ready: nothing changed.",
       "missing": "This order cannot be found.",
       "failed": "The handover could not be confirmed. Try again."
+    },
+    "late": {
+      "title": "Paid, not handed over yet",
+      "lead": "The money stays held. Nothing is paid out or refunded on its own.",
+      "paid": "Paid on {date} · {amount} held",
+      "disputeOpen": "Dispute open",
+      "more": "{count, plural, one {And # more, more recent.} other {And # more, more recent.}}"
     }
   },
   "connectedHome": {

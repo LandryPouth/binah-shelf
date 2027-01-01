@@ -63,5 +63,10 @@
     "subject": "Votre numéro de versement est bloqué",
     "line": "Binah Shelf a bloqué le numéro de versement {number} de {shop} : rien n’y sera versé pour cette boutique. Ouvrez vos versements pour lire la raison. Une question ? Répondez à cet email.",
     "button": "Voir mes versements"
+  },
+  "lateOrders": {
+    "subject": "Commandes payées, pas encore remises : {count}",
+    "line": "Payées il y a 7 jours ou plus et pas encore remises : {refs}. Leur argent reste gardé : rien n’est versé ni remboursé tout seul.",
+    "button": "Voir les commandes"
   }
 }

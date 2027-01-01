@@ -18,6 +18,7 @@ import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { fetchOrders, ORDER_LIST_TABS } from "@/lib/orders";
 import { OrderStatus } from "./order-status";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 /** What one tab has loaded so far. */
 type TabPages = { items: OrderSummary[]; nextCursor: string | null };
@@ -113,7 +114,7 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
         title={t("empty.title")}
         description={t("empty.description")}
         actions={[{ label: t("empty.action"), href: routes.search, variant: "ink" }]}
-        linkAs={Link}
+        linkAs={LinkOrSearch}
       />
     );
 

@@ -231,8 +231,9 @@ describe('titles from open data (story 15-05)', () => {
 
   /** One run over every edition due (the database may hold others': all are taken). */
   const run = (now = new Date()) => job.runOnce(now, 10_000);
+  // Titles written in one transaction share their date: the title then decides, Z to A (the order the lists below are written in).
   const aliasesOf = (bookId: string) =>
-    prisma.bookTitleAlias.findMany({ where: { bookId }, orderBy: { createdAt: 'asc' }, select: { title: true, language: true, kind: true, source: true, sourceRef: true, linkedBookId: true, removedAt: true } });
+    prisma.bookTitleAlias.findMany({ where: { bookId }, orderBy: [{ createdAt: 'asc' }, { title: 'desc' }], select: { title: true, language: true, kind: true, source: true, sourceRef: true, linkedBookId: true, removedAt: true } });
   const stateOf = (editionId: string) => prisma.bookEdition.findUniqueOrThrow({ where: { id: editionId }, select: { titleLinksStatus: true, titleLinksCheckedAt: true } });
 
   it('1. a sure Open Library link: « Houseboy » published at once, found on /fr with the line, the edition FOUND and never asked again', async () => {
@@ -546,6 +547,29 @@ describe('titles from open data (story 15-05)', () => {
       await run();
       expect((await aliasesOf(book.id)).map((a) => a.title)).toEqual([`Things Fall Apart ${TOKEN}`, `Things Fall Apart (AWS) ${TOKEN}`]);
     });
+  });
+
+  it('story 15-16: a source that answers after the owner’s link neither moves the pair nor takes the title over', async () => {
+    const author = `Ferdinand Oyono owner ${TOKEN}`;
+    const [isbnFr, isbnEn] = [newIsbn(), newIsbn()];
+    const vie = await onSale('owner-vie', `Une vie de boy owner ${TOKEN}`, 'fr', isbnFr, author);
+    const house = await onSale('owner-house', `Houseboy owner ${TOKEN}`, 'en', isbnEn, author);
+    const boy = await onSale('owner-boy', `Boy owner ${TOKEN}`, 'en', null, author);
+    const admin = await account('owner-link', 'ADMIN');
+    await http().post('/v1/admin/title-links').set('Cookie', admin.cookie).send({ slug: vie.slug, otherSlug: house.slug }).expect(204);
+
+    // Open Library links the French edition to « Boy », and the English one to the title the owner gave.
+    data.openLibraryHas(isbnFr, 'fre', [olEdition(boy.title, 'eng')]);
+    data.openLibraryHas(isbnEn, 'eng', [olEdition(vie.title, 'fre')]);
+    await run();
+
+    expect((await aliasesOf(vie.id)).map((a) => [a.title, a.source]).sort()).toEqual([[boy.title, 'OPEN_LIBRARY'], [house.title, 'OWNER']]);
+    // The source found the owner's own title: the row stays the owner's.
+    expect((await aliasesOf(house.id)).map((a) => [a.title, a.source])).toEqual([[vie.title, 'OWNER']]);
+    const works = await prisma.$queryRaw<Array<{ id: string; workId: string }>>`SELECT "id", "workId" FROM "Book" WHERE "id" IN (${vie.id}::uuid, ${house.id}::uuid, ${boy.id}::uuid)`;
+    const work = (id: string) => works.find((row) => row.id === id)!.workId;
+    expect(work(house.id)).toBe(work(vie.id));
+    expect(work(boy.id)).not.toBe(work(vie.id));
   });
 
   it('story 15-12: the job takes the work’s key before it writes a title or holds the book’s row (the one lock order)', async () => {

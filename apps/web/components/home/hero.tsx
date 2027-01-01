@@ -1,83 +1,67 @@
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { drawnLine } from "@binah/ui/lib/drawn-line";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { SearchLink } from "@/components/search/search-link";
-import { HeroLamp } from "./hero-lamp";
 import { HeroSearch } from "./hero-search";
+import { HeroShelf } from "./hero-shelf";
+import { HeroWall } from "./hero-wall";
 
-/** The board's suggestion chips; « En anglais » is left out on a phone, as on the board. */
-const CHIPS = ["school", "cameroon", "selfHelp", "comics", "english"] as const;
+/** The suggestions under the search; a phone keeps the first two, on one line. */
+const SUGGESTIONS = ["cameroon", "school", "selfHelp", "comics"] as const;
 
 /**
- * The hero of boards Main and Accueil-mobile: eyebrow, title, sentence, the page's own
- * search (`HeroSearch`, with the live results; on a phone a trigger of the search drawer) and
- * its chips (kept as recent searches when opened), then the shelf of books in stock (`shelf`:
- * the page streams it in, the hero's words come first).
- * Motion, as on the board (all `motion-safe:`, still with reduced motion): the lamp wanders
- * and follows the mouse, the eyebrow, title and search rise in (0, 80, 180 ms).
+ * Exactly the screen left under the sticky top bar (60 px on a phone, 70 px above), edge to edge
+ * (owner's request of 01/01/2027). `svh`: the screen a phone shows with its URL bar. The minimum
+ * only serves a screen too short for the words and a shelf: the hero then grows. The shell drops
+ * its top gutter and clips the sides for it (`heroRoom`, reader-shell.tsx).
  */
-/**
- * On a phone the hero fills the first screen (human's request of 30/11/2026): with the sticky
- * top bar (60 px) and the page frame's top padding (24 px) it makes exactly one screen, the
- * next section starting under the fold. `svh` (the small viewport, browser bars shown) and not
- * `vh`/`dvh`: `100vh` is the tall viewport, so the shelf would sit under the URL bar, and `dvh`
- * would resize the hero as the bar slides away while scrolling. A minimum, not a height: a
- * short phone grows the hero instead of squeezing it. The bottom padding keeps the shelf above
- * the floating dock (68 px + 16 px + the safe area, plus 8 px of air). Desktop keeps the
- * board's layout: it already fits one 1440 × 900 screen.
- */
-const FIRST_SCREEN =
-  "flex min-h-[calc(100svh-84px)] flex-col pb-[calc(92px+env(safe-area-inset-bottom))] desktop:block desktop:min-h-0 desktop:pb-0";
+const FULL_SCREEN =
+  "mx-[calc(50%-50vw)] flex h-[calc(100svh-60px)] min-h-[560px] flex-col desktop:h-[calc(100svh-70px)] desktop:min-h-[570px] xl:min-h-[500px]";
 
-export function Hero({ shelf }: { shelf: ReactNode }) {
+/**
+ * The public home's hero: one sentence, one search, and under them the shelf that runs from one
+ * edge of the screen to the other. Nothing in it waits for the API. Behind
+ * the words, the drawn bookshop (`HeroWall`). Only the books and the light answer the mouse.
+ */
+export function Hero() {
   const t = useTranslations("home.hero");
   return (
-    <section aria-labelledby="accueil-titre" className={cn("relative isolate", FIRST_SCREEN)}>
-      <HeroLamp />
-      <div className="relative z-10 grid grid-cols-[minmax(0,1fr)] gap-4 desktop:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] desktop:items-end desktop:gap-16">
-        <div>
-          <span className="inline-flex h-[34px] items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-ink-2 glass motion-safe:animate-bs-rise">
-            <span aria-hidden="true" className="size-[7px] rounded-full bg-accent" />
-            {t("eyebrow")}
-          </span>
-          <h1
-            id="accueil-titre"
-            className="mt-4 font-serif text-[54px] text-balance desktop:mt-[22px] motion-safe:animate-bs-rise motion-safe:[animation-delay:80ms] leading-[0.9] font-normal tracking-[-0.025em] text-ink desktop:text-[clamp(54px,7.2vw,112px)]"
-          >
-            {t.rich("title", { em: (chunks) => <em className="text-accent">{chunks}</em> })}
-          </h1>
-        </div>
-        <div className="desktop:pb-2.5 motion-safe:animate-bs-rise motion-safe:[animation-delay:180ms]">
-          <p className="max-w-[470px] text-base leading-normal text-ink-2 desktop:text-[17px] desktop:leading-[1.55]">{t("lede")}</p>
-          <search className="mt-4 block desktop:mt-[26px]">
-            <HeroSearch labels={{ label: t("searchLabel"), placeholder: t("placeholder"), submit: t("submit") }} />
-          </search>
-          {/* On a phone the chips are one row that scrolls sideways, so the shelf's books fit above
-              the dock on the first screen (human's request of 30/11/2026); wrapped on desktop. The
-              viewport keeps 4 px round the chips (the focus ring's 2 + 2 offset), given back by a
-              negative margin on desktop, so neither the ring nor the shadow is clipped (review P3-8). */}
-          <ScrollArea orientation="horizontal" className="-mx-[18px] mt-2 desktop:-mx-1 desktop:mt-3" viewportClassName="px-[18px] py-1 desktop:px-1">
-            <nav aria-label={t("chipsLabel")} className="flex gap-2 desktop:flex-wrap">
-              {CHIPS.map((chip) => (
-                <SearchLink
-                  key={chip}
-                  query={t(`chips.${chip}.query`)}
-                  className={cn(
-                    "inline-flex min-h-11 shrink-0 items-center rounded-full bg-surface px-3.5 text-[13.5px] text-ink-2 no-underline shadow-line hover:text-ink desktop:min-h-9",
-                    chip === "english" && "hidden desktop:inline-flex",
-                    focusRing,
-                  )}
-                >
-                  {t(`chips.${chip}.label`)}
-                </SearchLink>
-              ))}
-            </nav>
-          </ScrollArea>
-        </div>
+    <section aria-labelledby="accueil-titre" data-slot="home-hero" className={cn("relative isolate", FULL_SCREEN)}>
+      <HeroWall />
+      {/* From 1280 px the books stand on both sides of the words, which then centre on the whole
+          screen; their box lies over the shelf, so only the words themselves take the mouse. */}
+      <div className="pointer-events-none relative z-10 flex shrink-0 grow flex-col items-center justify-center px-[18px] py-6 text-center desktop:px-10 xl:pb-[13svh] *:pointer-events-auto">
+        <h1
+          id="accueil-titre"
+          className="max-w-[15ch] font-serif text-[clamp(44px,min(13.4vw,8svh),60px)] leading-[0.95] font-normal tracking-[-0.025em] text-balance text-ink desktop:max-w-[18ch] desktop:text-[clamp(56px,min(5vw,9.5svh),88px)]"
+        >
+          {t("title")}
+        </h1>
+        <p className="mt-4 max-w-[46ch] text-base leading-normal text-pretty text-ink-2 desktop:mt-5 desktop:text-lg">{t("lede")}</p>
+        <search className="mt-6 block w-full max-w-[640px] text-left desktop:mt-8">
+          <HeroSearch labels={{ label: t("searchLabel"), placeholder: t("placeholder"), submit: t("submit") }} />
+        </search>
+        <nav aria-label={t("chipsLabel")} className="mt-2 flex justify-center desktop:mt-3">
+          {SUGGESTIONS.map((name, index) => (
+            <SearchLink
+              key={name}
+              query={t(`chips.${name}.query`)}
+              className={cn(
+                // Plain words; on hover a fine line is drawn under them.
+                "group/link min-h-11 items-center rounded-full px-3 text-sm whitespace-nowrap text-muted no-underline hover:text-accent-strong",
+                index < 2 ? "inline-flex" : "hidden desktop:inline-flex",
+                focusRing,
+              )}
+            >
+              <span className={drawnLine}>
+                {t(`chips.${name}.label`)}
+              </span>
+            </SearchLink>
+          ))}
+        </nav>
       </div>
-      {shelf}
+      <HeroShelf />
     </section>
   );
 }

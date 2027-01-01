@@ -191,7 +191,8 @@
     "account": "Mon compte",
     "cartCount": ", {count, plural, one {# livre} other {# livres}}",
     "accountOf": "Mon compte, {name}",
-    "signIn": "Se connecter"
+    "signIn": "Se connecter",
+    "searchCloseKey": "Échap"
   },
   "sellerNav": {
     "label": "Espace vendeur",
@@ -529,9 +530,8 @@
   },
   "home": {
     "hero": {
-      "eyebrow": "Livres neufs & d’occasion · au Cameroun",
-      "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
-      "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
+      "title": "Les livres de vos libraires, sur une seule étagère.",
+      "lede": "Neufs ou d’occasion, au Cameroun. Vous voyez l’exemplaire que vous recevrez, et son prix, avant de commander.",
       "searchLabel": "Rechercher un livre",
       "placeholder": "Titre, auteur, ISBN, éditeur…",
       "submit": "Rechercher",
@@ -552,25 +552,12 @@
         "comics": {
           "label": "BD & mangas",
           "query": "BD mangas"
-        },
-        "english": {
-          "label": "En anglais",
-          "query": "anglais"
         }
       }
     },
     "shelf": {
-      "label": "L’étagère : des livres en stock",
-      "word": "Binah",
-      "open": "Voir le livre →",
-      "hint": "Passez sur l’étagère : chaque livre sort du rayon.",
-      "scroll": "Faites défiler",
-      "invite": {
-        "spine": "Votre livre ici",
-        "title": "Vous êtes libraire ?",
-        "body": "Posez vos livres sur cette étagère.",
-        "action": "Ouvrir ma boutique →"
-      }
+      "label": "L’étagère : des livres à chercher",
+      "find": "Chercher ce livre →"
     },
     "arrivals": {
       "week": "Arrivés cette semaine",
@@ -802,9 +789,15 @@
       "recent": "Récentes",
       "clearRecent": "Effacer",
       "clearRecentLabel": "Effacer les recherches récentes",
-      "bar": "Titre, auteur, ISBN…"
+      "bar": "Titre, auteur, ISBN…",
+      "shelves": "Les étagères",
+      "shelfFailed": "L’étagère n’a pas pu s’afficher.",
+      "shelfRetry": "Réessayer",
+      "try": "Essayez"
     },
-    "from": "dès"
+    "from": "dès",
+    "open": "Voir le livre →",
+    "ask": "Demander ce livre aux libraires"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {aucun livre gardé} one {# livre gardé} other {# livres gardés}}",
@@ -1114,7 +1107,8 @@
       "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques.",
       "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
       "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}.",
-      "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}"
+      "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}",
+      "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}"
     },
     "filters": {
       "label": "Filtrer le guichet",
@@ -2957,6 +2951,17 @@
         "held": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus.",
         "heldLate": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. Ici, vos livres sont réservés jusqu’à {time} : il ne reste pas assez de temps pour attendre puis redemander à ce numéro. Payez avec un autre numéro{network, select, mtn { (MTN seulement)} other {}}, ou commandez de nouveau ces livres après {time}."
       }
+    },
+    "escrow": {
+      "held": "Votre paiement est gardé jusqu’à la remise.",
+      "until": "Votre paiement est gardé jusqu’au {date} à {time}. D’ici là, vous pouvez signaler un souci.",
+      "untilOnly": "Votre paiement est gardé jusqu’au {date} à {time}.",
+      "report": "Vous pouvez signaler un souci jusqu’au {date} à {time}.",
+      "releasing": "Votre paiement est en cours de versement à la boutique.",
+      "stopped": "Votre paiement est gardé.",
+      "dispute": "Votre paiement est gardé pendant le litige.",
+      "refund": "Votre paiement est gardé : un remboursement vous est dû.",
+      "released": "Paiement versé au compte de la boutique le {date}."
     }
   },
   "serviceFee": {
@@ -3162,6 +3167,8 @@
     "ABOVE_YOUR_SHARE": "C’est plus que ce qui est à vous.",
     "ALIAS_SAME_AS_TITLE": "C’est déjà le titre du livre.",
     "ALIAS_SAME_LANGUAGE": "Ce titre doit être dans une autre langue que le livre.",
+    "TITLES_NOT_LINKABLE": "Ces deux titres ne peuvent pas être réunis.",
+    "TITLE_ALREADY_JOINED": "Un de ces titres est déjà réuni avec un autre : retirez-le d’abord.",
     "ALREADY_PUBLISHED": "Ce livre est déjà en ligne.",
     "APPLICATION_EXISTS": "Vous avez déjà demandé une boutique : un compte en a une seule.",
     "APPLICATION_INCOMPLETE": "La demande est incomplète : complétez la présentation de la boutique.",
@@ -3429,7 +3436,16 @@
       "delivery": "Livraison",
       "pickup": "Retrait",
       "shopFee": "Frais de service à votre charge",
-      "forYou": "Pour vous, après la remise"
+      "forYou": "Pour vous, après la remise",
+      "escrow": {
+        "held": "Gardé par Binah Shelf jusqu’à la remise.",
+        "until": "Disponible à partir du {date} à {time}, sauf litige.",
+        "releasing": "En cours de versement.",
+        "stopped": "Gardé par Binah Shelf.",
+        "dispute": "Gardé pendant le litige.",
+        "refund": "Gardé : un remboursement est dû au lecteur.",
+        "released": "Disponible depuis le {date}."
+      }
     },
     "errors": {
       "notPicked": "Cochez chaque livre avant de dire le colis prêt.",
@@ -3582,11 +3598,25 @@
     "remove": "Retirer ce titre",
     "removeTitle": "Retirer « {title} » ?",
     "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
-    "separatesDescription": "« {title} » redeviendra un livre à part, avec ses propres exemplaires. Ces deux titres ne seront plus réunis.",
+    "separatesDescription": "« {title} » redeviendra un livre à part, avec ses propres exemplaires. Vous seul pourrez réunir ces deux titres.",
     "cancel": "Annuler",
     "removed": "Titre retiré.",
     "failed": "Le titre n’a pas pu être retiré. Réessayez.",
-    "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."
+    "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez.",
+    "join": "Réunir avec un autre titre",
+    "sameBook": "Le même livre en {language}",
+    "byAuthor": "Les livres de {author} au catalogue.",
+    "joinedWith": "Déjà réuni avec « {title} »",
+    "noCandidates": "Aucun autre livre de cet auteur dans cette langue.",
+    "loading": "Chargement des livres…",
+    "loadFailed": "La liste n’a pas pu être chargée. Réessayez.",
+    "close": "Fermer",
+    "joinTitle": "Réunir « {title} » et « {other} » ?",
+    "joinDescription": "Les lecteurs verront un seul livre, avec les exemplaires des deux. Les lecteurs qui ont demandé l’un pourront être prévenus que l’autre est disponible.",
+    "joinConfirm": "Réunir",
+    "joined": "Les deux titres sont réunis.",
+    "joinRefused": "Ces deux titres ne peuvent pas être réunis.",
+    "joinFailed": "Les titres n’ont pas pu être réunis. Réessayez."
   },
   "isbnFirst": {
     "hint": "Au dos du livre, au-dessus du code-barres.",
@@ -4190,6 +4220,7 @@
       "REPORT_CLOSED_REMOVED": "Signalements clos (exemplaire déjà retiré)",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
+      "TITLE_ALIAS_ADDED": "Titres réunis",
       "ORDER_HANDED_OVER": "Colis remis",
       "HANDOVER_CODE_RENEWED": "Nouveau code de remise demandé",
       "ORDER_HANDED_OVER_BY_ADMIN": "Remise confirmée par Binah Shelf",
@@ -4201,6 +4232,8 @@
       "PAYMENT_FAILED": "Paiement non abouti",
       "PAYMENT_UNMATCHED": "Paiement reçu pour une commande qui ne pouvait plus être payée",
       "PAYMENT_DUPLICATE_CONFIRMED": "Nouvelle demande confirmée par le lecteur",
+      "ESCROW_RELEASED": "Argent libéré pour la boutique",
+      "ORDER_NOT_HANDED_OVER_SEVEN_DAYS": "Commande non remise après 7 jours",
       "MONEY_OUT_STOPPED": "Envois d’argent arrêtés",
       "MONEY_OUT_RESTARTED": "Envois d’argent relancés",
       "PAYOUT_NUMBER_SET": "Numéro de versement enregistré",
@@ -4453,6 +4486,13 @@
       "notReady": "Cette commande n’est plus prête : rien n’a changé.",
       "missing": "Cette commande est introuvable.",
       "failed": "La remise n’a pas pu être confirmée. Réessayez."
+    },
+    "late": {
+      "title": "Payées, pas encore remises",
+      "lead": "L’argent reste gardé. Rien n’est versé ni remboursé tout seul.",
+      "paid": "Payée le {date} · {amount} gardés",
+      "disputeOpen": "Litige ouvert",
+      "more": "{count, plural, one {Et # autre, plus récente.} other {Et # autres, plus récentes.}}"
     }
   },
   "connectedHome": {

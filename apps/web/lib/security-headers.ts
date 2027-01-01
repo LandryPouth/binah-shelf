@@ -96,7 +96,7 @@ export const FALLBACK_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri
  */
 export const PROXY_SKIPPED_FOLDERS = "(?:api|_next|_vercel|webhooks)/";
 export const PROXY_SKIPPED_FILES =
-  "favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md)";
+  "favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|hero-books|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md)";
 
 type Header = { key: string; value: string };
 

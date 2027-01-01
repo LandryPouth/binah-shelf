@@ -1,11 +1,10 @@
 "use client";
 
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
 import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
 
 /**
@@ -19,12 +18,6 @@ import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
  */
 export function AdminNavLinks({ label, items, variant = "inline" }: { label: string; items: readonly AdminNavItem[]; variant?: "inline" | "strip" }) {
   const current = currentAdminTab(items, usePathname(), useSearchParams().get("kind"));
-  const currentLink = useRef<HTMLAnchorElement | null>(null);
-  // On the strip, the current tab is brought into view when it changes, never on a mere re-render (a
-  // swipe stays where the reader left it): « Journal », the last, sits past a phone's edge (story 10-02).
-  useEffect(() => {
-    if (variant === "strip") currentLink.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [current, variant]);
   const links = items.map((item) => {
     const on = item.key === current;
     return (
@@ -32,7 +25,6 @@ export function AdminNavLinks({ label, items, variant = "inline" }: { label: str
         key={item.key}
         href={item.href}
         aria-current={on ? "page" : undefined}
-        ref={on ? currentLink : undefined}
         className={cn(
           "inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] whitespace-nowrap text-ink-2 no-underline hover:text-ink",
           variant === "strip" && "shrink-0",
@@ -54,9 +46,10 @@ export function AdminNavLinks({ label, items, variant = "inline" }: { label: str
   if (variant === "strip")
     return (
       <nav aria-label={label} className="min-[1160px]:hidden">
-        <ScrollArea orientation="horizontal" className="w-full" viewportClassName="px-[18px]">
+        {/* It opens on the current tab: « Journal », the last, sits past a phone's edge (story 10-02). */}
+        <SlideRow edge="page" current={current}>
           <div className="flex gap-4.5">{links}</div>
-        </ScrollArea>
+        </SlideRow>
       </nav>
     );
   return (

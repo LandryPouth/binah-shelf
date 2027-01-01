@@ -19,6 +19,7 @@ import { SellerEditionsController } from './seller-editions.controller.js';
 import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
 import { TitleAliasesController } from './title-alias-removal.controller.js';
+import { TitleLinksController } from './title-links.controller.js';
 
 /**
  * A seller's copies (epic 04): the only module that writes `Listing` and its photos (story 04-03:
@@ -48,6 +49,7 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
     PhotoUploadsController,
     RequestPhotoUploadsController,
     TitleAliasesController,
+    TitleLinksController,
     EditionCoversController,
     DraftsController,
     IsbnFactsReportsController,

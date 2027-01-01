@@ -43,6 +43,7 @@ const book = (over: Partial<BookPage> = {}): BookPage => ({
   maxPriceXaf: 14500,
   sameRayon: [],
   otherTitles: [],
+  joinable: false,
   ...over,
 });
 

@@ -30,6 +30,8 @@ export const AUDIT_KINDS = {
   EDITION_COVER_REMOVED: "moderation",
   // A wrong title link the owner takes down (story 15-03).
   TITLE_ALIAS_REMOVED: "moderation",
+  // Two titles the owner joins (story 15-16).
+  TITLE_ALIAS_ADDED: "moderation",
   // A parcel handed over with the reader's code (story 09-01).
   ORDER_HANDED_OVER: "orders",
   // A new handover code asked by the reader, and a handover the owner confirmed by hand (story 09-03).
@@ -49,6 +51,9 @@ export const AUDIT_KINDS = {
   PAYMENT_UNMATCHED: "payments",
   // A reader who confirmed a request identical to an earlier one (story 08-11).
   PAYMENT_DUPLICATE_CONFIRMED: "payments",
+  // Story 08-13: an order's money released to its shop, and one paid but not handed over after 7 days.
+  ESCROW_RELEASED: "payments",
+  ORDER_NOT_HANDED_OVER_SEVEN_DAYS: "payments",
   // The money going out stopped for everyone, and restarted by the owner (story 08-14).
   MONEY_OUT_STOPPED: "payments",
   MONEY_OUT_RESTARTED: "payments",

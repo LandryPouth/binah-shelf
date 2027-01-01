@@ -22,6 +22,7 @@ import { CartLine } from "./cart-line";
 import { useFormat } from "@/lib/format";
 import { ServiceFeeLine } from "@/components/orders/service-fee-line";
 import { CopyLanguage } from "@/components/catalog/copy-language";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 /** The shop's row, built on the server: its page (`lib/stores` is server-only) and « Bastos, Yaoundé ». */
 export type CartShop = { href: string; where: string };
@@ -290,7 +291,7 @@ function EmptyCart() {
   const t = useTranslations("cart.empty");
   return (
     <EmptyState
-      linkAs={Link}
+      linkAs={LinkOrSearch}
       level={1}
       art="empty"
       label={t("label")}

@@ -130,6 +130,8 @@ Every run of both versions had a line over 100 ms. One more run timed the two qu
 
 **Open.**
 
+- Criterion 13, read in the CI of #183 (01/01/2027): every line under 100 ms, `oneOrTwoLetters` 85 against 83 on develop the same day without the story; the runner was slower than on 31/12 (56).
+
 - Criterion 13, the reads: the pull request's CI run. `oneOrTwoLetters` is over 100 ms on this machine with or without the story (126 and 132 ms on the same data); `develop` has it at 56 ms in CI (31/12/2026), which is the number to compare with.
 - A production build.
 - Criterion 12 was narrowed on 01/01/2027, « readers are never blocked » was not true of everything: it is true of `20261231213200`; reads of `BookRequest` and `BookTitleAliasVoucher`, searches included, wait for the two updates of `20261231213100` (review round 3, P3-2).

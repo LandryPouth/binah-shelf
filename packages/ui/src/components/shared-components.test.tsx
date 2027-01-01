@@ -21,7 +21,7 @@ describe("MatchPill", () => {
 });
 
 describe("Rail", () => {
-  it("is a labelled list that scrolls horizontally", () => {
+  it("is a labelled list that slides sideways", () => {
     render(
       <Rail aria-label="Nouveautés">
         <RailItem>A</RailItem>
@@ -29,8 +29,9 @@ describe("Rail", () => {
       </Rail>,
     );
     const rail = screen.getByRole("list", { name: "Nouveautés" });
-    // A sideways ScrollArea (story 01-06): its viewport scrolls on x.
-    expect(rail.closest<HTMLElement>("[data-slot=scroll-area-viewport]")?.style.overflowX).toBe("scroll");
+    // A carousel (owner, 01/01/2027): no native sideways scroll anywhere.
+    expect(rail.closest("[data-slot=slide-row]")).not.toBeNull();
+    expect(rail.closest("[data-slot=scroll-area-viewport]")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });

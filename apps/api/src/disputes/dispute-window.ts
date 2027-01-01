@@ -13,6 +13,11 @@ export function committedAt(order: WindowFacts): Date | null {
   return dates.length === 0 ? null : new Date(Math.min(...dates.map((date) => date.getTime())));
 }
 
+/** The last instant a reason after the handover may be opened, that instant included (rule R4: 24 h). */
+export function handoverWindowEnd(handedOverAt: Date): Date {
+  return new Date(handedOverAt.getTime() + DISPUTE_RULES.windowHours * HOUR);
+}
+
 /**
  * Whether `reason` may be opened on the order now (rule R4): a reason after the handover within 24 h
  * of `handedOverAt`, `NOT_HANDED_OVER` on an accepted or ready order 3 days after the shop committed.
@@ -21,8 +26,7 @@ export function committedAt(order: WindowFacts): Date | null {
 export function windowOpenFor(reason: DisputeReason, order: WindowFacts, now: Date): boolean {
   if (DISPUTE_REASONS[reason].when === 'AFTER_HANDOVER') {
     if (order.status !== 'HANDED_OVER' || !order.handedOverAt) return false;
-    const since = now.getTime() - order.handedOverAt.getTime();
-    return since >= 0 && since <= DISPUTE_RULES.windowHours * HOUR;
+    return now >= order.handedOverAt && now <= handoverWindowEnd(order.handedOverAt);
   }
   if (order.status !== 'ACCEPTED' && order.status !== 'READY_FOR_HANDOVER') return false;
   const from = committedAt(order);
