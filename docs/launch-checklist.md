@@ -156,7 +156,7 @@ main :
 
 #### 08-14 · L'argent qui sort ([story](../epics/epic-08-payment/story-08-14-money-going-out/))
 
-- [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07 and 08-09 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.
+- [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07, 08-09, 08-13, 08-17, 08-19 and 08-20 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.
 - [ ] (before: deploy) Create the Sentry rule « L'argent qui sort » of `docs/ops/alerts.md` (each event, not only new issues) and check that its email arrives, and that a second alert of the same payout sends a second one (check the rule's action interval).
 - [ ] (before: deploy) Choose the Sentry plan of production and set a spend or rate limit: a flood of errors must not use up the quota the money alerts need. The free plan's monthly quota is to be checked on Sentry's own site.
 - [ ] (before: deploy) Ask MMGate: is a 301 without an IDOPER always « nothing sent »? Do 302 to 306 speak of us or of the person paid? Can a 500 or 501 to a payout have sent the money? Until it answers, we never send again in these cases.

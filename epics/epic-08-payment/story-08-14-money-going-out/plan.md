@@ -243,6 +243,8 @@ A payout inserted less than 10 min ago with the same number and amount: 600, wha
 
 ## Doors for 08-06, 08-07 and 08-09
 
+Since 01/01/2027 those stories are cut: what « 08-09 » answers below is **08-17**, « Relancer » and « Annuler » are 08-19 (payouts) and 08-20 (refunds). The rules do not change.
+
 ```ts
 hooks.register(kind, {
   maySend(tx, { id, originId, msisdn, amountXaf }): Promise<boolean>,  // reads only, no lock
