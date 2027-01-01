@@ -86,6 +86,7 @@ Built as planned; what differs is in `plan.md` « Taken while implementing ».
 - Full suite, full verify, review capture.
 - « Nouveau » with some orders counted (only without history) in the browser; held by unit and component tests.
 - A production build of the web; the cron firing by itself (tests call the job).
+- `ai-flow harness preflight --story` (high risk, STRICT) and the reading of bethl's rules spec were done after implementation, not before.
 
 ### Open points
 
