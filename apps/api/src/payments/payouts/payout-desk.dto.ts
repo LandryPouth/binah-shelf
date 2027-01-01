@@ -60,6 +60,7 @@ export class MoneyOutDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) stoppedAt!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: '`DAILY_LIMIT` only: before then, a restart stops again at once' }) roomAt!: string | null;
   @ApiProperty({ type: MoneyOutQueuedDto }) queued!: MoneyOutQueuedDto;
+  @ApiProperty({ description: 'The most that may leave in 24 h (`MONEY_OUT_DAILY_MAX_XAF`)' }) dailyMaxXaf!: number;
 }
 
 export class PayoutPartDto {

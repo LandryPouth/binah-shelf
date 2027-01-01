@@ -95,6 +95,7 @@ export class PayoutDesk {
       stoppedAt: gate.stoppedAt?.toISOString() ?? null,
       roomAt: roomAt?.toISOString() ?? null,
       queued: { count: queued.length, amountXaf: queued.reduce((sum, { unpaidXaf }) => sum + unpaidXaf, 0) },
+      dailyMaxXaf: this.money.dailyMaxXaf,
     };
   }
 

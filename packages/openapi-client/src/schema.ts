@@ -7723,6 +7723,8 @@ export interface components {
              */
             roomAt: string | null;
             queued: components["schemas"]["MoneyOutQueuedDto"];
+            /** @description The most that may leave in 24 h (`MONEY_OUT_DAILY_MAX_XAF`) */
+            dailyMaxXaf: number;
         };
         RestartMoneyOutDto: {
             /** @example Numéro vérifié au téléphone avec la boutique. */

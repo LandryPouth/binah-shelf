@@ -26660,6 +26660,10 @@
           },
           "queued": {
             "$ref": "#/components/schemas/MoneyOutQueuedDto"
+          },
+          "dailyMaxXaf": {
+            "type": "number",
+            "description": "The most that may leave in 24 h (`MONEY_OUT_DAILY_MAX_XAF`)"
           }
         },
         "required": [
@@ -26669,7 +26673,8 @@
           "stopId",
           "stoppedAt",
           "roomAt",
-          "queued"
+          "queued",
+          "dailyMaxXaf"
         ]
       },
       "RestartMoneyOutDto": {

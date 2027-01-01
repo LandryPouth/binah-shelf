@@ -30,8 +30,10 @@ export function adminNavItems(t: NavTranslate, unreadIdeas: number | null): Admi
  * The tab the page on screen belongs to: a desk page of its own (`/admin/ideas`,
  * `/admin/translation`, `/admin/orders` and an order under it) by its path; on `/admin` itself, the queue's chip (`?kind=shops`) or
  * « À traiter ».
+ * « Argent » holds several pages (stories 08-16, 08-19): each is its tab.
  */
 export function currentAdminTab(items: readonly AdminNavItem[], pathname: string, kind: string | null): string | undefined {
+  if (pathname.includes("/admin/money/")) return "money";
   const page = items.find((item) => item.href !== routes.admin && !item.href.includes("?") && (pathname.endsWith(item.href) || pathname.includes(`${item.href}/`)));
   if (page) return page.key;
   const chip = kind ? items.find((item) => item.href === `${routes.admin}?kind=${kind}`) : undefined;

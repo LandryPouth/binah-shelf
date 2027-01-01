@@ -2567,6 +2567,8 @@
       "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
       "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}.",
       "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}",
+      "moneyOutStopped": "Money going out is stopped",
+      "heldPayouts": "{count, plural, one {# payout is} other {# payouts are}} waiting for your decision",
       "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}"
     },
     "filters": {
@@ -4958,9 +4960,116 @@
     },
     "list": "Disputes to decide"
   },
+  "adminPayouts": {
+    "title": "Payouts to shops",
+    "band": {
+      "open": "Money is going out normally.",
+      "off": "Money going out is switched off. Nothing leaves.",
+      "stopped": "Money going out stopped since {date} at {time}. {count, plural, one {# transfer is waiting} other {# transfers are waiting}}, {amount} in all.",
+      "causes": {
+        "CEILING": "Our MMGate account’s ceiling is reached. Raise it, then restart.",
+        "BALANCE": "There is not enough money on the MMGate account. Top it up, then restart.",
+        "DAILY_LIMIT": "The limit for 24 hours ({limit}) is reached. Check the transfers, then restart.",
+        "AUTH": "MMGate refuses our access. Check our account and its key before restarting.",
+        "IDENTIFICATION": "MMGate refuses our access. Check our account and its key before restarting.",
+        "other": "A transfer got no certain answer. Check it at MMGate before restarting. ({code})"
+      },
+      "noRoom": "Before {at}, it will stop again at once.",
+      "restart": "Restart money going out",
+      "restartTitle": "Restart money going out?",
+      "restartWaiting": "{count, plural, =0 {No transfer is waiting.} one {The waiting transfer will leave at once.} other {The # waiting transfers will leave at once.}}",
+      "restartOff": "Money going out is switched off: nothing will leave while it stays so.",
+      "restarted": "Money is going out again."
+    },
+    "filters": {
+      "label": "Which payouts to show",
+      "attention": "To decide",
+      "all": "All"
+    },
+    "empty": {
+      "attention": "No payout is waiting for a decision.",
+      "all": "No payout yet."
+    },
+    "list": "Payouts",
+    "loading": "Loading the payouts…",
+    "older": "Older payouts",
+    "olderFailed": "The older payouts could not be loaded. Try again.",
+    "stale": "The page could not be read again: what is shown may be old.",
+    "reread": "Read again",
+    "failed": "The action did not go through. Try again.",
+    "unanswered": "No answer: check the page before trying again.",
+    "ownShop": "This is your shop: another administrator handles it.",
+    "states": {
+      "QUEUED": "On its way",
+      "HELD": "Held",
+      "UNKNOWN": "No certain answer",
+      "PAID": "Paid",
+      "FAILED": "Refused",
+      "CANCELLED": "Cancelled"
+    },
+    "parts": {
+      "label": "Calls to MMGate",
+      "line": "{amount} · {state} · {at}",
+      "sent": "{paid} of {amount} already sent",
+      "states": {
+        "SENDING": "being sent",
+        "ACCEPTED": "accepted by MMGate",
+        "PENDING": "under way at the operator",
+        "SUCCEEDED": "paid",
+        "CANCELLED": "did not leave",
+        "UNKNOWN": "no certain answer",
+        "REQUIRES_REVIEW": "to check at MMGate"
+      }
+    },
+    "actions": {
+      "resume": {
+        "button": "Send again",
+        "title": "Send this payout again?",
+        "description": "Send {amount} again to {shop}, to {number}?",
+        "confirm": "Send again",
+        "done": "Payout sent again."
+      },
+      "cancel": {
+        "button": "Cancel",
+        "title": "Cancel this payout?",
+        "description": "{amount} goes back to {shop} and will leave again tomorrow morning. To prevent it, block its number or suspend the shop.",
+        "confirm": "Cancel the payout",
+        "done": "Payout cancelled."
+      },
+      "clearNumber": {
+        "button": "The number is good",
+        "title": "Confirm this number?",
+        "description": "{shop} will be paid to {number} at the next 10:00 payout.",
+        "confirm": "The number is good",
+        "done": "Number confirmed: the shop will be paid at the next payout."
+      }
+    },
+    "confirm": {
+      "back": "Back",
+      "reason": "Your reason ({min} to {max} characters)",
+      "reasonInvalid": "Write a reason of {min} to {max} characters.",
+      "reasonHidden": "The reason holds a hidden character: type it again."
+    }
+  },
+  "heldReasons": {
+    "why": {
+      "ORIGIN_REFUSED": "The shop is suspended, or its number changed.",
+      "ABOVE_DAILY_LIMIT": "This transfer alone is above the 24-hour limit.",
+      "IDENTIFICATION": "MMGate refuses our request. Check our account before trying again.",
+      "INVALID_REQUEST": "MMGate refuses our request. Check our account before trying again.",
+      "TRIES_EXHAUSTED": "Too many refusals in 24 hours. Wait, or try again.",
+      "NOT_SENT": "A part did not leave after a doubt. Check at MMGate, then try again.",
+      "UNKNOWN": "Nobody knows whether this money left. It will never be sent again without your answer.",
+      "BAD_NUMBER": "The operator refused {number}. The shop has been told.",
+      "REFUSED": "The operator refused. The money is back with the shop and leaves with the next payout.",
+      "CANCELLED": "Cancelled by you. The money is back with the shop."
+    },
+    "other": "A reason this page does not know ({code}). Check at MMGate."
+  },
   "ownerEntries": {
     "eyebrow": "Desk · Money",
     "title": "Fees and withdrawals",
+    "payouts": "Payouts to shops",
     "lead": "What MMGate took and what you withdrew. This page writes it in the ledger; it sends nothing.",
     "yourShare": "Yours: {amount}",
     "short": "{amount} is missing: withdraw nothing for now.",

@@ -1077,6 +1077,8 @@
       "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
       "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}.",
       "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}",
+      "moneyOutStopped": "Les sorties d’argent sont arrêtées",
+      "heldPayouts": "{count, plural, one {# versement attend} other {# versements attendent}} votre décision",
       "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}"
     },
     "filters": {
@@ -4958,9 +4960,116 @@
     },
     "list": "Litiges à trancher"
   },
+  "adminPayouts": {
+    "title": "Versements aux boutiques",
+    "band": {
+      "open": "L’argent sort normalement.",
+      "off": "Les sorties d’argent sont désactivées. Rien ne part.",
+      "stopped": "Sorties d’argent arrêtées depuis le {date} à {time}. {count, plural, one {# envoi attend} other {# envois attendent}}, {amount} en tout.",
+      "causes": {
+        "CEILING": "Le plafond de notre compte MMGate est atteint. Relevez-le, puis relancez.",
+        "BALANCE": "Il n’y a plus assez d’argent sur le compte MMGate. Approvisionnez-le, puis relancez.",
+        "DAILY_LIMIT": "La limite d’envoi en 24 h ({limit}) est atteinte. Vérifiez les envois, puis relancez.",
+        "AUTH": "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer.",
+        "IDENTIFICATION": "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer.",
+        "other": "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. ({code})"
+      },
+      "noRoom": "Avant le {at}, l’arrêt reviendra aussitôt.",
+      "restart": "Relancer les sorties",
+      "restartTitle": "Relancer les sorties d’argent ?",
+      "restartWaiting": "{count, plural, =0 {Aucun envoi n’attend.} one {L’envoi en attente partira aussitôt.} other {Les # envois en attente partiront aussitôt.}}",
+      "restartOff": "Les sorties d’argent sont désactivées : rien ne partira tant qu’elles le restent.",
+      "restarted": "Les sorties d’argent ont repris."
+    },
+    "filters": {
+      "label": "Quels versements montrer",
+      "attention": "À décider",
+      "all": "Tous"
+    },
+    "empty": {
+      "attention": "Aucun versement n’attend de décision.",
+      "all": "Aucun versement pour le moment."
+    },
+    "list": "Versements",
+    "loading": "Chargement des versements…",
+    "older": "Versements plus anciens",
+    "olderFailed": "Les versements plus anciens n’ont pas pu être chargés. Réessayez.",
+    "stale": "La page n’a pas pu être relue : ce qui est affiché date peut-être.",
+    "reread": "Relire",
+    "failed": "L’action n’a pas abouti. Réessayez.",
+    "unanswered": "Aucune réponse : vérifiez la page avant de recommencer.",
+    "ownShop": "C’est votre boutique : un autre administrateur s’en occupe.",
+    "states": {
+      "QUEUED": "En route",
+      "HELD": "En attente",
+      "UNKNOWN": "Sans réponse sûre",
+      "PAID": "Versé",
+      "FAILED": "Refusé",
+      "CANCELLED": "Annulé"
+    },
+    "parts": {
+      "label": "Envois à MMGate",
+      "line": "{amount} · {state} · {at}",
+      "sent": "{paid} sur {amount} déjà envoyés",
+      "states": {
+        "SENDING": "en cours d’envoi",
+        "ACCEPTED": "accepté par MMGate",
+        "PENDING": "en cours chez l’opérateur",
+        "SUCCEEDED": "payé",
+        "CANCELLED": "non parti",
+        "UNKNOWN": "sans réponse sûre",
+        "REQUIRES_REVIEW": "à vérifier chez MMGate"
+      }
+    },
+    "actions": {
+      "resume": {
+        "button": "Relancer",
+        "title": "Renvoyer ce versement ?",
+        "description": "Renvoyer {amount} à {shop}, sur le {number} ?",
+        "confirm": "Relancer",
+        "done": "Versement relancé."
+      },
+      "cancel": {
+        "button": "Annuler",
+        "title": "Annuler ce versement ?",
+        "description": "{amount} reviennent à {shop} et repartiront demain matin. Pour l’empêcher, bloquez son numéro ou suspendez la boutique.",
+        "confirm": "Annuler le versement",
+        "done": "Versement annulé."
+      },
+      "clearNumber": {
+        "button": "Le numéro est bon",
+        "title": "Confirmer ce numéro ?",
+        "description": "{shop} sera payée sur le {number} au prochain envoi de 10 h.",
+        "confirm": "Le numéro est bon",
+        "done": "Numéro confirmé : la boutique sera payée au prochain envoi."
+      }
+    },
+    "confirm": {
+      "back": "Retour",
+      "reason": "Votre raison ({min} à {max} caractères)",
+      "reasonInvalid": "Écrivez une raison de {min} à {max} caractères.",
+      "reasonHidden": "La raison contient un caractère invisible : retapez-la."
+    }
+  },
+  "heldReasons": {
+    "why": {
+      "ORIGIN_REFUSED": "La boutique est suspendue, ou son numéro a changé.",
+      "ABOVE_DAILY_LIMIT": "L’envoi dépasse la limite de 24 h à lui seul.",
+      "IDENTIFICATION": "MMGate refuse notre demande. Vérifiez notre compte avant de relancer.",
+      "INVALID_REQUEST": "MMGate refuse notre demande. Vérifiez notre compte avant de relancer.",
+      "TRIES_EXHAUSTED": "Trop de refus en 24 h. Attendez, ou relancez.",
+      "NOT_SENT": "Une partie n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez.",
+      "UNKNOWN": "Personne ne sait si cet argent est parti. Il ne sera jamais renvoyé sans votre réponse.",
+      "BAD_NUMBER": "L’opérateur a refusé le {number}. La boutique est prévenue.",
+      "REFUSED": "L’opérateur a refusé. L’argent est revenu à la boutique et repart au prochain envoi.",
+      "CANCELLED": "Annulé par vous. L’argent est revenu à la boutique."
+    },
+    "other": "Raison inconnue de cette page ({code}). Vérifiez chez MMGate."
+  },
   "ownerEntries": {
     "eyebrow": "Guichet · Argent",
     "title": "Frais et retraits",
+    "payouts": "Versements aux boutiques",
     "lead": "Ce que MMGate a pris et ce que vous avez retiré. Cette page l’écrit au grand livre ; elle n’envoie rien.",
     "yourShare": "À vous : {amount}",
     "short": "Il manque {amount} : ne retirez rien pour l’instant.",

@@ -13,6 +13,7 @@ import { getLateOrderCount } from "@/lib/escrow";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
+import { getDeskPayoutNews } from "@/lib/payout-desk";
 import { getReportedCopies } from "@/lib/reports";
 import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from "@/lib/shops";
 import { awaitsTerms } from "@/lib/terms-page";
@@ -46,6 +47,8 @@ export default async function AdminPage() {
   const lateCount = (await getLateOrderCount(client)) ?? 0;
   // Story 08-05: the payout numbers a shop could not confirm alone.
   const payouts = await getOwnerPayoutNumbers(client);
+  // Story 08-19: money going out stopped, and the payouts that wait for a decision.
+  const moneyOut = await getDeskPayoutNews(client);
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormat();
@@ -82,6 +85,20 @@ export default async function AdminPage() {
           <p className="mt-1 text-muted">
             <Link href={routes.adminDisputes} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
               {t("brief.disputes", { count: disputeCount })}
+            </Link>
+          </p>
+        ) : null}
+        {moneyOut.stopped ? (
+          <p className="mt-1 text-muted">
+            <Link href={routes.adminMoneyPayouts} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+              {t("brief.moneyOutStopped")}
+            </Link>
+          </p>
+        ) : null}
+        {moneyOut.waiting ? (
+          <p className="mt-1 text-muted">
+            <Link href={routes.adminMoneyPayouts} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+              {t("brief.heldPayouts", { count: moneyOut.waiting })}
             </Link>
           </p>
         ) : null}

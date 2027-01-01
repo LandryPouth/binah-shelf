@@ -145,7 +145,7 @@ describe('the payouts desk (story 08-19)', () => {
     }
 
     it('the page says whether money leaves, why not, and what waits', async () => {
-      expect(await moneyOut()).toEqual({ enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, roomAt: null, queued: { count: 0, amountXaf: 0 } });
+      expect(await moneyOut()).toEqual({ enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, roomAt: null, queued: { count: 0, amountXaf: 0 }, dailyMaxXaf: 1_000_000 });
       await stoppedByBalance();
       const stop = await gate();
       expect(await moneyOut()).toEqual({
@@ -156,6 +156,7 @@ describe('the payouts desk (story 08-19)', () => {
         stoppedAt: stop.stoppedAt!.toISOString(),
         roomAt: null,
         queued: { count: 2, amountXaf: 28_000 },
+        dailyMaxXaf: 1_000_000,
       });
       world.money.enabled = false;
       expect(await moneyOut()).toMatchObject({ enabled: false, stopped: true });

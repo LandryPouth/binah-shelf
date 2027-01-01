@@ -60,6 +60,8 @@ export const CLIENT_NAMESPACES = {
   adminSettings: ["adminSettings", "errors.PRICING_STALE", "errors.PRICING_UNCHANGED"],
   /** /admin/money/entries (story 08-16): « à vous », the rows, the form, its confirmation and refusals, the undo. */
   adminMoneyEntries: ["ownerEntries", "errors.ENTRY_ID_TAKEN", "errors.ENTRY_ALREADY_UNDONE", "errors.PERIOD_OVERLAP", "errors.PERIOD_NOT_OVER"],
+  /** /admin/money/payouts (story 08-19): the gate, the payouts, why they wait, the dialogs and the refusals. */
+  adminPayouts: ["adminPayouts", "heldReasons", "errors.STOP_CHANGED", "errors.PAYOUT_NOT_PAYABLE", "errors.PAYOUT_NOT_HELD", "errors.PAYOUT_NOT_CANCELLABLE", "errors.PAYOUT_NOT_FOUND", "errors.PAYOUT_NUMBER_NOT_REFUSED"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
   /** /admin before the second factor (story 10-07): the code screen, the setup, the recovery codes and their toasts. */

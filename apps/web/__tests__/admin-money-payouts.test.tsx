@@ -1,0 +1,306 @@
+import { setViewport } from "@binah/ui/test/viewport";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { join } from "node:path";
+import { createTranslator } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../messages/en.json";
+import fr from "../messages/fr.json";
+import { adminNavItems, currentAdminTab } from "@/lib/admin-nav";
+import { getDeskPayoutNews } from "@/lib/payout-desk";
+import { renderWithIntl } from "./intl";
+import { readText } from "./text-checks";
+
+/** Story 08-19: « Versements aux boutiques » of the guichet. Every figure below is what the API answered. */
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/admin/money/payouts",
+}));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages: fr, namespace: namespace as "adminPayouts" }),
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+const server: { status: number; money?: unknown; list?: unknown } = { status: 200 };
+const client = { GET: async (path: string) => ({ data: server.status === 200 ? (path === "/v1/admin/money-out" ? server.money : server.list) : undefined, response: new Response(null, { status: server.status }) }) };
+vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
+
+const { default: PayoutsPage } = await import("@/app/[locale]/(admin)/admin/money/payouts/page");
+
+const OPEN = { enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, roomAt: null, queued: { count: 0, amountXaf: 0 }, dailyMaxXaf: 1_000_000 };
+const stopped = (overrides: Record<string, unknown> = {}) => ({ ...OPEN, stopped: true, stopCode: "BALANCE", stopId: "5f0c1111-1111-4111-8111-111111111111", stoppedAt: "2027-01-01T09:05:00.000Z", queued: { count: 2, amountXaf: 28_000 }, ...overrides });
+const row = (overrides: Record<string, unknown> = {}) => ({
+  id: "11111111-1111-4111-8111-111111111111",
+  shopName: "Page 237",
+  day: "2026-12-31",
+  amountXaf: 14_000,
+  sentXaf: 0,
+  numberMasked: "+237 6•• •• •• 21",
+  status: "HELD",
+  reason: "ORIGIN_REFUSED",
+  actions: ["resume", "cancel"],
+  parts: [],
+  ...overrides,
+});
+const page = (items: unknown[] = [row()], nextCursor: string | null = null) => ({ items, nextCursor, attentionCount: items.length });
+
+type Call = { method: string; url: string; body?: Record<string, unknown> };
+type Reply = { status: number; body?: unknown } | "lost";
+let calls: Call[] = [];
+let replies: Reply[] = [];
+const reply = (body: unknown, status = 200) => replies.push({ status, body });
+/** What the page reads after an action: the gate, then the list. */
+const reread = (money: unknown, list: unknown) => {
+  reply(money);
+  reply(list);
+};
+const posts = () => calls.filter((call) => call.method === "POST");
+
+beforeEach(() => {
+  refresh.mockReset();
+  for (const fn of Object.values(toast)) fn.mockReset();
+  calls = [];
+  replies = [];
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    calls.push({ method: init?.method ?? "GET", url: input, ...(init?.body ? { body: JSON.parse(init.body as string) as Record<string, unknown> } : {}) });
+    const next = replies.shift();
+    if (!next) throw new Error(`no reply prepared for ${input}`);
+    if (next === "lost") throw new TypeError("network");
+    return new Response(JSON.stringify(next.body), { status: next.status, headers: { "content-type": "application/json" } });
+  });
+  setViewport(1440);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const loose = (text: string | null) => (text ?? "").replace(/\s/g, " ");
+const show = async (money: unknown = OPEN, list: unknown = page(), locale: "fr" | "en" = "fr") => {
+  server.status = 200;
+  server.money = money;
+  server.list = list;
+  return renderWithIntl(await PayoutsPage(), locale);
+};
+const dialog = () => screen.getByRole("alertdialog");
+const footer = () => within(dialog().querySelector("[data-slot=overlay-footer]") as HTMLElement);
+const press = (name: string) => fireEvent.click(footer().getByRole("button", { name }));
+const because = (value: string) => fireEvent.change(within(dialog()).getByLabelText("Votre raison (10 à 300 caractères)"), { target: { value } });
+const open = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const WHY = "Vérifié avec la boutique.";
+
+describe("/admin/money/payouts: the band (story 08-19)", () => {
+  it("says money is going out, or that it is switched off, with no button", async () => {
+    const { container, unmount } = await show();
+    expect(screen.getByRole("heading", { level: 1, name: "Versements aux boutiques" })).toBeInTheDocument();
+    expect(screen.getByText("L’argent sort normalement.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Relancer les sorties" })).toBeNull();
+    // No eyebrow, no all-caps label.
+    expect(container.querySelector(".uppercase")).toBeNull();
+    unmount();
+    await show({ ...OPEN, enabled: false });
+    expect(screen.getByText("Les sorties d’argent sont désactivées. Rien ne part.")).toBeInTheDocument();
+  });
+
+  it.each<[string, string]>([
+    ["CEILING", "Le plafond de notre compte MMGate est atteint. Relevez-le, puis relancez."],
+    ["BALANCE", "Il n’y a plus assez d’argent sur le compte MMGate. Approvisionnez-le, puis relancez."],
+    ["DAILY_LIMIT", "La limite d’envoi en 24 h (1 000 000 F) est atteinte. Vérifiez les envois, puis relancez."],
+    ["AUTH", "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer."],
+    ["IDENTIFICATION", "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer."],
+    ["UNKNOWN_ANSWER", "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (UNKNOWN_ANSWER)"],
+    ["MISMATCH", "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (MISMATCH)"],
+  ])("says why it stopped: %s", async (stopCode, sentence) => {
+    const { container } = await show(stopped({ stopCode }));
+    expect(loose(container.textContent)).toContain(sentence);
+    expect(loose(container.textContent)).toMatch(/Sorties d’argent arrêtées depuis le .+ à 10 h 05\. 2 envois attendent, 28 000 F en tout\./);
+  });
+
+  it("says from when there is room after DAILY_LIMIT", async () => {
+    const { container } = await show(stopped({ stopCode: "DAILY_LIMIT", roomAt: "2027-01-02T09:05:00.000Z" }));
+    expect(loose(container.textContent)).toMatch(/Avant le .*2 janv.*, l’arrêt reviendra aussitôt\./);
+  });
+
+  it("restarts the stop on screen, with its reason; a short one keeps the dialog open", async () => {
+    await show(stopped());
+    open("Relancer les sorties");
+    expect(loose(dialog().textContent)).toContain("Les 2 envois en attente partiront aussitôt.");
+    because("trop");
+    press("Relancer les sorties");
+    expect(within(dialog()).getByRole("alert")).toHaveTextContent("Écrivez une raison de 10 à 300 caractères.");
+    expect(posts()).toHaveLength(0);
+    because(`  ${WHY}  `);
+    reply({ ...OPEN });
+    reread(OPEN, page([]));
+    press("Relancer les sorties");
+    await waitFor(() => expect(screen.getByText("L’argent sort normalement.")).toBeInTheDocument());
+    expect(posts()).toEqual([{ method: "POST", url: "/api/v1/admin/money-out/restart", body: { reason: WHY, stopId: stopped().stopId } }]);
+    expect(toast.success).toHaveBeenCalledWith("Les sorties d’argent ont repris.");
+    expect(screen.getByText("Aucun versement n’attend de décision.")).toBeInTheDocument();
+  });
+
+  it("a newer stop: says so, and shows the new cause", async () => {
+    const { container } = await show(stopped());
+    open("Relancer les sorties");
+    because(WHY);
+    reply({ error: { code: "STOP_CHANGED", message: "x" } }, 409);
+    reread(stopped({ stopCode: "CEILING", stopId: "5f0c2222-2222-4222-8222-222222222222" }), page());
+    press("Relancer les sorties");
+    await waitFor(() => expect(loose(container.textContent)).toContain("Le plafond de notre compte MMGate est atteint."));
+    expect(toast.error).toHaveBeenCalledWith("Une nouvelle alerte est arrivée depuis. Lisez-la avant de relancer.");
+  });
+});
+
+describe("/admin/money/payouts: the rows", () => {
+  it.each<[string, string, string, string]>([
+    ["HELD", "ORIGIN_REFUSED", "En attente", "La boutique est suspendue, ou son numéro a changé."],
+    ["HELD", "ABOVE_DAILY_LIMIT", "En attente", "L’envoi dépasse la limite de 24 h à lui seul."],
+    ["HELD", "IDENTIFICATION", "En attente", "MMGate refuse notre demande."],
+    ["HELD", "INVALID_REQUEST", "En attente", "MMGate refuse notre demande."],
+    ["HELD", "TRIES_EXHAUSTED", "En attente", "Trop de refus en 24 h."],
+    ["HELD", "NOT_SENT", "En attente", "Une partie n’est pas partie après un doute."],
+    ["FAILED", "BAD_NUMBER", "Refusé", "L’opérateur a refusé le +237 6•• •• •• 21. La boutique est prévenue."],
+    ["FAILED", "REFUSED", "Refusé", "L’opérateur a refusé. L’argent est revenu à la boutique"],
+    ["FAILED", "CANCELLED", "Annulé", "Annulé par vous."],
+  ])("%s %s: the state and the reason in plain words, never the code", async (status, reason, state, sentence) => {
+    const { container } = await show(OPEN, page([row({ status, reason, actions: [] })]));
+    expect(screen.getByText(state)).toBeInTheDocument();
+    expect(loose(container.textContent)).toContain(sentence);
+    expect(container.textContent).not.toContain(reason);
+  });
+
+  it("an unknown payout says nobody knows, with no button", async () => {
+    await show(OPEN, page([row({ status: "UNKNOWN", reason: null, actions: [], parts: [{ amountXaf: 14_000, state: "UNKNOWN", at: "2027-01-01T09:00:00.000Z" }] })]));
+    expect(screen.getByText("Sans réponse sûre")).toBeInTheDocument();
+    expect(screen.getByText(/Personne ne sait si cet argent est parti\./)).toBeInTheDocument();
+    for (const name of ["Relancer", "Annuler", "Le numéro est bon"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(loose(screen.getByRole("list", { name: "Envois à MMGate" }).textContent)).toContain("14 000 F · sans réponse sûre");
+  });
+
+  it("shows the masked number, what was already sent, and sends back only the rest", async () => {
+    const { container } = await show(OPEN, page([row({ sentXaf: 9_999 })]));
+    expect(loose(container.textContent)).toContain("9 999 F sur 14 000 F déjà envoyés");
+    expect(loose(container.textContent)).toContain("+237 6•• •• •• 21");
+    open("Relancer");
+    expect(loose(dialog().textContent)).toContain("Renvoyer 4 001 F à Page 237, sur le +237 6•• •• •• 21 ?");
+    because(WHY);
+    reply(row({ status: "QUEUED" }));
+    reread(OPEN, page([]));
+    press("Relancer");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Versement relancé."));
+    expect(posts()).toEqual([{ method: "POST", url: `/api/v1/admin/payouts/${row().id}/resume`, body: { reason: WHY } }]);
+  });
+
+  it("cancels after saying the money leaves again tomorrow", async () => {
+    await show();
+    open("Annuler");
+    expect(loose(dialog().textContent)).toContain("14 000 F reviennent à Page 237 et repartiront demain matin.");
+    because(WHY);
+    reply(row({ status: "FAILED", reason: "CANCELLED" }));
+    reread(OPEN, page([]));
+    press("Annuler le versement");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Versement annulé."));
+    expect(posts()[0]!.url).toBe(`/api/v1/admin/payouts/${row().id}/cancel`);
+  });
+
+  it("confirms a refused number", async () => {
+    await show(OPEN, page([row({ status: "FAILED", reason: "BAD_NUMBER", actions: ["clearNumber"] })]));
+    open("Le numéro est bon");
+    expect(loose(dialog().textContent)).toContain("Page 237 sera payée sur le +237 6•• •• •• 21 au prochain envoi de 10 h.");
+    because(WHY);
+    reply(row());
+    reread(OPEN, page([]));
+    press("Le numéro est bon");
+    await waitFor(() => expect(posts()[0]?.url).toBe(`/api/v1/admin/payouts/${row().id}/clear-number`));
+  });
+
+  it.each<[string, number, string]>([
+    ["PAYOUT_NOT_PAYABLE", 409, "Cette boutique ne peut pas être payée sur ce numéro. Annulez le versement, ou réglez la cause d’abord."],
+    ["PAYOUT_NOT_HELD", 409, "Ce versement a changé entre-temps : la page se met à jour."],
+    ["OWN_SHOP", 409, "C’est votre boutique : un autre administrateur s’en occupe."],
+  ])("says a refusal: %s, then reads again", async (code, status, sentence) => {
+    await show();
+    open("Relancer");
+    because(WHY);
+    reply({ error: { code, message: "x" } }, status);
+    reread(OPEN, page([]));
+    press("Relancer");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(sentence));
+    await waitFor(() => expect(screen.getByText("Aucun versement n’attend de décision.")).toBeInTheDocument());
+  });
+
+  it("no answer: says to check, and reads again; unreadable, the page says it may be old", async () => {
+    await show();
+    open("Relancer");
+    because(WHY);
+    replies.push("lost", "lost", "lost");
+    press("Relancer");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("ce qui est affiché date peut-être"));
+    expect(toast.error).toHaveBeenCalledWith("Aucune réponse : vérifiez la page avant de recommencer.");
+  });
+
+  it("« Tous » reads every payout, and older ones page by page", async () => {
+    await show();
+    reread(OPEN, page([row({ id: "22222222-2222-4222-8222-222222222222", status: "PAID", reason: null, actions: [], shopName: "Librairie du Wouri" })], "next"));
+    fireEvent.click(screen.getByRole("radio", { name: "Tous" }));
+    await screen.findByText("Librairie du Wouri");
+    expect(calls.at(-1)!.url).toBe("/api/v1/admin/payouts?state=all");
+    reply(page([row({ id: "33333333-3333-4333-8333-333333333333", status: "PAID", reason: null, actions: [], shopName: "La Plume" })]));
+    open("Versements plus anciens");
+    await screen.findByText("La Plume");
+    expect(calls.at(-1)!.url).toBe("/api/v1/admin/payouts?state=all&cursor=next");
+    expect(screen.getByText("Librairie du Wouri")).toBeInTheDocument();
+  });
+
+  it("at 390 px the dialog is a bottom drawer", async () => {
+    setViewport(390);
+    await show();
+    open("Annuler");
+    expect(dialog()).toHaveAttribute("data-overlay-mode", "alert-drawer");
+  });
+
+  it("refused by the gate: nothing of the page", async () => {
+    server.status = 404;
+    expect(await PayoutsPage()).toBeNull();
+  });
+});
+
+describe("« À traiter » and the tab (story 08-19)", () => {
+  it("says money is stopped and how many payouts wait; nothing when it cannot be read", async () => {
+    server.status = 200;
+    server.money = stopped();
+    server.list = page([row(), row({ id: "2" })]);
+    expect(await getDeskPayoutNews(client as never)).toEqual({ stopped: true, waiting: 2 });
+    server.status = 500;
+    expect(await getDeskPayoutNews(client as never)).toEqual({ stopped: false, waiting: 0 });
+    const broken = { GET: async () => Promise.reject(new Error("network")) };
+    expect(await getDeskPayoutNews(broken as never)).toEqual({ stopped: false, waiting: 0 });
+  });
+
+  it.each([
+    ["fr", fr, "Les sorties d’argent sont arrêtées", "1 versement attend votre décision", "2 versements attendent votre décision"],
+    ["en", en, "Money going out is stopped", "1 payout is waiting for your decision", "2 payouts are waiting for your decision"],
+  ] as const)("its sentences in %s", (locale, messages, stoppedSentence, one, two) => {
+    const t = createTranslator({ locale, messages: messages as typeof fr, namespace: "adminDesk.brief" });
+    expect([t("moneyOutStopped"), t("heldPayouts", { count: 1 }), t("heldPayouts", { count: 2 })]).toEqual([stoppedSentence, one, two]);
+  });
+
+  it("the payouts page is under « Argent »", () => {
+    const items = adminNavItems((key) => key, 0);
+    for (const path of ["/admin/money/payouts", "/fr/admin/money/payouts", "/admin/money/entries"]) expect(currentAdminTab(items, path, null)).toBe("money");
+  });
+
+  it("every cause and reason the API writes has its sentence in both languages", () => {
+    const source = readText(join(import.meta.dirname, "..", "..", "api"), "src/payments/disbursements/disbursement-rule.ts");
+    const union = (name: string) => [...new RegExp(`\\btype ${name} = ([^;]+);`).exec(source)![1]!.matchAll(/'([A-Z_]+)'/g)].map((found) => found[1]!);
+    const reasons = [...union("HeldReason"), ...union("FailedReason"), "UNKNOWN"];
+    for (const messages of [fr, en]) {
+      expect(reasons.filter((reason) => !(reason in messages.heldReasons.why))).toEqual([]);
+      // Any cause without its own line reads « other » (plan): the five of today that have one.
+      for (const cause of ["CEILING", "BALANCE", "DAILY_LIMIT", "AUTH", "IDENTIFICATION"]) expect(union("GateStopCode")).toContain(cause);
+      expect(Object.keys(messages.adminPayouts.band.causes).sort()).toEqual(["AUTH", "BALANCE", "CEILING", "DAILY_LIMIT", "IDENTIFICATION", "other"]);
+    }
+  });
+});
