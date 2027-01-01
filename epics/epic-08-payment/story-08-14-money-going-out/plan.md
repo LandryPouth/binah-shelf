@@ -255,16 +255,16 @@ One hook per kind, registered in `PaymentsModule.onModuleInit`; a second one thr
 
 | Story | Calls | In its hook |
 |---|---|---|
-| 08-06 | `queue(tx, { kind: 'SHOP', originId: payout.id, … })` in the batch, with `PAYOUT_QUEUED`. Above `DISBURSEMENT_MAX_XAF` it queues that much and leaves the rest available. « Relancer » → `resume`; « Annuler » → `cancel`; the stopped gate → `gate()` gives `stopped`, `stopCode`, `stopId`, `stoppedAt`; `restart(actorId, reason, stopId)` takes the `stopId` the screen showed. `held` may say `ABOVE_DAILY_LIMIT`: resumed while still too big, it is held again | `maySend`: shop not suspended, number still the active one. `paid`: `PAYOUT_SETTLED`. `failed`: `PAYOUT_SETTLED` for `paidXaf` if above 0, `PAYOUT_RETURNED` for `unpaidXaf`; `BAD_NUMBER` marks the number |
+| 08-06 | `queue(tx, { kind: 'SHOP', originId: payout.id, … })` in the batch, with `PAYOUT_QUEUED`. Above `DISBURSEMENT_MAX_XAF` it queues that much and leaves the rest available. « Relancer » → `resume`; « Annuler » → `cancel`; the stopped gate → `gate()` gives `stopped`, `stopCode`, `stopId`, `stoppedAt`; `restart(actorId, reason, stopId)` takes the `stopId` the screen showed. `held` may say `ABOVE_DAILY_LIMIT`: resumed while still too big, it is held again. `held` `NOT_SENT` after a doubt, a part maybe paid: « Relancer » sends the rest only | `maySend`: shop not suspended, number still the active one. `paid`: `PAYOUT_SETTLED`. `failed`: `PAYOUT_SETTLED` for `paidXaf` if above 0, `PAYOUT_RETURNED` for `unpaidXaf`; `BAD_NUMBER` marks the number |
 | 08-07 | `queue(tx, { kind: 'REFUND', originId: refund.id, … })`; another number or a new try → `queue` with `retryOf` and the unpaid part | `maySend`: the refund is still owed. `paid`: `REFUND_SETTLED`. `failed`: the refund keeps `unpaidXaf` in `REFUNDS_PENDING` |
-| 08-09 | Writes the owner's answer on an `UNKNOWN` or `REQUIRES_REVIEW` operation (`SUCCEEDED` with its IDOPER, or `CANCELLED`), then `end(id)`. Lists `UNKNOWN` and `HELD`. `DISBURSE` operations not final are the money in flight. With a mismatch, the two rules below | — |
+| 08-09 | Writes the owner's answer on an `UNKNOWN` or `REQUIRES_REVIEW` operation (`SUCCEEDED` with its IDOPER, or `CANCELLED`), then `end(id)`: all paid, `SUCCEEDED`; else `HELD`, `NOT_SENT`, and nothing leaves until « Relancer » (the rest) or « Annuler ». Lists `UNKNOWN` and `HELD`. `DISBURSE` operations not final are the money in flight. With a mismatch, the two rules below | — |
 
 Refusals of the doors (`DisbursementRefused.code`) the screens must read: `restart` throws `STOP_CHANGED` when a cause came after the stop shown (show the new one) and `NOT_BY_HAND` for the system; a retry (`queue` with `retryOf`) throws `MISMATCH` while the failed row has an unanswered mismatch.
 
 08-09, a mismatch:
 
 - **The real amount.** `SUCCEEDED` says the amount of the operation was paid, and that amount is frozen; `raw` keeps which field differed, never its value. When MMGate really sent another amount (50 000 F for 14 000 F), 08-09 books the difference in the ledger itself, from MMGate's records.
-- **A waiting retry** of the same origin is `UNKNOWN` with no operation: `cancel` refuses it (`NOT_CANCELLABLE`) and the database refuses a final status while `mismatch` is set. Once the column is cleared, the job makes it `HELD` (`NOT_SENT`), one « Relancer » from leaving. If the first payout did arrive, that pays twice: 08-09 cancels the retry (`cancel`) as soon as it is `HELD`, before any screen offers to resume it. The cancel tells the origin `failed` for an unpaid part MMGate may have paid: 08-09 books that too.
+- **A waiting retry** of the same origin is `UNKNOWN`, with no operation or with pieces already paid: `cancel` refuses it (`NOT_CANCELLABLE`) and the database refuses a final status while `mismatch` is set. Once the column is cleared, the job makes it `HELD` (`NOT_SENT`), one « Relancer » from leaving. If the first payout did arrive, that pays twice: 08-09 cancels the retry (`cancel`) as soon as it is `HELD`, before any screen offers to resume it. The cancel tells the origin `failed` for an unpaid part MMGate may have paid: 08-09 books that too.
 
 To correct in 08-06's spec when it is planned: a stopped gate leaves the others `QUEUED`, not `HELD`; the pieces of 14 000 F are 5 000, 4 999, 4 001; a 600 waits 15 min; a 301 is unknown; its balance guard and `AuditEntry` of a stop are here.
 08-07: with a paid part, `REFUND_SETTLED` comes once per disbursement, so its origin must be the disbursement, not the refund (08-04's « Origins » says the refund).
@@ -359,6 +359,14 @@ Taken after review round 3 (31/12):
 - A piece that alone is above the day's limit holds its row (`ABOVE_DAILY_LIMIT`) without stopping the gate. It is held on the amount alone, whole when no 311 has given a capacity yet, though MMGate might have taken it in pieces. A row that only waits for the 24 h to free keeps the rule: everything stops.
 - `MoneyOutGate.stopDisbursementId` names the row of the cause shown, so the alert and the journal line of a `CEILING`, `BALANCE` or `DAILY_LIMIT` say which one to cancel. A stop with no row (the balance read) names none.
 
+Taken after review round 4 (01/01/2027):
+
+- A hand is needed after any doubtful answer, also when the answer comes late and matches: an unknown disbursement with money left never sends again by itself. Its end is `HELD`, `NOT_SENT`, even after a paid piece (the owner's answer of 08-09, or an answer at last); while a late answer's piece that would not pay the rest is followed, it stays `UNKNOWN`. The safer side: « Relancer » or « Annuler » costs a click, a wrong send cannot be taken back.
+- One limiter, in `SentryErrorReporter`: the same failure (type and library code, source, error code, job, step, row, top frame and first frame of our own) is sent once in 15 min, per instance, 1 000 remembered; a held one is logged. Never held: `MONEY_OUT_STOPPED_…`, `DISBURSEMENT_HELD`, `_UNKNOWN`, `_LATE`, `_MISMATCH`, `_MORE_WAITING`, `PAYMENT_ANSWER_LOST`, `_IDOPER_TAKEN`, `_SENDING_STALE`, `_REQUIRES_REVIEW`. `PAYMENT_POLL_FAILED` is held like any repeating failure.
+- What is on its way (`remind`) is forgotten only once every mark is written: a database that refuses writes would else have the same money alerts captured at every run.
+- `MISMATCH` takes the place of `UNKNOWN_ANSWER` on the gate, never the other way.
+- `MONEY_OUT_DAILY_MAX_XAF=0` is refused at start: `MONEY_OUT=off` is the pause.
+
 ## Questions for the owner
 
 1. The limits: 500 000 F per payment out, 1 000 000 F per 24 h? Recommended: yes at launch. **Yes, confirmed by the owner, 31/12/2026.**
@@ -410,6 +418,8 @@ Test files: `apps/api/test/`; the unit specs are in `apps/api/src/payments/disbu
 22. `disbursements.e2e-spec.ts::criterion 22: what lasts is told at once, then once a day, until it is over`; `disbursements.e2e-spec.ts::one a dead process never reported is told at once, though another was told an hour before`; `disbursements.e2e-spec.ts::one already told as late is owed a new report as soon as it is held or unknown`; `disbursements.e2e-spec.ts::more than 100 waiting: the oldest are named first, the rest counted and named at the next run`; through the real SDK, `disbursements-alerts.e2e-spec.ts` (every report received, AC 8 and 22)
 
 The spec's tables, the rows added by review round 1:
+
+Added by review round 4: `disbursement-rule.spec.ts::unknown, then an answer at last that is followed`; `disbursements-crash.e2e-spec.ts::a late answer that matches, on a piece`, `::a retry with one piece paid, the mismatch then cleared`; `disbursements-alerts.e2e-spec.ts` (the limiter, through the real SDK); `error-reporter.spec.ts::SentryErrorReporter: the same failure is sent once in 15 min`; `disbursement-book.spec.ts`.
 
 - A status 403 naming no operation: `disbursements.e2e-spec.ts::a status 403 naming no operation is no refusal: read again, unknown after 24 h, never paid again`; `src/payments/provider/normalise.spec.ts::a « refused » naming no operation says so: a payout does not take it as final (story 08-14)`
 - No answer after 24 h: `disbursements.e2e-spec.ts::after a long stop of the API, one read without an answer gives nothing up: the answer that follows pays`; `disbursements.e2e-spec.ts::past 24 h, an hour of reads without any answer goes to the owner`
@@ -507,3 +517,22 @@ pnpm run test
   - Done: `disbursements.e2e-spec.ts` « a cause that comes while the report is leaving… », « a row that moves while its report is leaving… »; `disbursements-crash.e2e-spec.ts` « learnt late on a failed one: its retry, held by then… ». Each red with its rule removed.
 - [x] P3-5 `docs/ops/backups.md`, Neon's point in time — step 3 uses variables only set on the other path — fix: repeat the two `read` lines.
   - Done: the two `read` lines repeated for Neon's point in time. Documentation only, no test.
+
+### Round 4 — PASS (Opus, full diff at f9266418, 01/01/2027)
+
+- [x] P2-1 `common/reporting/error-reporter.ts`, `disbursement-job.service.ts` `step`, `disbursement-book.ts` `setAside` and `takeNext` — with Dedupe off, a failure that repeats can use up the Sentry quota and silence the money alerts (40 runs, 40 events; a send that cannot be set aside: 4 158 captures in one run) — fix: one limiter in the reporter, the same failure on the same row at most once per 15 min; the money alerts exempt; `takeNext` ends the run when the row could not be set aside.
+  - Done: the limiter and its exempt list (« Decisions »); `takeNext` ends the run when `setAside` wrote nothing. Sibling found: `remind` forgot what was on its way before it marked it, so a database refusing writes had the exempt alerts captured at every run: forgotten only once marked. The `step` tag is added to the scrubber’s allowlist. `disbursements-alerts.e2e-spec.ts`, real SDK: « a step that fails 40 runs in a row… », « two failures that take turns… », « a send that throws and cannot be set aside… », the round 3 scenarios unchanged with the reporter’s clock frozen; `error-reporter.spec.ts` « SentryErrorReporter: the same failure is sent once in 15 min » (6); `disbursements.e2e-spec.ts` « a mark that cannot be written… ». Each red with its rule removed.
+- [x] P2-2 `disbursement-rule.ts` `nextStatus`, plan.md « Doors » 08-09 — once a piece is paid, clearing a mismatch sends the remainder at once — fix: an unknown one with a paid last operation and money left is `HELD`, `NOT_SENT`: « Relancer » or « Annuler » decides.
+  - Done: `HELD` / `NOT_SENT`, and « Doors » corrected. A late answer also moved an unknown one back to `IN_PROGRESS`, so it would still have queued the rest: it stays `UNKNOWN` while what is followed would not pay all that is left. `disbursements-crash.e2e-spec.ts` « a retry with one piece paid… » (case A), « a late answer that matches, on a piece… »; `disbursements.e2e-spec.ts` « the owner’s answer alone moves it on… » (case B); `disbursement-rule.spec.ts` « unknown, then an answer at last that is followed… ». Each red before the fix.
+- [x] P3-1 `disbursement-book.ts` `stop` — a `MISMATCH` that joins an `UNKNOWN_ANSWER` stop is not shown, while the spec says it takes its place.
+  - Done: `disbursements.e2e-spec.ts` « « another amount or number » takes the place of « nobody knows »… », red with the rule removed.
+- [x] P3-2 `disbursements-alerts.e2e-spec.ts` — a flaky test: it expects events in capture order.
+  - Done: compared sorted: `disbursements-alerts.e2e-spec.ts` « story 08-01’s alerts too… ». A flake: not seen failing.
+- [x] P3-3 four rules no test holds: a piece exactly at the day's limit; `onTheirWay` cleared after a flush; the gate's key (stop time and code); the 1 000 bound.
+  - Done: `disbursements.e2e-spec.ts` « a piece exactly at the day’s limit leaves… », « once the reports have left… », « while the reports cannot leave, a stop with another code, or the same code at another time… »; `disbursement-book.spec.ts` « 1 000 at most… ». Red with `>=`, the clear removed, the key without the time, without the code, the bound removed.
+- [x] P3-4 `DISBURSEMENT_JOB_FAILED` without a row is one Sentry issue for every step — fix: the step's name in the fingerprint.
+  - Done: the step is in the fingerprint, the limiter’s key and the `step` tag. `error-reporter.spec.ts` « a job’s step is in the fingerprint and a tag », `disbursements-alerts.e2e-spec.ts` « two steps that fail the same way… ». Red without it.
+- [x] P3-5 the Sentry quota is only in prose — fix: a `## Human to-do` line.
+  - Done: `## Human to-do` line and launch checklist. Documentation only, no test.
+- [x] P3-6 `MONEY_OUT_DAILY_MAX_XAF=0` is accepted and holds every row — fix: refused at start.
+  - Done: `money-out.config.spec.ts` « 0 is refused… », red with the check removed.

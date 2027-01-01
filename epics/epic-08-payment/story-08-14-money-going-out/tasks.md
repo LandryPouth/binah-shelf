@@ -33,6 +33,7 @@ Tests first in each step: see them fail for the right reason, then the code. Tar
 
 - [ ] (before: deploy) Leave `MONEY_OUT` unset in production until 08-06, 08-07 and 08-09 are live and the real-money test plan (study §8, lines 6 to 9) has passed. Then set `MONEY_OUT=on`, only on your word.
 - [ ] (before: deploy) Create the Sentry rule « L'argent qui sort » of `docs/ops/alerts.md` (each event, not only new issues) and check that its email arrives, and that a second alert of the same payout sends a second one (check the rule's action interval).
+- [ ] (before: deploy) Choose the Sentry plan of production and set a spend or rate limit: a flood of errors must not use up the quota the money alerts need. The free plan's monthly quota is to be checked on Sentry's own site.
 - [ ] (before: deploy) Ask MMGate: is a 301 without an IDOPER always « nothing sent »? Do 302 to 306 speak of us or of the person paid? Can a 500 or 501 to a payout have sent the money? Until it answers, we never send again in these cases.
 - [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less (never above 1 000 000).
 - [ ] (before: deploy) Confirm or change what the build assumed for the money going out: a 302 to 306 holds the payout and stops every send; a payout is held at its 6th refusal in 24 h; more than 10 pieces waits; numbers are masked 30 days after the end.
@@ -80,6 +81,22 @@ Left open from round 3:
 - With Dedupe off, an error that repeats is sent each time: a job step or a hook that fails at every run sends one event every 15 s or 5 min until fixed (quota).
 - Not proven: that the Sentry rule emails a second alert of the same issue (its action interval), and the real service at all: the tests use the real SDK with a transport that sends nothing.
 - A row held `ABOVE_DAILY_LIMIT` is held on its amount before any 311: MMGate might have taken it in pieces.
+
+### Review round 4, fixed (01/01/2027)
+
+- One limiter in the Sentry reporter: the same failure on the same row once in 15 min, logged when held; the money alerts all leave (list in plan.md « Decisions »). `takeNext` ends the run when the row could not be set aside. Found while fixing: `remind` forgot what was on its way before marking it (a database refusing writes had money alerts captured at every run), and the `step` tag was redacted by the scrubber until allowed.
+- After a doubt, money left never leaves by itself: `HELD` / `NOT_SENT`, « Relancer » or « Annuler ». A late matching answer included: the disbursement stays `UNKNOWN` while a piece that would not pay the rest is followed.
+- `MISMATCH` replaces `UNKNOWN_ANSWER` on the gate; `MONEY_OUT_DAILY_MAX_XAF=0` refused; the step in a failed job's fingerprint; Sentry plan in `## Human to-do`; the untested rules tested.
+- Broken on purpose, each a red test: the limiter off; nothing exempt; `takeNext` going on; cleared before the marks; `MISMATCH` unseen; `>=` on the limit; never cleared; the gate key without the time, without the code; no bound on the way, on the sent; no step in the fingerprint; 0 accepted; the row or our own frame out of the limiter's key; a late followed one back to `IN_PROGRESS`; the rest sent after a doubt.
+- The 15-minute limit also applies to reports that are not about money (`http`, `notification`, `cron`): the « Pic d'erreurs » and WhatsApp thresholds of `docs/ops/alerts.md` count different failures (said there).
+- Not closed: a late answer that lands between the stale sweep and the end of that same run (the status reads, 30 s at most) never made the disbursement `UNKNOWN`, so its remainder is not held; the gate is stopped all the same, so nothing leaves before a restart by hand.
+
+Tested on 01/01/2027 on private databases (`binah_s0814f4_a_*`), on the code as committed:
+
+- e2e, one run of 26 files, 345 passed: the story's five, every `payments*` with its migrations, `mark-paid`, checkout and order files with their migrations, `error-reporting`, `health`, `journal`.
+- Unit: `payments`, `common`, `admin`, legal register: 52 files, 1068 passed. `typecheck`, `lint` (0 errors), `lint:deps`: green. Launch checklist `--check`: green.
+- `origin/develop` unchanged (ea08bf1e): nothing to merge.
+- Not run: the full verify and suite, a browser, the real Sentry.
 
 ### Tested
 
@@ -150,3 +167,7 @@ After the round 2 fixes (code of commit 69260221), on a private database (`binah
 | `apps/api/test/disbursements.e2e-spec.ts`, `disbursements-crash.e2e-spec.ts` | every call to `restart` | the door now takes the stop that was shown (P2-2): they go through `world.restart`, which reads it first; their assertions are unchanged |
 | `apps/api/src/payments/payments-writes.spec.ts` | « only payments writes PaymentIntent and ProviderOperation » | renamed « … Disbursement and MoneyOutGate » and widened to the story's two tables: it refuses more than before |
 | `apps/api/test/disbursements.e2e-spec.ts` | « nothing is marked told while the report is still on its way … » and « one held in this run stays owed … » | the clock moves 31 min where it moved 1 min before the next capture: the old timing held a capture at every run, the defect (review round 3, P2-1). Every count asserted before is still asserted, and « still 1 after 1 min » is added |
+| `apps/api/src/payments/disbursements/disbursement-rule.spec.ts` | « paid in full: succeeded; a piece paid with some left: queued now » | its last line: unknown with a paid piece and money left is `HELD` / `NOT_SENT`, no longer `QUEUED` (review round 4, P2-2): safer, a hand is needed after any doubt |
+| `apps/api/test/disbursements.e2e-spec.ts` | « the owner’s answer alone moves it on … » | the same (P2-2): after the owner's answer it is `HELD`, then `resume` sends the rest; its outcomes are `held`, `held`, `paid`. Every other assertion kept, and the amounts sent are now asserted |
+| `apps/api/src/payments/disbursements/money-out.config.spec.ts` | « 1 000 000 F a day unless another whole number » | `0` is no longer a limit (P3-6, refused, in its own test); `1` is asserted in its place |
+| `apps/api/test/disbursements-alerts.e2e-spec.ts` | « story 08-01’s alerts too … » | the three ids are compared sorted: the SDK does not promise their order (P3-2). The reporter is now built per test with its own clock |
