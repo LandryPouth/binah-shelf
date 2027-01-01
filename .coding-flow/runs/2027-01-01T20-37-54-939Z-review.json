@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T20:37:54.939Z",
+  "story": "epics/epic-08-payment/story-08-07-refunds-whole-or-partial",
+  "ok": true,
+  "verdict": "pass",
+  "round": 2,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 1
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T20:37:53.142Z",
+    "git": {
+      "commit": "67638971e111d6e38394c4b3ce238c993467ba6d",
+      "shortCommit": "6763897",
+      "branch": "story-08-07-refunds-whole-or-partial",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e53b7151d0d30015b59b9a6371a9b0d6e237a47d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -173,7 +173,7 @@ The table of 08-06's plan.md is the one to follow: it lists every shared file. H
 - One reading of the day's room: `Disbursements.roomXaf` (payouts at 90 % of the limit, refunds at the whole of it); `roomLeft`, the same SQL, is gone.
 - WhatsApp templates: eleven, then `payout_sent` and `payout_number_refused` (08-06) and `refund_sent`: fourteen, set all or none.
 - `expectLedger`: cash = successes − payouts confirmed − refunds sent.
-- A waiting refund is not counted by the batch. It is tried every minute and the batch every ten: room that frees in the last seconds before a pass can go to a payout first. Left as the two plans say.
+- A waiting refund is not counted by the batch. It is tried every minute and the batch every ten, so room that frees at once goes to it first. Open, read in the code and not tested: when the payouts due are above the limit every day and room frees in small parts, each pass can take a part before enough has gathered for a refund above the 10 %; it then waits, alerted every day, until the owner raises the limit. Neither plan says to keep room for it: nothing added.
 - A shop that owes after a release has no path here (08-15); the deduction from the next payout is the balance's own (`payouts.e2e` criterion 6). A refund before the release makes the release, then the payout, smaller.
 - Proved together: `refunds.e2e` « with the 10:00 payouts ».
 

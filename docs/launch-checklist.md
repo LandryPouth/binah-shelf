@@ -472,6 +472,10 @@ main :
 - [ ] (before: later) Say what happens to the money of a shop that stays suspended for good (proposed: you pay it by hand, and 08-18 records it).
 - [ ] (before: later) Drop the story’s throwaway databases (`binah_s0806_test*`, `binah_s0806_browser`, `binah_s0806f1_test`, `binah_s0806f2_test`, `binah_s0806f3_test`, `binah_s0806r4_test`, `binah_s0806r4_g2_test`, `binah_s0806close_test`).
 
+#### 08-07 · Remboursements, entiers ou partiels ([story](../epics/epic-08-payment/story-08-07-refunds-whole-or-partial/))
+
+- [ ] (before: later) Drop the story’s throwaway databases: `binah_s0807_browser`, `binah_s0807_refunds_migration_test`, and every database starting `binah_s0807_test`, `binah_s0807r1_`, `binah_s0807r2_`, `binah_s0807f1_`, `binah_s0807f2_`, `binah_s0807merge_`, `binah_s0807close_`.
+
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 
 - [ ] (before: later) Drop the story’s throwaway databases (`binah_s0811*`).
