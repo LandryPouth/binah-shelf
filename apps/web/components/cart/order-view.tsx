@@ -55,7 +55,9 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
         : payment.orderEnded || !pending
           ? t("payment.checking.status")
           : undefined;
-  const awaiting = pending && !paymentStatus;
+  // Money received for it is given back: there is nothing to pay or follow, and no book is held for it.
+  const givenBack = pending && refundDue;
+  const awaiting = pending && !paymentStatus && !givenBack;
   return (
     <article data-slot="order" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -90,7 +92,7 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
-          {(pending && !paymentUnread) || holding ? <PayOrder order={order} payment={payment} /> : null}
+          {!givenBack && ((pending && !paymentUnread) || holding) ? <PayOrder order={order} payment={payment} /> : null}
           <OrderActions order={order} paymentHolds={holding} paymentUnread={paymentUnread} />
           {disputeEntry ? (
             <Button asChild variant="outline" className="h-11.5 rounded-full px-5.5">

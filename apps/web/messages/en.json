@@ -4976,7 +4976,7 @@
       "done": "Dispute {ref} decided.",
       "outcomeNone": "Choose a decision.",
       "sideNone": "Choose in whose favour.",
-      "money": "The refund leaves by itself after your decision."
+      "money": "The refund leaves by itself after your decision. It waits for you if the paying number is uncertain, if it is an Orange number while sendings to Orange are not open, or if the amount is above the limit for one sending; once the day’s limit is reached, it leaves later."
     },
     "errors": {
       "refused": "Your desk session has expired.",

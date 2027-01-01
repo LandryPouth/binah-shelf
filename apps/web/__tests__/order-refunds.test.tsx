@@ -105,6 +105,16 @@ describe("the reader's order (story 08-07)", () => {
     within(<OrderView order={order("PAYMENT_EXPIRED")} readerName="Aïcha" payment={payment} refunds={[refund({ cause: "LATE_PAYMENT", books: [], state: "REFUNDED" })]} />);
     expect(screen.getByRole("button", { name: BACK })).toBeTruthy();
   });
+
+  it.each([
+    ["in progress", "IN_PROGRESS"],
+    ["refunded", "REFUNDED"],
+  ] as const)("an order still awaiting payment whose money is given back (%s): nothing to follow, nothing held for it", (_name, state) => {
+    within(<OrderView order={order("PENDING_PAYMENT")} readerName="Aïcha" payment={{ ...payment, orderEnded: false }} refunds={[refund({ cause: "SHOP_SUSPENDED_PAID", books: [], state })]} />);
+    expect(screen.queryByRole("link", { name: messages.orders.payment.follow })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Payer/ })).toBeNull();
+    expect(document.querySelector("[data-slot=order-hold]")).toBeNull();
+  });
 });
 
 describe("the shop's parcel (story 08-07)", () => {

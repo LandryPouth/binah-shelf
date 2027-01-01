@@ -4976,7 +4976,7 @@
       "done": "Litige {ref} tranché.",
       "outcomeNone": "Choisissez une décision.",
       "sideNone": "Choisissez en faveur de qui.",
-      "money": "Le remboursement part tout seul après votre décision."
+      "money": "Le remboursement part tout seul après votre décision. Il vous attend si le numéro qui a payé est incertain, s’il est Orange sans que les envois vers Orange soient ouverts, ou si la somme dépasse la limite d’un envoi ; la limite du jour atteinte, il part plus tard."
     },
     "errors": {
       "refused": "Votre session de guichet a expiré.",

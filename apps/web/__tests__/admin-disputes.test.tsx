@@ -137,6 +137,8 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(article.textContent).toContain("2 litiges ouverts · 1 remboursé · aucun tranché contre lui");
     expect(article.textContent).toContain("4 litiges reçus · 1 remboursé · 1 tranché contre elle");
     expect(within(article).getByRole("list", { name: "Échanges" }).textContent).toContain("Il manque Ville cruelle dans le colis.");
+    // Story 08-07: a refund does not always leave by itself, and the owner is told when before deciding.
+    expect(article.textContent).toContain("Il vous attend si le numéro qui a payé est incertain");
   });
 
   it("« Rembourser ces livres » with a reason, confirmed in the overlay: the call, the toast, the page read again", async () => {
