@@ -23,13 +23,13 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 - A reason of 10 to 300 characters on every action, journaled with the owner's id, in the action's own transaction.
 - **Restart** is the only way money leaves again after a stop (owner's decision, 31/12). It lifts the stop shown, and no other: a newer one answers 409 `STOP_CHANGED` and the page shows it. Nothing restarts by itself.
-- **Relancer**: refused 409 `PAYOUT_NOT_PAYABLE` when the shop cannot be paid now on that payout's number (suspended, number changed or blocked): it would only be held again. Else 08-14's `resume`, then the payout is `QUEUED`, same disbursement, same number, and only what was not paid leaves.
-- **Annuler**: 08-14's `cancel`; its hook writes `PAYOUT_SETTLED` for a part already paid and `PAYOUT_RETURNED` for the rest. The next day's batch pays it again if the shop is payable.
+- **Relancer**: refused 409 `PAYOUT_NOT_PAYABLE` when the shop cannot be paid now on that payout's number (suspended, number changed or blocked): it would only be held again. Else 08-14's `resume`, then the payout is `QUEUED`, same disbursement, same number, and only what was not paid leaves. While the gate is stopped or `MONEY_OUT` off, the page says it waits, not that it was sent.
+- **Annuler**: 08-14's `cancel`; its hook writes `PAYOUT_SETTLED` for a part already paid and `PAYOUT_RETURNED` for the rest. The batch pays it again if the shop is payable: at its next pass, ten minutes later at worst when the payout given up was of an earlier day.
 - **An unknown payout has no button**: nobody knows whether it left. The text says so. The answer is given in « À vérifier » (08-17); the row links to it once that page exists.
-- **Le numéro est bon** writes `numberClearedAt` once. It sends nothing: the next day's batch does.
+- **Le numéro est bon** writes `numberClearedAt` once. It sends nothing: the batch does, at its next pass that may pay the shop.
 - An admin who owns the shop cannot act on its payouts: 409 `OWN_SHOP`. The gate's restart is not concerned.
 - « À traiter » has one sentence when money is stopped, one for the payouts that need a decision, each linking to the page.
-- A row shows: shop, day, amount, amount sent, masked number, state, reason in plain words, and the disbursement's parts (amount, state, time). Never a whole number, never a raw code alone.
+- A row shows: shop, day, amount, amount sent, masked number, state, reason in plain words, and the disbursement's parts (amount, state, time). Never a whole number, never a raw code alone. A payout the operator refused promises no next one: its money went back to the shop’s balance, and the row says when the shop cannot be paid now.
 
 ## Numbers
 
@@ -59,7 +59,7 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 - `MONEY_OUT=off`: the page says so first; restarting stays possible and sends nothing.
 - The gate stops again on the first call after a restart: the page shows the new cause; the owner is alerted as for any stop (08-14).
 - Restarted after `DAILY_LIMIT` while the last 24 h are still full: it stops again at once, and nothing is lost. The page says from when there is room.
-- A cancelled payout is paid again the next morning. To keep the money from leaving: block the number (08-05) or suspend the shop (10-03). The dialog says it.
+- A cancelled payout is paid again by the next pass of the batch that may pay the shop, maybe within minutes (one payout per shop per day, passes every 10 min from 10:00 to 11:50). To keep the money from leaving: block the number (08-05) or suspend the shop (10-03). The dialog says it.
 
 ## UX
 

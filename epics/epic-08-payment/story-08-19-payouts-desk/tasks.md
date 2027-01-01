@@ -25,6 +25,21 @@ One e2e file at a time through `binah-heavy`.
 
 - [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
 
+## Test Exemption
+
+Tests changed with the behaviour they describe (review 1), none weakened:
+
+| File | Test | Change and reason |
+|---|---|---|
+| `apps/web/__tests__/admin-money-payouts.test.tsx` | « cancels after saying the money leaves again tomorrow », now « cancels after saying the money can leave again within minutes » | the sentence it locked (« demain matin ») was false: a payout of an earlier day leaves at the next pass, ten minutes later |
+| same | « restarts the stop on screen… » | « partiront aussitôt » was false beyond the 24 h room |
+| same | « FAILED CANCELLED: the state and the reason… » | « Annulé par vous » was false for another admin and for a part already paid |
+| same | « FAILED REFUSED: the state and the reason… » | « repart au prochain envoi » was false for a suspended shop or a blocked number |
+| same | « confirms a refused number » | « au prochain envoi de 10 h » was false: a pass runs every 10 min until 11:50 |
+| same | « every cause and reason the API writes… » | the exact list of causes gains `RESTORE`, checked against backups.md |
+| `apps/api/test/payouts-desk.e2e-spec.ts` | « what needs a decision… » | its held payout is a suspended shop's: « Relancer » is no longer offered there (it always answered 409) |
+| `apps/api/test/payouts.e2e-spec.ts` | « criterion 20: …the only payout route is a read », now « …a seller has one read, the desk decides on payouts that exist » | this story's four desk routes join the expected list; the POSTs that must answer 404 are unchanged |
+
 ## Human to-do
 
 - [ ] (before: deploy) Once, in the simulated mode, stop and restart the money yourself from the page.
@@ -44,7 +59,11 @@ Implemented on 01/01/2027, not closed: no `ai-flow verify`, no review, no push.
 
 **Mutations of the Test Plan, each caught, each file put back:** payout locked before the disbursement (2 tests fail); `payableNumberNow` not read (3); `stopId` taken fresh by the server (1); `OWN_SHOP` removed (1); `cancel` writing the ledger a second time (2).
 
-**Left open.** The browser look at 390 and 1440 px, `/fr` and `/en` (horizontal overflow included): not done, the machine's slots were held by another story's verify. 08-09's `/admin/money` should link `/admin/money/payouts`.
+**Browser (after the review 1 fixes).** Production build, simulated provider, a scratch database, `/fr` and `/en` at 390 and 1440 px: the list with held, refused, waiting, unknown, paid and cancelled rows, the four dialogs (drawers at 390), the `RESTORE` band and the band without the gate's line: no horizontal overflow, no console error on the pages read. With `MONEY_OUT=off`, at 390 px: the restart toast (`/en`) and the « Relancer » toast (`/fr`) say nothing leaves. Not opened: « À traiter », the refusal toasts.
+
+**Left open.** 08-09's `/admin/money` should link `/admin/money/payouts`.
+
+**Review 1 fixes (01/01/2027).** « Annuler » and « Le numéro est bon » name no day and no hour; `RESTORE` has its own sentence; no restart button when the gate's line is missing; the restart toast and dialog stay true with `MONEY_OUT` off and beyond the 24 h room; « Relancer » is not offered where it could only be refused (`notPayable`), by the sender's own rule, and `resume` refuses the same cases as before; a queued payout that cannot leave reads « Attend de partir » (`waiting`), and « Relancer » then says it waits; a refused row promises no next payout and says when the shop cannot be paid. After the fixes: `payouts-desk` and `privileged-routes` (2 files, 46 passed); before the last two of them, `payouts-desk` and `payouts` (2 files, 98 passed); the page's and the audit journal's web tests (56), the message and text files (315), typecheck and lint of `api`, `web` and `openapi-client`, and the message, token, native-element and project-name checks pass. The tests of these fixes were written with the code, not seen failing first.
 
 ### Rollback Notes
 
