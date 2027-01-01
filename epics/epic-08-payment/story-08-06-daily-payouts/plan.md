@@ -304,3 +304,13 @@ pnpm run test
 - [x] P3 `payout-batch.service.ts:99` — the refused-number guard compares the row id, not the digits — fix: compare the digits.
 - [x] P3 shop's view — « en cours d'envoi » while the gate is stopped, « demain » between 10:00 and 11:50, `NUMBER_REFUSED` while the replacement waits — fix: true wording for each, or refuse with the reason.
 - [x] P3 `run()` — nothing proves it takes lock 19 — fix: one test.
+
+### Round 2 — FAIL (independent, Opus 5.6, 01/01/2027; no double payment, no wrong number)
+
+- [ ] P2 `apps/api/src/payments/payouts/payout-batch.service.ts:115-117` — at the default limits, a shop with a large balance skipped for room can wait for ever, silently, while small shops refill the 24 h window each day — fix (a): when a shop is skipped for room and its money was already due on an earlier day, queue nothing for the shops behind it in that pass (a first-day skip still tries the next shop; refines the spec's line, note it); (b) report `PAYOUT_BATCH_WAITING` with the `storeId` when a shop is still skipped at the last pass, runbook. Test: three small shops at 150 000 F a day, one never-paid shop at 500 000 F, paid within days.
+- [ ] P3 `test/payouts.e2e-spec.ts` criterion 9 order test passes with the order removed — fix: the lower-id shop is the recently paid one.
+- [ ] P3 a refund over the 10 % margin stops the gate — carried to 08-07 (room checked before queueing, or the refund waits).
+- [ ] P3 `next-payout.service.ts` — `CHECKING` and `WAITING` show the whole amount when a part was already paid — fix: the part confirmed, or « versement de … ».
+- [ ] P3 a replacement number awaiting the admin reads `NUMBER_REFUSED` — fix: a line for the other in-progress states.
+- [ ] P3 `payout-batch.service.ts` `pass` — the gate is read once per pass — fix: read again per shop.
+- [ ] P3 `docs/ops/backups.md` step 7 — name the 10:00 batch and `PAYOUT_BATCH_ENABLED=false`.
