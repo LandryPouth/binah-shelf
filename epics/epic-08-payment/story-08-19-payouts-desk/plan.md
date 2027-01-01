@@ -46,6 +46,18 @@ Each action is one transaction, **the disbursement's door first**, as 08-04's pl
 - **No amount and no number can be typed here.**
 - **One sentence in « À traiter »**, as the other guichet queues.
 
+Taken while implementing (01/01/2027):
+
+- The story folder was already in `develop`, identical to the prepared plan: nothing copied.
+- **The « Argent » tab exists** (08-16, pointing to « Frais et retraits »): not added again. Every `/admin/money/…` page now reads under it, and « Frais et retraits » links « Versements aux boutiques ». 08-09's `/admin/money` must link this page too.
+- **Modules.** `AdminModule` must not import `PaymentsModule` (every controller reached from it is the desk's, `roles-coverage`). The doors, their hooks and the `MONEY_OUT` switch moved to `DisbursementDoorsModule`, the desk's service to `PayoutDeskModule`, both without a controller; `PaymentsModule` imports the first, so the hooks are shared. `PaymentProviderModule` is 08-09's file, copied as it is. `payments.boot.spec.ts` takes 08-09's change; `money-out.config.spec.ts` reads the switch from the doors' module.
+- Two codes the plan did not list: `PAYOUT_NOT_FOUND` (404) and `PAYOUT_NUMBER_NOT_REFUSED` (409, « Le numéro est bon » on anything but the shop's latest refused number).
+- `GET /v1/admin/money-out` also sends `dailyMaxXaf`. The `DAILY_LIMIT` sentence says the limit set (« La limite d’envoi en 24 h (…) est atteinte ») instead of « 1 000 000 F sont partis en 24 h »: the variable can be lower, and the stop comes before the limit is passed.
+- The dialogs of « Relancer » and « Annuler » say what is still unpaid, not the payout's whole amount.
+- A payout given up reads « Annulé », not « Refusé ».
+- Texts the plan did not have: the calls to MMGate under a row and their states, the restart dialog with `MONEY_OUT` off or nothing waiting, the empty « Tous » list, the refused-read and failure sentences. The dialogs' second button is « Retour », since « Annuler » is the action.
+- The API computes each row's buttons; the list also sends `attentionCount`, what « À traiter » counts: held, unknown, and a refused number still blocking (an unknown one offers no button here, 08-17 answers it).
+
 ## Screens
 
 | Where | fr | en |
@@ -121,7 +133,18 @@ The implementer checks the stop codes against 08-14's `disbursement-rule.ts`: th
 
 ## Acceptance Traceability
 
-(one line per criterion, filled by the implementer)
+1. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 1: a restart opens the gate, journals who and why, and each queued payout leaves once; twice is one`, `::criterion 1: two clicks at the same moment are one restart`
+2. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 2: a newer stop than the one shown is not lifted; the page then shows the new cause`; `apps/web/__tests__/admin-money-payouts.test.tsx::a newer stop: says so, and shows the new cause`
+3. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 3, D3: sends only what was not paid, then the payout is settled once`, `::criterion 3: clicked in two tabs at once: one resume, one call of 4 001 F, one journal line`
+4. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 4: a suspended shop: 409 and nothing changes; « Annuler » works` (and « a changed number », « a blocked number »)
+5. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 5, D1: the whole amount goes back, once; the next day’s batch pays it again`, `::criterion 5, D2: 9 999 already paid is settled, 4 001 goes back`
+6. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 6: « Annuler » first: the job passes the row by, then finds it cancelled`, `::criterion 6: the job first: « Annuler » waits, then is refused; the money left once`, `::criterion 6: « cancel » holding, « resume » at the same time: they go one after the other` (and the other order), `::« resume » holds no lock on the payout while it waits for the disbursement` (and « cancel »)
+7. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 7: an unknown payout: the three actions answer 409 and the row offers none`; `apps/web/__tests__/admin-money-payouts.test.tsx::an unknown payout says nobody knows, with no button`
+8. `apps/api/test/payouts-desk.e2e-spec.ts::criterion 8: the next batch pays the same number in a new payout; once only; refused again, it blocks again`, `::twice at the same moment: one line, the second refused`
+9. `apps/api/test/payouts-desk.e2e-spec.ts::a shop, a reader and signed out get 404, an admin without the second factor 403; nothing is written`, `::an admin who owns the shop cannot act on its payouts: 409 OWN_SHOP; the gate is not concerned`
+10. `apps/api/test/payouts-desk.e2e-spec.ts::no reason, 9 or 301 characters, an amount or a number: 400 and nothing changes`
+11. `apps/web/__tests__/admin-money-payouts.test.tsx::says why it stopped: %s`, `::%s %s: the state and the reason in plain words, never the code`, `::at 390 px the dialog is a bottom drawer`, `::its sentences in %s`; `apps/api/test/payouts-desk.e2e-spec.ts::what needs a decision: held, unknown and a refused number still blocking; all of them otherwise, no whole number`. Horizontal overflow and the look at 390 and 1440 px: not checked in a browser.
+12. `apps/api/test/payouts-desk.e2e-spec.ts::« resume »` and `::« cancel »` under « criterion 12: a crash before the commit leaves nothing », `::« Le numéro est bon » and the restart`
 
 ## Commands
 
