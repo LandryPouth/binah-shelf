@@ -1,0 +1,188 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
+import messages from "../messages/fr.json";
+
+/** Story 08-09: « Argent » of the desk says the night's comparison, the totals and each shop's money. */
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(), usePathname: () => "/admin/money" }));
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/admin/money",
+  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
+const page = vi.hoisted(() => ({ locale: "fr" as "fr" | "en" }));
+vi.mock("next-intl/server", () => ({
+  getLocale: async () => page.locale,
+  getTranslations: async (namespace: string) =>
+    page.locale === "en"
+      ? createTranslator({ locale: "en", messages: english, namespace: namespace as "adminMoney" })
+      : createTranslator({ locale: "fr", messages, namespace: namespace as "adminMoney" }),
+}));
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
+
+const run = (over: Record<string, unknown> = {}) => ({
+  at: "2027-01-02T01:00:00.000Z",
+  verdict: "MATCH",
+  failure: null,
+  final: false,
+  soldeXaf: 15_690,
+  cashXaf: 15_690,
+  paidNotBookedXaf: 0,
+  inFlightOutXaf: 0,
+  inFlightInXaf: 0,
+  feeMaxXaf: 471,
+  differenceXaf: 0,
+  unbooked: 0,
+  stray: 0,
+  payouts: 0,
+  ...over,
+});
+const totals = { heldXaf: 15_690, setAsideXaf: 0, availableXaf: 0, owedByShopsXaf: 0, inFlightXaf: 0, refundsXaf: 0, revenueXaf: 0, providerFeesXaf: 0, withdrawnXaf: 0, yoursXaf: 0 };
+const counts = { sendingsWaiting: 0, operationsToCheck: 0, latePayments: 0 };
+const view = (over: Record<string, unknown> = {}) => ({ simulated: false, night: run(), byHand: null, lastComparedAt: "2027-01-02T01:00:00.000Z", totals, counts, ...over });
+const shop = (name: string, over: Record<string, number> = {}) => ({ storeId: name, name, heldXaf: 0, availableXaf: 0, owedXaf: 0, inFlightXaf: 0, ...over });
+
+const api = { status: 200, view: view(), shops: { shops: [] as ReturnType<typeof shop>[], nextCursor: null as string | null } };
+const client = {
+  GET: async (path: string) => {
+    const data = path === "/v1/admin/money" ? api.view : path === "/v1/admin/money/shops" ? api.shops : { items: [], total: 0 };
+    return { data: api.status === 200 ? data : undefined, response: new Response(null, { status: api.status }) };
+  },
+};
+vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+
+const { default: MoneyPage } = await import("@/app/[locale]/(admin)/admin/money/page");
+const { default: DeskPage } = await import("@/app/[locale]/(admin)/admin/page");
+
+const plain = (el: Element | null | undefined) => el?.textContent?.replace(/[\u00a0\u202f]/g, " ") ?? "";
+const answer = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+async function show(Page: () => Promise<ReactNode>, locale: "fr" | "en" = "fr") {
+  page.locale = locale;
+  const tree = await Page();
+  return render(
+    <NextIntlClientProvider locale={locale} messages={locale === "en" ? english : messages} timeZone="Africa/Douala">
+      {tree}
+    </NextIntlClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  api.status = 200;
+  api.view = view();
+  api.shops = { shops: [], nextCursor: null };
+  router.refresh.mockReset();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("« Argent » (story 08-09)", () => {
+  it.each([
+    ["MATCH", {}, "fr", "Cette nuit, MMGate et notre grand livre disent la même chose : 15 690 F."],
+    ["IN_FLIGHT", { differenceXaf: -14_000 }, "fr", "Cette nuit, 14 000 F d’écart, expliqués par des opérations en cours."],
+    ["FEES", { differenceXaf: -314 }, "fr", "Cette nuit, MMGate avait 314 F de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés."],
+    ["DRIFT", { differenceXaf: -2_000 }, "fr", "Écart à comprendre : MMGate a 2 000 F de moins que notre grand livre."],
+    ["DRIFT", { differenceXaf: 2_000 }, "en", "A gap to explain: MMGate has 2,000 FCFA more than our ledger."],
+  ] as const)("says a %s night (%o, %s)", async (verdict, over, locale, sentence) => {
+    api.view = view({ night: run({ verdict, ...over }) });
+    const { container } = await show(MoneyPage, locale);
+    expect(plain(container)).toContain(sentence);
+  });
+
+  it("says a night MMGate did not answer, with the last comparison, and none yet", async () => {
+    api.view = view({ night: run({ verdict: null, failure: "UNREACHABLE", final: true, soldeXaf: null, differenceXaf: null }) });
+    const first = await show(MoneyPage);
+    expect(plain(first.container)).toContain("MMGate n’a pas répondu cette nuit. Dernière comparaison : ");
+    expect(screen.queryByRole("button", { name: "Le détail" })).toBeNull();
+    first.unmount();
+    api.view = view({ night: null, lastComparedAt: null });
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).toContain("Aucune comparaison pour l’instant.");
+  });
+
+  it("shows nothing of money no story writes yet, and the figures on tap", async () => {
+    const { container } = await show(MoneyPage);
+    const text = plain(container);
+    for (const shown of ["Gardé pour des commandes", "Disponible pour les boutiques", "Nos frais de service gagnés", "À vous", "Aucune boutique n’a encore d’argent ici."]) expect(text).toContain(shown);
+    for (const hidden of ["Mis de côté", "Dû par des boutiques", "En route vers des boutiques", "Remboursements", "Frais MMGate enregistrés", "Retiré", "en attente d’une décision", "à vérifier", "trop tard", "Solde simulé", "Chez MMGate"])
+      expect(text).not.toContain(hidden);
+    fireEvent.click(screen.getByRole("button", { name: "Le détail" }));
+    expect(plain(container)).toContain("Chez MMGate15 690 F");
+  });
+
+  it("shows the gaps, the counts, the simulated balance and the shops, those that owe said so", async () => {
+    api.view = view({
+      simulated: true,
+      night: run({ unbooked: 2 }),
+      totals: { ...totals, owedByShopsXaf: 3_000, providerFeesXaf: 454 },
+      counts: { sendingsWaiting: 1, operationsToCheck: 2, latePayments: 0 },
+    });
+    api.shops = { shops: [shop("Page 237", { owedXaf: 3_000 }), shop("Le Baobab", { heldXaf: 14_000 })], nextCursor: null };
+    const { container } = await show(MoneyPage);
+    const text = plain(container);
+    for (const shown of ["Solde simulé", "2 paiements reçus sans écriture", "Dû par des boutiques", "Frais MMGate enregistrés", "1 envoi en attente d’une décision", "2 opérations à vérifier", "Page 237Doit 3 000 F", "Le BaobabGardé 14 000 F"])
+      expect(text).toContain(shown);
+  });
+
+  it("reads the next shops when asked", async () => {
+    api.shops = { shops: [shop("Page 237", { availableXaf: 100 })], nextCursor: "100:abc" };
+    const send = vi.fn(async () => answer(200, { shops: [shop("Le Baobab", { availableXaf: 50 })], nextCursor: null }));
+    vi.stubGlobal("fetch", send);
+    const { container } = await show(MoneyPage);
+    fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
+    await waitFor(() => expect(plain(container)).toContain("Le Baobab"));
+    expect(send).toHaveBeenCalledWith("/api/v1/admin/money/shops?after=100%3Aabc", expect.anything());
+    expect(screen.queryByRole("button", { name: "Voir la suite" })).toBeNull();
+  });
+
+  it("compares now, then reads the page again; too soon, says when", async () => {
+    const send = vi.fn(async () => answer(200));
+    vi.stubGlobal("fetch", send);
+    await show(MoneyPage);
+    fireEvent.click(screen.getByRole("button", { name: "Comparer maintenant" }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    send.mockImplementation(async () => answer(429, { error: { code: "RECONCILIATION_TOO_SOON" } }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Comparer maintenant" })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: "Comparer maintenant" }));
+    await waitFor(() => expect(screen.getByText("Une comparaison vient d’être faite. Réessayez dans une minute.")).toBeDefined());
+  });
+
+  it("shows nothing when the gate refuses", async () => {
+    api.status = 404;
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).toBe("");
+  });
+});
+
+describe("« À traiter » and the money (story 08-09)", () => {
+  const link = () => screen.queryAllByRole("link").filter((a) => a.getAttribute("href") === "/admin/money");
+
+  it.each([
+    ["a gap", { night: run({ verdict: "DRIFT", differenceXaf: -2_000 }) }, "L’argent de MMGate et le grand livre ne disent pas la même chose : 2 000 F d’écart."],
+    ["fees", { night: run({ verdict: "FEES", differenceXaf: -5_314, inFlightOutXaf: 5_000 }) }, "Frais MMGate à enregistrer : environ 314 F."],
+    ["silence", { night: run({ verdict: null, failure: "UNREACHABLE", final: true }) }, "MMGate ne répond plus depuis "],
+    ["entries", { night: run({ unbooked: 1, stray: 2 }) }, "3 écritures d’argent à comprendre."],
+  ])("says %s and links to « Argent »", async (_, over, sentence) => {
+    api.view = view(over);
+    await show(DeskPage);
+    expect(link().map(plain).join()).toContain(sentence);
+  });
+
+  it.each([
+    ["a night that adds up", {}],
+    ["a night not yet over", { night: run({ verdict: null, failure: "UNREACHABLE", final: false }) }],
+    ["a simulated balance", { simulated: true, night: run({ verdict: "DRIFT", differenceXaf: -2_000 }) }],
+  ])("says nothing of %s", async (_, over) => {
+    api.view = view(over);
+    await show(DeskPage);
+    expect(link()).toEqual([]);
+  });
+});

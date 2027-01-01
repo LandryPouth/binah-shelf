@@ -58,6 +58,8 @@ export const CLIENT_NAMESPACES = {
   adminTranslation: ["adminTranslation"],
   /** /admin/settings (story 08-12): the rates, their example and changes, the form, its confirmation and refusals. */
   adminSettings: ["adminSettings", "errors.PRICING_STALE", "errors.PRICING_UNCHANGED"],
+  /** /admin/money (story 08-09): the comparisons, their detail, the totals, the shops and « Comparer maintenant ». */
+  adminMoney: ["adminMoney"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
   /** /admin before the second factor (story 10-07): the code screen, the setup, the recovery codes and their toasts. */

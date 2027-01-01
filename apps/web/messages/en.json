@@ -1228,7 +1228,8 @@
     "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
     "journal": "Journal",
     "orders": "Orders",
-    "disputes": "Disputes"
+    "disputes": "Disputes",
+    "money": "Money"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -2597,7 +2598,11 @@
       "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
       "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}.",
       "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}",
-      "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}"
+      "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}",
+      "moneyDrift": "MMGate’s money and the ledger do not say the same: a gap of {amount}.",
+      "moneyFees": "MMGate fees to record: about {amount}.",
+      "moneySilent": "MMGate has not answered since {date}.",
+      "moneyGaps": "{count, plural, one {# money entry to explain} other {# money entries to explain}}."
     },
     "filters": {
       "label": "Filter the desk",
@@ -3437,7 +3442,8 @@
     "SERVICE_FEE_CHANGED": "The service fee changed: it is now {serviceFeeXaf, number} FCFA. Check the total before paying.",
     "OWNER_NAME_CHANGED": "The account’s name changed. Read the file again before approving.",
     "PRICING_STALE": "The rates have just changed. Here are the current ones: check before saving.",
-    "PRICING_UNCHANGED": "These are already the current rates."
+    "PRICING_UNCHANGED": "These are already the current rates.",
+    "RECONCILIATION_TOO_SOON": "A comparison has just been made. Try again in a minute."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -4247,7 +4253,8 @@
       "SECOND_FACTOR_FAILED": "Wrong verification code",
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
       "SECOND_FACTOR_RESET": "Second factor reset",
-      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf"
+      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf",
+      "RECONCILIATION_DRIFT": "Gap found between MMGate and the ledger"
     },
     "actors": {
       "you": "You",
@@ -5303,5 +5310,67 @@
     "unknown": "Language not given",
     "notGiven": "not given",
     "summary": "{count, plural, one {Language: {languages}} other {Languages: {languages}}}"
+  },
+  "adminMoney": {
+    "eyebrow": "Desk · Money",
+    "title": "The money, line by line",
+    "simulated": "Simulated balance: this comparison says nothing real.",
+    "run": {
+      "night": "Night comparison, {date}",
+      "byHand": "Comparison by hand, {date}",
+      "none": "No comparison yet.",
+      "match": "{when, select, night {Last night, } other {At this comparison, }}MMGate and our ledger said the same: {amount}.",
+      "inFlight": "{when, select, night {Last night, } other {At this comparison, }}a gap of {amount}, explained by operations under way.",
+      "fees": "{when, select, night {Last night, } other {At this comparison, }}MMGate had {amount} less than we do. These are probably its fees, not recorded yet.",
+      "drift": "A gap to explain: MMGate has {amount} {direction, select, more {more} other {less}} than our ledger.",
+      "failed": "{failure, select, moving {The money was moving during the comparison.} other {{when, select, night {MMGate did not answer last night.} other {MMGate did not answer.}}}} {last, select, some {Last comparison: {date}.} other {No comparison has succeeded yet.}}"
+    },
+    "gaps": {
+      "unbooked": "{count, plural, one {# payment received with no entry} other {# payments received with no entry}}",
+      "stray": "{count, plural, one {# entry with no payment} other {# entries with no payment}}",
+      "payouts": "{count, plural, one {# sending written wrong} other {# sendings written wrong}}"
+    },
+    "detail": {
+      "open": "Details",
+      "solde": "At MMGate",
+      "ledger": "In our ledger",
+      "paidNotBooked": "Gone, not written yet",
+      "out": "Under way, out",
+      "in": "Under way, in",
+      "fees": "Possible fees"
+    },
+    "compare": {
+      "button": "Compare now",
+      "tooSoon": "A comparison has just been made. Try again in a minute.",
+      "failed": "The comparison could not be made. Try again."
+    },
+    "totals": {
+      "title": "Right now",
+      "held": "Held for orders",
+      "setAside": "Set aside",
+      "available": "Available to shops",
+      "owed": "Owed by shops",
+      "inFlight": "On its way to shops",
+      "refunds": "Refunds to send",
+      "revenue": "Our service fees earned",
+      "providerFees": "MMGate fees recorded",
+      "withdrawn": "Withdrawn",
+      "yours": "Yours"
+    },
+    "counts": {
+      "sendingsWaiting": "{count, plural, one {# sending waiting for a decision} other {# sendings waiting for a decision}}",
+      "operationsToCheck": "{count, plural, one {# operation to check} other {# operations to check}}",
+      "latePayments": "{count, plural, one {# payment arrived too late this month} other {# payments arrived too late this month}}"
+    },
+    "shops": {
+      "title": "By shop",
+      "held": "Held {amount}",
+      "available": "Available {amount}",
+      "inFlight": "On its way {amount}",
+      "owes": "Owes {amount}",
+      "more": "See more",
+      "empty": "No shop has money here yet.",
+      "failed": "The rest could not be read. Try again."
+    }
   }
 }
