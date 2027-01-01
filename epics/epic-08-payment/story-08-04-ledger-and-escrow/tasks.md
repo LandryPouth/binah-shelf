@@ -1,6 +1,6 @@
 # Tasks — Story 08-04
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -25,7 +25,7 @@ Targeted runs: `cd apps/api && pnpm exec vitest run src/ledger src/payments src/
 ## Validation
 
 - [x] `generate:api` leaves no diff (no route changed)
-- [ ] Commands green via `heavy` (one verify at close)
+- [x] Commands green via `heavy` (one verify at close)
 
 ## Human to-do
 
