@@ -1,4 +1,6 @@
+import { setViewport } from "@binah/ui/test/viewport";
 import { screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
@@ -55,9 +57,10 @@ describe("reader shell", () => {
     expect(within(tabs).getByRole("link", { name: "Chercher" })).toHaveAttribute("aria-current", "true");
     const main = screen.getByRole("navigation", { name: "Principale" });
     expect(within(main).getByRole("link", { name: "Livres" })).toHaveAttribute("aria-current", "true");
-    // One signet per bar, on the current item only.
-    expect(main.querySelectorAll("[data-signet]")).toHaveLength(1);
-    expect(within(main).getByRole("link", { name: "Livres" }).querySelector("[data-signet]")).not.toBeNull();
+    // The bar underlines the current item only; the tab bar's signet marks its own.
+    expect(within(main).getByText("Livres")).toHaveClass("bg-[length:100%_1px]");
+    expect(within(main).getByText("Libraires")).toHaveClass("bg-[length:0_1px]");
+    expect(main.querySelectorAll("[data-signet]")).toHaveLength(0);
     expect(tabs.querySelectorAll("[data-signet]")).toHaveLength(1);
   });
 
@@ -148,21 +151,26 @@ describe("reader shell", () => {
     expect(clone.textContent).not.toMatch(/BiShlf/);
   });
 
-  it("the search field sends the query to the search page", async () => {
+  it("the search field opens the panel, which sends the query to the search page", async () => {
+    setViewport(1440);
     await renderReader("/");
-    const field = screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
-    expect(field).toHaveAttribute("name", "q");
-    expect(field).toHaveAttribute("placeholder", "Que voulez-vous lire ?");
-    expect(screen.getByRole("search")).toHaveAttribute("action", "/search");
-    // Mockup v67: no magnifier before the field; one round submit at the end, « / » at rest.
-    const submit = within(screen.getByRole("search")).getByRole("button", { name: "Rechercher" });
-    expect(submit).toHaveAttribute("type", "submit");
-    expect(submit).toHaveClass("rounded-full", "size-[42px]");
-    expect(submit).toHaveAttribute("aria-keyshortcuts", "/");
     const header = screen.getByRole("banner");
+    // A link drawn as a field (without JavaScript, the search page), with the « / » shortcut.
+    const trigger = within(header).getByRole("link", { name: "Rechercher un livre, un auteur, un ISBN" });
+    expect(trigger).toHaveAttribute("href", "/search");
+    expect(trigger).toHaveAttribute("aria-keyshortcuts", "/");
+    expect(trigger).toHaveTextContent("Que voulez-vous lire ?");
     for (const name of ["Vendre", "Mon étagère", ACCOUNT]) {
       expect(within(header).getByRole("link", { name })).toBeInTheDocument();
     }
+    await userEvent.click(trigger);
+    const panel = await screen.findByRole("dialog", { name: "Rechercher" });
+    const field = within(panel).getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" });
+    expect(field).toHaveAttribute("name", "q");
+    expect(field).toHaveAttribute("placeholder", "Que voulez-vous lire ?");
+    const form = field.closest("form")!;
+    expect(form).toHaveAttribute("action", "/search");
+    expect(within(form).getByRole("button", { name: "Rechercher" })).toHaveAttribute("type", "submit");
   });
 
   it("signed in, the account icon is the reader's initials and leads to the account", async () => {

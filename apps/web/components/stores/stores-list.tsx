@@ -1,6 +1,6 @@
 import type { City, PublicStoreList, PublicStoreListItem } from "@binah/openapi-client";
 import { buttonVariants } from "@binah/ui/components/button";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -105,8 +105,8 @@ function StoreChips({ filters, cities }: { filters: StoresFilters; cities: Publi
   ];
   return (
     <nav aria-label={t("filters")} className="-mx-[18px] mb-7 desktop:mx-0">
-      <ScrollArea orientation="horizontal" className="w-full" viewportClassName="px-[18px] py-1 desktop:px-0">
-        <ul className="flex gap-2 desktop:flex-wrap">
+      <SlideRow edge="page" phoneOnly viewportClassName="py-1 desktop:overflow-visible">
+        <ul className="gap-2 desktop:flex-wrap">
           {chips.map(({ key, label, on, href }) => (
             <li key={key} className="shrink-0">
               <Link href={href} aria-current={on ? "true" : undefined} className={cn(chip, focusRing, on ? chipOn : chipOff)}>
@@ -115,7 +115,7 @@ function StoreChips({ filters, cities }: { filters: StoresFilters; cities: Publi
             </li>
           ))}
         </ul>
-      </ScrollArea>
+      </SlideRow>
     </nav>
   );
 }

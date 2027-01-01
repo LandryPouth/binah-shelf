@@ -17,6 +17,7 @@ import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 import { fetchPayment, outOfDate, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_MS } from "@/lib/payments";
+import { LinkOrSearch } from "@/components/search/search-drawer-trigger";
 
 /**
  * `/orders/BNH-…/pay` (story 08-01, boards Paiement and Paiement-mobile): « Confirmez sur votre
@@ -348,7 +349,7 @@ function Paid({ order }: { order: Pick<Order, "ref" | "mode" | "store"> }) {
             <Link href={`${routes.orders}/${order.ref}`}>{t("paid.follow")}</Link>
           </Button>
           <Button asChild variant="outline" className="h-11.5 px-5.5">
-            <Link href={routes.search}>{t("paid.search")}</Link>
+            <LinkOrSearch href={routes.search}>{t("paid.search")}</LinkOrSearch>
           </Button>
         </div>
       </div>

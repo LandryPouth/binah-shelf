@@ -191,7 +191,8 @@
     "account": "Mon compte",
     "cartCount": ", {count, plural, one {# livre} other {# livres}}",
     "accountOf": "Mon compte, {name}",
-    "signIn": "Se connecter"
+    "signIn": "Se connecter",
+    "searchCloseKey": "Échap"
   },
   "sellerNav": {
     "label": "Espace vendeur",
@@ -528,9 +529,8 @@
   },
   "home": {
     "hero": {
-      "eyebrow": "Livres neufs & d’occasion · au Cameroun",
-      "title": "Les livres de vos libraires, <em>sur une seule étagère.</em>",
-      "lede": "Les librairies et bouquinistes publient leurs vrais exemplaires, avec leurs photos et leurs prix. Vous voyez l’exemplaire que vous recevrez, vous commandez à la boutique, vous payez sur Binah Shelf.",
+      "title": "Les livres de vos libraires, sur une seule étagère.",
+      "lede": "Neufs ou d’occasion, au Cameroun. Vous voyez l’exemplaire que vous recevrez, et son prix, avant de commander.",
       "searchLabel": "Rechercher un livre",
       "placeholder": "Titre, auteur, ISBN, éditeur…",
       "submit": "Rechercher",
@@ -551,25 +551,12 @@
         "comics": {
           "label": "BD & mangas",
           "query": "BD mangas"
-        },
-        "english": {
-          "label": "En anglais",
-          "query": "anglais"
         }
       }
     },
     "shelf": {
-      "label": "L’étagère : des livres en stock",
-      "word": "Binah",
-      "open": "Voir le livre →",
-      "hint": "Passez sur l’étagère : chaque livre sort du rayon.",
-      "scroll": "Faites défiler",
-      "invite": {
-        "spine": "Votre livre ici",
-        "title": "Vous êtes libraire ?",
-        "body": "Posez vos livres sur cette étagère.",
-        "action": "Ouvrir ma boutique →"
-      }
+      "label": "L’étagère : des livres à chercher",
+      "find": "Chercher ce livre →"
     },
     "arrivals": {
       "week": "Arrivés cette semaine",
@@ -801,9 +788,15 @@
       "recent": "Récentes",
       "clearRecent": "Effacer",
       "clearRecentLabel": "Effacer les recherches récentes",
-      "bar": "Titre, auteur, ISBN…"
+      "bar": "Titre, auteur, ISBN…",
+      "shelves": "Les étagères",
+      "shelfFailed": "L’étagère n’a pas pu s’afficher.",
+      "shelfRetry": "Réessayer",
+      "try": "Essayez"
     },
-    "from": "dès"
+    "from": "dès",
+    "open": "Voir le livre →",
+    "ask": "Demander ce livre aux libraires"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {aucun livre gardé} one {# livre gardé} other {# livres gardés}}",

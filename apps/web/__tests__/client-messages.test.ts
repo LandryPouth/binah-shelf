@@ -48,7 +48,10 @@ describe("messages sent to the browser", () => {
   it("every page gets the reader bar and its live search, the shell, the states, the auth modal and the emailed-link copy, never the seller's or admin's", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
     // Story 15-03: the live search says which title matched, and the book page lists the other titles.
-    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "myAccount", "nav", "shell", "states", "terms", "titleAlias", "translation"]);
+    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "myAccount", "nav", "search", "shell", "states", "terms", "titleAlias", "translation"]);
+    // The search panel's shelves: their names and « Tout voir », nothing else of the search page.
+    expect(Object.keys(root.search as object).sort()).toEqual(["discover", "filters"]);
+    expect(root.search).toMatchObject({ filters: { rayonChips: messages.search.filters.rayonChips } });
     // Story 13-03: « Supprimer mon compte » from the acceptance step, and nothing else of « Mon compte ».
     expect(Object.keys(root.myAccount as object).sort()).toEqual(["delete", "errors", "reauth"]);
     expect(root).not.toHaveProperty("sellerNav");

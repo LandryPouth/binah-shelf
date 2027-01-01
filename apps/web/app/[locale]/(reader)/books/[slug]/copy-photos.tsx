@@ -3,7 +3,7 @@
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { FieldSet } from "@binah/ui/components/field";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -60,8 +60,8 @@ export function CopyStand({
         ) : null}
       </div>
       {photos.length > 1 ? (
-        <ScrollArea orientation="horizontal" data-part="copy-thumbnails" className="mt-3.5 hidden desktop:block">
-          <FieldSet aria-label={t("label")} className="m-0 flex min-w-0 flex-row gap-2.5 border-0 p-0 pb-2.5">
+        <SlideRow className="mt-3.5 hidden desktop:block" viewportClassName="p-0.5">
+          <FieldSet data-part="copy-thumbnails" aria-label={t("label")} className="m-0 min-w-0 flex-row gap-2.5 border-0 p-0">
             {photos.map((photo, index) => (
               <Button
                 variant="bare"
@@ -78,7 +78,7 @@ export function CopyStand({
               </Button>
             ))}
           </FieldSet>
-        </ScrollArea>
+        </SlideRow>
       ) : null}
     </>
   );
@@ -86,7 +86,7 @@ export function CopyStand({
 
 /**
  * « L'exemplaire » on a phone (its drawer): the main photo large (story 15-02: the API sends it
- * first), then the others as thumbnails that scroll sideways (swipe); one photo alone, no strip.
+ * first), then the others as thumbnails that slide sideways (swipe); one photo alone, no strip.
  * A tapped thumbnail takes the large place (review round 1, P3); the strip keeps the others in order.
  * `coverAlt`: the last picture is the edition's cover its seller kept (story 15-01); `alts`: each
  * picture's name when they differ (story 11-05).
@@ -122,8 +122,8 @@ export function CopyPhotoList({ photos, alt, coverAlt, alts }: { photos: string[
         className="aspect-[3/4] w-full max-w-[320px] rounded-tile bg-mist object-cover"
       />
       {others.length ? (
-        <ScrollArea orientation="horizontal" data-part="copy-thumbnails" className="mt-2.5">
-          <ol aria-label={t("label")} className="flex gap-2.5 pb-2.5">
+        <SlideRow className="mt-2.5" viewportClassName="p-0.5">
+          <ol data-part="copy-thumbnails" aria-label={t("label")} className="gap-2.5">
             {others.map(({ photo, index }) => (
               <li key={photo} className="w-[76px] shrink-0">
                 <Button
@@ -142,7 +142,7 @@ export function CopyPhotoList({ photos, alt, coverAlt, alts }: { photos: string[
               </li>
             ))}
           </ol>
-        </ScrollArea>
+        </SlideRow>
       ) : null}
     </div>
   );

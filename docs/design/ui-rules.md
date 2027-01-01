@@ -34,9 +34,10 @@ Décisions de l'utilisateur (27/11/2026), reprises de la page « 7 · Identité 
 | `BookCover` | couverture : photo réelle ou couverture générée (couleur, motif, titre) | `.cov` ; `Identite` (système photo) |
 | `MatchPill` | « 94 % pour vous » | `.match` |
 | `BentoGrid` / `Tile` | 4 colonnes (2 en mobile), variantes `ink`, `sky`, tailles `w2..w4`, `h2..h3` | `.bento`, `.tile` ; `Accueil-connecte` |
-| `Rail` | défilement horizontal de couvertures | `.rail` |
+| `Rail` | rangée de couvertures, sur `SlideRow` | `.rail` |
+| `SlideRow` | toute rangée qui défile de côté (ci-dessous) | — |
 | `Logo` | marque + wordmark « BiShlf » (abréviation **uniquement** dans le logo ; partout ailleurs « Binah Shelf ») | `Logo` |
-| `TopNav` / `TabBar` / `SellerNav` | navigation lecteur et vendeur ; un seul `TabBar` sert aux lecteurs et aux vendeurs (les boards `Tabbar` et `SellerTabbar` ne diffèrent que par leurs onglets) ; l'élément courant porte `aria-current="page"`, le signet accent (`Signet`) et un libellé en serif italique ; recherche centrale (desktop), compteurs en pastille accent, cibles ≥ 44 px | `Nav`, `Tabbar`, `SellerNav`, `SellerTabbar` ; section « Navigation signet » de `binah.css` |
+| `TopNav` / `TabBar` / `SellerNav` | navigation lecteur et vendeur ; un seul `TabBar` sert aux lecteurs et aux vendeurs (les boards `Tabbar` et `SellerTabbar` ne diffèrent que par leurs onglets) ; l'élément courant porte `aria-current="page"` ; dans `TopNav`, un seul style sur toutes les pages publiques : liens gris à côté du logo, trait dessiné sous le lien courant, recherche au centre (absente tant que celle du hero est à l'écran), icônes nommées dès 1280 px ; `TabBar` et `SellerNav` gardent le signet accent (`Signet`) ; compteurs en pastille accent, cibles ≥ 44 px | `Nav`, `Tabbar`, `SellerNav`, `SellerTabbar` ; section « Navigation signet » de `binah.css` |
 | `EmptyState` / `ErrorState` / `OfflineState` | états vides, erreur, hors ligne, 404 | `Etats` |
 | `GlassBar` | barre fixe en verre (achat, recherche au pouce, paiement) | `.glass-panel` |
 
@@ -46,6 +47,20 @@ transparence ne se voit pas et salit les bords. Une surface translucide passe pa
 utilitaires `glass*` de `tokens.css` (valeurs dans `tokens.md`, section Verre), jamais par
 un `backdrop-blur` ou un `bg-*/NN` posé à la main ; seuls les voiles des Overlays
 (`bg-overlay`) restent transparents, ce sont des fonds, pas des surfaces.
+
+**Rangées qui défilent de côté** (décision du propriétaire, 01/01/2027) : toujours
+`SlideRow` (le `Carousel` de shadcn), jamais un défilement horizontal natif ni une barre.
+Son seul enfant est la rangée (`ul`, `TabsList`…). Le doigt ou la souris la tire ; sur
+ordinateur, une flèche apparaît du côté où il reste quelque chose. `current` amène
+l’élément choisi en vue, `phoneOnly` laisse l’ordinateur poser la rangée en grille.
+
+**Une seule recherche** (décision du propriétaire, 01/01/2027) : chaque entrée (champ de la
+barre, « / », hero, « Chercher » de la barre d’onglets, liens « Chercher un livre » des états
+vides et de la 404) ouvre le même panneau (`SearchDrawer` : fenêtre sur ordinateur, drawer
+sur téléphone). Ces entrées sont des liens vers `/search` (sans JavaScript, la page), jamais
+un second champ ni une liste déroulante. Avant la saisie, le panneau montre les livres en
+stock et quelques recherches (`SearchPanel`) ; un nouveau « Chercher un livre » passe par
+`LinkOrSearch`.
 
 **Barre d’onglets mobile** : une pilule ronde (`rounded-full`) qui flotte à 16 px des bords,
 420 px au plus ; le signet de l’onglet courant pend du bord haut de la pilule, court (13 px),

@@ -6,7 +6,7 @@ import { renderWithIntl } from "./intl";
 
 /**
  * An offer's gallery with 1, 2 and 6 pictures (story 15-02): the API sends the main photo first;
- * one picture is shown alone, several open on the main one with the others as thumbnails that scroll.
+ * one picture is shown alone, several open on the main one with the others as thumbnails that slide sideways (`SlideRow`).
  */
 const photos = (n: number) => Array.from({ length: n }, (_, i) => `https://res.cloudinary.com/x/image/upload/v1/p${i + 1}.jpg`);
 const thumbnails = () => document.querySelector<HTMLElement>("[data-part=copy-thumbnails]");
@@ -21,14 +21,14 @@ describe("the offer's gallery on a computer (CopyStand)", () => {
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
-  it.each([2, 6])("%i pictures: opens on the main photo, the others as thumbnails in a scroll area", async (n) => {
+  it.each([2, 6])("%i pictures: opens on the main photo, the others as thumbnails in a sliding row", async (n) => {
     renderWithIntl(<CopyStand title="Ville cruelle" author="Eza Boto" photos={photos(n)} alt="Photo" />);
     const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
     expect(within(stand).getByRole("img", { name: "Photo" })).toHaveAttribute("src", photos(n)[0]);
     expect(within(stand).getByText(`1/${n}`)).toBeInTheDocument();
     // Exactly one thumbnail per picture: no empty slot is reserved.
     const row = thumbnails()!;
-    expect(row.getAttribute("data-slot")).toBe("scroll-area");
+    expect(row.closest("[data-slot=slide-row]")).not.toBeNull();
     const buttons = within(row).getAllByRole("button");
     expect(buttons).toHaveLength(n);
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
@@ -47,11 +47,11 @@ describe("the offer's gallery on a phone (CopyPhotoList)", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
-  it.each([2, 6])("%i pictures: the main photo large, the others as thumbnails that scroll", (n) => {
+  it.each([2, 6])("%i pictures: the main photo large, the others as thumbnails that slide", (n) => {
     renderWithIntl(<CopyPhotoList photos={photos(n)} alt="Photo" />);
     expect(document.querySelector("[data-slot=copy-photo-main]")).toHaveAttribute("src", photos(n)[0]);
     const row = thumbnails()!;
-    expect(row.getAttribute("data-slot")).toBe("scroll-area");
+    expect(row.closest("[data-slot=slide-row]")).not.toBeNull();
     const items = within(row).getAllByRole("listitem");
     expect(items).toHaveLength(n - 1);
     expect(within(row).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(photos(n).slice(1));

@@ -32,9 +32,9 @@ export function ReaderShell({
   return (
     <>
       <SkipLink label={shell("skip")} />
-      <div className={cn(screenColumn, bandRoom.column)}>
+      <div className={cn(screenColumn, bandRoom.column, heroRoom.column)}>
         <ReaderTopNav user={user} cartCount={cartCount} />
-        <main id="contenu" className={cn(pageFrame, heldRoom, bandRoom.page)}>
+        <main id="contenu" className={cn(pageFrame, heldRoom, bandRoom.page, heroRoom.page)}>
           {children}
         </main>
       </div>
@@ -105,6 +105,12 @@ export const heldRoom =
 export const bandRoom = {
   column: "[&:has([data-slot=search-band])]:overflow-x-clip",
   page: "desktop:[&:has([data-slot=search-band])]:pt-0",
+} as const;
+
+/** The public home's hero (hero.tsx) starts right under the bar and runs edge to edge: same clip, no top gutter. */
+export const heroRoom = {
+  column: "[&:has([data-slot=home-hero])]:overflow-x-clip",
+  page: "[&:has([data-slot=home-hero])]:pt-0",
 } as const;
 
 /**

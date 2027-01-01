@@ -6,37 +6,32 @@ import {
   useId,
   useRef,
   useState,
-  type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
 import { useIsDesktop } from "../hooks/use-is-desktop.ts";
+import { drawnLine } from "../lib/drawn-line.ts";
 import { focusRing } from "../lib/focus.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { cn } from "../lib/utils.ts";
 import { BookCover } from "./book-cover.tsx";
-import { Popover as PopoverPrimitive } from "radix-ui";
 import { Button } from "./button.tsx";
-import { Popover, PopoverAnchor } from "./popover.tsx";
 import { ScrollArea } from "./scroll-area.tsx";
 
 /**
- * The live search of story 06-05 (boards Recherche-live, Recherche-live-mobile): results
- * while the reader types in a search field.
+ * The live search of story 06-05: results while the reader types, right under the field, in the site's one
+ * search panel (`SearchDrawer`: a modal on a computer, a drawer on a phone; owner's request of 01/01/2027).
  *
- * - Desktop (> 700 px): a wide dropdown under the field (a `Popover`): « Livres » rows,
- *   « Auteur » rows beside them, and the foot « Voir les N résultats pour « q » » with the
- *   « Entrée ↵ » hint.
- * - Mobile (≤ 700 px, `inline`): the results are drawn right under the field, inside the
- *   search drawer (`SearchDrawer`), « Voir les N résultats » as their foot button. The
- *   fields of the page are only triggers there (decision of 30/11/2026).
+ * - Computer: the books in a list and the authors under them; beside them the book pointed at shows its
+ *   whole cover over its title and price, as on the panel's shelves.
+ * - Phone: the books only, « Voir les N résultats » under them.
  *
  * The field is an ARIA combobox: ↑/↓ move through the rows (`aria-activedescendant`, the
  * focus stays in the field), Enter opens the active row or, with none, submits the form
- * (the full results), Escape closes and keeps the text, a click outside closes. The number
- * of results is announced once per answer (`aria-live="polite"`).
+ * (the full results), Escape closes the panel. The number of results is announced once per
+ * answer (`aria-live="polite"`).
  *
  * Requests: `source.fetch` is called `delay` ms after the last key, the request in flight is
  * aborted as soon as a new key comes (at most one at a time, only the last answer is drawn),
@@ -69,7 +64,6 @@ export type LiveSearchAuthor = {
   id: string;
   href: string;
   name: string;
-  initials: string;
   /** « 9 livres · 5 libraires ». */
   meta: string;
 };
@@ -89,6 +83,10 @@ export type LiveSearchLabels = {
   enterHint: string;
   /** « Aucun livre pour « q » ». */
   empty: (query: string) => string;
+  /** On the book shown beside the list: « Voir le livre → ». */
+  open: string;
+  /** When nothing is found, with `askHref`: « Demander ce livre aux libraires ». */
+  ask?: string;
   /** The link that empties the field when nothing is found. */
   clear: string;
   /** Read once per answer: « 37 résultats pour « mongo » ». */
@@ -103,6 +101,8 @@ export type LiveSearchSource = {
   resultsHref: (query: string) => string;
   /** Opens an address in the app (the router), for Enter on a row. */
   navigate: (href: string) => void;
+  /** Where a reader asks the bookshops for a book the search does not find. */
+  askHref?: string;
   /** The reader asked for the full results of `query` (Enter, the magnifier, « Voir les N résultats »). */
   onSearch?: (query: string) => void;
   labels: LiveSearchLabels;
@@ -126,8 +126,6 @@ export type LiveSearchField = {
     maxLength: number | undefined;
     onInput: (event: FormEvent<HTMLInputElement>) => void;
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-    onFocus: () => void;
-    onBlur: (event: FocusEvent<HTMLInputElement>) => void;
   };
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   /** Close the results (the field was folded, emptied by a button…). */
@@ -187,13 +185,6 @@ type Option = { id: string; href: string; kind: "book" | "author"; search?: stri
 
 export type LiveSearchProps = {
   source: LiveSearchSource;
-  /** Where the desktop dropdown lines up with the field. */
-  align?: "start" | "center" | "end";
-  /**
-   * The results right under the field, in the flow (the phone's search drawer), instead of
-   * the desktop dropdown. Shown while there is an answer, the field having the focus or not.
-   */
-  inline?: boolean;
   /** What the field holds when it mounts (a drawer opened on `/search?q=…`): its results are asked at once. */
   defaultText?: string;
   /**
@@ -202,28 +193,24 @@ export type LiveSearchProps = {
    * with another query left it open).
    */
   onLeave?: () => void;
-  /** Inline only: shown under the field while no result is (before the first answer, after a failure). */
+  /** Shown under the field while no result is (before the first answer, after a failure), and under « Aucun livre ». */
   idle?: ReactNode;
-  /** Renders the field's form (one element: the dropdown is anchored to it). */
+  /** Renders the field's form. */
   children: (field: LiveSearchField) => ReactElement;
 };
 
-export function LiveSearch({ source, align = "center", inline = false, defaultText = "", onLeave, idle, children }: LiveSearchProps) {
-  const desktop = useIsDesktop();
+export function LiveSearch({ source, defaultText = "", onLeave, idle, children }: LiveSearchProps) {
+  const wide = useIsDesktop();
   const id = useId();
   const listId = `${id}-list`;
   const optionId = (index: number) => `${id}-option-${index}`;
   const input = useRef<HTMLInputElement | null>(null);
-  const anchor = useRef<HTMLElement | null>(null);
   const [text, setText] = useState(defaultText);
-  const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(-1);
   const query = source.read(text);
   const { answer, pending } = useLiveAnswer(query, source.fetch, source.delay);
-  const open = (inline || focused) && !dismissed && query !== null && answer !== null;
-  // The board's dropdown (« Livres » and « Auteur ») on a computer; the drawer's list (« Livres » only, board Recherche-live-mobile) inline.
-  const wide = desktop && !inline;
+  const open = !dismissed && query !== null && answer !== null;
   const stale = pending || (answer !== null && answer.query !== query);
 
   const options: Option[] = answer
@@ -259,7 +246,6 @@ export function LiveSearch({ source, align = "center", inline = false, defaultTe
     input: {
       ref: (node) => {
         input.current = node;
-        anchor.current = node?.form ?? node;
       },
       role: "combobox",
       "aria-expanded": open,
@@ -289,14 +275,8 @@ export function LiveSearch({ source, align = "center", inline = false, defaultTe
         } else if (event.key === "Enter" && activeOption) {
           event.preventDefault();
           go(activeOption);
-        } else if (event.key === "Escape" && open) {
-          // Closes the results, keeps the text and the focus; a second Escape is the field's own.
-          event.preventDefault();
-          close();
         }
       },
-      onFocus: () => setFocused(true),
-      onBlur: () => setFocused(false),
     },
     onSubmit: (event) => {
       const submitted = new FormData(event.currentTarget).get("q");
@@ -335,6 +315,7 @@ export function LiveSearch({ source, align = "center", inline = false, defaultTe
         leave();
       }}
       onClear={clearField}
+      onLeave={leave}
       setActive={setActive}
     />
   ) : null;
@@ -345,53 +326,40 @@ export function LiveSearch({ source, align = "center", inline = false, defaultTe
     </span>
   );
 
-  if (inline)
-    return (
-      <>
-        {children(field)}
-        {open ? (
-          <ScrollArea data-slot="live-search-results" className="mt-3 flex min-h-0 flex-1 flex-col" viewportClassName="h-auto min-h-0 flex-1 [&>div]:block!">
-            {results}
-          </ScrollArea>
-        ) : (
-          idle
-        )}
-        {status}
-      </>
-    );
-
   return (
     <>
-      <Popover open={open && desktop}>
-        <PopoverAnchor asChild>{children(field)}</PopoverAnchor>
-        {desktop ? (
-          <PopoverPrimitive.Portal>
-            <PopoverPrimitive.Content
-              // Not a dialog: the list of a combobox whose focus stays in the field.
-              role="presentation"
-              align={align}
-              sideOffset={10}
-              collisionPadding={24}
-              onOpenAutoFocus={(event) => event.preventDefault()}
-              onCloseAutoFocus={(event) => event.preventDefault()}
-              onEscapeKeyDown={close}
-              onInteractOutside={(event) => {
-                // The field and its form are the anchor: typing or clicking there keeps the list.
-                const target = event.target as Node | null;
-                if (target && anchor.current?.contains(target)) event.preventDefault();
-                else close();
-              }}
-              // A press inside keeps the focus in the field (the row's link still opens).
-              onMouseDown={(event) => event.preventDefault()}
-              data-slot="live-search"
-              className="z-50 flex w-[min(760px,calc(100vw-48px))] flex-col rounded-dialog text-ink outline-hidden glass-panel data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2 motion-reduce:animate-none"
-            >
-              {results}
-            </PopoverPrimitive.Content>
-          </PopoverPrimitive.Portal>
-        ) : null}
-      </Popover>
+      {children(field)}
+      {open && answer.total > 0 ? results : null}
+      {open && answer.total === 0 ? (
+        <ScrollArea data-slot="live-search-results" className="flex min-h-0 flex-1 flex-col" viewportClassName="h-auto min-h-0 flex-1 [&>div]:flex! [&>div]:min-h-full! [&>div]:flex-col">
+          {results}
+          {idle}
+        </ScrollArea>
+      ) : null}
+      {open ? null : idle ? (
+        <ScrollArea data-slot="live-search-idle" className="flex min-h-0 flex-1 flex-col" viewportClassName="h-auto min-h-0 flex-1 [&>div]:flex! [&>div]:min-h-full! [&>div]:flex-col">
+          {idle}
+        </ScrollArea>
+      ) : null}
       {status}
+    </>
+  );
+}
+
+/** The words typed, where they are in a title: whatever the accents and the case. */
+function Found({ text, query }: { text: string; query: string }) {
+  const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const letters = Array.from(text);
+  const folded = letters.map(plain);
+  const wanted = plain(query);
+  // A letter that folds into several (« œ ») would shift the places: then nothing is marked.
+  const at = folded.every((letter) => letter.length === 1) ? folded.join("").indexOf(wanted) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {letters.slice(0, at).join("")}
+      <mark className="bg-accent-soft text-ink">{letters.slice(at, at + wanted.length).join("")}</mark>
+      {letters.slice(at + wanted.length).join("")}
     </>
   );
 }
@@ -407,10 +375,11 @@ function Results({
   onPick,
   onSeeAll,
   onClear,
+  onLeave,
   setActive,
 }: {
   answer: LiveSearchAnswer;
-  /** The desktop dropdown; otherwise the drawer's list. */
+  /** The modal of a computer; otherwise the drawer of a phone. */
   wide: boolean;
   listId: string;
   optionId: (index: number) => string;
@@ -420,6 +389,8 @@ function Results({
   onPick: (option: Option) => void;
   onSeeAll: () => void;
   onClear: () => void;
+  /** The reader goes elsewhere (« Demander ce livre »). */
+  onLeave: () => void;
   setActive: (index: number) => void;
 }) {
   const { labels } = source;
@@ -428,24 +399,29 @@ function Results({
   const headingBooks = `${listId}-books`;
   const headingAuthors = `${listId}-authors`;
   const allHref = source.resultsHref(answer.query);
+  // The book beside the list: the one pointed at, the first before that.
+  const shown = answer.books[active] ?? answer.books[0];
   const rowClass = (on: boolean) =>
-    cn("flex items-center gap-3.5 rounded-field px-3 py-2 text-ink no-underline", on ? "bg-mist" : "hover:bg-paper");
+    cn("flex items-center gap-4 rounded-field px-3 py-2 text-ink no-underline transition-colors duration-150", on && "bg-paper");
 
   if (answer.total === 0)
     return (
-      <div className={cn("flex flex-col gap-3", wide ? "px-7 py-6" : "px-[18px] py-4")}>
-        <p className="text-[15px] text-ink-2">{labels.empty(answer.query)}</p>
-        <Button
-          variant="bare"
-          type="button"
-          onClick={onClear}
-          className={cn("self-start rounded-full text-sm font-medium text-accent underline-offset-4 hover:underline", focusRing)}
-        >
-          {labels.clear}
-        </Button>
+      <div className="px-[18px] pt-6 desktop:px-8 desktop:pt-8">
+        <p className="font-serif text-[20px] leading-tight text-ink desktop:text-[24px]">{labels.empty(answer.query)}</p>
+        <div className="mt-3 flex flex-wrap gap-x-6">
+          {source.askHref && labels.ask ? (
+            <A href={source.askHref} onClick={onLeave} className={cn("group/link inline-flex min-h-11 items-center rounded-full text-[15px] font-medium text-accent-strong no-underline", focusRing)}>
+              <span className={drawnLine}>{labels.ask}</span>
+            </A>
+          ) : null}
+          <Button variant="bare" type="button" onClick={onClear} className={cn("group/link min-h-11 rounded-full text-[15px] text-muted hover:text-ink", focusRing)}>
+            <span className={drawnLine}>{labels.clear}</span>
+          </Button>
+        </div>
       </div>
     );
 
+  const heading = "block px-3 pt-1 pb-2 text-[13px] font-medium text-ink";
   const list = (
     <div
       role="listbox"
@@ -453,15 +429,10 @@ function Results({
       aria-label={labels.list(answer.query)}
       aria-busy={stale || undefined}
       data-stale={stale ? "" : undefined}
-      className={cn(
-        "transition-opacity duration-150 motion-reduce:transition-none",
-        wide ? "grid gap-6 px-4 pt-4 pb-2" : "px-2 pb-1",
-        authors.length > 0 && "grid-cols-[minmax(0,1fr)_248px]",
-        stale && "opacity-55",
-      )}
+      className={cn("px-2 pt-4 pb-3 transition-opacity duration-150 motion-reduce:transition-none desktop:px-5 desktop:pt-6", stale && "opacity-55")}
     >
       <div role="group" aria-labelledby={headingBooks}>
-        <span id={headingBooks} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
+        <span id={headingBooks} className={heading}>
           {labels.books}
         </span>
         {answer.books.map((book, index) => (
@@ -476,101 +447,112 @@ function Results({
             onMouseMove={() => setActive(index)}
             className={rowClass(active === index)}
           >
-            <span aria-hidden="true" className="w-[34px] shrink-0">
+            <span aria-hidden="true" className="w-[38px] shrink-0">
               <BookCover title={book.title} photo={book.photo ? { src: book.photo, alt: "" } : undefined} />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate font-serif text-[17px] leading-tight font-normal">{book.title}</b>
+              <b className="block truncate font-serif text-[17px] leading-tight font-normal">
+                <Found text={book.title} query={answer.query} />
+              </b>
               {book.matched ? <span className="block truncate text-[13px] text-ink-2">{book.matched}</span> : null}
               <span className="block truncate text-[13px] text-muted">{book.byline}</span>
               {book.languages ? <span className="block truncate text-[13px] text-muted">{book.languages}</span> : null}
             </span>
-            <span className="shrink-0 text-right text-[13px] whitespace-nowrap text-ink-2">
-              {book.from ? (
-                <>
-                  <span className="text-xs text-muted">{book.from}</span>{" "}
-                </>
-              ) : null}
+            <span className="shrink-0 text-right text-[14px] whitespace-nowrap text-ink">
+              {book.from ? <span className="text-xs text-muted">{book.from} </span> : null}
               {book.price}
             </span>
           </A>
         ))}
       </div>
       {authors.length > 0 ? (
-        <div role="group" aria-labelledby={headingAuthors}>
-          <span id={headingAuthors} className="block px-3 pt-1 pb-2 text-[11.5px] font-semibold tracking-[0.12em] text-muted uppercase">
+        <div role="group" aria-labelledby={headingAuthors} className="mt-4">
+          <span id={headingAuthors} className={heading}>
             {labels.authors(authors.length)}
           </span>
-          {authors.map((author, index) => {
-            const at = answer.books.length + index;
-            return (
-              <A
-                key={author.id}
-                id={optionId(at)}
-                role="option"
-                aria-selected={active === at}
-                tabIndex={-1}
-                href={author.href}
-                onClick={() => onPick({ id: author.id, href: author.href, kind: "author", search: author.name })}
-                onMouseMove={() => setActive(at)}
-                className={rowClass(active === at)}
-              >
-                <span
-                  aria-hidden="true"
-                  className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full bg-mist text-xs font-semibold text-ink"
+          <div className="grid grid-cols-2">
+            {authors.map((author, index) => {
+              const at = answer.books.length + index;
+              return (
+                <A
+                  key={author.id}
+                  id={optionId(at)}
+                  role="option"
+                  aria-selected={active === at}
+                  tabIndex={-1}
+                  href={author.href}
+                  onClick={() => onPick({ id: author.id, href: author.href, kind: "author", search: author.name })}
+                  onMouseMove={() => setActive(at)}
+                  className={rowClass(active === at)}
                 >
-                  {author.initials}
-                </span>
-                <span className="min-w-0">
-                  <b className="block truncate text-sm font-semibold">{author.name}</b>
-                  <span className="block truncate text-[12.5px] text-muted">{author.meta}</span>
-                </span>
-              </A>
-            );
-          })}
+                  <span className="min-w-0">
+                    <b className="block truncate font-serif text-[16px] leading-tight font-normal">
+                      <Found text={author.name} query={answer.query} />
+                    </b>
+                    <span className="block truncate text-[13px] text-muted">{author.meta}</span>
+                  </span>
+                </A>
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </div>
   );
 
   return (
-    <>
-      {wide ? (
-        // The dropdown scrolls its list in a ScrollArea; the drawer's list is in the drawer's own.
+    <div data-slot="live-search-results" className="flex min-h-0 flex-1 flex-col">
+      <div className={cn("grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)]", wide ? "grid-cols-[minmax(0,1fr)_minmax(220px,34%)]" : "grid-cols-[minmax(0,1fr)]")}>
         <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0 flex-1 [&>div]:block!">
           {list}
         </ScrollArea>
-      ) : (
-        list
-      )}
-      {wide ? (
-        <A
-          href={allHref}
-          onClick={onSeeAll}
-          data-slot="live-search-all"
-          className={cn(
-            "mt-1 flex items-center justify-between gap-4 rounded-b-dialog border-t border-line px-7 py-4 text-sm font-medium text-accent no-underline hover:bg-paper",
-            focusRing,
-          )}
-        >
-          <span className="truncate">{labels.seeAll(answer.total, answer.query)}</span>
-          <kbd className="shrink-0 rounded-md bg-mist px-2 py-0.5 font-mono text-xs text-muted">{labels.enterHint}</kbd>
-        </A>
-      ) : (
-        <div className="px-[18px] pt-2.5 pb-3.5">
+        {wide && shown ? (
+          // The same link as its row, for the mouse only.
           <A
-            href={allHref}
-            onClick={onSeeAll}
-            data-slot="live-search-all"
-            className={cn(
-              "flex h-12 w-full items-center justify-center rounded-button bg-ink px-5 text-[15px] font-medium text-paper no-underline",
-              focusRing,
-            )}
+            href={shown.href}
+            tabIndex={-1}
+            aria-hidden="true"
+            data-slot="live-search-shown"
+            onClick={() => onPick({ id: shown.id, href: shown.href, kind: "book" })}
+            className={cn("group/link flex min-h-0 flex-col overflow-hidden pt-7 pr-8 pb-5 pl-6 text-ink no-underline transition-opacity duration-150", stale && "opacity-55")}
           >
-            {labels.seeAllShort(answer.total)}
+            <span className="flex h-[272px] min-h-0 shrink items-end">
+              {shown.photo ? (
+                // Whole, at its own proportions: never cropped.
+                <img
+                  key={shown.id}
+                  src={shown.photo}
+                  alt=""
+                  className="block max-h-full max-w-full rounded-l-cover-spine rounded-r-cover shadow-cover motion-safe:animate-bs-shelve"
+                />
+              ) : (
+                <BookCover key={shown.id} title={shown.title} author={shown.author} className="w-[181px] motion-safe:animate-bs-shelve" />
+              )}
+            </span>
+            <span className="mt-5 line-clamp-2 shrink-0 font-serif text-[22px] leading-[1.15] tracking-[-0.01em]">{shown.title}</span>
+            <span className="mt-1 shrink-0 truncate text-[14px] text-muted">{shown.byline}</span>
+            <span className="mt-2.5 flex shrink-0 items-baseline justify-between gap-3 text-[17px] text-ink">
+              <span>
+                {shown.from ? <span className="text-[13px] text-muted">{shown.from} </span> : null}
+                {shown.price}
+              </span>
+              <span className={cn(drawnLine, "text-[14px] font-medium text-accent-strong")}>{labels.open}</span>
+            </span>
           </A>
-        </div>
-      )}
-    </>
+        ) : null}
+      </div>
+      <A
+        href={allHref}
+        onClick={onSeeAll}
+        data-slot="live-search-all"
+        className={cn(
+          "group/link flex min-h-14 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-5 text-[15px] font-medium text-accent-strong no-underline pb-[env(safe-area-inset-bottom)] desktop:px-8",
+          focusRing,
+        )}
+      >
+        <span className={cn(drawnLine, "truncate")}>{wide ? labels.seeAll(answer.total, answer.query) : labels.seeAllShort(answer.total)}</span>
+        {wide ? <kbd className="shrink-0 font-sans text-[13px] font-normal text-muted">{labels.enterHint}</kbd> : <span aria-hidden="true">→</span>}
+      </A>
+    </div>
   );
 }

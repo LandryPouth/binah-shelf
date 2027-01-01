@@ -8,9 +8,6 @@ export const HOME_REVALIDATE_S = 60;
 /** Longest the page waits for the home's data before it shows the error state instead. */
 export const HOME_FETCH_TIMEOUT_MS = 3_000;
 
-/** The places on the hero shelf (the API sends at most this many books). */
-export const SHELF_MAX = 6;
-
 /**
  * The public home's data in one call (`GET /v1/home`) in the page's language, shared by every
  * visitor of that language for 60 s (one cached copy per address, so per `lang`, story 15-14):

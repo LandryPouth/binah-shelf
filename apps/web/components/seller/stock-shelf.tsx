@@ -2,7 +2,7 @@ import type { MyListing, StockSummary } from "@binah/openapi-client";
 
 import { Badge } from "@binah/ui/components/badge";
 import { coverStyle } from "@binah/ui/components/book-cover";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
@@ -57,8 +57,8 @@ function useSpineName(shown: MyListing[]) {
  * « Vos livres vus de profil » (story 05-05, board Vendeur-stock `.shelfview`): one spine per book
  * of the current filter, in list order, in its generated cover's colour (`coverStyle`), its
  * quantity on a glass badge — in the accent when « Stock bas », the spine dashed and dimmed when
- * « Épuisé », both read from the API's `stockState`. A spine links to its row. The shelf scrolls
- * sideways in its own `ScrollArea`; the page never does.
+ * « Épuisé », both read from the API's `stockState`. A spine links to its row. The shelf slides
+ * sideways (`SlideRow`); the page never does.
  *
  * The spine's look (colour, edge, the dimming of « Épuisé ») lives on an inner layer, so the badge
  * and the keyboard focus ring of the link stay at full strength (review P2-3).
@@ -69,11 +69,11 @@ export function StockShelf({ items, shown }: { items: MyListing[]; shown: MyList
   if (shown.length === 0) return null;
   const place = new Map(items.map((item, index) => [item.id, index]));
   return (
-    <ScrollArea orientation="horizontal" className="mb-8 w-full">
+    <SlideRow className="mb-8 border-b-12 border-ink" viewportClassName="[&>*>*:first-child]:ml-3 [&>*>*:last-child]:mr-3">
       <ul
         data-slot="stock-shelf"
         aria-label={t("label")}
-        className="flex h-[170px] w-max min-w-full items-end gap-1.25 border-b-12 border-ink px-3 pt-8 desktop:h-[230px]"
+        className="h-[158px] items-end gap-1.25 pt-8 desktop:h-[218px]"
       >
         {shown.map((listing) => {
           const low = listing.stockState === "LOW";
@@ -112,6 +112,6 @@ export function StockShelf({ items, shown }: { items: MyListing[]; shown: MyList
           );
         })}
       </ul>
-    </ScrollArea>
+    </SlideRow>
   );
 }
