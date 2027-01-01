@@ -16,13 +16,13 @@ export const PICKS_MAX = 4;
 export const SIMILAR_MAX = 5;
 
 /**
- * A book in stock the rules may choose: its rayon, language, author (normalised), whether a used
- * copy is in stock, and its newest copy in stock.
+ * A book in stock the rules may choose (`bookId`: the work's id, story 15-14): its rayon, author
+ * (normalised), whether a copy in English or a used copy is in stock, and its newest copy in stock.
  */
 export type Candidate = {
   bookId: string;
   rayon: Rayon | null;
-  language: string | null;
+  hasEnglish: boolean;
   authorKey: string;
   hasUsed: boolean;
   newestAt: Date;
@@ -74,7 +74,7 @@ function meets(key: string, book: Candidate): boolean {
   const [kind, value] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
   if (kind === 'author') return book.authorKey === value;
   if (kind === 'rayon') return book.rayon === value;
-  if (value === 'ENGLISH') return book.language === 'en';
+  if (value === 'ENGLISH') return book.hasEnglish;
   if (value === 'USED') return book.hasUsed;
   return book.rayon === value;
 }
@@ -136,19 +136,34 @@ export type HeldPick = { bookId: string; matchPercent: number };
  * not kept or bought); only the places they leave, or that were never filled, take today's ranking.
  * A book coming back into stock, a new arrival or a new signal never pushes a held pick out. With
  * nothing held for this week (`held` null: a new week, or tastes just saved), today's ranking is
- * the list. `changed` says whether the list differs from what was held, so it is written back.
+ * the list. Picks are compared by book (`workOf`, story 15-14: the work of a held id now; none for
+ * a book since deleted): two held titles joined into one keep the first's place, a pick keeps the
+ * id it holds, so a separation leaves the title that was held. `changed` says whether the list
+ * differs from what was held, so it is written back.
  */
 export function holdWeekPicks(
   held: readonly HeldPick[] | null,
   today: readonly Pick[],
-  showable: (bookId: string) => boolean,
+  showable: (workId: string) => boolean,
   limit: number,
+  workOf: (bookId: string) => string | undefined = (bookId) => bookId,
 ): { picks: HeldPick[]; changed: boolean } {
   const fresh = (pick: Pick): HeldPick => ({ bookId: pick.bookId, matchPercent: pick.matchPercent });
   if (held === null) return { picks: today.slice(0, limit).map(fresh), changed: true };
-  const kept = held.filter((pick) => showable(pick.bookId)).slice(0, limit);
-  const keptIds = new Set(kept.map((pick) => pick.bookId));
-  const fill = today.filter((pick) => !keptIds.has(pick.bookId) && showable(pick.bookId)).slice(0, limit - kept.length).map(fresh);
+  const taken = new Set<string>();
+  /** Whether the book of `bookId` can be shown and is not in the list yet; if so, it now is. */
+  const take = (bookId: string): boolean => {
+    const work = workOf(bookId);
+    if (work === undefined || taken.has(work) || !showable(work)) return false;
+    taken.add(work);
+    return true;
+  };
+  const kept = held.filter((pick) => take(pick.bookId)).slice(0, limit);
+  const fill: HeldPick[] = [];
+  for (const pick of today) {
+    if (kept.length + fill.length >= limit) break;
+    if (take(pick.bookId)) fill.push(fresh(pick));
+  }
   const picks = [...kept, ...fill];
   const changed = picks.length !== held.length || picks.some((pick, index) => pick.bookId !== held[index]?.bookId);
   return { picks, changed };

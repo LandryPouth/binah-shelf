@@ -173,21 +173,27 @@ const REMOVED_HIDES_PICTURE = Prisma.sql`CASE WHEN l."status" = 'REMOVED'::"List
            (l."status" <> 'REMOVED'::"ListingStatus" AND l."photoUrl" IS NULL AND ${KEPT_COVER} IS NOT NULL) AS "photoIsCover"`;
 
 /**
- * Each card's edition cover (story 15-01, rules 1.1 and 1.2): among the counted copies of the CTE
- * `copies` (`listingId`, `key`, `priceXaf`, `createdAt`), grouped by `key` (the search's work, story
- * 15-11, or a card's one printing), the FOUND cover of the cheapest copy's edition that has one
- * (then the oldest, then by id), whether its seller kept it or not: `key`, `url`. A card none of
+ * Each card's edition cover (story 15-01, rules 1.1 and 1.2; story 15-14: the cover follows the
+ * title): among the counted copies of the CTE `copies` (`listingId`, `workId`, `language`,
+ * `priceXaf`, `createdAt`), the FOUND cover of the cheapest copy's edition that has one (then the
+ * oldest, then by id), whether its seller kept it or not, the copies in the language of the title
+ * shown (the CTE `heads`: `workId`, `language`) before every other: `workId`, `url`. A card none of
  * whose counted copies' editions has one is absent. The caller restricts `copies` to the cards it shows.
  */
-export function editionCovers(copies: CteName, key: 'bookId' | 'workId' = 'bookId'): Prisma.Sql {
-  const group = Prisma.raw(`c."${key}"`);
+export function editionCovers(copies: CteName, heads: CteName): Prisma.Sql {
   return Prisma.sql`
-    SELECT DISTINCT ON (${group}) ${group}, ec."url"
+    SELECT DISTINCT ON (c."workId") c."workId", ec."url"
     FROM ${copies} c
+    JOIN ${heads} h ON h."workId" = c."workId"
     JOIN "Listing" l ON l."id" = c."listingId"
     JOIN "BookEdition" e ON e."id" = l."editionId"
     JOIN "EditionCover" ec ON ec."isbn" = e."isbn" AND ec."status" = 'FOUND'::"CoverStatus"
-    ORDER BY ${group}, c."priceXaf", c."createdAt", c."listingId"`;
+    ORDER BY c."workId", (c."language" IS NOT DISTINCT FROM h."language") DESC, c."priceXaf", c."createdAt", c."listingId"`;
+}
+
+/** Each work's languages among the copies of the CTE `copies` (`workId`, `language`), in no order: the card's languages line. */
+export function pageLanguages(copies: CteName): Prisma.Sql {
+  return Prisma.sql`page_languages AS (SELECT "workId", array_agg(DISTINCT "language") AS "languages" FROM ${copies} WHERE "language" IS NOT NULL GROUP BY "workId")`;
 }
 
 /**
@@ -259,19 +265,6 @@ export function inStockCopyDetails(): Prisma.Sql {
            l."condition", ${COPY_PICTURE}, ${STORE_COLUMNS}
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId"
-    WHERE ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
-}
-
-/**
- * Every copy in stock (rule P3) of an approved shop, narrow: `listingId`, `bookId`, `storeId`,
- * `priceXaf`, `createdAt`, read from "Listing" alone (the shop only for its approval). For lists
- * that group copies per book before reading what a reader sees of the few they keep
- * (`copyDetails`): the home's arrivals and « Du même rayon » (review P3-3).
- */
-export function inStockCopyRows(): Prisma.Sql {
-  return Prisma.sql`
-    SELECT l."id" AS "listingId", l."bookId", l."storeId", l."priceXaf", l."createdAt"
-    FROM "Listing" l
     WHERE ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
 }
 

@@ -251,10 +251,32 @@ describe("the connected home (story 11-07)", () => {
   });
 });
 
+describe("one book once: the languages a card says (story 15-14, criteria 1 and 8)", () => {
+  const both = book(1, { languages: ["fr", "en"], titleLanguage: "fr" });
+  const english = book(5, { languages: ["en"], titleLanguage: "fr" });
+  const pair = (over: Partial<Home> = {}) => aicha({ picks: [{ ...both, matchPercent: 90 }], similar: { because: { slug: "x", title: "X" }, books: [english] }, ...over });
+  const lines = () => [...document.querySelectorAll("[data-slot=book-languages]")].map((line) => line.textContent!.replace(/\s+/g, " "));
+
+  it("in French, on a pick and on « Parce que vous avez aimé »", () => {
+    renderHome(pair());
+    expect(lines()).toEqual(["Langues : Français, anglais", "Langues : Anglais"]);
+  });
+
+  it("in English", () => {
+    renderHome(pair({ picks: [{ ...book(1, { languages: ["en", "fr"], titleLanguage: "en" }), matchPercent: 90 }], similar: { because: { slug: "x", title: "X" }, books: [book(5, { languages: ["fr"], titleLanguage: "en" })] } }), "en");
+    expect(lines()).toEqual(["Languages: English, French", "Languages: French"]);
+  });
+
+  it("an answer cached before, without languages: no line", () => {
+    renderHome(pair({ picks: [{ ...book(1, { languages: undefined }), matchPercent: 90 }], similar: null }));
+    expect(lines()).toEqual([]);
+  });
+});
+
 describe("/ branches on the session (criterion 1)", () => {
   it("a signed-out visitor gets the public home; the connected home is never asked for", async () => {
     getSessionUser.mockResolvedValue(null);
-    render(await HomePage());
+    render(await HomePage({}));
     expect(screen.getByText("la page publique")).toBeInTheDocument();
     expect(apiGet).not.toHaveBeenCalled();
   });
@@ -262,14 +284,21 @@ describe("/ branches on the session (criterion 1)", () => {
   it("a signed-in reader gets their home from /v1/me/home, never cached", async () => {
     getSessionUser.mockResolvedValue({ id: "aicha", name: "Aïcha Mbarga" });
     apiGet.mockResolvedValue({ data: aicha(), response: new Response(null, { status: 200 }) });
-    render(<NextIntlClientProvider locale="fr" messages={messages}>{await HomePage()}</NextIntlClientProvider>);
-    expect(apiGet).toHaveBeenCalledWith("/v1/me/home", { cache: "no-store" });
+    render(<NextIntlClientProvider locale="fr" messages={messages}>{await HomePage({})}</NextIntlClientProvider>);
+    expect(apiGet).toHaveBeenCalledWith("/v1/me/home", { params: { query: { lang: "fr" } }, cache: "no-store" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bonjour, Aïcha.");
+  });
+
+  it("story 15-14, criterion 11: /en asks the home in English", async () => {
+    getSessionUser.mockResolvedValue({ id: "aicha", name: "Aïcha Mbarga" });
+    apiGet.mockResolvedValue({ data: aicha(), response: new Response(null, { status: 200 }) });
+    render(<NextIntlClientProvider locale="en" messages={english}>{await HomePage({ params: Promise.resolve({ locale: "en" }) })}</NextIntlClientProvider>);
+    expect(apiGet).toHaveBeenCalledWith("/v1/me/home", { params: { query: { lang: "en" } }, cache: "no-store" });
   });
 
   it("a reader who has not accepted the terms gets the public home; /v1/me/home is not asked (story 13-03)", async () => {
     getSessionUser.mockResolvedValue({ id: "aicha", name: "Aïcha Mbarga", termsAccepted: false });
-    render(await HomePage());
+    render(await HomePage({}));
     expect(screen.getByText("la page publique")).toBeInTheDocument();
     expect(apiGet).not.toHaveBeenCalled();
   });
@@ -278,11 +307,11 @@ describe("/ branches on the session (criterion 1)", () => {
     getSessionUser.mockResolvedValue({ id: "aicha", name: "Aïcha Mbarga" });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     apiGet.mockResolvedValue({ data: undefined, response: new Response(null, { status: 503 }) });
-    render(await HomePage());
+    render(await HomePage({}));
     expect(screen.getByText("la page publique")).toBeInTheDocument();
     expect(error).toHaveBeenCalled();
     apiGet.mockResolvedValue({ data: undefined, response: new Response(null, { status: 401 }) });
-    const again = render(await HomePage());
+    const again = render(await HomePage({}));
     expect(within(again.container).getByText("la page publique")).toBeInTheDocument();
     error.mockRestore();
   });

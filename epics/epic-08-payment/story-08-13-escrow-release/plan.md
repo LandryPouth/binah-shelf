@@ -187,3 +187,24 @@ One P2 (a flaky test), no defect in how money is released.
 - [x] P3-2 The late count loads the ids of every late order, pre-ledger ones included. Fix: count through the open escrows with a relation filter.
 - [x] P3-3 AC 11 of spec.md says « 404 or 401 »: a reader on the seller's route gets 403 from the role guard, whatever the ref. Fix: say so.
 - [~] P3-4 `DisputesService` exported by `disputes/public` for the e2e only: stays set aside, with the reviewer's agreement.
+
+## Merge of origin/develop
+
+01/01/2027, `12d0bd7f` (08-14, PR #185, and 15-14, PR #186) merged into `a18d1f59`. Seven conflicts, each two additions at the same place: both sides kept, nothing dropped.
+
+| File | Resolution |
+|---|---|
+| `apps/api/src/admin/journal-kinds.ts` | `ESCROW_RELEASED`, `ORDER_NOT_HANDED_OVER_SEVEN_DAYS` then `MONEY_OUT_STOPPED`, `MONEY_OUT_RESTARTED` |
+| `apps/api/src/common/cron-lock.ts` | `ESCROW_RELEASE: 17` then `DISBURSEMENTS: 18`; the comment above now reserves 19 to 22 |
+| `apps/api/src/payments/payments.module.ts` | the providers of both: `EscrowRelease`, `EscrowViews`, then 08-14's four disbursement ones |
+| `apps/web/messages/fr.json`, `en.json` | the journal labels of both |
+| `docs/launch-checklist.md` | both stories' items, then rewritten by `node scripts/launch-checklist.mjs` |
+| `packages/shared/src/audit.ts` | the four journal codes of both |
+
+Generated again on the merged tree (`pnpm install --offline --frozen-lockfile`, `prisma generate`, `generate:api`): no difference from the files as git merged them.
+
+Runs on the merged tree, targeted only (no full suite, no `verify`):
+
+- e2e on `binah_s0813f2_test`: escrow, disputes, disputes-admin, the four `disbursements*`, privileged-routes, roles: 9 files, 217 of 217.
+- unit: API `src/payments`, `src/disputes`, `src/orders`, `src/admin`, roles coverage (`CI=true`): 45 files, 624 of 624; web, the touched and neighbouring files: 19 files, 263 of 263.
+- `typecheck` and `lint` (API, web, shared, openapi-client; no error), `CI=true lint:deps`, `launch-checklist --check`.

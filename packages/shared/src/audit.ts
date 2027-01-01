@@ -52,6 +52,9 @@ export const AUDIT_KINDS = {
   // Story 08-13: an order's money released to its shop, and one paid but not handed over after 7 days.
   ESCROW_RELEASED: "payments",
   ORDER_NOT_HANDED_OVER_SEVEN_DAYS: "payments",
+  // The money going out stopped for everyone, and restarted by the owner (story 08-14).
+  MONEY_OUT_STOPPED: "payments",
+  MONEY_OUT_RESTARTED: "payments",
   // A shop's payout number: first set, a change confirmed, the admin's decision, a change cancelled.
   PAYOUT_NUMBER_SET: "payments",
   PAYOUT_NUMBER_CHANGED: "payments",

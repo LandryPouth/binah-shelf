@@ -12,6 +12,14 @@ export { SEARCH_MAX_PAGE };
 export const PAGE_LANGUAGES = ['fr', 'en'] as const;
 export type PageLanguage = (typeof PAGE_LANGUAGES)[number];
 
+/** `?lang=` of a list of books outside the search (story 15-14): the home, the idle shelves, « Pour vous ». Without it, French. */
+export class PageLangQueryDto {
+  @ApiPropertyOptional({ enum: PAGE_LANGUAGES, description: "The reader's page language (story 15-14): the titles and covers of its language. Without it, French." })
+  @IsOptional()
+  @IsIn(PAGE_LANGUAGES)
+  lang?: PageLanguage;
+}
+
 /**
  * `GET /v1/search?q=&page=` and the filters of story 06-02. `q` is checked by the controller,
  * so a bad one is `INVALID_QUERY`; the filters by `readSearchFilters`, so a bad one is
@@ -166,7 +174,7 @@ export class BookCardDto {
   @ApiProperty({
     type: [String],
     description:
-      "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+      "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code",
     example: ['fr', 'en'],
   })
   languages: string[];

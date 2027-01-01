@@ -12,6 +12,7 @@ import { ShelfService } from '../src/shelf/public/index.js';
 import { READER_PASS } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 const PREFIX = 'connected-home-';
 const DAY_MS = 24 * 3600_000;
@@ -288,8 +289,9 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     // French (one signal each), all newer.
     const old = await copy(shop.id, 'Old and English', { rayon: 'ESSAIS', author, language: 'en', createdAt: new Date(Date.now() - 30 * DAY_MS) });
     for (let i = 0; i < 3; i++) await copy(shop.id, `Récent ${i}`, { rayon: 'ESSAIS', author, createdAt: new Date(Date.now() - i * 60_000) });
-    const [row] = await prisma.$queryRaw<{ searchAuthor: string }[]>`SELECT "searchAuthor" FROM "Book" WHERE "id" = ${old.book.id}::uuid`;
-    const searchAuthor = row!.searchAuthor;
+    // The author key the rules read since story 15-14: the compared author, written any way.
+    const [row] = await prisma.$queryRaw<{ authorKey: string }[]>`SELECT COALESCE("workAuthor", "searchAuthor") AS "authorKey" FROM "Book" WHERE "id" = ${old.book.id}::uuid`;
+    const searchAuthor = row!.authorKey;
     const pool = { tasteRayons: [], rayons: [], authorKeys: [searchAuthor], english: true, used: false, excludedBookIds: [] };
     const picked = await pickCandidates(prisma, { ...pool, order: 'signals', limit: 2 });
     expect(picked[0]?.bookId).toBe(old.book.id);
@@ -380,6 +382,117 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     const home = await homes.home(user);
     expect(home.picks.length).toBeGreaterThan(0);
     expect(home.picks.map((pick) => pick.slug)).not.toContain(kept.book.slug);
+  });
+
+  describe('a book once (story 15-14)', () => {
+    const pairs = pairWorld(`${PREFIX}pair-`, () => prisma);
+    // Orders first: they hold the pair's shops.
+    afterEach(async () => {
+      const where = { store: { slug: { startsWith: `${PREFIX}pair-` } } };
+      await prisma.orderStatusHistory.deleteMany({ where: { order: where } });
+      await prisma.orderItem.deleteMany({ where: { order: where } });
+      await prisma.order.deleteMany({ where });
+      await pairs.cleanUp();
+    });
+
+    type Card = { slug: string; title: string; photoUrl: string | null; languages: string[]; titleLanguage: string | null; shopsCount: number; matchPercent: number };
+    type Answer = { picks: Card[]; similar: { because: { slug: string; title: string }; books: Card[] } | null };
+    const at = async (cookie: string, lang?: string) => (await http().get('/v1/me/home').query(lang ? { lang } : {}).set('Cookie', cookie).expect(200)).body as Answer;
+    const slugsOf = (answer: Answer) => [...answer.picks, ...(answer.similar?.books ?? [])].map((c) => c.slug);
+    /** Newer than every other copy of the file and the seed, so the pair ranks first among equals. */
+    const soon = () => new Date(Date.now() + 3_600_000);
+
+    it('criterion 5: a reader who kept « Houseboy » is never suggested « Une vie de boy », in either language; « Parce que » keeps the kept title', async () => {
+      const pair = await pairs.pair({ createdAt: soon() });
+      const reader = await world.reader('kept-english');
+      const other = await pairs.printing(`Autre ${pair.tag}`, pair.author, 'fr', { cover: false });
+      await pairs.copy(other, pair.shops.one.id, 3000);
+      await keep(reader.cookie, pair.copies.english.id);
+      await tastes(reader.cookie, ['ENGLISH', 'ROMANS']).expect(200);
+      for (const lang of ['fr', 'en']) {
+        const answer = await at(reader.cookie, lang);
+        expect(answer.similar!.because).toEqual({ slug: pair.en.slug, title: pair.en.title });
+        expect(slugsOf(answer)).toContain(other.slug);
+        expect(slugsOf(answer)).not.toContain(pair.fr.slug);
+        expect(slugsOf(answer)).not.toContain(pair.en.slug);
+      }
+    });
+
+    it('criterion 5: the same for a bought copy; an author written « Oyono, Ferdinand » meets « Ferdinand Oyono »', async () => {
+      const pair = await pairs.pair({ createdAt: soon() });
+      const reader = await world.reader('bought-english');
+      await order(reader.id, pair.shops.three.id, pair.copies.english.id, pair.en.title, 'PAID', 'en');
+      const tag = pair.tag;
+      const bought = await pairs.printing(`Le vieux nègre ${tag}`, `Oyono${tag}, Ferdinand`, 'fr', { rayon: 'ESSAIS', cover: false });
+      const sold = await pairs.copy(bought, pair.shops.one.id, 3000, { createdAt: soon() });
+      const same = await pairs.printing(`Chemin d’Europe ${tag}`, `Ferdinand Oyono${tag}`, 'fr', { rayon: 'BD_MANGAS', cover: false });
+      await pairs.copy(same, pair.shops.one.id, 3000);
+      await order(reader.id, pair.shops.one.id, sold.id, bought.title, 'PAID', 'fr');
+      const answer = await at(reader.cookie);
+      expect(slugsOf(answer)).toContain(same.slug);
+      expect(slugsOf(answer)).not.toContain(pair.fr.slug);
+      expect(slugsOf(answer)).not.toContain(pair.en.slug);
+    });
+
+    it('criteria 5, 7, 8 and 11: « En anglais » takes the pair only with an English copy in stock; a held pick stays when it sells out', async () => {
+      const pair = await pairs.pair({ createdAt: soon() });
+      await prisma.listing.update({ where: { id: pair.copies.english.id }, data: { quantity: 0 } });
+      const without = await world.reader('english-none');
+      await tastes(without.cookie, ['ENGLISH']).expect(200);
+      expect(slugsOf(await at(without.cookie))).not.toContain(pair.fr.slug);
+      await prisma.listing.update({ where: { id: pair.copies.english.id }, data: { quantity: 1 } });
+      const reader = await world.reader('english');
+      await tastes(reader.cookie, ['ENGLISH']).expect(200);
+      expect((await at(reader.cookie)).picks[0]).toMatchObject({ slug: pair.fr.slug, shopsCount: 3, languages: ['fr', 'en'], titleLanguage: 'fr', photoUrl: pair.fr.cover });
+      expect((await at(reader.cookie, 'en')).picks[0]).toMatchObject({ slug: pair.en.slug, languages: ['en', 'fr'], titleLanguage: 'en', photoUrl: pair.en.cover });
+      await prisma.listing.update({ where: { id: pair.copies.english.id }, data: { quantity: 0 } });
+      expect((await at(reader.cookie)).picks[0]).toMatchObject({ slug: pair.fr.slug, shopsCount: 2, languages: ['fr'] });
+      await http().get('/v1/me/home').query({ lang: 'de' }).set('Cookie', reader.cookie).expect(400);
+    });
+
+    it('criteria 6 and 12: both titles held, then joined: the first keeps its place, the other’s place is filled; separated, the held title stays', async () => {
+      const pair = await pairs.pair({ linked: false, createdAt: soon() });
+      const admin = await world.reader('join-admin');
+      const reader = await world.reader('held-both');
+      await tastes(reader.cookie, ['ROMANS']).expect(200);
+      // Both titles are in the week's list, and books enough to fill a place.
+      for (let i = 0; i < 4; i++) await pairs.copy(await pairs.printing(`Roman ${pair.tag} ${i}`, `Auteur ${pair.tag} ${i}`, 'fr', { cover: false }), pair.shops.one.id, 3000);
+      const titles = [pair.fr.slug, pair.en.slug];
+      const first = (await at(reader.cookie)).picks;
+      expect(first.filter((c) => titles.includes(c.slug))).toHaveLength(2);
+      const held = first.find((c) => titles.includes(c.slug))!;
+      const aliasId = await pairs.join(pair.fr, pair.en);
+      const joined = (await at(reader.cookie)).picks;
+      expect(joined).toHaveLength(4);
+      const place = first.findIndex((c) => c.slug === held.slug);
+      expect(joined[place]).toMatchObject({ slug: pair.fr.slug, matchPercent: held.matchPercent });
+      expect(joined.filter((c) => titles.includes(c.slug))).toHaveLength(1);
+      expect(new Set(joined.map((c) => c.slug)).size).toBe(4);
+      await pairs.separate(aliasId, admin.id);
+      const separated = (await at(reader.cookie)).picks;
+      expect(separated[place]).toMatchObject({ slug: held.slug, matchPercent: held.matchPercent });
+    });
+
+    it('criterion 6: with only one title held, a join or a separation writes nothing to the held row', async () => {
+      const pair = await pairs.pair({ linked: false, createdAt: soon() });
+      // The French one out of stock at first: only « Houseboy » enters the list.
+      await prisma.listing.updateMany({ where: { bookId: pair.fr.id }, data: { quantity: 0 } });
+      const admin = await world.reader('one-admin');
+      const reader = await world.reader('held-one');
+      await tastes(reader.cookie, ['ROMANS']).expect(200);
+      expect((await at(reader.cookie)).picks.map((c) => c.slug)).toContain(pair.en.slug);
+      await prisma.listing.updateMany({ where: { bookId: pair.fr.id }, data: { quantity: 1 } });
+      const row = () => prisma.readerWeekPicks.findUniqueOrThrow({ where: { userId: reader.id } });
+      const held = await row();
+      const aliasId = await pairs.join(pair.fr, pair.en);
+      const joined = (await at(reader.cookie)).picks.map((c) => c.slug);
+      expect(joined).toContain(pair.fr.slug);
+      expect(joined).not.toContain(pair.en.slug);
+      expect(await row()).toEqual(held);
+      await pairs.separate(aliasId, admin.id);
+      expect((await at(reader.cookie)).picks.map((c) => c.slug)).toContain(pair.en.slug);
+      expect(await row()).toEqual(held);
+    });
   });
 
   it('tiles without data are absent', async () => {

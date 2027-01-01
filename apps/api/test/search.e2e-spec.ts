@@ -12,6 +12,12 @@ import { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { City } from '../src/generated/prisma/enums.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
+import { BooksService } from '../src/catalog/books.service.js';
+import { DiscoverService } from '../src/catalog/discover.service.js';
+import { HomeService } from '../src/catalog/home.service.js';
+import { bookCardsOf, pickCandidates } from '../src/catalog/reader-home-read.js';
+import { SitemapBooksService } from '../src/catalog/sitemap-books.service.js';
 
 const NO_FILTERS: SearchFilters = { rayon: null, conditions: [], priceMin: null, priceMax: null, language: null, city: null, store: null };
 
@@ -426,6 +432,7 @@ describe('GET /v1/search', () => {
   // stock summary (story 05-06), no longer every copy grouped per book, so the 150 ms the owner
   // allowed them on 06/12/2026 (story 04-10) is gone.
   const BUDGET_MS = 100;
+  const SITEMAP_BUDGET_MS = 300;
   it.runIf(process.env.CI === 'true')('p95 on 20 000 books: every search under 100 ms, with words, without and for suggest', async ({ annotate }) => {
     // 50 shops in both cities, and books spread over every rayon, condition and two languages
     // (review 06-02, P2-3): the facets' groups are measured at a real size, not at one value each.
@@ -635,13 +642,55 @@ describe('GET /v1/search', () => {
       sellerEditionsTwoLetters: await editionsP95(['de', 'ma']),
       sellerEditionsWords: await editionsP95([vocabulary[3]!, `${vocabulary[7]!.slice(0, 2)}z${vocabulary[7]!.slice(3)}`, sixWords[0]!]),
     });
+    // Story 15-14: every other list that shows a book, read with its memo off (the methods under the
+    // memo), on the same catalogue. Compared with the starting commit by hand (plan, « Speed »).
+    const measured = async (read: () => Promise<number>): Promise<number> => {
+      expect(await read(), 'an empty list measures nothing').toBeGreaterThan(0);
+      const timings: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        const started = performance.now();
+        await read();
+        timings.push(performance.now() - started);
+      }
+      timings.sort((a, b) => a - b);
+      return timings[Math.ceil(0.95 * timings.length) - 1]!;
+    };
+    const home = app.get(HomeService);
+    const discover = app.get(DiscoverService);
+    const rail = app.get(BooksService) as unknown as { readRail: (rayon: string, lang: string) => Promise<unknown[]> };
+    const sitemap = app.get(SitemapBooksService);
+    const pool = {
+      tasteRayons: ['ROMANS'] as const,
+      rayons: ['SCOLAIRE'] as const,
+      authorKeys: [books[0]!.author],
+      english: true,
+      used: true,
+      excludedBookIds: [],
+      order: 'signals' as const,
+      limit: 300,
+    };
+    // Read through a type of the branch's shape, so the same lines measure the starting code.
+    const cardsOf = bookCardsOf as (db: PrismaService, ids: string[], lang: string) => Promise<Map<string, unknown>>;
+    const lists = {
+      homeArrivals: await measured(async () => (await (home as unknown as { latestPerBook: (lang: string) => Promise<unknown[]> }).latestPerBook('fr')).length),
+      homeWhole: await measured(async () => (await home.home(new Date())).arrivals.items.length),
+      discover: await measured(async () => (await discover.discover(new Date())).popular.length),
+      rail: await measured(async () => (await rail.readRail('ROMANS', 'fr')).length),
+      forYou: await measured(async () => {
+        const candidates = (await pickCandidates(prisma, pool)) as Array<{ bookId?: string; workId?: string }>;
+        return (await cardsOf(prisma, candidates.slice(0, 4).map((c) => (c.workId ?? c.bookId)!), 'fr')).size;
+      }),
+      sitemapPage: await measured(async () => (await sitemap.page(undefined)).items.length),
+    };
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     const rounded = (measured: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])));
-    await annotate(`search p95 on ${BOOKS} books (built in ${built} s) (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
+    await annotate(`search p95 on ${BOOKS} books (built in ${built} s) (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}; lists: ${rounded(lists)}`);
     for (const [kind, value] of Object.entries({ ...withWords, ...noWords })) {
       expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${BUDGET_MS} ms`).toBeLessThan(BUDGET_MS);
     }
-  }, 180_000);
+    // Story 15-14: the sitemap's page does more than it did and is rebuilt hourly: a bound of its own.
+    expect(lists.sitemapPage, `sitemap page: ${lists.sitemapPage.toFixed(1)} ms`).toBeLessThan(SITEMAP_BUDGET_MS);
+  }, 240_000);
 
   it('the search index survives a restricted search_path (pg_restore, PG17+ maintenance)', async () => {
     await expect(
@@ -924,6 +973,100 @@ describe('GET /v1/search', () => {
         let next = first.next;
         for (let page = 2; next !== null && page <= 6; page++) next = (await both(decodeCursor(next), filters)).next;
         if (last <= 6) expect(next, JSON.stringify(filters)).toBeNull();
+      }
+    });
+  
+    it('story 15-14, criterion 10: every card of every list equals the search’s card and the book’s page', async () => {
+      const world = pairWorld(`${PREFIX}ten-`, () => prisma);
+      try {
+        // On this catalogue (same-title printings, a shop not approved, held and withdrawn copies), three
+        // pairs: both titles on sale, one with its English copy sold out, one with its French ones.
+        const pairs = [await world.pair(), await world.pair(), await world.pair()];
+        await prisma.listing.update({ where: { id: pairs[1]!.copies.english.id }, data: { quantity: 0 } });
+        await prisma.listing.updateMany({ where: { bookId: pairs[2]!.fr.id }, data: { quantity: 0 } });
+        const search = app.get(SearchService);
+        const pages = app.get(BooksService);
+        const works = (await prisma.$queryRaw<Array<{ workId: string }>>`
+          SELECT DISTINCT b."workId" FROM "Book" b JOIN "WorkStockSummary" s ON s."workId" = b."workId" AND s."scope" = '*'
+          WHERE b."slug" LIKE ${`${PREFIX}same-%`} OR b."slug" LIKE ${`${PREFIX}ten-%`}`).map((row) => row.workId);
+        expect(works.length).toBeGreaterThan(50);
+        for (const lang of ['fr', 'en'] as const) {
+          // The search's card of each book of the catalogue.
+          const found = new Map<string, unknown>();
+          const add = (items: Array<{ slug: string }>) => items.forEach((item) => found.set(item.slug, item));
+          for (const page of [1, 2, 3]) add((await search.search(readSearchQuery('pareil')!, page, { filters: NO_FILTERS, lang })).items);
+          for (const pair of pairs) add((await search.search(readSearchQuery(pair.author)!, 1, { filters: NO_FILTERS, lang })).items);
+
+          const cards = [...(await bookCardsOf(prisma, works, lang)).values()];
+          expect(cards).toHaveLength(works.length);
+          const home = await app.get(HomeService).home(new Date(), lang);
+          const shelves = await app.get(DiscoverService).discover(new Date(), Prisma.sql`b."slug" LIKE ${`${PREFIX}%`}`, lang);
+          const rail = await (pages as unknown as { readRail: (rayon: string, lang: string) => Promise<typeof cards> }).readRail('ROMANS', lang);
+          const listed = [...home.arrivals.items, ...shelves.popular.map(({ badge: _, ...card }) => card), ...shelves.rayons.flatMap((r) => r.books.map(({ badge: _, ...card }) => card)), ...rail];
+          for (const card of [...cards, ...listed.filter((c) => found.has(c.slug))]) {
+            expect(card, `${lang} ${card.slug}`).toEqual(found.get(card.slug));
+            const page = (await pages.findBookPage(card.slug, lang))!;
+            const languages = [...new Set(page.offers.flatMap((o) => (o.language ? [o.language] : [])))].sort((a, b) => Number(b === lang) - Number(a === lang) || a.localeCompare(b));
+            expect({ slug: page.addresses[lang], title: page.title, author: page.author, shopsCount: page.shopsCount, minPriceXaf: page.minPriceXaf, languages }).toEqual({
+              slug: card.slug, title: card.title, author: card.author, shopsCount: card.shopsCount, minPriceXaf: card.minPriceXaf, languages: card.languages,
+            });
+            if (card.photoIsCover) expect(page.picture).toBe(card.photoUrl);
+          }
+          expect(listed.filter((c) => found.has(c.slug)).length).toBeGreaterThan(5);
+          for (const book of home.shelf.filter((b) => found.has(b.slug))) expect(found.get(book.slug)).toMatchObject(book);
+        }
+      } finally {
+        await world.cleanUp();
+      }
+    });
+  });
+
+  describe('the cover follows the language of the title (story 15-14, criterion 7)', () => {
+    const world = pairWorld(`${PREFIX}cover-`, () => prisma);
+    afterEach(() => world.cleanUp());
+
+    const PHOTO = '/seed/listings/open-book-apples.webp';
+    /** The pair's card, by its author, on `/lang`, with `filters`. */
+    const card = async (author: string, lang: 'fr' | 'en', filters: Partial<SearchFilters> = {}) => {
+      const found = await app.get(SearchService).search(readSearchQuery(author)!, 1, { filters: { ...NO_FILTERS, ...filters }, lang });
+      expect(found.items).toHaveLength(1);
+      return found.items[0]!;
+    };
+
+    it('the search and the live search: the cover of the title shown, although the cheapest copy is English; a filter shows its language', async () => {
+      const { author, fr, en } = await world.pair();
+      expect(await card(author, 'fr')).toMatchObject({ slug: fr.slug, photoUrl: fr.cover, photoIsCover: true, minPriceXaf: 2500 });
+      expect(await card(author, 'en')).toMatchObject({ slug: en.slug, photoUrl: en.cover, photoIsCover: true });
+      expect(await card(author, 'fr', { language: 'en' })).toMatchObject({ photoUrl: en.cover });
+      const live = await app.get(SearchService).suggest(readSearchQuery(author)!, 'fr');
+      expect(live.items).toEqual([expect.objectContaining({ photoUrl: fr.cover })]);
+    });
+
+    it('no cover for the title’s edition: the other language’s; no cover at all: the photo of the cheapest copy', async () => {
+      const first = await world.pair({ frCover: false });
+      expect(await card(first.author, 'fr')).toMatchObject({ photoUrl: first.en.cover, photoIsCover: true });
+      const second = await world.pair({ frCover: false, enCover: false });
+      await prisma.listing.update({ where: { id: second.copies.english.id }, data: { photoUrl: PHOTO } });
+      expect(await card(second.author, 'fr')).toMatchObject({ photoUrl: PHOTO, photoIsCover: false });
+    });
+
+    it('a search with no words answers the same cover from the summaries and from the copies', async () => {
+      // The newest copies of the catalogue: on the first page whatever else it holds.
+      const { fr, en } = await world.pair({ createdAt: new Date(Date.now() + 3_600_000) });
+      const service = app.get(SearchService);
+      const read = async (lang: 'fr' | 'en', filters: Partial<SearchFilters>) =>
+        (await service.search(null, 1, { filters: { ...NO_FILTERS, rayon: 'ROMANS', ...filters }, sort: 'newest', lang })).items.find((i) => i.slug === fr.slug || i.slug === en.slug);
+      try {
+        for (const [lang, filters, cover] of [['fr', {}, fr.cover], ['en', {}, en.cover], ['fr', { language: 'en' }, en.cover], ['fr', { city: 'YAOUNDE' }, fr.cover]] as const) {
+          service.useStockSummary = true;
+          const summary = await read(lang, filters);
+          service.useStockSummary = false;
+          const copies = await read(lang, filters);
+          expect(copies, `${lang} ${JSON.stringify(filters)}`).toMatchObject({ photoUrl: cover });
+          expect(summary).toEqual(copies);
+        }
+      } finally {
+        service.useStockSummary = true;
       }
     });
   });

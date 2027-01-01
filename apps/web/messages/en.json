@@ -4214,6 +4214,8 @@
       "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
       "ESCROW_RELEASED": "Money released to the bookshop",
       "ORDER_NOT_HANDED_OVER_SEVEN_DAYS": "Order not handed over after 7 days",
+      "MONEY_OUT_STOPPED": "Money going out stopped",
+      "MONEY_OUT_RESTARTED": "Money going out restarted",
       "PAYOUT_NUMBER_SET": "Payout number set",
       "PAYOUT_NUMBER_CHANGED": "Payout number change",
       "PAYOUT_NUMBER_DECIDED": "Payout number decided",

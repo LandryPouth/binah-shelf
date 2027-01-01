@@ -5,8 +5,10 @@ import {
   booksOfCopies,
   type HomeBookFact,
   type HomeCopyFact,
+  type PageLanguage,
   pickCandidates,
   shopArrivals,
+  worksOfBooks,
 } from '../catalog/public/index.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { Rayon } from '../generated/prisma/enums.js';
@@ -67,7 +69,7 @@ export class ConnectedHomeService {
     private readonly shelf: ShelfService,
   ) {}
 
-  async home(user: Pick<SessionUser, 'id' | 'name'>, now: Date = new Date()): Promise<ConnectedHomeDto> {
+  async home(user: Pick<SessionUser, 'id' | 'name'>, now: Date = new Date(), lang: PageLanguage = 'fr'): Promise<ConnectedHomeDto> {
     const userId = user.id;
     const viewsSince = new Date(now.getTime() - VIEW_SIGNAL_DAYS * DAY_MS);
     // The blocks the week's picks are ranked on: one left out (its fallback) and the list shown is
@@ -91,7 +93,8 @@ export class ConnectedHomeService {
     const keptCopies = kept.flatMap((copy) => withFact(copy.listingId, copy.keptAt));
     const boughtBooks = bought.flatMap((copy) => withFact(copy.listingId, copy.paidAt));
     const ownCopies = [...keptCopies, ...boughtBooks].sort((a, b) => b.at.getTime() - a.at.getTime());
-    const excluded = new Set(ownCopies.map((copy) => copy.bookId));
+    // By work (story 15-14): a book kept or bought is never suggested under its other title.
+    const excluded = new Set(ownCopies.map((copy) => copy.workId));
     const viewFactOf = new Map(viewFacts.map((fact) => [fact.bookId, fact]));
     const opened: Dated[] = views.flatMap((view) => {
       const fact = viewFactOf.get(view.bookId);
@@ -106,8 +109,8 @@ export class ConnectedHomeService {
     // at all that time rather than one the spec forbids (review 11-07 round 4).
     const ownUnknown = failed.some((name) => OWN_COPY_BLOCKS.includes(name));
     const [picks, similar, tiles, shops] = await Promise.all([
-      ownUnknown ? Promise.resolve([]) : this.picks(userId, signals, excluded, now, tastes, failed),
-      ownUnknown ? Promise.resolve(null) : this.similar(userId, ownCopies[0], excluded, now),
+      ownUnknown ? Promise.resolve([]) : this.picks(userId, signals, excluded, now, lang, tastes, failed),
+      ownUnknown ? Promise.resolve(null) : this.similar(userId, ownCopies[0], excluded, now, lang),
       this.tiles(userId, kept.length, ownCopies, now),
       this.yourShops(ownCopies, now),
     ]);
@@ -133,25 +136,30 @@ export class ConnectedHomeService {
    * held for the week. A failed read of the held picks ranks the day's list and writes nothing: the
    * page still renders.
    */
-  private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date, tastes: readonly Taste[], failed: string[]) {
+  private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date, lang: PageLanguage, tastes: readonly Taste[], failed: string[]) {
     const week = pickWeek(now);
-    const held = await this.block<HeldWeek | undefined>('held picks', (tx) => this.signals.heldPicks(tx, userId, week), undefined);
-    const heldPicks = held?.picks ?? null;
-    const ranked = await this.rankToday(userId, signals, excluded, now, failed);
-    const cards = await this.block(
-      'pick cards',
-      (tx) => bookCardsOf(tx, [...new Set([...(heldPicks ?? []).map((pick) => pick.bookId), ...ranked.map((pick) => pick.bookId)])]),
-      new Map(),
-      failed,
+    const held = await this.block<{ week: HeldWeek; works: Map<string, string> } | undefined>(
+      'held picks',
+      async (tx) => {
+        const read = await this.signals.heldPicks(tx, userId, week);
+        return { week: read, works: await worksOfBooks(tx, (read.picks ?? []).map((pick) => pick.bookId)) };
+      },
+      undefined,
     );
-    const { picks, changed } = holdWeekPicks(heldPicks, ranked, (bookId) => cards.has(bookId) && !excluded.has(bookId), PICKS_MAX);
+    const heldPicks = held?.week.picks ?? null;
+    const ranked = await this.rankToday(userId, signals, excluded, now, failed);
+    // The work of each held id now (story 15-14: a held printing's title may since have been joined);
+    // today's ranking names works already.
+    const works = new Map([...ranked.map((pick) => [pick.bookId, pick.bookId] as const), ...(held?.works ?? [])]);
+    const cards = await this.block('pick cards', (tx) => bookCardsOf(tx, [...new Set(works.values())], lang), new Map(), failed);
+    const { picks, changed } = holdWeekPicks(heldPicks, ranked, (workId) => cards.has(workId) && !excluded.has(workId), PICKS_MAX, (bookId) => works.get(bookId));
     if (changed && held !== undefined && failed.length === 0 && picks.length > 0) {
-      await this.signals.holdPicks(userId, week, picks, { version: held.version, tastes }).catch((error: unknown) => {
+      await this.signals.holdPicks(userId, week, picks, { version: held.week.version, tastes }).catch((error: unknown) => {
         this.logger.warn(`Connected home: the week's picks were not held (${error instanceof Error ? error.name : 'error'})`);
       });
     }
     return picks.flatMap((pick) => {
-      const card = cards.get(pick.bookId);
+      const card = cards.get(works.get(pick.bookId) ?? pick.bookId);
       return card ? [{ ...card, matchPercent: pick.matchPercent }] : [];
     });
   }
@@ -181,9 +189,9 @@ export class ConnectedHomeService {
   }
 
   /** « Parce que vous avez aimé <livre> »: the reader's latest bought or kept book. */
-  private async similar(userId: string, latest: OwnCopy | undefined, excluded: Set<string>, now: Date): Promise<HomeSimilarDto | null> {
+  private async similar(userId: string, latest: OwnCopy | undefined, excluded: Set<string>, now: Date, lang: PageLanguage): Promise<HomeSimilarDto | null> {
     if (!latest) return null;
-    const anchor: Anchor = { bookId: latest.bookId, rayon: latest.rayon, authorKey: latest.authorKey };
+    const anchor: Anchor = { bookId: latest.workId, rayon: latest.rayon, authorKey: latest.authorKey };
     const candidates = await this.block(
       'similar candidates',
       (tx) =>
@@ -200,7 +208,7 @@ export class ConnectedHomeService {
       [],
     );
     const ids = rankSimilar(candidates, anchor, { excluded, readerId: userId, now, limit: SIMILAR_MAX });
-    const cards = await this.block('similar cards', (tx) => bookCardsOf(tx, ids), new Map());
+    const cards = await this.block('similar cards', (tx) => bookCardsOf(tx, ids, lang), new Map());
     const books = ids.flatMap((id) => cards.get(id) ?? []);
     return books.length > 0 ? { because: { slug: latest.slug, title: latest.title }, books } : null;
   }

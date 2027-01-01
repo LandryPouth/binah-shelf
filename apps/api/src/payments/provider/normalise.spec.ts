@@ -45,9 +45,9 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   ['payout inserted', 'disburse', { IDOPER: 'OP200', CDPRT: 'DND886', BENO: '699000000', MONT: 5000, ETAT: 300, api: 'v2' }, { kind: 'accepted', idoper: 'OP200' }],
   ['payout: send failure 301', 'disburse', { ETAT: 301 }, { kind: 'not_sent' }],
   ['payout: send failure 301 with an IDOPER is followed', 'disburse', { ETAT: 301, IDOPER: 'OP201' }, { kind: 'accepted', idoper: 'OP201' }],
-  ['payout: identification 302', 'disburse', { ETAT: 302 }, { kind: 'bad_number' }],
-  ['payout: identification 304', 'disburse', { ETAT: 304 }, { kind: 'bad_number' }],
-  ['payout: identification 306', 'disburse', { ETAT: 306 }, { kind: 'bad_number' }],
+  ['payout: identification 302', 'disburse', { ETAT: 302 }, { kind: 'identification' }],
+  ['payout: identification 304', 'disburse', { ETAT: 304 }, { kind: 'identification' }],
+  ['payout: identification 306', 'disburse', { ETAT: 306 }, { kind: 'identification' }],
   ['payout: user ceiling 305', 'disburse', { ETAT: 305 }, { kind: 'ceiling' }],
   ['payout: partner balance 307', 'disburse', { ETAT: 307 }, { kind: 'balance' }],
   ['payout: invalid number 310', 'disburse', { ETAT: 310 }, { kind: 'bad_number' }],
@@ -55,10 +55,25 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   ['payout: modem liquidity 311, capacity as a string', 'disburse', { ETAT: '311', capaciteMaxUneOperation: '12500' }, { kind: 'modem_liquidity', max: 12500 }],
   ['payout: modem liquidity 311 without capacity', 'disburse', { ETAT: 311 }, { kind: 'modem_liquidity', max: null }],
   ['payout: duplicate 600', 'disburse', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate' }],
-  ['payout: partner 500', 'disburse', { ETAT: 500 }, { kind: 'auth' }],
+  ['payout: partner 500', 'disburse', { ETAT: 500 }, { kind: 'unknown', raw: { route: 'disburse', etat: 500, codeInterpretation: null } }],
   ['payout: zero amount 900', 'disburse', { ETAT: 900 }, { kind: 'invalid' }],
   ['payout: body invalid (probed)', 'disburse', { ETAT: 400, codeInterpretation: 'V2_BODY_INVALID' }, { kind: 'invalid' }],
   ['payout 300 without IDOPER', 'disburse', { ETAT: 300 }, { kind: 'unknown', raw: { route: 'disburse', etat: 300, codeInterpretation: null } }],
+  // Story 08-14: a payout's money may have left. An IDOPER beside any code but 600 is followed.
+  ['payout: identification 303', 'disburse', { ETAT: 303 }, { kind: 'identification' }],
+  ['payout: partner 501, the money may have left', 'disburse', { ETAT: '501' }, { kind: 'unknown', raw: { route: 'disburse', etat: 501, codeInterpretation: null } }],
+  ['payout: 300 with a blank IDOPER', 'disburse', { ETAT: 300, IDOPER: '  ' }, { kind: 'unknown', raw: { route: 'disburse', etat: 300, codeInterpretation: null } }],
+  ...([302, 305, 307, 308, 310, 311, 500, 501, 900, 777] as const).map((etat): (typeof cases)[number] => [`payout: ${etat} with an IDOPER is followed, and reported`, 'disburse', { ETAT: etat, IDOPER: 'OP202' }, { kind: 'accepted', idoper: 'OP202', unexpected: { route: 'disburse', etat, codeInterpretation: null } }]),
+  ['payout: no code with an IDOPER', 'disburse', { IDOPER: 'OP203' }, { kind: 'accepted', idoper: 'OP203', unexpected: { route: 'disburse', etat: null, codeInterpretation: null } }],
+  ['payout: a token error naming an IDOPER is followed', 'disburse', { ETAT: 309, codeInterpretation: 'V2_TOKEN_INVALID', IDOPER: 'OP204' }, { kind: 'accepted', idoper: 'OP204', unexpected: { route: 'disburse', etat: 309, codeInterpretation: 'V2_TOKEN_INVALID' } }],
+  // MMGate numbers no operation 0: on a payout, nobody knows what it names.
+  ...([0, '0', '000'] as const).flatMap((zero) => ([300, 305, 310, 311, 600] as const).map((etat): (typeof cases)[number] => [`payout: ${etat} with IDOPER ${JSON.stringify(zero)} is no operation, and not « nothing sent »`, 'disburse', { ETAT: etat, IDOPER: zero }, { kind: 'unknown', raw: { route: 'disburse', etat, codeInterpretation: null } }])),
+  ['payout: 600 with an IDOPER', 'disburse', { ETAT: 600, IDOPER: 'OP205' }, { kind: 'duplicate', unexpected: { route: 'disburse', etat: 600, codeInterpretation: null } }],
+  ['payout: 300 called a duplicate, with an IDOPER, is followed', 'disburse', { ETAT: 300, IDOPER: 'OP206', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'accepted', idoper: 'OP206', unexpected: { route: 'disburse', etat: 300, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  ...([300, 301, 305, 311, 500] as const).map((etat): (typeof cases)[number] => [`payout: ${etat} called a duplicate, without an IDOPER, is never sent again`, 'disburse', { ETAT: etat, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'unknown', raw: { route: 'disburse', etat, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }]),
+  ['payout: a duplicate named only by its interpretation', 'disburse', { codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate' }],
+  ['payout: an error called a duplicate, with an IDOPER, is nobody’s', 'disburse', { ETAT: 500, IDOPER: 'OP207', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate', unexpected: { route: 'disburse', etat: 500, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  ['balance: partner 500 is still ours to fix', 'balance', { ETAT: 500 }, { kind: 'auth' }],
 
   // §4.1 GET /v2/transactions/{IDOPER}: the code is in ETATO
   ['status: paid 400', 'status', { IDOPER: 'OP123', ETATO: 400 }, { kind: 'succeeded' }],
@@ -113,6 +128,29 @@ describe('normalise (gap G8): one typed reading of every MMGate answer', () => {
     expect(normalise('status', { ETATO: 400 }, 'OP123')).toEqual(elsewhere);
     expect(normalise('status', { IDOPER: 'OP999', ETATO: 403 }, 'OP123')).toMatchObject({ kind: 'unknown' });
     expect(normalise('status', { ETATO: 402 }, 'OP123')).toEqual({ kind: 'pending' });
+  });
+
+  it('a « refused » naming no operation says so: a payout does not take it as final (story 08-14)', () => {
+    expect(normalise('status', { ETATO: 403 }, 'OP123')).toEqual({ kind: 'cancelled', unnamed: true });
+    expect(normalise('status', { IDOPER: 'OP123', ETATO: 403 }, 'OP123')).toEqual({ kind: 'cancelled' });
+  });
+
+  it.each([305, 307, 310, 311, 302])('a payout’s %i beside an IDOPER nobody can read is not « nothing sent » (story 08-14)', (etat) => {
+    for (const IDOPER of [{ id: 'OP9' }, ['OP9'], true])
+      expect(normalise('disburse', { ETAT: etat, IDOPER })).toEqual({ kind: 'unknown', raw: { route: 'disburse', etat, codeInterpretation: null } });
+    // An absent one is still absent, and a collection reads as before.
+    expect(normalise('disburse', { ETAT: etat, IDOPER: null }).kind).not.toBe('unknown');
+    expect(normalise('collect', { ETAT: 203, IDOPER: { id: 'OP9' } })).toEqual({ kind: 'bad_number' });
+  });
+
+  it('a payout’s answer is compared with what was asked, and keeps neither (story 08-14)', () => {
+    const sent = { msisdn: '671731400', amountXaf: 14_000 };
+    const read = (more: Record<string, unknown>) => normalise('disburse', { ETAT: 300, IDOPER: 'OP9', ...more }, undefined, sent);
+    const same = { kind: 'accepted', idoper: 'OP9' };
+    for (const more of [{}, { MONT: 14_000, BENO: '671731400' }, { MONT: '14000', BENO: '237671731400' }, { MONT: '14000.00', BENO: '+237 671 73 14 00' }, { MONT: null, BENO: '' }, { BENO: 671731400 }]) expect(read(more), JSON.stringify(more)).toEqual(same);
+    for (const MONT of [13_999, 140_000, 'a lot', 0]) expect(read({ MONT }), String(MONT)).toEqual({ ...same, mismatch: 'amount' });
+    for (const BENO of ['671731401', '23767173140', '*****1400', 'x671731400']) expect(read({ BENO }), BENO).toEqual({ ...same, mismatch: 'recipient' });
+    expect(read({ MONT: 1, BENO: '699999999' })).toEqual({ ...same, mismatch: 'both' });
   });
 
   it('keeps nothing of an unknown body but the route, the code and its interpretation', () => {

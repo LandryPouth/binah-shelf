@@ -10,6 +10,7 @@ import { serviceFees } from '../src/pricing/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-discover-';
@@ -156,6 +157,82 @@ describe('GET /v1/discover (story 16-03)', () => {
     expect(body.popular.find((x) => x.slug === work.slug)).toMatchObject({ badge: 'MUCH_ASKED' });
     const raw = JSON.stringify(body);
     for (const secret of [reader.id, other.id, placed.id, placed.ref, second.id, second.ref, 'Aïcha', 'buyer']) expect(raw).not.toContain(secret);
+  });
+
+  describe('a book once (story 15-14)', () => {
+    const pairs = pairWorld(`${PREFIX}pair-`, () => prisma);
+    // Orders first (they hold the copies), then the pair's books and covers.
+    afterEach(async () => {
+      await world.cleanUp();
+      await pairs.cleanUp();
+    });
+    const ago = (days: number) => new Date(Date.now() - days * DAY);
+
+    it('criterion 3: once in « Les plus demandés » with 2 buyers and once in its rayon; one buyer of both titles is one', async () => {
+      const pair = await pairs.pair();
+      const [r1, r2] = [await world.reader('both'), await world.reader('english')];
+      await order(r1.id, pair.shops.one.id, pair.copies.first.id, 'PAID');
+      await order(r1.id, pair.shops.three.id, pair.copies.english.id, 'PAID');
+      const alone = await discover.discover(new Date(), ours);
+      expect(alone.popular.map((b) => [b.slug, b.badge])).toEqual([[pair.fr.slug, 'NEW']]);
+      await order(r2.id, pair.shops.three.id, pair.copies.english.id, 'PAID');
+      for (const [lang, slug, cover] of [['fr', pair.fr.slug, pair.fr.cover], ['en', pair.en.slug, pair.en.cover]] as const) {
+        const shelves = await discover.discover(new Date(), ours, lang);
+        expect(shelves.popular).toEqual([expect.objectContaining({ slug, badge: 'MUCH_ASKED', shopsCount: 3, minPriceXaf: 2500, photoUrl: cover })]);
+        expect(shelves.rayons.map((r) => [r.rayon, r.books.map((b) => b.slug)])).toEqual([['ROMANS', [slug]]]);
+      }
+    });
+
+    it('criterion 3: a first copy of 60 days ago under either title: no « Nouveau »; one shop with both titles: no « Dans 2 boutiques »', async () => {
+      const pair = await pairs.pair();
+      await prisma.listing.update({ where: { id: pair.copies.english.id }, data: { publishedAt: ago(60), createdAt: ago(60) } });
+      expect((await discover.discover(new Date(), ours)).popular.map((b) => b.badge)).toEqual(['MANY_SHOPS']);
+      await prisma.listing.deleteMany({ where: { id: { in: [pair.copies.first.id, pair.copies.second.id] } } });
+      await pairs.copy(pair.fr, pair.shops.three.id, 3000);
+      expect((await discover.discover(new Date(), ours)).popular.map((b) => [b.shopsCount, b.badge])).toEqual([[1, null]]);
+    });
+
+    it('criterion 3: with 7 other books in the rayon, its shelf has 6 books, the pair once', async () => {
+      const pair = await pairs.pair();
+      const shop = await world.shop('Sept');
+      for (let i = 0; i < 7; i++) await book(`autre-${i}`, 'ROMANS', [shop], 20);
+      const [shelf] = (await discover.discover(new Date(), ours)).rayons;
+      expect(shelf!.books).toHaveLength(6);
+      expect(shelf!.books.filter((b) => b.slug === pair.fr.slug || b.slug === pair.en.slug)).toHaveLength(1);
+    });
+
+    it('criterion 11: one answer per language, 400 for another; a join shows after 60 s; one between the two reads loses no shelf', async () => {
+      const pair = await pairs.pair({ linked: false });
+      // In enough shops to be on « Les plus demandés » even as two books.
+      for (let i = 0; i < 4; i++) {
+        const shop = await pairs.shop();
+        await pairs.copy(pair.fr, shop.id, 3000);
+        await pairs.copy(pair.en, shop.id, 3000);
+      }
+      const from = Date.now() + 10 * DAY;
+      const mine = (answer: DiscoverDto) => answer.popular.map((b) => b.title).filter((t) => t === pair.fr.title || t === pair.en.title).sort();
+      const two = [pair.fr.title, pair.en.title].sort();
+      expect(mine(await discover.cached(from, 'fr'))).toEqual(two);
+      // Joined between the two reads of the shelves: no error, and no book twice.
+      const reads = discover as unknown as { cards: (ids: string[], lang: string) => Promise<unknown> };
+      const cards = reads.cards.bind(discover);
+      const spy = vi.spyOn(reads, 'cards').mockImplementationOnce(async (ids, lang) => {
+        await pairs.join(pair.fr, pair.en);
+        return cards(ids, lang);
+      });
+      try {
+        const between = await discover.discover(new Date(), ours);
+        expect(spy).toHaveBeenCalledOnce();
+        expect(between.popular.map((b) => b.title)).toEqual([pair.fr.title]);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(mine(await discover.cached(from + 59_000, 'fr'))).toEqual(two);
+      expect(mine(await discover.cached(from + 60_000, 'fr'))).toEqual([pair.fr.title]);
+      expect(mine(await discover.cached(from + 60_000, 'en'))).toEqual([pair.en.title]);
+      await world.http().get('/v1/discover?lang=en').expect(200);
+      await world.http().get('/v1/discover?lang=de').expect(400);
+    });
   });
 
   it('stopped at its time limit: 503 DISCOVER_TOO_SLOW, never a hung connection', async () => {

@@ -1,0 +1,220 @@
+{
+  "generatedAt": "2027-01-01T07:06:00.965Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out",
+  "provenance": {
+    "capturedAt": "2027-01-01T07:05:58.582Z",
+    "git": {
+      "commit": "5b7eaf716eb1095428b192966adf378a2480a9e3",
+      "shortCommit": "5b7eaf7",
+      "branch": "story-08-14-money-going-out",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "4b5d50bdc313a3fda6d901155e3e7a9072340349"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-14-money-going-out",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "2984c5d236d740fe4b9ab31d82d88619824b55ba",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "becc35c31fb0e7f7bc86469930d4ee595d1c77e505038754046e49b1e669109b"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "8c32aa8a3c11f41a3a570fd53bf077e6c0fa69ad",
+    "source": "default",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 22,
+    "unchecked": [
+      "21. Given every scenario above, Then no log line, report, journal line or `raw` holds a number; 30 days after its end a disbursement keeps the last two digits only, and an open one its whole number."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "8c32aa8a3c11f41a3a570fd53bf077e6c0fa69ad",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 440,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs 8fe1f5c82aaf2cc2\n@binah/translation:build: cache hit, replaying logs 0ecfa1d966ac0fd2\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache hit, replaying logs 458503be815459fc\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs cea039e47cabd81f\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs fb28a72324ed3ac7\n@binah/openapi-client:build: cache hit, replaying logs 190e7040b1df4635\n@binah/openapi-client:typecheck: cache hit, replaying logs 3350636f18d27245\n@binah/e2e-tests:typecheck: cache hit, replaying logs 7a6b648e4ebe3c03\n@binah/ui:build: cache hit, replaying logs 2c0eec8cdc270ef0\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 6532532bdc5ce0ea\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-12-one-book-two-titles/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-12-one-book-two-titles/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/web:typecheck: cache hit, replaying logs bd70d4cdbc84d532\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    70ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 124,
+      "ok": false,
+      "timedOut": true,
+      "timeoutMs": 1800000,
+      "toolError": null,
+      "durationMs": 1801028,
+      "cache": "unknown",
+      "stdoutTail": "  \u001b[32m✓\u001b[39m test/migrations/draft-isbn-lookup.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1474\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/book-edition-title-links.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1190\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/translation/book-summary-translation.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1022\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/shared-meta-webhook.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1603\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/book-requests-and-notifications.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1348\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/order-handover-facts.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1757\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261212210000_order_handover_facts \u001b[2m(1)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m backfills what the labels of 07-04 say, leaves what they do not, holds the window, and rolls back without loss\u001b[33m 434\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/translation/usage.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 9361\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m the register and the budgets, on the book page (story 12-05, R5–R6) \u001b[2m(3)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m batch writes billed characters: today, that shop, the fake provider; no text in the register\u001b[33m 3548\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a phone in a description never reaches the provider: the contact screen withholds the text, skipped, nothing billed\u001b[33m 883\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m shop over its daily budget: the original, skipped; another shop is still translated\u001b[33m 1671\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/notification-preferences.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 9141\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261213210000_notification_preferences \u001b[2m(2)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the rollback, in one transaction, takes rows back to 11-02, drops what it made and forgets it; the migration applies again\u001b[33m 471\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/stock-holds.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 3185\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261207100000_stock_holds \u001b[2m(1)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the held count stays within on hand, holds and their lines keep their shape; the rollback reverses it\u001b[33m 565\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/listing-photo-main.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4101\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/checkout.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4707\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261211150000_checkout \u001b[2m(1)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the snapshot and the addresses are held by their CHECKs; the rollback asks before dropping a snapshot, then reverses all\u001b[33m 577\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/delivery-settings.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4699\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261210231000_delivery_settings \u001b[2m(1)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m zones, hours, note and pause are held by their CHECKs; the rollback reverses them and leaves the shop\u001b[33m 735\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/book-stock-summary.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4326\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261207130000_book_stock_summary \u001b[2m(1)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m backfills the summary from every copy, the rollback removes it and the migration applies again\u001b[33m 1167\u001b[2mms\u001b[22m\u001b[39m\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/api:test: \u001b[31m[Nest] 3223455  - \u001b[39m01/01/2027, 8:03:13 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[DisbursementJob] \u001b[39m\u001b[31mDisbursement job, reminders: PrismaClientKnownRequestError\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 3223455  - \u001b[39m01/01/2027, 8:03:14 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[DisbursementBook] \u001b[39m\u001b[31mDisbursement e806965f-be80-4763-b431-1cfe5f9bd251: DISBURSEMENT_HOOK_FAILED (Error)\u001b[39m",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a step that fails 40 runs in a row: one event, and one more only after 15 min\u001b[33m 1920\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m two failures that take turns: one event each\u001b[33m 1797\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 3223586  - \u001b[39m01/01/2027, 8:03:20 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[TitleLinksJob] \u001b[39m\u001b[31mTitle links: edition ebfe4a15-ba66-4df6-bd47-8a7b43781b18 set aside: PrismaClientKnownRequestError\u001b[39m",
+        "@binah/api:test:        \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m any other rail failure leaves the rail out; the page still answers\u001b[33m 410\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 3224359  - \u001b[39m01/01/2027, 8:03:51 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[AccountEmails] \u001b[39m\u001b[31mAccount email not delivered\u001b[39m { errorCode: \u001b[32m'RESEND_INTERNAL_SERVER_ERROR'\u001b[39m, status: \u001b[33m500\u001b[39m }",
+        "@binah/api:test: \u001b[31m[Nest] 3224359  - \u001b[39m01/01/2027, 8:03:51 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[AccountEmails] \u001b[39m\u001b[31mAccount email not delivered\u001b[39m { errorCode: \u001b[32m'RESEND_INTERNAL_SERVER_ERROR'\u001b[39m, status: \u001b[33m500\u001b[39m }",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m one address cannot try email after email past the login cap\u001b[33m 1685\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 3225417  - \u001b[39m01/01/2027, 8:04:27 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Errors] \u001b[39m\u001b[31mUnhandled error\u001b[39m { code: \u001b[32m'INTERNAL'\u001b[39m, status: \u001b[33m500\u001b[39m, errorType: \u001b[32m'Error'\u001b[39m }",
+        "@binah/api:test: Error",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a failing hook rolls the whole deletion back: account, sessions and kept copies unchanged\u001b[33m 1922\u001b[2mms\u001b[22m\u001b[39m"
+      ],
+      "signal": "SIGTERM"
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 30872,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "ill lose their class prototype.\n@binah/web:lint:      ,-[__tests__/book-page.test.tsx:662:34]\n@binah/web:lint:  661 |     const sendBeacon = vi.fn(() => true);\n@binah/web:lint:  662 |     vi.stubGlobal(\"navigator\", { ...navigator, sendBeacon });\n@binah/web:lint:      :                                  ^^^^^^^^^^^^\n@binah/web:lint:  663 |     try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/book-page.test.tsx:676:34]\n@binah/web:lint:  675 |     const sendBeacon = vi.fn(() => true);\n@binah/web:lint:  676 |     vi.stubGlobal(\"navigator\", { ...navigator, sendBeacon });\n@binah/web:lint:      :                                  ^^^^^^^^^^^^\n@binah/web:lint:  677 |     try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:147:30]\n@binah/web:lint:  146 |     expect(url).toBe(\"/api/v1/ideas\");\n@binah/web:lint:  147 |     expect(JSON.parse(String(init?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^\n@binah/web:lint:  148 |     expect(field).toHaveValue(\"\");\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:190:30]\n@binah/web:lint:  189 |     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(\"Thank you, the team will read it.\"));\n@binah/web:lint:  190 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  191 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:535:50]\n@binah/web:lint:  534 |       const original = window.matchMedia;\n@binah/web:lint:  535 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  536 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 30 warnings and 0 errors.\n@binah/web:lint: Finished in 3.4s on 530 files with 172 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    249ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7818,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-14-money-going-out\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (2017 modules, 8879 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

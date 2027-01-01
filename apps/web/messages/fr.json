@@ -4214,6 +4214,8 @@
       "PAYMENT_DUPLICATE_CONFIRMED": "Nouvelle demande confirmée par le lecteur",
       "ESCROW_RELEASED": "Argent libéré pour la boutique",
       "ORDER_NOT_HANDED_OVER_SEVEN_DAYS": "Commande non remise après 7 jours",
+      "MONEY_OUT_STOPPED": "Envois d’argent arrêtés",
+      "MONEY_OUT_RESTARTED": "Envois d’argent relancés",
       "PAYOUT_NUMBER_SET": "Numéro de versement enregistré",
       "PAYOUT_NUMBER_CHANGED": "Changement de numéro de versement",
       "PAYOUT_NUMBER_DECIDED": "Numéro de versement décidé",

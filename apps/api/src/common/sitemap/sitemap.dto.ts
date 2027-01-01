@@ -32,6 +32,24 @@ export class SitemapEntryDto {
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt: string;
 }
 
+/** A book's canonical address in each interface language (story 15-14): of its two titles, when it has two. */
+export class SitemapAddressesDto {
+  @ApiProperty({ example: 'une-vie-de-boy' }) fr: string;
+  @ApiProperty({ example: 'houseboy' }) en: string;
+}
+
+/** A book's entry: one per book, all its titles. `slug` is its oldest printing's, the cursor's. */
+export class BookSitemapEntryDto extends SitemapEntryDto {
+  @ApiProperty({ type: SitemapAddressesDto }) addresses: SitemapAddressesDto;
+}
+
+/** A page of books, by slug; `nextCursor` null on the last page. */
+export class BookSitemapPageDto {
+  @ApiProperty({ type: [BookSitemapEntryDto] }) items: BookSitemapEntryDto[];
+  @ApiProperty({ type: String, nullable: true, description: 'Pass it as `cursor` for the next page; null: no more' })
+  nextCursor: string | null;
+}
+
 /** A page of public slugs, by slug; `nextCursor` null on the last page. */
 export class SitemapPageDto {
   @ApiProperty({ type: [SitemapEntryDto] }) items: SitemapEntryDto[];

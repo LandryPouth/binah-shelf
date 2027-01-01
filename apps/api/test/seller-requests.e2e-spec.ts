@@ -7,8 +7,12 @@ import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js'
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 const PREFIX = 'seller-req-';
+
+/** 8 random letters for a title: all-digit hex beside « 1 » reads as a phone number, and the API refuses it. */
+const letters = () => randomUUID().slice(0, 8).replace(/\d/g, (d) => 'ghijklmnop'[Number(d)]!);
 
 class SilentMail extends MailSender {
   send(_message: MailMessage): Promise<void> {
@@ -185,6 +189,39 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     await tab(page.owner.cookie, 'everything').expect(400);
   });
 
+  it('story 15-14, criterion 13: a request for the other title of a book the shop published is among its books, counted, with the green dot', async () => {
+    const pairs = pairWorld(`${PREFIX}pair-`, () => prisma);
+    const reader = await world.reader('pair');
+    const admin = await world.reader('pair-admin');
+    const had = await world.sellerShop('pair-had', 'Houseboy et Cie', 'DOUALA');
+    const other = await world.sellerShop('pair-other', 'Ailleurs', 'DOUALA');
+    const tag = randomUUID().slice(0, 8);
+    const fr = await pairs.printing(`Une vie de boy ${tag}`, `Ferdinand Oyono ${tag}`, 'fr', { cover: false });
+    const en = await pairs.printing(`Houseboy ${tag}`, `Ferdinand Oyono ${tag}`, 'en', { cover: false });
+    // Published once, withdrawn since: still a book the shop has had.
+    const copy = await pairs.copy(en, had.shop.id, 2500);
+    await prisma.listing.update({ where: { id: copy.id }, data: { status: 'WITHDRAWN' } });
+    const aliasId = await pairs.join(fr, en);
+    const id = await ask(reader.cookie, { title: fr.title, bookSlug: fr.slug, city: 'DOUALA' });
+    try {
+      const mine = await rows(had.owner.cookie, 'mine-shelves');
+      expect(mine.items.map((row) => [row.id, row.onMyShelves])).toEqual([[id, true]]);
+      expect(mine.counts.mineShelves).toBe(1);
+      expect((await rows(had.owner.cookie)).items.find((row) => row.id === id)!.onMyShelves).toBe(true);
+      const theirs = await rows(other.owner.cookie, 'mine-shelves');
+      expect(theirs.items).toEqual([]);
+      expect(theirs.counts.mineShelves).toBe(0);
+      // « Retirer ce titre »: two books again.
+      await pairs.separate(aliasId, admin.id);
+      const after = await rows(had.owner.cookie, 'mine-shelves');
+      expect(after.items).toEqual([]);
+      expect(after.counts.mineShelves).toBe(0);
+    } finally {
+      await prisma.bookRequest.deleteMany({ where: { id } });
+      await pairs.cleanUp();
+    }
+  });
+
   it('condition must be accepted: a copy the request refuses answers nothing, and is published alone (review 11-09)', async () => {
     const reader = await world.reader('condition');
     const page = await world.sellerShop('page-cond', 'Page 237', 'YAOUNDE');
@@ -300,7 +337,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     const reader = await world.reader('works');
     const page = await world.sellerShop('page-works', 'Page 237', 'YAOUNDE');
     const printing = (title: string, author: string, language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author, language });
-    const tag = randomUUID().slice(0, 8);
+    const tag = letters();
     for (const [asked, offered, i] of [['en', 'fr', 1], ['fr', 'en', 2]] as const) {
       const linkedTo = await printing(`Profondeur ${tag} ${i}`, 'Cal Témoin', asked);
       const other = await printing(`Profondeur ${tag} ${i}`, 'Témoin, Cal', offered);
@@ -334,7 +371,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   it('story 15-11: a « Collectif » book groups with nothing: it is compared exactly, and only its own copy answers', async () => {
     const reader = await world.reader('collectif');
     const page = await world.sellerShop('page-collectif', 'Page 237', 'YAOUNDE');
-    const title = `Mathématiques ${randomUUID().slice(0, 8)}`;
+    const title = `Mathématiques ${letters()}`;
     const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
     const asked = await printing('fr');
     const other = await printing('en');
@@ -358,7 +395,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   it('story 15-11: a « Collectif » title that would join another printing is warned about; what is not warned about answers', async () => {
     const reader = await world.reader('collectif-join');
     const page = await world.sellerShop('page-collectif-join', 'Page 237', 'YAOUNDE');
-    const title = `Sciences ${randomUUID().slice(0, 8)}`;
+    const title = `Sciences ${letters()}`;
     const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
     // The same title and author typed join the oldest: not the printing asked for.
     const oldest = await printing('fr');
@@ -398,7 +435,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   async function askedInFrench(label: string, ...others: string[]) {
     const reader = await world.reader(label);
     const page = await world.sellerShop(`page-${label}`, 'Page 237', 'YAOUNDE');
-    const title = `Physique ${randomUUID().slice(0, 8)}`;
+    const title = `Physique ${letters()}`;
     const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
     const asked = await printing('fr');
     for (const language of others) await printing(language);
@@ -427,7 +464,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   it('story 15-11: spaces left around a tapped suggestion are not another book: the publish tidies them, so does the warning', async () => {
     const reader = await world.reader('collectif-tidy');
     const page = await world.sellerShop('page-collectif-tidy', 'Page 237', 'YAOUNDE');
-    const title = `Histoire ${randomUUID().slice(0, 8)}`;
+    const title = `Histoire ${letters()}`;
     const printing = (language: string, publisher?: string) =>
       createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language }, { publisher });
     // Not the oldest: only the suggestion left as it was joins the printing asked for.

@@ -8,6 +8,7 @@ import { SITEMAP_PAGE_SIZE, sitemapPaging } from '../src/common/sitemap/sitemap.
 import type { ListingStatus, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { pairWorld } from './fixtures/pair.js';
 
 /** This file's own prefix: its shops and books start with it, and are deleted by it. */
 const PREFIX = 'e2e-sitemap-';
@@ -106,10 +107,12 @@ describe('sitemap (story 14-06): the public books and approved shops, by slug', 
     expect(await mine('/v1/sitemap/stores')).toEqual([slug('ango'), slug('bastos')]);
   });
 
-  it('answers the slug and when it changed, nothing else', async () => {
+  it('answers the slug, when it changed and the book’s addresses, nothing else', async () => {
     const page: Page = (await http().get('/v1/sitemap/books').query({ cursor: BEFORE_MINE }).expect(200)).body;
     const first = page.items[0]!;
-    expect(Object.keys(first).sort()).toEqual(['slug', 'updatedAt']);
+    expect(Object.keys(first).sort()).toEqual(['addresses', 'slug', 'updatedAt']);
+    // A book of one title: both languages at its one address (story 15-14).
+    expect((first as unknown as { addresses: unknown }).addresses).toEqual({ fr: first.slug, en: first.slug });
     expect(new Date(first.updatedAt).toISOString()).toBe(first.updatedAt);
     expect(page.items).toHaveLength(2);
     expect(page.nextCursor).toBe(page.items[1]!.slug);
@@ -131,5 +134,54 @@ describe('sitemap (story 14-06): the public books and approved shops, by slug', 
   it('refuses a cursor that is not a slug', async () => {
     await http().get('/v1/sitemap/stores').query({ cursor: "x' OR 1=1" }).expect(400);
     await http().get('/v1/sitemap/books').query({ cursor: 'A' }).expect(400);
+  });
+
+  describe('one entry per book (story 15-14, criterion 9)', () => {
+    const world = pairWorld(`${PREFIX}pair-`, () => prisma);
+    afterEach(() => world.cleanUp());
+
+    type Entry = { slug: string; updatedAt: string; addresses: { fr: string; en: string } };
+    /** Every entry the books' sitemap lists for `slugs`, walking every page with its cursor. */
+    async function entries(slugs: string[], size: number): Promise<Entry[]> {
+      sitemapPaging.size = size;
+      try {
+        const found: Entry[] = [];
+        let cursor: string | null = `${PREFIX}pair`;
+        while (cursor) {
+          const page: { items: Entry[]; nextCursor: string | null } = (await http().get('/v1/sitemap/books').query({ cursor }).expect(200)).body;
+          found.push(...page.items.filter((item) => slugs.includes(item.addresses.fr) || slugs.includes(item.addresses.en)));
+          cursor = page.items.some((item) => item.slug.startsWith(`${PREFIX}pair-`)) ? page.nextCursor : null;
+        }
+        return found;
+      } finally {
+        sitemapPaging.size = SITEMAP_PAGE_SIZE;
+      }
+    }
+
+    it('the pair, in stock, sold out or withdrawn: one entry with its two canonical addresses, dated by either title; a cursor lists it once', async () => {
+      const pair = await world.pair();
+      const slugs = [pair.fr.slug, pair.en.slug];
+      const expected = [{ slug: pair.fr.slug, addresses: { fr: pair.fr.slug, en: pair.en.slug }, updatedAt: expect.any(String) }];
+      expect(await entries(slugs, SITEMAP_PAGE_SIZE)).toEqual(expected);
+      expect(await entries(slugs, 1)).toEqual(expected);
+      // A new price on either title dates the book.
+      for (const [index, listing] of [pair.copies.english, pair.copies.first].entries()) {
+        const later = new Date(Date.now() + (index + 1) * 60_000);
+        await prisma.$executeRaw`UPDATE "Listing" SET "updatedAt" = ${later} WHERE "id" = ${listing.id}`;
+        expect((await entries(slugs, SITEMAP_PAGE_SIZE))[0]!.updatedAt).toBe(later.toISOString());
+      }
+      await prisma.listing.updateMany({ where: { bookId: { in: [pair.fr.id, pair.en.id] } }, data: { quantity: 0 } });
+      expect(await entries(slugs, SITEMAP_PAGE_SIZE)).toEqual(expected);
+      await prisma.listing.updateMany({ where: { bookId: { in: [pair.fr.id, pair.en.id] } }, data: { status: 'WITHDRAWN' } });
+      expect(await entries(slugs, SITEMAP_PAGE_SIZE)).toEqual(expected);
+    });
+
+    it('a book whose only published copies are on the newer title is listed once, by its oldest printing', async () => {
+      const pair = await world.pair();
+      await prisma.listing.deleteMany({ where: { bookId: pair.fr.id } });
+      expect(await entries([pair.fr.slug, pair.en.slug], SITEMAP_PAGE_SIZE)).toEqual([
+        { slug: pair.fr.slug, addresses: { fr: pair.fr.slug, en: pair.en.slug }, updatedAt: expect.any(String) },
+      ]);
+    });
   });
 });
