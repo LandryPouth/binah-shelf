@@ -70,7 +70,7 @@ export function heldRefund(order: EscrowOrder, lines: readonly RefundLine[], ref
 /** The number that paid, as the payment kept it. `lastTry`: the paid operation is its intent's latest. */
 export type Payer = { msisdn: string; operator: PaymentOperator; lastTry: boolean };
 
-export type WaitingReason = 'NUMBER_UNKNOWN' | 'ABOVE_MAX' | 'ORANGE_NUMBER';
+export type WaitingReason = 'NUMBER_UNKNOWN' | 'ABOVE_MAX' | 'ORANGE_NUMBER' | 'DAILY_LIMIT';
 
 const NATIONAL_MOBILE = /^6[0-9]{8}$/;
 
@@ -78,14 +78,16 @@ const NATIONAL_MOBILE = /^6[0-9]{8}$/;
 export const payerOperator = (msisdn: string, paidAs: PaymentOperator): PaymentOperator => operatorOf(msisdn) ?? paidAs;
 
 /**
- * Why a refund waits for the owner instead of leaving, or null. A later try may have changed the
- * intent's number, so only the latest one's is the payer's. Orange last: `toOrange` lifts that one
- * only (MMGate, question 15: whether another SIM may pay an Orange code).
+ * Why a refund waits instead of leaving, or null. A later try may have changed the intent's number,
+ * so only the latest one's is the payer's. `toOrange` lifts the Orange wait (MMGate, question 15:
+ * whether another SIM may pay an Orange code). Last, the day's limit (`roomXaf`, 08-14): above what
+ * is left the job would stop all the money going out, so the refund waits and is tried again.
  */
-export function waitingReason({ msisdn, operator, lastTry }: Payer, amountXaf: number, toOrange: boolean): WaitingReason | null {
+export function waitingReason({ msisdn, operator, lastTry }: Payer, amountXaf: number, toOrange: boolean, roomXaf: number): WaitingReason | null {
   if (!lastTry || !NATIONAL_MOBILE.test(msisdn)) return 'NUMBER_UNKNOWN';
   if (amountXaf > DISBURSEMENT_MAX_XAF) return 'ABOVE_MAX';
   if (!toOrange && (operator === 'ORANGE' || operatorOf(msisdn) === 'ORANGE')) return 'ORANGE_NUMBER';
+  if (amountXaf > roomXaf) return 'DAILY_LIMIT';
   return null;
 }
 

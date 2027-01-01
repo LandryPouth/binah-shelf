@@ -14,6 +14,7 @@ import {
   databaseNow,
   DisbursementHooks,
   DisbursementJob,
+  Disbursements,
   EscrowRelease,
   MmgateProvider,
   PAYMENT_PROVIDER,
@@ -89,6 +90,11 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     ledger = app.get(Ledger);
     audit = app.get(AuditService);
     provider = app.get<PaymentProvider>(PAYMENT_PROVIDER);
+    // The day's limit and the gate count every disbursement of this database: what other files left goes.
+    const left = { refund: { is: null } };
+    await prisma.providerOperation.deleteMany({ where: { kind: 'DISBURSE', disbursement: left } });
+    while ((await prisma.disbursement.deleteMany({ where: { ...left, retry: { is: null } } })).count > 0);
+    await prisma.moneyOutGate.updateMany({ data: { stoppedAt: null, stopCode: null, stopId: null, stopDisbursementId: null, alertedAt: null } });
   });
 
   beforeEach(async () => {
@@ -475,6 +481,58 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     expect(await onlyRefund(big)).toMatchObject({ status: 'WAITING_OWNER' });
     await send();
     expect(await onlyRefund(orange)).toMatchObject({ status: 'PAID' });
+  });
+
+  /** A batch of payouts of 900 000 F, queued: 100 000 F left of the day's 1 000 000. */
+  async function payoutBatch() {
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      // Not due for a month: this file's job leaves them queued.
+      const row = await prisma.disbursement.create({ data: { kind: 'SHOP', originId: randomUUID(), operator: 'MTN', msisdn: '671731400', amountXaf: 450_000, nextStepAt: new Date(Date.now() + 30 * DAY), triesFrom: new Date() } });
+      ids.push(row.id);
+    }
+    return {
+      /** Each one asked of the provider and paid. */
+      async asked() {
+        for (const id of ids) {
+          await prisma.providerOperation.create({ data: { disbursementId: id, kind: 'DISBURSE', state: 'SUCCEEDED', amountXaf: 450_000, idoper: `SIM-batch-${randomUUID()}`, settledAt: new Date() } });
+          await prisma.disbursement.update({ where: { id }, data: { status: 'SUCCEEDED', settledAt: new Date() } });
+        }
+      },
+      async gone() {
+        await prisma.providerOperation.deleteMany({ where: { disbursementId: { in: ids } } });
+        await prisma.disbursement.deleteMany({ where: { id: { in: ids } } });
+      },
+    };
+  }
+
+  it('the day’s limit (08-14): a refund above what is left waits and the gate stays open; it leaves once there is room', async () => {
+    const o = await paid('day-limit', { prices: [150_000] });
+    await decided(o);
+    const sentBatch = await payoutBatch();
+    await sentBatch.asked();
+    await sweeps.sweep();
+    await send(3);
+    expect(await app.get(Disbursements).gate()).toMatchObject({ stopped: false });
+    expect(sent).not.toHaveBeenCalled();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'WAITING_OWNER', reason: 'DAILY_LIMIT', disbursementId: null });
+    expect(await balance(o, 'REFUNDS_PENDING')).toBe((await onlyRefund(o)).amountXaf);
+    await sweeps.sweep();
+    expect(reports('REFUND_WAITING')).toHaveLength(1);
+    await sentBatch.gone();
+
+    // Queued and not asked yet counts too: it leaves before the refund, and would fill the day.
+    const queuedBatch = await payoutBatch();
+    await sweeps.sweep();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'WAITING_OWNER', reason: 'DAILY_LIMIT' });
+    await queuedBatch.gone();
+
+    await sweeps.sweep();
+    await sweeps.sweep();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'QUEUED', reason: null });
+    await send();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+    expect(await disbursementsOf(o)).toHaveLength(1);
   });
 
   it('criterion 9: an order already released gets no refund and no entry', async () => {

@@ -16,8 +16,8 @@ const MIN_HOLD_MS = 5_000;
 const ALERT_AGAIN_MS = 24 * 3_600_000;
 
 /**
- * Every minute (story 08-07): starts the refunds due, sends those that waited for `REFUND_TO_ORANGE`,
- * and tells the owner of the ones waiting or failed. The work lists are read without lock, by id, page
+ * Every minute (story 08-07): sends those that waited for `REFUND_TO_ORANGE` or for room under the
+ * day's limit (first, so that new ones do not take their room), starts the refunds due, and tells the owner of the ones waiting or failed. The work lists are read without lock, by id, page
  * by page; each case has its own transaction, and one that fails is reported and does not stop the rest.
  */
 @Injectable()
@@ -44,8 +44,8 @@ export class RefundSweeps {
 
   /** One pass. Answers how many refunds it started. `now`: when the alerts are counted from. */
   async sweep(now: Date = new Date()): Promise<number> {
+    await this.sendWaiting();
     const started = (await this.fromDisputes()) + (await this.fromSetAside());
-    if (this.refunds.toOrange) await this.sendWaiting();
     await this.alert(now);
     if (started > 0) this.logger.log(`Refunds started: ${started}`);
     return started;
@@ -92,7 +92,8 @@ export class RefundSweeps {
   }
 
   private async sendWaiting(): Promise<void> {
-    const waiting = await this.prisma.refund.findMany({ where: { status: 'WAITING_OWNER', reason: 'ORANGE_NUMBER' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, orderId: true, operationId: true } });
+    const reasons = this.refunds.toOrange ? ['DAILY_LIMIT', 'ORANGE_NUMBER'] : ['DAILY_LIMIT'];
+    const waiting = await this.prisma.refund.findMany({ where: { status: 'WAITING_OWNER', reason: { in: reasons } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, orderId: true, operationId: true } });
     for (const { id, orderId, operationId } of waiting) await this.attempt(() => this.refunds.sendWaiting(id), orderId, operationId);
   }
 

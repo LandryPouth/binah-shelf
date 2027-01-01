@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import { operatorOf } from '../../common/phone/cameroon-phone.js';
@@ -6,9 +6,10 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import type { DisbursementKind, PaymentOperator } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { databaseNow } from '../database-clock.js';
-import { lockGate, MONEY_OUT_GATE_ID } from './disbursement-book.js';
+import { askedInADaySql, lockGate, MONEY_OUT_GATE_ID } from './disbursement-book.js';
 import { DisbursementHooks } from './disbursement-hooks.js';
 import { DISBURSEMENT_MAX_XAF, paidOf } from './disbursement-rule.js';
+import { MONEY_OUT_CONFIG, type MoneyOutConfig } from './money-out.config.js';
 
 export type QueueRequest = {
   kind: DisbursementKind;
@@ -44,7 +45,25 @@ export class Disbursements {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly hooks: DisbursementHooks,
+    @Inject(MONEY_OUT_CONFIG) private readonly money: MoneyOutConfig,
   ) {}
+
+  /**
+   * What may still be queued under the day's limit (story 08-07): the limit, less what was asked in the
+   * last 24 h and what is queued or under way and not asked yet. Above it the job stops the gate for
+   * everyone: a caller who can wait queues only what fits. Reads only, takes no lock: two callers at
+   * once see the same room.
+   */
+  async roomLeft(tx: Prisma.TransactionClient): Promise<number> {
+    const now = await databaseNow(tx);
+    // One statement, one snapshot: read in two, a piece the job commits between them would count in neither.
+    const [row] = await tx.$queryRaw<{ taken: bigint }[]>`
+      SELECT (${askedInADaySql(now)} + (
+        SELECT COALESCE(sum(d."amountXaf" - (SELECT COALESCE(sum(o."amountXaf"), 0) FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED')), 0)
+        FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS')
+      ))::bigint AS "taken"`;
+    return this.money.dailyMaxXaf - Number(row?.taken);
+  }
 
   /**
    * One row, once per `(kind, originId)`: the same call again answers `already`, another number,

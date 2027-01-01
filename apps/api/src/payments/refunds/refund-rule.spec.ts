@@ -86,28 +86,38 @@ describe('why money is given back (story 08-07)', () => {
 
 describe('whether a refund may leave by itself (story 08-07)', () => {
   const payer = { msisdn: '671731400', operator: 'MTN' as const, lastTry: true };
+  /** The day's limit, all of it still free. */
+  const ROOM = 1_000_000;
 
   it('the number that paid, MTN, up to 500 000 F: it leaves', () => {
-    expect(waitingReason(payer, 500_000, false)).toBeNull();
+    expect(waitingReason(payer, 500_000, false, ROOM)).toBeNull();
   });
 
   it('a number that may not be the one that paid, or masked: NUMBER_UNKNOWN', () => {
-    expect(waitingReason({ ...payer, lastTry: false }, 100, true)).toBe('NUMBER_UNKNOWN');
-    expect(waitingReason({ ...payer, msisdn: '*******00' }, 100, true)).toBe('NUMBER_UNKNOWN');
+    expect(waitingReason({ ...payer, lastTry: false }, 100, true, ROOM)).toBe('NUMBER_UNKNOWN');
+    expect(waitingReason({ ...payer, msisdn: '*******00' }, 100, true, ROOM)).toBe('NUMBER_UNKNOWN');
   });
 
   it('500 001 F: ABOVE_MAX, also for an Orange number allowed to leave', () => {
-    expect(waitingReason(payer, 500_001, false)).toBe('ABOVE_MAX');
-    expect(waitingReason({ ...payer, msisdn: '699731400', operator: 'ORANGE' }, 500_001, false)).toBe('ABOVE_MAX');
+    expect(waitingReason(payer, 500_001, false, ROOM)).toBe('ABOVE_MAX');
+    expect(waitingReason({ ...payer, msisdn: '699731400', operator: 'ORANGE' }, 500_001, false, ROOM)).toBe('ABOVE_MAX');
   });
 
   it('an Orange number, by its prefix or by what the payment was: ORANGE_NUMBER while the switch is off', () => {
-    expect(waitingReason({ ...payer, msisdn: '699731400', operator: 'MTN' }, 100, false)).toBe('ORANGE_NUMBER');
-    expect(waitingReason({ ...payer, operator: 'ORANGE' }, 100, false)).toBe('ORANGE_NUMBER');
-    expect(waitingReason({ ...payer, msisdn: '699731400', operator: 'ORANGE' }, 100, true)).toBeNull();
+    expect(waitingReason({ ...payer, msisdn: '699731400', operator: 'MTN' }, 100, false, ROOM)).toBe('ORANGE_NUMBER');
+    expect(waitingReason({ ...payer, operator: 'ORANGE' }, 100, false, ROOM)).toBe('ORANGE_NUMBER');
+    expect(waitingReason({ ...payer, msisdn: '699731400', operator: 'ORANGE' }, 100, true, ROOM)).toBeNull();
     // The door of the money refuses a number sent under the other operator: the prefix wins when it says one.
     expect(payerOperator('671731400', 'ORANGE')).toBe('MTN');
     expect(payerOperator('699731400', 'MTN')).toBe('ORANGE');
     expect(payerOperator('620000000', 'ORANGE')).toBe('ORANGE');
+  });
+
+  it('more than what is left of the day’s limit: DAILY_LIMIT, after every other reason', () => {
+    expect(waitingReason(payer, 150_000, false, 100_000)).toBe('DAILY_LIMIT');
+    expect(waitingReason(payer, 100_000, false, 100_000)).toBeNull();
+    expect(waitingReason(payer, 100, false, -1)).toBe('DAILY_LIMIT');
+    expect(waitingReason(payer, 500_001, false, 0)).toBe('ABOVE_MAX');
+    expect(waitingReason({ ...payer, operator: 'ORANGE' }, 150_000, false, 0)).toBe('ORANGE_NUMBER');
   });
 });

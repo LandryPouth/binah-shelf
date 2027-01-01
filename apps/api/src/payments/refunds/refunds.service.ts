@@ -107,18 +107,21 @@ export class Refunds {
     });
   }
 
-  /** `REFUND_TO_ORANGE=on`: a refund that waited for an Orange number leaves, the number checked again. */
+  /**
+   * A refund that waited leaves, the number and the day's room checked again: one for an Orange number
+   * once `REFUND_TO_ORANGE=on`, one above the day's limit once there is room.
+   */
   sendWaiting(refundId: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      if (!this.toOrange) return false;
       const found = await tx.refund.findUnique({ where: { id: refundId }, select: { orderId: true } });
       if (!found || !(await this.locked(tx, found.orderId))) return false;
       const refund = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
-      if (refund.status !== 'WAITING_OWNER' || refund.reason !== 'ORANGE_NUMBER') return false;
+      if (refund.status !== 'WAITING_OWNER' || (refund.reason !== 'DAILY_LIMIT' && !(refund.reason === 'ORANGE_NUMBER' && this.toOrange))) return false;
       const payer = await this.payer(tx, refund.operationId);
-      const reason = waitingReason(payer, refund.amountXaf, true);
+      const reason = waitingReason(payer, refund.amountXaf, this.toOrange, await this.disbursements.roomLeft(tx));
       if (reason) {
-        await tx.refund.update({ where: { id: refundId }, data: { reason, alertedAt: null } });
+        // A new reason is told at once; the same one once a day, as before.
+        if (reason !== refund.reason) await tx.refund.update({ where: { id: refundId }, data: { reason, alertedAt: null } });
         return false;
       }
       const disbursementId = await this.queue(tx, refundId, payer, refund.amountXaf);
@@ -138,7 +141,7 @@ export class Refunds {
     const id = randomUUID();
     const { amountXaf, booksXaf, whole, items } = refund;
     const payer = await this.payer(tx, operationId);
-    const reason = waitingReason(payer, amountXaf, this.toOrange);
+    const reason = waitingReason(payer, amountXaf, this.toOrange, await this.disbursements.roomLeft(tx));
     // The refund is booked even when it cannot leave: the shop's money is not frozen with it.
     const disbursementId = reason ? null : await this.queue(tx, id, payer, amountXaf);
     await tx.refund.create({
