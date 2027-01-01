@@ -56,6 +56,7 @@ const BOOK: BookPage = {
   maxPriceXaf: 14500,
   sameRayon: [],
   otherTitles: [],
+  joinable: false,
 };
 
 const metadata = (locale: string, book: BookPage | null = BOOK) => {

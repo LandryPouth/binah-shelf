@@ -194,7 +194,7 @@ function BookView({
             {book.title}
           </h1>
           <p className="mt-1.5 text-muted desktop:mt-2.5 desktop:text-lg desktop:text-ink">{book.author}</p>
-          <BookTitles titles={book.otherTitles} admin={admin} />
+          <BookTitles titles={book.otherTitles} admin={admin} join={book.joinable ? { slug: book.slug, author: book.author } : null} />
           {cheapest ? <OffersCount book={shown} className="mt-3 desktop:mt-4.5" /> : null}
 
           {book.summary ? (
