@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-01T00:33:41.469Z",
+  "story": "epics/epic-08-payment/story-08-04-ledger-and-escrow",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "deep"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-01T00:33:39.260Z",
+    "git": {
+      "commit": "8616eb8f984499427667b4bb0c8392bfa1e434f4",
+      "shortCommit": "8616eb8",
+      "branch": "story-08-04-ledger",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2579ae49040bd3b33b0dfda28d22e6182f7d3568"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -24,3 +24,5 @@ export { OrderPickupWindowDto } from '../orders.dto.js';
 export { disputeOrder, disputeOrderById, type DisputeOrder, type DisputeOrderItem } from '../dispute-facts.js';
 // Story 09-05: the owner's desk — an order's steps and buyer's name, and the queue's refs and shop names.
 export { disputeOrderLabels, disputeOrderSteps, type DisputeOrderSteps } from '../dispute-facts.js';
+// Story 08-04: what `payments` reads of an order to hold its money.
+export { type EscrowFacts, escrowFacts } from '../escrow-facts.js';
