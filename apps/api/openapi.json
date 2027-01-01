@@ -20503,7 +20503,7 @@
           "amountXaf": {
             "type": "number",
             "nullable": true,
-            "description": "SENDING, WAITING, CHECKING: the payout under way; PLANNED: what leaves next"
+            "description": "SENDING, WAITING, CHECKING: the payout under way; PLANNED: the most that leaves next, a busy day may send a part"
           },
           "sentXaf": {
             "type": "number",

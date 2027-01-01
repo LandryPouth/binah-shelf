@@ -5704,7 +5704,7 @@ export interface components {
              * @enum {string}
              */
             state: "SENDING" | "WAITING" | "CHECKING" | "SUSPENDED" | "OWING" | "BELOW_MIN" | "NUMBER_REFUSED" | "NO_NUMBER" | "NUMBER_LATER" | "NUMBER_PENDING" | "PAUSED" | "PLANNED";
-            /** @description SENDING, WAITING, CHECKING: the payout under way; PLANNED: what leaves next */
+            /** @description SENDING, WAITING, CHECKING: the payout under way; PLANNED: the most that leaves next, a busy day may send a part */
             amountXaf: number | null;
             /** @description Of the payout under way, what the provider confirmed already sent, in F; else 0 */
             sentXaf: number;

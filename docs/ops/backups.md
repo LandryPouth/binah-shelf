@@ -210,7 +210,8 @@ argent, et une libération ne se reprend pas. `ESCROW_RELEASE_ENABLED=false` lai
    l'était avant), puis relancer ([runbook.md](runbook.md), « L'argent ne sort plus »).
    `PAYOUT_BATCH_ENABLED` : **le lot de 10 h** (story 08-06) voit encore disponible l'argent d'un
    versement parti depuis la sauvegarde et le **paierait une deuxième fois**. Ne le remettre à
-   `true` (ou le retirer) qu'une fois chacun de ces versements inscrit au grand livre.
+   `true` (ou le retirer) qu'une fois chacun de ces versements inscrit au grand livre : la story 08-18
+   donne l'écriture, un versement payé à la main (`SHOP_PAID_BY_HAND`).
    `ESCROW_RELEASE_ENABLED` : ne le remettre à `true` (ou le retirer) qu'une fois vérifiés les
    litiges ouverts depuis la sauvegarde (dans l'ancienne base si elle répond, sinon auprès des
    lecteurs et des boutiques) ; tant que l'un d'eux manque à la base restaurée et n'est pas réglé,

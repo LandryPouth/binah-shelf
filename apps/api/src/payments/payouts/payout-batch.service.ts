@@ -12,13 +12,13 @@ import { Disbursements } from '../disbursements/disbursements.service.js';
 import { MONEY_OUT_CONFIG, type MoneyOutConfig } from '../disbursements/money-out.config.js';
 import { payoutNumberReady } from '../payout-number.js';
 import { PAYOUT_BATCH_CONFIG, type PayoutBatchConfig } from './payout-batch.config.js';
-import { batchHour, batchLimitXaf, doualaDay, isLastPass, numberRefused, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, previousLastPassAt } from './payout-rule.js';
+import { batchHour, batchLimitXaf, doualaDay, fullRoomAt, isLastPass, numberRefused, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, payoutTurn, previousLastPassAt } from './payout-rule.js';
 
 /** The job's name in the scheduler, so a test can see it (and stop it). */
 export const PAYOUT_BATCH_JOB = 'payoutBatch';
 
-/** A shop whose payout did not fit in the day's room. `overdue`: its money was already due on an earlier day. */
-type NoRoom = { overdue: boolean; lastPass: boolean };
+/** A shop whose payout did not fit in the day's room. `overdue`: its money was already due on an earlier day; `hold`: nothing behind it is queued. */
+type NoRoom = { overdue: boolean; hold: boolean };
 
 /** `Payout.day` of `at`. */
 const dayOf = (at: Date): Date => new Date(`${doualaDay(at)}T00:00:00Z`);
@@ -35,6 +35,10 @@ export const UNFINISHED_PAYOUT = ['QUEUED', 'HELD', 'UNKNOWN'] as const;
 @Injectable()
 export class PayoutBatch {
   private readonly logger = new Logger(PayoutBatch.name);
+  /** The day whose last pass ran here, and the shops said to wait on `saidDay`. A restart forgets, and may say one once more. */
+  private lastPassDay = '';
+  private saidDay = '';
+  private readonly said = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -75,26 +79,26 @@ export class PayoutBatch {
   /** One pass. `clock` lets a test add an offset to the database's time. */
   async pass(clock: Clock = DATABASE_CLOCK): Promise<void> {
     // The hour is the database's, whatever clock woke the job.
-    if (!batchHour(clock(await databaseNow(this.prisma))) || (await this.paused())) return;
+    const now = clock(await databaseNow(this.prisma));
+    if (!batchHour(now) || (await this.paused())) return;
     // `MONEY_OUT_DAILY_MAX_XAF` too low for any payout: no shop would ever be paid, so it is said.
     if (this.capXaf() < PAYOUT_MIN_XAF) {
       this.logger.error(`Payout batch: the day’s limit leaves under ${PAYOUT_MIN_XAF} F a payout, none is queued`);
       this.reporter.capture(new Error('PAYOUT_BATCH_LIMIT_TOO_LOW'), { source: 'payment', errorCode: 'PAYOUT_BATCH_LIMIT_TOO_LOW' });
       return;
     }
+    const lastPass = isLastPass(now);
+    // Yesterday's last pass did not run here: who waited then is said now.
+    const unsaid = this.lastPassDay !== doualaDay(previousLastPassAt(now));
     for (const storeId of await this.candidates()) {
       // Read again for each shop: a gate stopped in the middle of a pass queues nothing more.
       if (await this.paused()) return;
       try {
         const noRoom = await this.payShop(storeId, clock);
         if (!noRoom) continue;
-        if (noRoom.lastPass) {
-          this.logger.warn(`Payout of shop ${storeId}: no room left today`);
-          this.reporter.capture(new Error('PAYOUT_BATCH_WAITING'), { source: 'payment', errorCode: 'PAYOUT_BATCH_WAITING', storeId });
-        }
-        // Money due since an earlier day keeps its turn: the shops behind would take the room as it
-        // frees itself, every day, and this one would never fit.
-        if (noRoom.overdue) return;
+        if (lastPass || (unsaid && noRoom.overdue)) this.sayWaiting(storeId, now);
+        // It keeps its turn: the shops behind would take the room as it frees itself, every day.
+        if (noRoom.hold) break;
       } catch (error) {
         // Another batch was first (the day's or the unfinished one's unique index): rolled back whole.
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;
@@ -102,17 +106,36 @@ export class PayoutBatch {
         this.reporter.capture(error, { source: 'payment', errorCode: 'PAYOUT_BATCH_FAILED', storeId });
       }
     }
+    if (lastPass) this.lastPassDay = doualaDay(now);
+  }
+
+  /** A shop's money had no room on a whole day: said once a day. */
+  private sayWaiting(storeId: string, now: Date): void {
+    const day = doualaDay(now);
+    if (this.saidDay !== day) this.said.clear();
+    this.saidDay = day;
+    if (this.said.has(storeId)) return;
+    this.said.add(storeId);
+    this.logger.warn(`Payout of shop ${storeId}: no room for it in the day’s limit`);
+    this.reporter.capture(new Error('PAYOUT_BATCH_WAITING'), { source: 'payment', errorCode: 'PAYOUT_BATCH_WAITING', storeId });
   }
 
   /**
-   * The shops with 500 F available, the one waiting longest since its last paid payout first (never
-   * paid: first of all, then by id). Nothing is locked nor decided: each is read again on its turn.
+   * The shops with 500 F available, the one whose latest payout is the oldest first, whatever became
+   * of it: one that fails every day goes behind the others like any other. Without a payout, a shop
+   * counts from its first number, so a new one does not pass before those already waiting. Nothing is
+   * locked nor decided: each is read again on its turn.
    */
   private async candidates(): Promise<string[]> {
     const storeIds = await shopsWithAtLeast(this.prisma, 'SHOP_AVAILABLE', PAYOUT_MIN_XAF);
-    const paid = await this.prisma.payout.groupBy({ by: ['storeId'], where: { storeId: { in: storeIds }, status: 'PAID' }, _max: { endedAt: true } });
-    const lastPaid = new Map(paid.map(({ storeId, _max }) => [storeId, _max.endedAt!.getTime()]));
-    return storeIds.sort((a, b) => (lastPaid.get(a) ?? 0) - (lastPaid.get(b) ?? 0) || a.localeCompare(b));
+    const where = { storeId: { in: storeIds } };
+    const [numbers, payouts] = await Promise.all([
+      this.prisma.payoutNumber.groupBy({ by: ['storeId'], where, _min: { createdAt: true } }),
+      this.prisma.payout.groupBy({ by: ['storeId'], where, _max: { createdAt: true } }),
+    ]);
+    // The second list wins: a payout says more than the number.
+    const since = new Map([...numbers.map((row) => [row.storeId, row._min.createdAt!.getTime()] as const), ...payouts.map((row) => [row.storeId, row._max.createdAt!.getTime()] as const)]);
+    return storeIds.sort((a, b) => (since.get(a) ?? 0) - (since.get(b) ?? 0) || a.localeCompare(b));
   }
 
   /** One shop's payout of the day, whole or not at all. READ COMMITTED: each read sees what committed before it. */
@@ -130,14 +153,19 @@ export class PayoutBatch {
         // MMGate refused this number (310): nothing more to it until it changes, or 08-19 clears it.
         const latest = await tx.payout.findFirst({ where: { storeId }, orderBy: [{ day: 'desc' }], select: { status: true, reason: true, numberClearedAt: true, payoutNumber: { select: { msisdn: true } } } });
         if (numberRefused(latest, number.msisdn)) return;
-        const amountXaf = payoutAmountXaf(await balanceOf(tx, 'SHOP_AVAILABLE', { storeId }), this.capXaf());
-        if (amountXaf === null) return;
-        // Too big for what is left of the day: this shop waits.
-        if (amountXaf > (await this.doors.roomXaf(tx, now, batchLimitXaf(this.money.dailyMaxXaf)))) {
+        const wantedXaf = payoutAmountXaf(await balanceOf(tx, 'SHOP_AVAILABLE', { storeId }), this.capXaf());
+        if (wantedXaf === null) return;
+        const limitXaf = batchLimitXaf(this.money.dailyMaxXaf);
+        const { payoutsXaf, otherXaf } = await this.doors.usedXaf(tx, now);
+        const roomXaf = limitXaf - payoutsXaf - otherXaf;
+        let amountXaf = wantedXaf;
+        if (wantedXaf > roomXaf) {
           // Due before today: 500 F were there at yesterday's last pass, and yesterday paid it nothing.
           const before = previousLastPassAt(now);
           const overdue = !(await tx.payout.count({ where: { storeId, day: dayOf(before) } })) && (await balanceOf(tx, 'SHOP_AVAILABLE', { storeId }, before)) >= PAYOUT_MIN_XAF;
-          return { overdue, lastPass: isLastPass(now) };
+          const turn = payoutTurn({ amountXaf: wantedXaf, roomXaf, laterRoomXaf: await this.doors.roomXaf(tx, fullRoomAt(now), limitXaf), payoutsXaf, overdue });
+          if (typeof turn === 'string') return { overdue, hold: turn === 'HOLD' };
+          amountXaf = turn;
         }
 
         const id = randomUUID();

@@ -121,15 +121,24 @@ export class Disbursements {
    * never as neither. Reads only, no lock: the day's limit that counts is the job's, under the gate's.
    */
   async roomXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date, limitXaf: number): Promise<number> {
+    const { payoutsXaf, otherXaf } = await this.usedXaf(db, now);
+    return limitXaf - payoutsXaf - otherXaf;
+  }
+
+  /** What `roomXaf` takes off at `now` (an instant to come: what will still count then), the shops' payouts apart from the rest. */
+  async usedXaf(db: Pick<Prisma.TransactionClient, '$queryRaw'>, now: Date): Promise<{ payoutsXaf: number; otherXaf: number }> {
     const since = new Date(now.getTime() - 24 * 3_600_000);
-    const [row] = await db.$queryRaw<{ usedXaf: bigint }[]>`
-      SELECT (
-        (SELECT COALESCE(SUM("amountXaf"), 0) FROM "ProviderOperation"
-          WHERE "kind" = 'DISBURSE' AND "state" <> 'CANCELLED' AND "createdAt" > ${since})
-        + (SELECT COALESCE(SUM(d."amountXaf" - COALESCE((SELECT SUM(o."amountXaf") FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED'), 0)), 0)
-          FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS'))
-      )::bigint AS "usedXaf"`;
-    return limitXaf - Number(row!.usedXaf);
+    const [row] = await db.$queryRaw<{ payoutsXaf: bigint; otherXaf: bigint }[]>`
+      SELECT COALESCE(SUM(used."xaf") FILTER (WHERE used."kind" = 'SHOP'), 0)::bigint AS "payoutsXaf",
+             COALESCE(SUM(used."xaf") FILTER (WHERE used."kind" IS DISTINCT FROM 'SHOP'), 0)::bigint AS "otherXaf"
+      FROM (
+        SELECT d."kind", o."amountXaf" AS "xaf" FROM "ProviderOperation" o LEFT JOIN "Disbursement" d ON d."id" = o."disbursementId"
+          WHERE o."kind" = 'DISBURSE' AND o."state" <> 'CANCELLED' AND o."createdAt" > ${since}
+        UNION ALL
+        SELECT d."kind", d."amountXaf" - COALESCE((SELECT SUM(o."amountXaf") FROM "ProviderOperation" o WHERE o."disbursementId" = d."id" AND o."state" <> 'CANCELLED'), 0)
+          FROM "Disbursement" d WHERE d."status" IN ('QUEUED', 'IN_PROGRESS')
+      ) used`;
+    return { payoutsXaf: Number(row!.payoutsXaf), otherXaf: Number(row!.otherXaf) };
   }
 
   /**

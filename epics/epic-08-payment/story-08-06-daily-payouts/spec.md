@@ -20,18 +20,20 @@ Every morning at 10:00, each shop that has at least 500 F available receives one
 
 - One job, `PAYOUT_BATCH`, cron lock 19, every 10 minutes from 10:00 to 11:50 in Africa/Douala. The first pass does the work. The later ones catch up: an API that was down, a gate restarted at 10:20, a room that frees itself. Day and hour are read on the **database's** clock, in Douala time.
 - A pass queues nothing when `PAYOUT_BATCH_ENABLED=false`, when `MONEY_OUT` is off, or when the gate is stopped or missing. The money stays available.
-- Candidates: every shop whose available balance is at least 500 F, the one that has waited longest since its last paid payout first (never paid: first of all, then by shop id). Reading candidates locks nothing and decides nothing: each shop is read again in its own transaction.
+- Candidates: every shop whose available balance is at least 500 F, the one whose latest payout, whatever its end, is the oldest first (no payout yet: counted from its first payout number; then by shop id). Reading candidates locks nothing and decides nothing: each shop is read again in its own transaction.
 - One transaction per shop, READ COMMITTED, in this order:
   1. `payoutNumberReady(tx, storeId)`, the **first statement**. Null: pay nothing.
   2. The shop's row, `FOR NO KEY UPDATE`.
   3. No payout of this shop for today, none unfinished (`QUEUED`, `HELD`, `UNKNOWN`), and its number was not refused by MMGate (below).
   4. `balanceOf(SHOP_AVAILABLE, { storeId })`. The amount is the balance, 500 000 F and the batch's share of the day's limit (90 %, whole francs) at most. Under 500 F: nothing.
-  5. The amount fits in the room. If not, this shop waits for a later pass or the next day, and the next shop is tried.
+  5. The amount fits in the room. If not:
+     - its money is due since today only: this shop waits for a later pass or the next day, and the next shop is tried;
+     - it is **overdue** (500 F available at yesterday's 11:50 and no payout yesterday): while the 11:00 pass will have more room for it, it waits and the pass ends, so nothing behind it takes that room. Else it takes the room that is left, if that is 500 F or more and at least half of what it could get with no other payout in the window; the rest leaves another day and the next shop is tried. Else the pass ends. Why nobody waits for ever: plan.md, Decisions, round 3.
   6. `Disbursements.queue(tx, { kind: 'SHOP', originId: payout id, … })`, the payout's id being chosen just before.
   7. The `Payout` row.
   8. The ledger: `PAYOUT_QUEUED`.
 - No provider call in it. A shop whose transaction fails is reported (`PAYOUT_BATCH_FAILED`, the shop's id only) and the others go on.
-- **Above 500 000 F** (08-14's limit for one disbursement): 500 000 F today, the rest stays available and leaves the next day, in another `Payout` row. Never two payouts of one shop on one day. The same when the day's limit is lowered: one payout is 90 % of it at most. A limit that leaves under 500 F queues nothing, is reported (`PAYOUT_BATCH_LIMIT_TOO_LOW`) and reads `PAUSED`.
+- **Above 500 000 F** (08-14's limit for one disbursement): 500 000 F today, the rest stays available and leaves another day, in another `Payout` row. Never two payouts of one shop on one day. The same when the day's limit is lowered: one payout is 90 % of it at most. A limit that leaves under 500 F queues nothing, is reported (`PAYOUT_BATCH_LIMIT_TOO_LOW`) and reads `PAUSED`.
 - **Room** = 90 % of 08-14's daily limit (900 000 F of 1 000 000 F), less what was asked from MMGate in the last 24 h, less what is queued or being sent and not asked yet, payouts and refunds together. What is `HELD` or `UNKNOWN` is not taken off: it leaves only by the owner's hand, and two held payouts of 500 000 F would otherwise stop every shop's money for as long as they wait. The batch then never causes the `DAILY_LIMIT` stop by itself. The 10 % left is for the readers' refunds.
 
 ### What becomes of a payout
@@ -70,7 +72,7 @@ The hook of kind `SHOP`, registered at start, runs in 08-14's transaction.
 | `NUMBER_LATER` | no payable number, or a refused one, and a replacement scheduled; `at` = its date |
 | `NUMBER_PENDING` | no payable number, or a refused one, and a replacement not confirmed yet (code, holder check, « Oui », admin) |
 | `PAUSED` | gate stopped, `MONEY_OUT` off or batch disabled |
-| `PLANNED` | none of these: `amountXaf` (the batch's amount), `at` = today's 10:00 until the 11:50 pass, even once past (unless today has its payout), else tomorrow's |
+| `PLANNED` | none of these: `amountXaf` (the batch's amount, the most that leaves: a busy day may send a part), `at` = today's 10:00 until the 11:50 pass, even once past (unless today has its payout), else tomorrow's |
 
 - `last`: the latest finished payout (`amountXaf`, `paidXaf`, `status`, `at`), or null.
 - The number is always masked. No other shop's money can be asked: the route takes no parameter.

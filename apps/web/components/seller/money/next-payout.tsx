@@ -71,6 +71,7 @@ export function NextPayout({ payout, now }: { payout: NextPayoutView; now: Date 
           {/* Past 10:00 with today's passes still running: it may leave today, or tomorrow. */}
           <p className={LINE}>{new Date(payout.at!) <= now ? t("plannedNow", { number }) : t("planned", { day: day(payout.at!), date: format.date(payout.at!), number })}</p>
           {payout.availableXaf > payout.amountXaf! ? <p className="mt-1 max-w-[560px] text-[15px] text-ink-2 tabular-nums">{t("more", { max: underWay })}</p> : null}
+          <p className="mt-1 max-w-[560px] text-[15px] text-ink-2">{t("busy")}</p>
         </>
       ) : (
         <p className={LINE}>{line()}</p>

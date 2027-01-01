@@ -410,19 +410,19 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     await checkLedger(...pages.map((p) => p.id));
   });
 
-  /** `count` shops, ids in order: never paid, they are taken by id. */
-  async function inIdOrder(labels: string[]) {
+  /** Shops never paid: they are taken in this order, their first numbers'. */
+  async function inTurn(labels: string[]) {
     const shops = [];
     for (const label of labels) shops.push(await shop(label));
-    return shops.sort((a, b) => a.id.localeCompare(b.id));
+    return shops;
   }
 
   /** What was asked from MMGate, or waits, outside this batch: a reader's refund, 08-07's. */
-  async function refund(amountXaf: number, status: 'SUCCEEDED' | 'HELD' | 'QUEUED' | 'IN_PROGRESS', askedAt?: Date, askedXaf = amountXaf) {
+  async function refund(amountXaf: number, status: 'SUCCEEDED' | 'HELD' | 'QUEUED' | 'IN_PROGRESS', askedAt?: Date, askedXaf = amountXaf, kind: 'REFUND' | 'SHOP' = 'REFUND') {
     const now = new Date();
     const row = await world.prisma.disbursement.create({
       data: {
-        kind: 'REFUND',
+        kind,
         originId: randomUUID(),
         operator: 'MTN',
         msisdn: msisdn(0),
@@ -450,7 +450,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   }
 
   it('criterion 9: P9, the batch stops at 900 000 F of the day, and the gate is never stopped by it', async () => {
-    const shops = await inIdOrder(['p9-a', 'p9-b', 'p9-c', 'p9-d']);
+    const shops = await inTurn(['p9-a', 'p9-b', 'p9-c', 'p9-d']);
     for (const [index, amount] of [500_000, 300_000, 200_000, 100_000].entries()) await released(shops[index]!.id, amount);
     await pass();
     expect(await Promise.all(shops.map((s) => statuses(s.id)))).toEqual([[[500_000, 'QUEUED']], [[300_000, 'QUEUED']], [], [[100_000, 'QUEUED']]]);
@@ -460,14 +460,14 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     await checkLedger(...shops.map((s) => s.id));
   });
 
-  it('criterion 9: the shop waiting longest since its last paid payout goes first', async () => {
-    // The lower id is the one paid last, so that the ids alone give the other order.
-    const [recent, longest] = await inIdOrder(['order-a', 'order-b']);
+  it('criterion 9: the shop whose latest payout is the oldest goes first', async () => {
+    // The first made is the one paid last, so that the shops alone give the other order.
+    const [recent, longest] = await inTurn(['order-a', 'order-b']);
     await released(recent!.id, 10_000);
     await released(longest!.id, 10_000);
     await pass();
     await send();
-    // Paid at 10:00 both; the lower one again the next day, so the other waits longer.
+    // Paid at 10:00 both; the first one again the next day, so the other waits longer.
     await released(recent!.id, 1_000);
     answers(inserted('pays'));
     await pass(1);
@@ -516,14 +516,29 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   });
 
   /** Everything queued leaves at `asked` and is confirmed, without the job: the room counts it at that instant. */
-  async function paidAt(asked: Date) {
+  async function paidAt(asked: Date, refused: string[] = []) {
     for (const d of await world.prisma.disbursement.findMany({ where: { status: 'QUEUED', kind: 'SHOP' }, orderBy: { createdAt: 'asc' } })) {
+      const { storeId } = await world.prisma.payout.findUniqueOrThrow({ where: { id: d.originId }, select: { storeId: true } });
+      if (refused.includes(storeId)) {
+        // All but 500 F arrives, the last part is refused: « failed », and the day's limit is used all the same.
+        const paidXaf = d.amountXaf - 500;
+        await world.prisma.$transaction(async (tx) => {
+          await tx.providerOperation.create({ data: { disbursementId: d.id, kind: 'DISBURSE', state: 'SUCCEEDED', amountXaf: paidXaf, idoper: `OP-${randomUUID()}`, createdAt: asked, settledAt: asked } });
+          await tx.disbursement.update({ where: { id: d.id }, data: { status: 'FAILED', reason: 'REFUSED', settledAt: asked } });
+          await world.hook.settled(tx, { id: d.id, kind: 'SHOP', originId: d.originId, amountXaf: d.amountXaf, paidXaf, unpaidXaf: 500, outcome: 'failed', reason: 'REFUSED' });
+        });
+        continue;
+      }
       await world.prisma.$transaction(async (tx) => {
         await tx.providerOperation.create({ data: { disbursementId: d.id, kind: 'DISBURSE', state: 'SUCCEEDED', amountXaf: d.amountXaf, idoper: `OP-${randomUUID()}`, createdAt: asked, settledAt: asked } });
         await tx.disbursement.update({ where: { id: d.id }, data: { status: 'SUCCEEDED', settledAt: asked } });
         await world.hook.settled(tx, { id: d.id, kind: 'SHOP', originId: d.originId, amountXaf: d.amountXaf, paidXaf: d.amountXaf, unpaidXaf: 0, outcome: 'paid' });
       });
     }
+  }
+  /** A call for another shop's payout, in the window from `askedAt` on: only the room reads it. */
+  async function payoutAsked(amountXaf: number, askedAt: Date) {
+    for (const part of [500_000, amountXaf - 500_000]) await refund(part, 'SUCCEEDED', askedAt, part, 'SHOP');
   }
   const noRoom = () => world.captured.mock.calls.map(([, context]) => context).filter((context) => context.errorCode === 'PAYOUT_BATCH_WAITING');
   const PASSES = ['10:00', '10:10', '10:20', '10:30', '10:40', '10:50', '11:00', '11:10', '11:20', '11:30', '11:40', '11:50'];
@@ -547,7 +562,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   });
 
   it('a shop without room since an earlier day keeps its turn, and is reported at the last pass', async () => {
-    const [big, small, behind] = await inIdOrder(['keep-big', 'keep-small', 'keep-behind']);
+    const [big, small, behind] = await inTurn(['keep-big', 'keep-small', 'keep-behind']);
     await released(big!.id, 500_000);
     await released(small!.id, 300_000);
     await refund(500_000, 'SUCCEEDED', at(-1, '11:55'));
@@ -557,7 +572,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     expect(noRoom()).toEqual([]);
     await pass(0, '11:50');
     expect(noRoom()).toEqual([{ source: 'payment', errorCode: 'PAYOUT_BATCH_WAITING', storeId: big!.id }]);
-    // Two days on, still no room: nothing behind it is queued.
+    // Two days on, still no room, the small one’s payout being still queued: nothing behind it is queued.
     await released(behind!.id, 1_000);
     await refund(500_000, 'SUCCEEDED', at(1, '11:55'));
     await pass(2);
@@ -570,8 +585,131 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     await checkLedger(big!.id, small!.id, behind!.id);
   });
 
+  type Shop = { id: string };
+  /** Days of twelve passes, each send asked a minute after its pass. From day 2, all money is due since the day before. */
+  async function simulate(days: number, shops: Shop[], { refundXaf = 0, daily = [] as [Shop, number][], refused = [] as Shop[] } = {}) {
+    if (refundXaf) await refund(refundXaf, 'SUCCEEDED', at(1, '12:30'));
+    /** The days in a row each shop waited with 500 F or more, the longest. */
+    const waited = new Map(shops.map((s) => [s.id, { now: 0, most: 0 }]));
+    for (let day = 2; day < 2 + days; day++) {
+      for (const [s, amount] of daily) await released(s.id, amount);
+      for (const time of PASSES) {
+        await pass(day, time);
+        await paidAt(new Date(at(day, time).getTime() + 60_000), refused.map((s) => s.id));
+      }
+      if (refundXaf) await refund(refundXaf, 'SUCCEEDED', at(day, '12:30'));
+      for (const s of shops) {
+        const wait = waited.get(s.id)!;
+        const paid = await world.prisma.payout.count({ where: { storeId: s.id, day: new Date(at(day).toISOString().slice(0, 10)) } });
+        wait.now = paid || (await available(s.id)) < 500 ? 0 : wait.now + 1;
+        wait.most = Math.max(wait.most, wait.now);
+      }
+    }
+    expect(await gate()).toMatchObject({ stopped: false });
+    await checkLedger(...shops.map((s) => s.id));
+    return shops.map((s) => waited.get(s.id)!.most);
+  }
+  const paidAmounts = async (s: Shop) => (await payouts(s.id)).map((p) => p.amountXaf);
+
+  it.each([
+    [500_000, 5_000, [445_000, 155_000]],
+    [100_000, 1_000, [89_000, 89_000, 89_000]],
+    [1_000_000, 405_000, [495_000, 105_000]],
+    [500_000, 0, [450_000, 150_000]],
+  ])('a limit of %i F and %i F of refunds every day: a large overdue shop is paid in parts, and freezes nobody', async (limit, refundXaf, parts) => {
+    world.money.dailyMaxXaf = limit;
+    const [big, ...small] = await inTurn(['freeze-big', 'freeze-a', 'freeze-b', 'freeze-c']);
+    await released(big!.id, 600_000);
+    const waited = await simulate(7, [big!, ...small], { refundXaf, daily: small.map((s) => [s, 2_000]) });
+    expect((await paidAmounts(big!)).slice(0, parts.length)).toEqual(parts);
+    expect(Math.max(...waited)).toBeLessThanOrEqual(1);
+  }, 180_000);
+
+  it.each([
+    [1_000_000, 5_000, 250_000],
+    [500_000, 5_000, 222_500],
+  ])('a limit of %i F and %i F of refunds every day, four large shops at once: each in turn, never for a few francs', async (limit, refundXaf, least) => {
+    world.money.dailyMaxXaf = limit;
+    const large = await inTurn(['many-a', 'many-b', 'many-c', 'many-d']);
+    const small = await shop('many-small');
+    for (const s of large) await released(s.id, 2_000_000);
+    const waited = await simulate(7, [...large, small], { refundXaf, daily: [[small, 2_000]] });
+    const amounts = await Promise.all(large.map(paidAmounts));
+    expect(Math.min(...amounts.flat())).toBeGreaterThanOrEqual(least);
+    expect(amounts.every((list) => list.length >= 1)).toBe(true);
+    // Nobody is passed over: at most one turn between the most and the least paid.
+    expect(Math.max(...amounts.map((list) => list.length)) - Math.min(...amounts.map((list) => list.length))).toBeLessThanOrEqual(1);
+    expect(Math.max(...waited)).toBeLessThanOrEqual(5);
+  }, 180_000);
+
+  it('a shop whose payouts all fail after a part goes behind the others, which are paid', async () => {
+    world.money.dailyMaxXaf = 500_000;
+    const [failing, large, small] = await inTurn(['fail-first', 'fail-large', 'fail-small']);
+    await released(failing!.id, 3_000_000);
+    await released(large!.id, 500_000);
+    await simulate(5, [failing!, large!, small!], { daily: [[small!, 2_000]], refused: [failing!] });
+    expect((await statuses(failing!.id)).every(([, status]) => status === 'FAILED')).toBe(true);
+    expect(await statuses(large!.id)).toContainEqual([450_000, 'PAID']);
+    expect((await payouts(small!.id)).length).toBeGreaterThanOrEqual(1);
+  }, 180_000);
+
+  it('a shop never paid counts from its first number: it does not pass before those already waiting', async () => {
+    world.money.dailyMaxXaf = 556_000;
+    const [old, newcomer] = await inTurn(['new-old', 'new-comer']);
+    await released(old!.id, 1_000);
+    await pass();
+    await paidAt(at(0, '10:01'));
+    await world.prisma.payoutNumber.updateMany({ where: { storeId: newcomer!.id }, data: { createdAt: at(1, '09:00') } });
+    for (const s of [old!, newcomer!]) await released(s.id, 500_000);
+    await pass(2);
+    expect([await statuses(old!.id), await statuses(newcomer!.id)]).toEqual([
+      [
+        [1_000, 'PAID'],
+        [500_000, 'QUEUED'],
+      ],
+      [],
+    ]);
+  });
+
+  it('a part is paid as one payout: its ledger, its disbursement, and what the shop reads', async () => {
+    world.money.dailyMaxXaf = 500_000;
+    const page = await shop('part');
+    await released(page.id, 600_000);
+    await refund(5_000, 'SUCCEEDED', at(1, '12:30'));
+    await pass(2);
+    const row = await only(page.id);
+    expect([row.amountXaf, row.disbursement.amountXaf]).toEqual([445_000, 445_000]);
+    expect(await view(page)).toMatchObject({ state: 'SENDING', amountXaf: 445_000, availableXaf: 155_000 });
+    await paidAt(at(2, '10:01'));
+    expect(await view(page)).toMatchObject({ state: 'PLANNED', amountXaf: 155_000, availableXaf: 155_000, last: { status: 'PAID', amountXaf: 445_000, paidXaf: 445_000 } });
+    expect(await entries(row.disbursementId)).toEqual([
+      ['PAYOUT_QUEUED', { SHOP_AVAILABLE: 445_000, PAYOUT_IN_FLIGHT: -445_000 }],
+      ['PAYOUT_SETTLED', { PAYOUT_IN_FLIGHT: 445_000, PROVIDER_CASH: -445_000 }],
+    ]);
+    await checkLedger(page.id);
+  });
+
+  it('a shop left waiting while the 11:50 pass did not run is said by the next pass, once a day', async () => {
+    const big = await shop('said-big');
+    await released(big.id, 500_000);
+    await payoutAsked(800_000, at(1, '10:55'));
+    // Day 1's 11:50 never ran.
+    for (const time of ['10:00', '10:10', '10:50']) await pass(2, time);
+    expect(noRoom()).toEqual([{ source: 'payment', errorCode: 'PAYOUT_BATCH_WAITING', storeId: big.id }]);
+    await payoutAsked(800_000, at(2, '10:55'));
+    await pass(2, '11:50');
+    expect(noRoom()).toHaveLength(1);
+    // Day 2's ran: the morning after says nothing again, the evening does.
+    await pass(3);
+    expect(noRoom()).toHaveLength(1);
+    await payoutAsked(800_000, at(3, '10:55'));
+    await pass(3, '11:50');
+    expect(noRoom()).toHaveLength(2);
+    expect(await payouts(big.id)).toEqual([]);
+  });
+
   it('what is left of a shop paid yesterday was not due yet: the next one is tried', async () => {
-    const [large, behind] = await inIdOrder(['rest-large', 'rest-behind']);
+    const [large, behind] = await inTurn(['rest-large', 'rest-behind']);
     await released(large!.id, 700_000);
     await released(behind!.id, 1_000);
     await pass(2);
@@ -592,7 +730,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   });
 
   it('a gate stopped during a pass queues nothing more', async () => {
-    const [first, second] = await inIdOrder(['stop-a', 'stop-b']);
+    const [first, second] = await inTurn(['stop-a', 'stop-b']);
     for (const s of [first!, second!]) await released(s.id);
     const queue = world.doors.queue.bind(world.doors);
     vi.spyOn(world.doors, 'queue').mockImplementationOnce(async (tx, request) => {
@@ -779,7 +917,7 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
   });
 
   it('criterion 16: a shop whose transaction fails leaves nothing behind; the others are paid, and the next pass takes it', async () => {
-    const [broken, fine] = await inIdOrder(['c16-a', 'c16-b']);
+    const [broken, fine] = await inTurn(['c16-a', 'c16-b']);
     await released(broken!.id);
     await released(fine!.id);
     const post = world.ledger.post.bind(world.ledger);

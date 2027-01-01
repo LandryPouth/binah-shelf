@@ -1,5 +1,5 @@
 import { DISBURSEMENT_MAX_XAF } from '../disbursements/disbursement-rule.js';
-import { batchHour, batchLimitXaf, doualaDay, isLastPass, nextPayoutAt, numberRefused, PAYOUT_MAX_XAF, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, payoutState, previousLastPassAt, type PayoutFacts } from './payout-rule.js';
+import { batchHour, batchLimitXaf, doualaDay, fullRoomAt, isLastPass, nextPayoutAt, numberRefused, PAYOUT_MAX_XAF, PAYOUT_MIN_XAF, payoutAmountXaf, payoutCapXaf, payoutState, payoutTurn, previousLastPassAt, type PayoutFacts, type PayoutRoom } from './payout-rule.js';
 
 /*
  * The 10:00 batch's rules (story 08-06), pure: the amount (P5, P6), the share of the day's limit (P9
@@ -23,6 +23,37 @@ describe('the amount of a payout', () => {
   it('a lowered day’s limit lowers each payout, whole francs; under 500 F none leaves', () => {
     expect([1_000_000, 555_556, 555_555, 500_000, 556, 555].map(payoutCapXaf)).toEqual([500_000, 500_000, 499_999, 450_000, 500, 499]);
     expect([payoutAmountXaf(700_000, 450_000), payoutAmountXaf(1_000, 500), payoutAmountXaf(1_000, 499)]).toEqual([450_000, 500, null]);
+  });
+});
+
+describe('a shop’s turn (the queue)', () => {
+  const turn = (amountXaf: number, roomXaf: number, more: Partial<PayoutRoom> = {}) => payoutTurn({ amountXaf, roomXaf, laterRoomXaf: roomXaf, payoutsXaf: 0, overdue: true, ...more });
+
+  it('what fits is paid whole, due yesterday or not', () => {
+    expect([turn(500, 500), turn(500_000, 900_000, { overdue: false }), turn(300_000, 300_000, { laterRoomXaf: 900_000 })]).toEqual([500, 500_000, 300_000]);
+  });
+
+  it('due since today only: the next shop is tried, and it never takes a part', () => {
+    expect(turn(500_000, 499_999, { overdue: false })).toBe('SKIP');
+  });
+
+  it('overdue: it holds while the 11:00 pass has more for it, and only then', () => {
+    expect(turn(500_000, 450_000, { laterRoomXaf: 900_000, payoutsXaf: 450_000 })).toBe('HOLD');
+    expect(turn(450_000, 445_000, { laterRoomXaf: 445_001 })).toBe('HOLD');
+    expect(turn(450_000, 445_000)).toBe(445_000);
+  });
+
+  it('overdue: half of what it could get with no other payout, never less, and never under 500 F', () => {
+    // Alone it would get 445 000 F: the refunds’ 5 000 F are not waited for.
+    expect([turn(450_000, 222_500, { payoutsXaf: 222_500 }), turn(450_000, 222_499, { payoutsXaf: 222_501 })]).toEqual([222_500, 'HOLD']);
+    // Alone it would get its whole 500 000 F.
+    expect([turn(500_000, 250_000, { payoutsXaf: 650_000 }), turn(500_000, 249_999, { payoutsXaf: 650_000 })]).toEqual([250_000, 'HOLD']);
+    expect([turn(90_000, 500), turn(90_000, 499), turn(90_000, 0), turn(90_000, -5_000)]).toEqual([500, 'HOLD', 'HOLD', 'HOLD']);
+  });
+
+  it('the room waited for is the 11:00 pass’s, then the pass’s own', () => {
+    const at = (time: string) => fullRoomAt(new Date(`2027-01-04T${time}+01:00`)).toISOString();
+    expect([at('10:00:00'), at('10:50:01'), at('11:00:00'), at('11:50:00')]).toEqual(['2027-01-04T10:00:00.000Z', '2027-01-04T10:00:00.000Z', '2027-01-04T10:00:00.000Z', '2027-01-04T10:50:00.000Z']);
   });
 });
 

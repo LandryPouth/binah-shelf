@@ -32,6 +32,34 @@ export function payoutAmountXaf(availableXaf: number, capXaf: number): number | 
   return amount < PAYOUT_MIN_XAF ? null : amount;
 }
 
+export type PayoutRoom = {
+  /** What the shop would get today with all the room it needs (`payoutAmountXaf`). */
+  amountXaf: number;
+  /** The batch's room now, and the room there will be at `fullRoomAt` if nothing else is queued. */
+  roomXaf: number;
+  laterRoomXaf: number;
+  /** Of what fills the room now, the shops' payouts: they leave the window within 24 h. The refunds may come back every day. */
+  payoutsXaf: number;
+  /** Its money was already due on an earlier day (`previousLastPassAt`). */
+  overdue: boolean;
+};
+
+/**
+ * One shop's turn: what it is paid now; else `SKIP`, the next shop is tried, or `HOLD`, nothing behind
+ * it is queued in this pass. The queue moves for everybody because of two things (plan.md, round 3):
+ * - an overdue shop takes what is left once waiting brings no more today, so refunds or a lowered
+ *   limit that never leave it its whole amount do not make it hold the others for ever;
+ * - never under half of what it could get with no other payout: a few francs left by yesterday's late
+ *   sends would be its one payout of the day. It holds then, and those sends leave within 24 h.
+ */
+export function payoutTurn({ amountXaf, roomXaf, laterRoomXaf, payoutsXaf, overdue }: PayoutRoom): number | 'SKIP' | 'HOLD' {
+  if (amountXaf <= roomXaf) return amountXaf;
+  if (!overdue) return 'SKIP';
+  if (Math.min(amountXaf, laterRoomXaf) > roomXaf) return 'HOLD';
+  const aloneXaf = Math.min(amountXaf, roomXaf + payoutsXaf);
+  return roomXaf >= PAYOUT_MIN_XAF && roomXaf * 2 >= aloneXaf ? roomXaf : 'HOLD';
+}
+
 type LatestPayout = { status: string; reason: string | null; numberClearedAt: Date | null; payoutNumber: { msisdn: string } } | null;
 
 /**
@@ -53,6 +81,13 @@ export const batchHour = (at: Date): boolean => {
 
 /** The last pass, 11:50, of `at`'s day in Douala. */
 const lastPassMs = (at: Date): number => Date.parse(`${doualaDay(at)}T${PAYOUT_HOUR}:00:00+01:00`) + (LAST_PASS_HOUR - PAYOUT_HOUR) * 3_600_000 + LAST_PASS_MINUTE * 60_000;
+
+/**
+ * The instant whose room an overdue shop waits for: the 11:00 pass, or `at` once there. Yesterday's
+ * sends leave the 24 h window meanwhile; waiting later than that would push today's sends, and with
+ * them tomorrow's room, past the last pass.
+ */
+export const fullRoomAt = (at: Date): Date => new Date(Math.max(at.getTime(), Date.parse(`${doualaDay(at)}T${LAST_PASS_HOUR}:00:00+01:00`)));
 
 /** Whether no pass is left today after this one. */
 export const isLastPass = (at: Date): boolean => at.getTime() >= lastPassMs(at);

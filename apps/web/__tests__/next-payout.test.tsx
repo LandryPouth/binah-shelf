@@ -44,7 +44,7 @@ const show = (payout: NextPayoutView, locale: "fr" | "en", now = NOW) =>
 const STATES: [string, Partial<NextPayoutView>, string, string][] = [
   ["PLANNED today", { state: "PLANNED", amountXaf: 14_000, at: "2027-01-03T09:00:00.000Z" }, "14 000 FAujourd’hui à 10 h, sur le +237 6•• •• •• 08.", "14,000 FCFAToday at 10:00, to +237 6•• •• •• 08."],
   ["PLANNED tomorrow", { state: "PLANNED", amountXaf: 14_000, at: "2027-01-04T09:00:00.000Z" }, "Demain à 10 h, sur le +237 6•• •• •• 08.", "Tomorrow at 10:00, to +237 6•• •• •• 08."],
-  ["PLANNED above 500 000 F", { availableXaf: 700_000, state: "PLANNED", amountXaf: 500_000, at: "2027-01-04T09:00:00.000Z" }, "Le reste part le jour suivant : 500 000 F au plus par jour.", "The rest leaves the next day: 500,000 FCFA a day at most."],
+  ["PLANNED above 500 000 F", { availableXaf: 700_000, state: "PLANNED", amountXaf: 500_000, at: "2027-01-04T09:00:00.000Z" }, "Le reste part les jours suivants : 500 000 F au plus par jour.", "The rest leaves on the following days: 500,000 FCFA a day at most."],
   ["SENDING", { availableXaf: 0, state: "SENDING", amountXaf: 14_000 }, "14 000 F en cours d’envoi vers le +237 6•• •• •• 08.", "14,000 FCFA on its way to +237 6•• •• •• 08."],
   ["WAITING", { availableXaf: 0, state: "WAITING", amountXaf: 14_000 }, "Votre versement de 14 000 F vers le +237 6•• •• •• 08 attend : les versements sont en pause. Votre argent reste à vous.", "Your payout of 14,000 FCFA to +237 6•• •• •• 08 is waiting: payouts are paused. Your money stays yours."],
   ["CHECKING", { availableXaf: 0, state: "CHECKING", amountXaf: 14_000 }, "Votre versement de 14 000 F est en cours de vérification. Votre argent est suivi, rien n’est perdu.", "Your payout of 14,000 FCFA is being checked. Your money is tracked, nothing is lost."],
@@ -90,6 +90,18 @@ describe("« Prochain versement » (story 08-06)", () => {
   it("says nothing about « the rest » when the whole balance leaves", () => {
     show(view({ amountXaf: 14_000, at: "2027-01-04T09:00:00.000Z" }), "fr");
     expect(said()).not.toContain("Le reste part");
+  });
+
+  it("a planned amount is never a promise of the whole: a busy day may send a part, or nothing", () => {
+    const planned = view({ amountXaf: 14_000, at: "2027-01-04T09:00:00.000Z" });
+    const french = show(planned, "fr");
+    expect(said()).toContain("Les jours chargés, tout ou partie peut attendre les jours suivants.");
+    french.unmount();
+    const english = show(planned, "en");
+    expect(said()).toContain("On busy days, all or part of it may wait for the following days.");
+    english.unmount();
+    show(view({ state: "PAUSED" }), "fr");
+    expect(said()).not.toContain("Les jours chargés");
   });
 
   it("past 10:00 with today’s passes still running, it says today or tomorrow, never tomorrow alone", () => {
