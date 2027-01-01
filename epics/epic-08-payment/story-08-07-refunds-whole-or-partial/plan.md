@@ -284,3 +284,12 @@ pnpm run test
 - [x] P3 criterion 10 — add the reviewer's probes to the suite: a checkout during a refund, the hook against the job and the release. Done: `refunds.e2e-spec.ts` « criterion 10: a checkout at the same shop… » and « criterion 10: the job and the release wait for the hook… ».
 - [x] P3 proof scan — test removed in `disputes.test.tsx:164`: restore it, or explain under `## Test Exemption`. Done: explained under `## Test Exemption` (tasks.md).
 - [~] P3 day's limit not protected on the payout side, `roomLeft` without a lock across two jobs: same safe failure (the gate stops, nothing is lost); 08-06 counts queued refunds and keeps 10 %. « Relancer » of a HELD refund: 08-20.
+
+### Round 2 — FAIL (independent, Opus 5.6, 01/01/2027; no wrong movement of money, round 1 all fixed)
+
+- [ ] P2 `fr.json:4972`, `en.json:4972` (`adminDisputes…confirm.description`) — the last confirmation says « Aucun argent ne bouge ici » though a refund then leaves — fix: say what really happens, with the same exceptions as the panel; assertion in `admin-disputes.test.tsx`.
+- [ ] P3 a ready order refunded whole can still be handed over (the reader keeps the money and gets the book) — fix, screens only, cancelling stays in 08-20: `parcel-view.tsx` hides « Remettre le colis » and shows the warning in its place; `order-view.tsx` hides the code. Web tests.
+- [ ] P3 launch checklist: payment opens to readers after 08-20 too, not only 08-07 and 08-17 — fix in this story's `## Human to-do`, regenerate.
+- [ ] P3 `refunds.service.ts` `room()` — a refund whose sending keeps throwing blocks all newer ones — fix: one that just threw no longer counts as older until it is tried again; e2e; say the case in the runbook.
+- [ ] P3 `fr.json:4842`, `en.json:4842` (`disputes.refund.later`) and the comments in `reader-dispute.tsx:33`, `lib/disputes.ts:96` — out of date.
+- [~] P3 `docs/launch-checklist.md:148` cites `ORDER.md`: line of 08-06, fixed there.
