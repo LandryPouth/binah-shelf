@@ -1,6 +1,6 @@
 # Tasks — Story 15-16
 
-## Status: in-progress
+## Status: done
 
 Right after 15-12. In order; tests first, seen failing; then the named files only. Paths without a prefix are under `apps/api/`.
 
@@ -22,7 +22,7 @@ Right after 15-12. In order; tests first, seen failing; then the named files onl
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [x] Browser check (cdt, then again with Playwright and the Chromium on disk after review round 2), through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, at the end (`.coding-flow/runs/2027-01-01T12-29-23-830Z-verify.json`)
 
 ## Human to-do
 
@@ -30,7 +30,11 @@ None blocks. After the deploy, only if wanted: join « Une vie de boy » and « 
 
 ## Result
 
-Implemented up to the full verify (01/01/2027); the verify, the review and the push are left.
+Done (01/01/2027). The nine criteria of the spec are ticked; the proof of each is in the plan's « Acceptance Traceability ».
+
+- Full verify green: `.coding-flow/runs/2027-01-01T12-29-23-830Z-verify.json` (typecheck, test, lint, lint:deps; commit `6ad4e8e9`). It warns that criteria 4 and 7 changed: the owner's link no longer asks volumes or numbers to agree (plan, « Decisions »).
+- An earlier full verify was red, on a speed test only (`test/works-speed.e2e-spec.ts`, 15-12's criterion 13), with two verifies running at once on the machine. Run alone, it passes.
+- Rollback: revert the pull request; the previous API runs unchanged on the migrated database. To undo the database too, run `apps/api/prisma/rollbacks/20270101000100_owner_link_any_volume.down.sql`, before the rollback of `20261231213200`: a pair of two volumes that the owner had joined then ends (its titles stay).
 
 - API: `linkTitles` and `titleCandidates`, `GET /v1/admin/title-links/candidates`, `POST /v1/admin/title-links` (admin with the second factor), `TITLE_ALIAS_ADDED` in the journal, `joinable` on the book page, errors `TITLES_NOT_LINKABLE` and `TITLE_ALREADY_JOINED`.
 - Migration `20270101000100_owner_link_any_volume`, with its rollback: the pair function skips the volume and number tests for the owner's link only (plan, « Decisions »).
