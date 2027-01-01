@@ -102,7 +102,7 @@ function AdminShell({
             <span className="flex-1" />
             <span className="max-w-[40vw] truncate text-[13.5px] text-ink-2">{name}</span>
           </div>
-          {/* Below 1101 px the menu has no room in the bar: its own row, under it. */}
+          {/* Below 1160 px the menu has no room in the bar: its own row, under it. */}
           {menu ? (
             <Suspense fallback={null}>
               <AdminNavLinks variant="strip" label={t("mobile")} items={items} />

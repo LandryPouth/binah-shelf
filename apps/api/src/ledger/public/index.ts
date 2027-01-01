@@ -4,6 +4,7 @@
  */
 export { LedgerModule } from '../ledger.module.js';
 export { balanceOf, Ledger, type LedgerOrigin, totals } from '../ledger.service.js';
-export { bookedOrigins, cashOutOf, type CollectionEntry, collectionEntries, owedByShops, type ShopBalance, shopBalances, type ShopCursor } from '../ledger-reads.js';
+// Stories 08-09 and 08-16: what is read of the ledger beyond a balance.
+export { bookedOrigins, cashOutOf, type CollectionEntry, collectionEntries, firstCollectionAt, owedByShops, type ShopBalance, shopBalances, type ShopCursor } from '../ledger-reads.js';
 export { credit, debit, type LedgerLine, type LedgerOwner } from '../ledger-lines.js';
 export { LedgerAccount, LedgerOriginKind } from '../../generated/prisma/enums.js';

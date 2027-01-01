@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the guichet's tabs (story 10-01)", () => {
-  it("lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Commandes (story 09-03), Litiges (story 09-05), Argent (story 08-09), Traduction, Réglages (story 08-12), Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
+  it("lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Commandes (story 09-03), Litiges (story 09-05), Argent (stories 08-09, 08-16), Traduction, Réglages (story 08-12), Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
     showNav(2);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
     expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/disputes", "/admin/money", "/admin/translation", "/admin/settings", "/admin/journal"]);

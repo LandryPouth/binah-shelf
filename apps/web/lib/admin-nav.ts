@@ -7,7 +7,7 @@ type NavTranslate = (key: "todo" | "shops" | "catalogue" | "ideas" | "orders" | 
 
 /**
  * The guichet's tabs, in order (story 10-01): « À traiter » (the whole queue), « Boutiques » (its
- * shops' chip), « Catalogue » (story 10-04), « Idées » with its unread count, « Commandes » (story 09-03: an order by its ref), « Litiges » (story 09-05: the escalated disputes), « Argent » (story 08-09), « Traduction » (story 12-05),
+ * shops' chip), « Catalogue » (story 10-04), « Idées » with its unread count, « Commandes » (story 09-03: an order by its ref), « Litiges » (story 09-05: the escalated disputes), « Argent » (story 08-09; story 08-16’s fees and withdrawals are a link of it), « Traduction » (story 12-05),
  * « Réglages » (story 08-12), « Journal » (story 10-02). Ideas never enter
  * the queue: « À traiter » counts applications only.
  */

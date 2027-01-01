@@ -3263,6 +3263,8 @@
     "generic": "Something went wrong. Try again later. Reference: {requestId}",
     "genericNoReference": "Something went wrong. Try again later.",
     "ALIAS_NOT_FOUND": "This title no longer exists.",
+    "ABOVE_CASH": "That is more than MMGate holds by our ledger.",
+    "ABOVE_YOUR_SHARE": "That is more than what is yours.",
     "ALIAS_SAME_AS_TITLE": "This is already the book’s title.",
     "ALIAS_SAME_LANGUAGE": "This title must be in another language than the book.",
     "TITLES_NOT_LINKABLE": "These two titles can't be joined.",
@@ -3293,6 +3295,10 @@
     "DISTRICT_TWICE": "This district is already in another zone: a district can have only one rate.",
     "EDITION_NOT_FOUND": "This book cannot be found in the catalogue.",
     "FACTS_NOT_FOUND": "Binah does not know this ISBN's book sheet yet.",
+    "ENTRY_ALREADY_UNDONE": "This line is already undone.",
+    "ENTRY_ID_TAKEN": "This line had already been recorded differently: check the list.",
+    "ENTRY_NOT_FOUND": "This line does not exist.",
+    "ENTRY_NOT_UNDOABLE": "An undo cannot be undone: type the right line again.",
     "FACTS_REPORT_NOT_FOUND": "No open report for this ISBN.",
     "FACTS_SAME_AS_OTHER_BOOK": "This title and author are already another book in the catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",
@@ -3371,6 +3377,7 @@
     "RESEND_TOO_SOON": "Wait a moment before asking for a code again.",
     "RESET_TOKEN_INVALID": "This link is no longer valid. Ask for a new one.",
     "SEARCH_TOO_SLOW": "The search took too long. Try more precise words.",
+    "SAME_ENTRY_RECENTLY": "The same amount was already recorded today or yesterday.",
     "SERVICE_UNAVAILABLE": "The service is unavailable for a moment.",
     "SESSION_NOT_FOUND": "This device is no longer signed in.",
     "SHELF_FULL": "Your shelf is full. Remove a book to keep this one.",
@@ -3415,6 +3422,8 @@
     "IDEA_NOT_FOUND": "This idea cannot be found.",
     "LISTING_RESERVED": "This book is reserved: you can change its edition once the reservation ends.",
     "PHONE_CHANGED": "Your number changed in the meantime: reload the page to see which one to accept.",
+    "PERIOD_NOT_OVER": "Choose days that are over: yesterday at the latest.",
+    "PERIOD_OVERLAP": "Fees are already recorded for some of these days.",
     "SECOND_FACTOR_ENROLLED": "An authenticator app is already set up on this account.",
     "SECOND_FACTOR_INVALID": "Wrong code: check your phone’s clock.",
     "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
@@ -4244,6 +4253,9 @@
       "ISBN_FACTS_REPORT_DISMISSED": "Book sheet reports dismissed",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
       "PRICING_CHANGED": "Fees and rates changed",
+      "PROVIDER_FEE_BOOKED": "MMGate fees recorded",
+      "OWNER_WITHDRAWAL_BOOKED": "Withdrawal recorded",
+      "OWNER_ENTRY_UNDONE": "Line undone",
       "REFERENCE_APPROVED": "Reference approved",
       "REFERENCE_CORRECTED": "Reference corrected",
       "REFERENCE_MERGED": "Reference merged",
@@ -4311,6 +4323,8 @@
       "refusedIsbn": "Refused ISBN",
       "handedOverAt": "Handed over on",
       "amountXaf": "Amount (FCFA)",
+      "yourShareXaf": "Yours (FCFA)",
+      "kind": "Operation",
       "operator": "Operator",
       "cause": "Cause",
       "orderOutcome": "Order",
@@ -4328,6 +4342,10 @@
       "buyerShareBps": "Part paid by the reader"
     },
     "values": {
+      "kind": {
+        "FEE": "MMGate fees",
+        "WITHDRAWAL": "Withdrawal"
+      },
       "status": {
         "DRAFT": "Draft",
         "PENDING": "Pending",
@@ -4961,6 +4979,81 @@
     },
     "list": "Disputes to decide"
   },
+  "ownerEntries": {
+    "eyebrow": "Desk · Money",
+    "title": "Fees and withdrawals",
+    "lead": "What MMGate took and what you withdrew. This page writes it in the ledger; it sends nothing.",
+    "yourShare": "Yours: {amount}",
+    "short": "{amount} is missing: withdraw nothing for now.",
+    "recordFee": "Record fees",
+    "recordWithdrawal": "Record a withdrawal",
+    "list": "Recorded lines",
+    "empty": "Nothing recorded yet.",
+    "older": "Older",
+    "olderFailed": "The older lines could not be loaded. Try again.",
+    "stale": "The list could not be read again: it may be out of date.",
+    "reread": "Read again",
+    "form": {
+      "feeTitle": "Record fees",
+      "withdrawalTitle": "Record a withdrawal",
+      "from": "From",
+      "to": "To",
+      "day": "Choose a day",
+      "feeAmount": "Fees read on MMGate’s dashboard",
+      "withdrawalAmount": "Amount withdrawn",
+      "currency": "FCFA",
+      "why": "Why",
+      "whyHint": "Between {min} and {max} characters.",
+      "whyInvalid": "Write between {min} and {max} characters.",
+      "whyHidden": "Remove the invisible characters.",
+      "amountInvalid": "Type a whole number of francs, from 1 to {max}.",
+      "daysMissing": "Choose the first and the last day.",
+      "daysBackwards": "The last day comes before the first.",
+      "daysTooMany": "Choose {max} days at most.",
+      "recordFirst": "Record it here before you do it at MMGate.",
+      "feesLate": "Some days have no fees recorded, the first: {date}. Record them first: you may have less left.",
+      "cancel": "Cancel",
+      "next": "Continue"
+    },
+    "expected": "Expected from your rates: {expected}. Gap: {gap}. A gap is normal: MMGate also takes fees on delivery and refunds.",
+    "confirm": {
+      "feeTitle": "Record {amount} of fees?",
+      "withdrawalTitle": "Record a withdrawal of {amount}?",
+      "share": "Yours: {before} → {after}",
+      "back": "Back",
+      "save": "Record"
+    },
+    "same": {
+      "message": "You already recorded {amount} today or yesterday. Is it another one?",
+      "yes": "Yes, another one"
+    },
+    "refusals": {
+      "aboveShare": "You can withdraw {amount} at most. If you already withdrew more, put the difference back at MMGate.",
+      "aboveCash": "That is more than MMGate holds by our ledger: {amount}."
+    },
+    "row": {
+      "fee": "MMGate fees · {from} to {to}",
+      "withdrawal": "Withdrawal",
+      "undone": "Undone on {date}",
+      "undoes": "Undoes the line of {date}",
+      "actors": {
+        "you": "You",
+        "system": "Binah Shelf",
+        "deleted": "Deleted account"
+      },
+      "close": "Close",
+      "open": "Details"
+    },
+    "undo": {
+      "action": "Undo this line",
+      "title": "Undo {amount}?",
+      "message": "The line stays, a reverse line is added."
+    },
+    "saved": "Recorded.",
+    "failed": "Nothing was recorded. Try again.",
+    "unanswered": "No answer. Try again: the same line is never recorded twice.",
+    "expectedFailed": "The comparison with your rates could not be read."
+  },
   "legal": {
     "version": "Version {version}, {date}",
     "provisional": "Draft version, under review",
@@ -5328,6 +5421,7 @@
   "adminMoney": {
     "eyebrow": "Desk · Money",
     "title": "The money, line by line",
+    "entries": "Fees and withdrawals",
     "simulated": "Simulated balance: this comparison says nothing real.",
     "run": {
       "night": "Night comparison, {date}",

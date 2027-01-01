@@ -3,7 +3,7 @@
 ## Implementation Context
 
 API (`apps/api`):
-- migration `20270101010000_reconciliation_run` and its `.down.sql`; `schema.prisma`;
+- migration `20270101030000_reconciliation_run` and its `.down.sql`; `schema.prisma`;
 - new `src/payments/reconciliation/{reconciliation-rule,reconciliation-facts,reconciliation.service,reconciliation-job.service,money-view.service,money-view.dto}.ts` (+ specs); `payments.module.ts`, `reconciliation.module.ts` (new), `provider/payment-provider.module.ts` (new), `public/index.ts`;
 - `src/ledger/ledger-reads.ts` (new, reads only): `collectionEntries`, `cashOutOf(ids)`, `shopBalances(after, take)`, `owedByShops` (the sum of the shops' balances below 0); `ledger/public`;
 - new `src/admin/money.controller.ts`, `admin.module.ts`, `journal-kinds.ts`; `packages/shared/src/{audit,errors}.ts`;

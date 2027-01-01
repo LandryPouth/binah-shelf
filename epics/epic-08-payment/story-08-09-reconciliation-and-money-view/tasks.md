@@ -34,7 +34,7 @@ One e2e file at a time through `binah-heavy`.
 
 ## Result
 
-**Built.** The comparison of each night (`payments/reconciliation/`, cron lock 21, 02:00 then hourly to 08:00 in Douala), its table `ReconciliationRun` (migration `20270101010000`, with its rollback), who is told (email fr/en, Sentry, journal, « À traiter »), `GET /v1/admin/money`, `GET /v1/admin/money/shops`, `POST /v1/admin/money/compare`, the « Argent » page and its tab, and the docs. It moves no money and changes no ledger function.
+**Built.** The comparison of each night (`payments/reconciliation/`, cron lock 21, 02:00 then hourly to 08:00 in Douala), its table `ReconciliationRun` (migration `20270101030000`, with its rollback), who is told (email fr/en, Sentry, journal, « À traiter »), `GET /v1/admin/money`, `GET /v1/admin/money/shops`, `POST /v1/admin/money/compare`, the « Argent » page and its tab, and the docs. It moves no money and changes no ledger function.
 
 **Tested** (01/01/2027, on `binah_s0809_test`; never MMGate, never the dev database).
 - Rule: 17 unit tests. The API commit's hook ran the API unit suite and passed.

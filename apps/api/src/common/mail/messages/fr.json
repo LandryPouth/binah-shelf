@@ -71,7 +71,7 @@
   },
   "moneyDrift": {
     "subject": "Argent : un écart de {amount} à comprendre",
-    "line": "Chez MMGate : {solde}. Dans le grand livre : {cash}. {direction, select, more {MMGate a plus que le grand livre. Si vous y avez ajouté votre propre argent, c’est peut-être cet écart : il ne peut pas encore être enregistré.} other {MMGate a moins que le grand livre. Si vous y avez retiré de l’argent, c’est peut-être cet écart : un retrait ne peut pas encore être enregistré.}}{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
+    "line": "Chez MMGate : {solde}. Dans le grand livre : {cash}. {direction, select, more {MMGate a plus que le grand livre. Si vous y avez ajouté votre propre argent, c’est peut-être cet écart : il ne peut pas encore être enregistré.} other {MMGate a moins que le grand livre. Si vous y avez retiré de l’argent, ou si MMGate a pris des frais, c’est peut-être cet écart : enregistrez-les dans « Argent », « Frais et retraits ».}}{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
     "button": "Ouvrir « Argent »"
   },
   "moneyGaps": {

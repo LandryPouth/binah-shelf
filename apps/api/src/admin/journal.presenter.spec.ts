@@ -4,6 +4,8 @@ describe('journal presenter (story 10-02)', () => {
   it('lists each field with both sides, leaves internal ids out, masks a number anywhere', () => {
     expect(changesOf({ status: 'PENDING' }, { status: 'APPROVED' })).toEqual([{ field: 'status', before: 'PENDING', after: 'APPROVED' }]);
     expect(changesOf(null, { requestId: 'x', check: 'NIU' })).toEqual([{ field: 'check', before: null, after: 'NIU' }]);
+    // The row an undo undoes (story 08-16): an id, kept in the journal, never shown.
+    expect(changesOf(null, { reversesId: 'x', kind: 'FEE' })).toEqual([{ field: 'kind', before: null, after: 'FEE' }]);
     expect(changesOf({ enabled: false }, { enabled: true })).toEqual([{ field: 'enabled', before: 'false', after: 'true' }]);
     expect(changesOf({ phone: '+237690000012' }, { phone: '+237699112233' })).toEqual([
       { field: 'phone', before: '+237 6•• •• •• 12', after: '+237 6•• •• •• 33' },

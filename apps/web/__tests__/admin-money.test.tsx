@@ -152,6 +152,14 @@ describe("« Argent » (story 08-09)", () => {
       expect(text).toContain(shown);
   });
 
+  it.each([
+    ["fr", "Frais et retraits"],
+    ["en", "Fees and withdrawals"],
+  ] as const)("links to the fees and withdrawals page, which the tab does not open (08-16, %s)", async (locale, name) => {
+    await show(MoneyPage, locale);
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("/admin/money/entries");
+  });
+
   it("reads the next shops when asked", async () => {
     api.shops = { shops: [shop("Page 237", { availableXaf: 100 })], nextCursor: "100:abc" };
     const send = vi.fn(async () => answer(200, { shops: [shop("Le Baobab", { availableXaf: 50 })], nextCursor: null }));

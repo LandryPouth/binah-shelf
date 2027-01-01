@@ -5,8 +5,10 @@ import { ShopBalances } from "@/components/admin/money/shop-balances";
 import { eyebrowClass } from "@/components/home/section-head";
 import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
+import { Link } from "@/i18n/navigation";
 import { getMoney } from "@/lib/admin-money";
 import { visitorApi } from "@/lib/api";
+import { routes } from "@/lib/navigation";
 import { awaitsTerms } from "@/lib/terms-page";
 
 /**
@@ -27,6 +29,12 @@ export default async function AdminMoneyPage() {
         <h1 id="money-title" tabIndex={-1} className="mt-4 max-w-[900px] font-serif text-[clamp(32px,4vw,54px)] leading-[1.08] font-normal text-ink">
           {t("title")}
         </h1>
+        {/* What MMGate took and what the owner withdrew are written on their own page (story 08-16). */}
+        <p className="mt-4">
+          <Link href={routes.adminMoneyEntries} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+            {t("entries")}
+          </Link>
+        </p>
       </div>
       <ClientMessages segment="adminMoney">
         <div className="flex flex-col gap-10">

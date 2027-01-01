@@ -5,13 +5,13 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20270101010000_reconciliation_run (story 08-09): a new table only; in plain SQL the
+ * Migration 20270101030000_reconciliation_run (story 08-09): a new table only; in plain SQL the
  * database refuses a run with neither verdict nor failure, with a verdict and no figures or a wrong
  * difference, and a second run for one night; the rollback, run by a plain `psql -f`, removes it and
  * can run twice. On a scratch database of its own (`<test db>_reconciliation_migration_test`),
  * emptied by its schema and built by replaying every migration before this one.
  */
-const MIGRATION = '20270101010000_reconciliation_run';
+const MIGRATION = '20270101030000_reconciliation_run';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const ROLLBACK = `${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`;

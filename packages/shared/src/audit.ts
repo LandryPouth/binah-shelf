@@ -74,6 +74,10 @@ export const AUDIT_KINDS = {
   // The owner's settings (story 12-05's translation switch, story 08-12's rates).
   TRANSLATION_SWITCHED: "settings",
   PRICING_CHANGED: "settings",
+  // The owner records MMGate's fees and their own withdrawals, or undoes a line (story 08-16).
+  PROVIDER_FEE_BOOKED: "payments",
+  OWNER_WITHDRAWAL_BOOKED: "payments",
+  OWNER_ENTRY_UNDONE: "payments",
   // The guichet's second factor (story 10-07): set up, a code given, a wrong code, a recovery code used, the reset script.
   SECOND_FACTOR_ENROLLED: "security",
   SECOND_FACTOR_VERIFIED: "security",

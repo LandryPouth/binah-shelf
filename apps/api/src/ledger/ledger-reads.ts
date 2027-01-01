@@ -88,3 +88,9 @@ export async function shopBalances(db: Pick<Prisma.TransactionClient, '$queryRaw
     ORDER BY grp, key, "storeId" LIMIT ${take}::int`;
   return rows.map((row) => ({ storeId: row.storeId, heldXaf: francs(row.held), availableXaf: francs(row.available), inFlightXaf: francs(row.flying) }));
 }
+
+/** When the first payment was received, or null: before it, MMGate has taken no fee. */
+export async function firstCollectionAt(db: Pick<Prisma.TransactionClient, 'ledgerTransaction'>): Promise<Date | null> {
+  const first = await db.ledgerTransaction.findFirst({ where: { originKind: 'COLLECTION' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } });
+  return first?.createdAt ?? null;
+}

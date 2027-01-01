@@ -1,7 +1,7 @@
 -- Story 08-09: the comparison of our ledger with MMGate's balance, one row each. A new table only:
 -- no row of another one is read or changed, and nothing reads this one as a balance.
 --
--- Rollback: prisma/rollbacks/20270101010000_reconciliation_run.down.sql.
+-- Rollback: prisma/rollbacks/20270101030000_reconciliation_run.down.sql.
 SET lock_timeout = '5s';
 
 -- CreateEnum
