@@ -19,8 +19,8 @@
   },
   "devDependencies": {
     "@binah/typescript-config": "workspace:*",
-    "oxlint": "^1.95.0",
-    "oxlint-tsgolint": "^7.0.2009",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "typescript": "^7.0.2",
     "@binah/openapi-typegen": "workspace:*"
   }

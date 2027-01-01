@@ -17,12 +17,12 @@
   },
   "devDependencies": {
     "@binah/typescript-config": "workspace:*",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-    "oxlint": "^1.95.0",
-    "oxlint-tsgolint": "^7.0.2009",
-    "tsx": "^4.23.15",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "tsx": "^4.23.17",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
