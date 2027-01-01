@@ -47,6 +47,12 @@ export class ApproveShopDto {
   @CharLength(0, REVIEW_REASON_MAX)
   @Matches(PLAIN_TEXT)
   note?: string;
+
+  @ApiPropertyOptional({ maxLength: 500, description: 'The applicant’s name as the desk shows it, compared as sent: the approval records it for payouts (story 08-05)' })
+  @ValidateIf((_: object, value: unknown) => value !== undefined)
+  @IsString()
+  @CharLength(0, 500)
+  ownerName?: string;
 }
 
 /** `POST …/refuse`: the reason the owner reads, required. */

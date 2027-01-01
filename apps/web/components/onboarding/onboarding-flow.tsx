@@ -360,7 +360,7 @@ export function OnboardingFlow({
           )}
           {(step === 3 || step === 4) && (
             <div className="mt-3.5 max-w-[560px]">
-              <span className="inline-flex h-6.5 items-center rounded-full bg-mist px-2.5 text-[12px] font-semibold text-ink-2">{t("soon.label")}</span>
+              <span className="inline-flex h-6.5 items-center rounded-full bg-mist px-2.5 text-[12px] font-semibold text-ink-2">{step === 3 ? t("soon.label") : t("soon.payouts.label")}</span>
               <p className="mt-3 text-ink-2">{step === 3 ? t("soon.delivery.lead") : t("soon.payouts.lead")}</p>
             </div>
           )}

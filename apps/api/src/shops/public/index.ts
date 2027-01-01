@@ -1,7 +1,7 @@
 /**
  * What other API modules may use from `shops` (boundaries of epic 03): the admin's review,
  * for `admin`, and the « approved shop » predicate, for the catalogue seam
- * (`catalog/in-stock-copies.ts`) only; the storefront (stories 03-07, 04-11), for `seller`; the caller's own approved shop, for `listings` (story 04-02), and its own shop whatever its
+ * (`catalog/in-stock-copies.ts`) and the payable number of `payments` (story 08-05) only; the storefront (stories 03-07, 04-11), for `seller`; the caller's own approved shop, for `listings` (story 04-02), and its own shop whatever its
  * status, for reading its copies (story 04-06); the proposing shops of
  * book references, for `admin` (story 04-05); the delivery settings, for `seller`, and the
  * modes a reader can pick (`deliveryOptions`, `offerHandovers`), for `orders` and the catalogue

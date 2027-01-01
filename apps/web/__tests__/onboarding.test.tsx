@@ -405,7 +405,7 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
     expect(send.mock.calls.map(([url]) => url)).not.toContain("/api/v1/shop-application/submit");
   });
 
-  it("the first « Continuer » of step 2 creates the draft, the next ones save it; steps 3 and 4 are « à venir »", async () => {
+  it("the first « Continuer » of step 2 creates the draft, the next ones save it; step 3 is « à venir », step 4 says when the payout number is set", async () => {
     answers["/v1/shop-application"] = { status: 404 };
     // The API answers the draft it saved: what was sent, tidied.
     const send = browser((_url, init) => Response.json({ ...DRAFT, ...JSON.parse(init!.body as string), updatedAt: new Date().toISOString() }, { status: 201 }));
@@ -430,6 +430,9 @@ describe("/sell/onboarding: the steps (story 03-03)", () => {
     expect(screen.getByText("À venir")).toBeInTheDocument();
     next();
     expect(screen.getByRole("heading", { level: 1, name: "Versements." })).toBeInTheDocument();
+    // Story 08-05: the setting exists, after the approval.
+    expect(screen.getByText("Une fois votre boutique validée, indiquez dans Réglages › Versements le numéro Mobile Money qui recevra vos ventes.")).toBeInTheDocument();
+    expect(screen.getByText("Après validation")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retour" }));
     fireEvent.click(screen.getByRole("button", { name: "Retour" }));
     expect(screen.getByLabelText("Nom de la boutique")).toHaveValue("Page 237");

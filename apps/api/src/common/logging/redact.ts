@@ -48,6 +48,20 @@ const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s'"<>]*@/gi;
 /** A secret passed in a query string or a fragment. */
 const QUERY_SECRET =
   /([?&;#](?:password|passwd|pwd|mdp|token|access_token|refresh_token|id_token|secret|client_secret|api_?key|apikey|otp|code)=)[^&\s#]*/gi;
+/**
+ * A word naming one of MMGate v1's identity routes (story 08-05): its path holds the v1 user and
+ * password, so the whole word goes.
+ */
+const IDENTITY_ROUTE = /(?:INSERIDENTITE|VERIFIDENTITE)/i;
+const WORD = /[^\s'"<>]+/g;
+
+/** The v1 password itself, plain or URL-encoded, wherever it is written. */
+function withoutV1Password(text: string): string {
+  const password = process.env.MMGATE_V1_PASSWORD?.trim();
+  if (!password || password.length < 6) return text;
+  return text.replaceAll(password, REDACTED).replaceAll(encodeURIComponent(password), REDACTED);
+}
+
 /** An `Authorization: Bearer …` value written in free text. */
 const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 /** A JSON Web Token (`eyJ…` header, payload, signature). */
@@ -91,9 +105,10 @@ export function scrubPath(path: string): string {
 
 /** Full-width and other compatibility digits become ASCII first (NFKC), so they are caught. */
 export function scrubText(text: string): string {
-  return text
+  return withoutV1Password(text)
     .replace(ZERO_WIDTH, '')
     .normalize('NFKC')
+    .replace(WORD, (word) => (IDENTITY_ROUTE.test(word) ? '[identity-route]' : word))
     .replace(URL_CREDENTIALS, '$1[credentials]@')
     .replace(BEARER, `Bearer ${REDACTED}`)
     .replace(JWT, '[jwt]')

@@ -11,6 +11,8 @@ export type ShopContact = {
   ownerEmail: string | null;
   /** The owner's account language (story 12-01), null when unset or nobody is emailed: the email's language. */
   ownerLocale: Locale | null;
+  /** The owner's account name when the shop was approved (story 08-05), null when none was recorded. */
+  ownerNameAtApproval: string | null;
 };
 
 /**
@@ -24,7 +26,7 @@ export async function shopContacts(db: Pick<Prisma.TransactionClient, 'store'>, 
   if (unique.length === 0) return new Map();
   const rows = await db.store.findMany({
     where: { id: { in: unique } },
-    select: { id: true, slug: true, name: true, ownerId: true, owner: { select: { email: true, deletedAt: true, locale: true } } },
+    select: { id: true, slug: true, name: true, ownerId: true, ownerNameAtApproval: true, owner: { select: { email: true, deletedAt: true, locale: true } } },
   });
   return new Map(
     rows.map(({ owner, ...row }) => {
