@@ -54,8 +54,8 @@ describe("admin desk menu", () => {
     const strip = within(screen.getByRole("banner")).getByRole("navigation", { name: "Guichet, navigation mobile" });
     expect(strip).toHaveClass("min-[1101px]:hidden");
     expect(strip).not.toHaveClass("hidden");
-    // No native scrollbar: the project's ScrollArea carries the row.
-    expect(strip.querySelector("[data-slot=scroll-area]")).not.toBeNull();
+    // No native scrollbar: the project's sliding row carries it.
+    expect(strip.querySelector("[data-slot=slide-row]")).not.toBeNull();
     expect(within(strip).getByRole("link", { name: "À traiter" })).toHaveAttribute("href", "/admin");
     expect(within(strip).getByRole("link", { name: "Boutiques" })).toHaveAttribute("href", "/admin?kind=shops");
     expect(within(strip).getByRole("link", { name: "Idées" })).toHaveAttribute("href", "/admin/ideas");

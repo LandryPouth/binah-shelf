@@ -1,28 +1,27 @@
 import type { ComponentProps } from "react";
 import { cn } from "../lib/utils.ts";
-import { ScrollArea } from "./scroll-area.tsx";
+import { SlideRow } from "./slide-row.tsx";
 
 /**
- * A horizontal scroll of covers (`.rail` of binah.css): a sideways ScrollArea that snaps to
- * each item, no native scrollbar. Give it an `aria-label`; its children are the items.
- * `className` places the strip (its margins); `viewportClassName` styles the scroll itself
- * (its padding and scroll padding).
+ * A row of covers that slides sideways (`.rail` of binah.css, `SlideRow`). Give it an `aria-label`; its
+ * children are the items. `className` places the row (its margins); `viewportClassName` styles its window.
  */
 export function Rail({
   className,
   viewportClassName,
   children,
+  edge,
   ...props
-}: ComponentProps<"div"> & { "aria-label": string; viewportClassName?: string }) {
+}: ComponentProps<"div"> & { "aria-label": string; viewportClassName?: string; edge?: ComponentProps<typeof SlideRow>["edge"] }) {
   return (
-    <ScrollArea orientation="horizontal" className={className} viewportClassName={cn("snap-x snap-mandatory", viewportClassName)}>
-      <div data-slot="rail" role="list" className="flex gap-4 pb-0.5 *:flex-none *:snap-start" {...props}>
+    <SlideRow edge={edge} className={className} viewportClassName={viewportClassName}>
+      <div data-slot="rail" role="list" className="gap-4 pb-0.5" {...props}>
         {children}
       </div>
-    </ScrollArea>
+    </SlideRow>
   );
 }
 
 export function RailItem({ className, ...props }: ComponentProps<"div">) {
-  return <div role="listitem" className={className} {...props} />;
+  return <div role="listitem" className={cn("min-w-0", className)} {...props} />;
 }

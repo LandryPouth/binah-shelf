@@ -1,6 +1,6 @@
 import type { SearchFacetCount } from "@binah/openapi-client";
 import { SEARCH_FILTERS } from "@binah/shared";
-import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { SlideRow } from "@binah/ui/components/slide-row";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
@@ -11,7 +11,7 @@ import { type SearchAddress, searchAddressHref } from "@/lib/search";
  * The rayons (approved design, story 06-02): the last row of the results band, sans tabs whose
  * current one is underlined right on the band's border. « Tout » first, then the rayons with
  * copies, then the empty ones, greyed and not links (the reader sees why), each with what it
- * would leave (the other filters applied). One line, which scrolls sideways when it must.
+ * would leave (the other filters applied). One line, which slides sideways when it must.
  */
 export function RayonChips({ address, counts }: { address: SearchAddress; counts: SearchFacetCount[] }) {
   const t = useTranslations("search.filters");
@@ -26,8 +26,8 @@ export function RayonChips({ address, counts }: { address: SearchAddress; counts
   ];
   return (
     <nav aria-label={t("rayons")} className="-mx-[18px] desktop:mx-0">
-      <ScrollArea orientation="horizontal" className="w-full" viewportClassName="px-[18px] desktop:px-0">
-        <ul className="flex gap-5 whitespace-nowrap desktop:gap-6">
+      <SlideRow edge="page" current={address.rayon}>
+        <ul className="gap-5 whitespace-nowrap desktop:gap-6">
           {rayons.map(({ key, rayon, label, count }) => {
             const current = address.rayon === rayon;
             const name = rayon ? t(`rayonNames.${rayon}`) : label;
@@ -71,7 +71,7 @@ export function RayonChips({ address, counts }: { address: SearchAddress; counts
             );
           })}
         </ul>
-      </ScrollArea>
+      </SlideRow>
     </nav>
   );
 }

@@ -62,7 +62,9 @@ const discover: DiscoverData = {
 
 async function renderIdle() {
   const element = await SearchPage({ searchParams: Promise.resolve({}) });
-  return render(withIntl(element));
+  // The page streams its shelves (an async component): rendered inside an awaited `act`, its Suspense
+  // settles even when a sliding row updates its own state after mounting.
+  return act(async () => render(withIntl(element)));
 }
 const shelfTitles = () => [...document.querySelectorAll("[data-slot=shelf] h2")].map((h) => h.textContent);
 
