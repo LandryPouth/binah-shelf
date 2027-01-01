@@ -10,6 +10,8 @@
 
 ## Decisions
 
+- **Criterion 12 narrowed (01/01/2027, orchestrator).** `20261231213100` adds two columns and fills them in one transaction, so reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Kept: the catalogue, the search and the carts stay readable, `lock_timeout` is 5 s, and splitting the migration would leave a state between the two to handle.
+
 ### The design
 
 - `Book.workId` keeps its meaning: the id of the work's oldest printing. A work is now the printings of one `workKey`, **or of the two `workKey`s of a pair**. The summaries, the search, the page, the canonical addresses and the requests read `workId`, so they follow.
