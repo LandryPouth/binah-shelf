@@ -141,7 +141,7 @@ The clean-up of those files deletes orders: the same fixture gets `forgetLedger(
 
 - **Split in two.** 08-04 writes the money that comes in, 08-13 moves it. The first touches payment confirmation, the database's guards and no screen; the second a job, disputes, an alert and two pages. Each is safe alone: without 08-13, money is recorded and stays held.
 - **Debit +, credit −**, helpers instead of signs: the zero sum is then plain, and a wrong sign cannot be typed.
-- **All accounts now, and the origins of the movements already described**, though seven stories use them: otherwise four stories running together would each change the same enums. Nothing writes the unused ones. Three movements of undecided shape have no origin (spec.md).
+- **All accounts now, and the origins of the movements already described**, though seven stories use them: otherwise four stories running together would each change the same enums. Nothing writes the unused ones. The movements of undecided shape have no origin (spec.md, « Accounts »).
 - **All `OrderEscrow` columns now**, for the same reason: 08-13 then has no migration, and 08-07 never edits the release (parallel.md).
 - `OrderEscrow` replaces the index's `EscrowRelease`: the job, the alert and the pages need the orders *still held*; a table of releases does not give them without reading the whole ledger.
 - A transaction row apart from its lines: the origin is unique once, not per line.
@@ -175,6 +175,9 @@ Review round 1 (31/12/2026):
 - Guards in the database rather than a note: the line's shop, one shop per entry, a payout never both confirmed and returned. 08-06 must give a payout's three entries its disbursement as origin (written in its spec).
 - No origin added for a correction, a debt paid by the owner or a refund closed unpaid: none has a decided shape, and adding an enum value is one line.
 - The migration is changed in place: it was applied to private test databases only.
+
+Review round 4 (01/01/2027), « Assumption (owner absent) »:
+- The migration test builds its database twice: at this story's version (old orders, rollback), then with every migration (the guards). A later migration that replaces the function is judged by the same tests; the price is that one which changes what these tests write (`Order`, `Store`, the payment's tables) has to keep them running.
 
 ## Lines to change in `index.md` (when this plan is accepted)
 
@@ -289,6 +292,9 @@ pnpm run test
 
 ### Round 4 — PASS (Opus, full diff at 56b58cea, 01/01/2027)
 
-- [ ] P2-1 `spec.md` « What each entry may write », `test/migrations/ledger.e2e-spec.ts` — the instruction to the next stories cannot be followed, and nothing tests a later version of the guard function — fix: run the walk and the guard tests after every migration, compare the enum with `PLANNED` by equality, correct the instruction
-- [ ] P3-1 `spec.md` « Accounts », `story-08-09` notes, `schema.prisma` — three movements of 08-09 have no possible entry and are not named — fix: name them, correct the schema comment
-- [ ] P3-2 `spec.md` « What the database does not check » — the refund's side is missing — fix: one row for 08-07
+- [x] P2-1 `spec.md` « What each entry may write », `test/migrations/ledger.e2e-spec.ts` — the instruction to the next stories cannot be followed, and nothing tests a later version of the guard function — fix: run the walk and the guard tests after every migration, compare the enum with `PLANNED` by equality, correct the instruction
+  - done: the walk and the guard tests run in « the guards, as they are after every migration »; « every kind, account and side… » compares kinds and accounts by equality; instruction rewritten. Tried with a temporary later migration, then reverted: a new kind and a new account as instructed, 40 of 40 and 19 of 19; a replacement that loses the refund bound and the payout guard, 4 red (« what is in flight for a payout never goes below 0… », « a payout confirmed and returned at the same time… », « the money in flight for a payout is what its own payout entries put there », « an order is never refunded more than was received… »)
+- [x] P3-1 `spec.md` « Accounts », `story-08-09` notes, `schema.prisma` — three movements of 08-09 have no possible entry and are not named — fix: name them, correct the schema comment
+  - done: named in spec.md and in 08-09's notes; schema comment corrected, no migration diff. A note, no test
+- [x] P3-2 `spec.md` « What the database does not check » — the refund's side is missing — fix: one row for 08-07
+  - done: row added. A note, no test

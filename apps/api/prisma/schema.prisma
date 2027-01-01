@@ -2279,7 +2279,8 @@ enum LedgerAccount {
 }
 
 /// What a ledger transaction comes from; `originId` is the operation, order, disbursement, refund or
-/// owner's entry it names. All complete from story 08-04.
+/// owner's entry it names. Some movements have no kind yet (spec.md of 08-04, « Accounts »): the story
+/// that needs one adds it, as said under « What each entry may write » there.
 enum LedgerOriginKind {
   COLLECTION
   ESCROW_RELEASE

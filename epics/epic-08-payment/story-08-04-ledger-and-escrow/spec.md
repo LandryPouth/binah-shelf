@@ -50,7 +50,14 @@ The release after 24 h, the freeze by a dispute, the 7-day alert and the line on
 | `PROVIDER_FEES` | debit | — | 08-09 |
 | `OWNER_WITHDRAWN` | debit | — | 08-09 |
 
-Origins, one for each movement the planned stories describe: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry). Three movements have none, their shape not being decided; the story that needs one adds its value (`ALTER TYPE … ADD VALUE`) and its line in the closed list below: 08-09, the correction of a wrong entry other than a fee or a withdrawal (those two are answered by their reverse); 08-15, a shop's debt paid by the owner rather than by the shop's next payouts; 08-07, a refund closed without being paid.
+Origins, one for each movement the planned stories describe: `COLLECTION` (the operation), `ESCROW_RELEASE` (the order), `PAYOUT_QUEUED`, `PAYOUT_SETTLED`, `PAYOUT_RETURNED` (the disbursement), `REFUND_OWED` (the refund), `REFUND_SETTLED` (the disbursement: a refund partly paid then tried again has two), `PROVIDER_FEE`, `OWNER_WITHDRAWAL` (the owner's entry). Some movements have none, their shape not being decided. The database refuses every entry for them; the story that needs one adds its value and its line in the closed list, as said under that list:
+
+- 08-09, an orphan success (an IDOPER we never sent): it has no order, and `SUSPENSE` needs one;
+- 08-09, MMGate sent another amount than the one asked (50 000 F for 14 000 F): the difference;
+- 08-09, a part MMGate did pay after a cancel had returned it: `PAYOUT_SETTLED` after `PAYOUT_RETURNED` is refused;
+- 08-09, the correction of any other wrong entry (a fee or a withdrawal is answered by its reverse);
+- 08-15, a shop's debt paid by the owner rather than by the shop's next payouts;
+- 08-07, a refund closed without being paid.
 
 ## What each entry may write
 
@@ -69,7 +76,13 @@ The closed list, held by the database: for each origin, the accounts an entry to
 | `OWNER_WITHDRAWAL` (the owner's entry) | `OWNER_WITHDRAWN`, `PROVIDER_CASH` | `PROVIDER_CASH`, `OWNER_WITHDRAWN` | 08-09 |
 
 - The last two go both ways: the owner types them, no line is ever changed, so a mistake is answered by the reverse entry, under a new origin id.
-- A story that adds a kind or an account adds its line here, replaces `binah_ledger_check_transaction` in its own migration, and adds it to `PLANNED` in `test/migrations/ledger.e2e-spec.ts`. `ledger-writes.spec.ts` refuses any other migration that replaces the function: that story names its own there. Without the new line, every entry using the value is refused.
+- A story that adds a kind or an account does all of this. Without its line in the function, every entry using the value is refused.
+  1. Its line in the table above (an account: in « Accounts » too).
+  2. The value in `schema.prisma`, and a migration of its own: `ALTER TYPE "LedgerOriginKind" ADD VALUE '…';` (`"LedgerAccount"` for an account), then the whole `binah_ledger_check_transaction` statement copied from the last migration that wrote it, `CREATE FUNCTION` made `CREATE OR REPLACE FUNCTION`, its `SET search_path` kept, its line added to `CASE kind` (or the account added to a kind's line), no other rule removed.
+  3. In `test/migrations/ledger.e2e-spec.ts`: the same line in `PLANNED`, and the two counts under the walk (cases tried, cases accepted).
+  4. In `src/ledger/ledger-writes.spec.ts`: its migration in the list that `matching(GUARDS_OFF, migrations)` must answer (`['prisma/migrations/<name>/migration.sql']` in place of `[]`, sorted once there are several).
+- An account also needs: the number of accounts in AC 9 of `test/ledger.e2e-spec.ts`; if it grows by a debit, `DEBIT_ACCOUNTS` in `ledger-lines.ts` and `debitSide` in `ledger-lines.spec.ts`; if its lines must name an order or a shop, its entry in `owner` in the walk, and a CHECK of its own in a later migration (`LedgerEntry_account_needs` may not be dropped, and a value cannot be used in the migration that adds it).
+- The migration test runs the walk and the guard tests after every migration: a new function that loses another rule turns them red.
 
 ### What the database does not check
 
@@ -80,6 +93,7 @@ A balanced entry inside the list can still be wrong. Each case is held by the co
 | A `COLLECTION` whose operation does not exist, did not succeed, is of another order or amount, or that is held instead of set aside | 08-04: one writer, `bookCollection`, in the settlement's transaction; `expectLedger`. 08-09's nightly run lists such entries |
 | A release of less than what is held, split otherwise than the order's fees say, or while a dispute is open | 08-13: `escrowParts`, compared with the amount held |
 | A refund taken from the wrong account, or shared wrongly between the shop and our revenue; a refund id that does not exist | 08-07: `refundedFees`, one refund per cause, `expectLedger`'s refund term |
+| A `REFUND_SETTLED` under an id that is no disbursement, or « sent » while the provider said it failed: the database bounds it only by what is owed for that order | 08-07: written only in 08-14's hook, `expectLedger`'s refund term |
 | A payout under an id that is no disbursement, or « settled » while the provider said it failed | 08-06: written only in 08-14's hook, `expectLedger`'s payout term. No table of disbursements exists here yet |
 | A fee or a withdrawal reversed twice, or above our revenue or the cash; `PROVIDER_CASH` below 0 | 08-09: the owner's route refuses it, under a lock of its own |
 
@@ -112,20 +126,20 @@ Whole francs, debit +, credit −. Every row sums to 0. N1 and N2 are 08-03's or
 
 ## Acceptance Criteria
 
-- [ ] 1. Given N1 awaiting payment, When the job reads « réussie », Then one transaction holds L1, its origin is the operation, `balanceOf` the order's escrow is 15 690, one `OrderEscrow` row exists, and the order is `PAID`; the same with N2 and L2.
-- [ ] 2. Given a payment confirmed for an order expired, cancelled, whose holds were released, or whose shop was suspended, When it is settled, Then L3 is booked, no `OrderEscrow` row exists, and the order does not move.
-- [ ] 3. Given an order something else had already paid (`ALREADY_PAID`), When a success arrives, Then L4 is booked and the money already held does not move.
-- [ ] 4. Given the same answer read twice, two instances settling the same operation, or an answer lost after the commit, When both end, Then one transaction exists.
-- [ ] 5. Given a booking that fails (a refused line), When the job settles, Then nothing is kept: the operation is still followed, the order is not paid, no copy is sold, no email leaves; the next read books it all.
-- [ ] 6. Given an UPDATE, a DELETE or a TRUNCATE (also `TRUNCATE "Order" CASCADE`) in plain SQL as the API's own role, Then the database refuses each, on both tables.
-- [ ] 7. Given rows written in plain SQL, without `post`: two lines that do not sum to 0, one line alone, a transaction with no line, a line added to an old transaction, a pair added to an old transaction, an escrow taken below 0, a held line without its order, an amount of 0, a line or an escrow naming another shop than its order's, two shops in one transaction, a payout returned after being confirmed, Then the commit (or the statement) fails and nothing is kept. The same for two orders in one transaction, money set aside or refunded moved to another shop, a payout queued above what the shop has, any line that is not in the closed list (every kind, account and side is tried), a second release of an order, refunds above what was received for the order, and a write outside READ COMMITTED.
-- [ ] 8. Given `post` called again with the same origin, Then the same lines answer `already` and write nothing, one after the other and at the same time; other lines throw.
-- [ ] 9. Given a line of 3 000 000 000 F and its opposite, Then they are written and read back exactly.
-- [ ] 10. Given a cancellation, an expiry, a suspension of the shop, a new « Payer » or the deletion of the reader's account at the same time as the settlement, When both end, Then there is no deadlock, and the ledger matches the order's final state (held if paid, suspense if not).
-- [ ] 11. Given an order paid before this story, or by the dev script `order:mark-paid`, Then it has no line and no `OrderEscrow` row, and nothing fails.
-- [ ] 12. Given each scenario above, When it ends, Then the balances recomputed from the orders and the payments alone equal the ledger's (`expectLedger`, plan.md).
-- [ ] 13. Given the rollback file run by a plain `psql -f`, Then it refuses and changes nothing once either table or `OrderEscrow` has a row; on empty tables it removes everything and the migration applies again.
-- [ ] 14. Given an order whose two fees are not its rates on its books (one franc off, or a rate changed alone), When it is written in plain SQL, Then it is refused; every order the migration of 08-03 filled, `providerFeeBps = 0` included, is accepted as it is.
+- [x] 1. Given N1 awaiting payment, When the job reads « réussie », Then one transaction holds L1, its origin is the operation, `balanceOf` the order's escrow is 15 690, one `OrderEscrow` row exists, and the order is `PAID`; the same with N2 and L2.
+- [x] 2. Given a payment confirmed for an order expired, cancelled, whose holds were released, or whose shop was suspended, When it is settled, Then L3 is booked, no `OrderEscrow` row exists, and the order does not move.
+- [x] 3. Given an order something else had already paid (`ALREADY_PAID`), When a success arrives, Then L4 is booked and the money already held does not move.
+- [x] 4. Given the same answer read twice, two instances settling the same operation, or an answer lost after the commit, When both end, Then one transaction exists.
+- [x] 5. Given a booking that fails (a refused line), When the job settles, Then nothing is kept: the operation is still followed, the order is not paid, no copy is sold, no email leaves; the next read books it all.
+- [x] 6. Given an UPDATE, a DELETE or a TRUNCATE (also `TRUNCATE "Order" CASCADE`) in plain SQL as the API's own role, Then the database refuses each, on both tables.
+- [x] 7. Given rows written in plain SQL, without `post`: two lines that do not sum to 0, one line alone, a transaction with no line, a line added to an old transaction, a pair added to an old transaction, an escrow taken below 0, a held line without its order, an amount of 0, a line or an escrow naming another shop than its order's, two shops in one transaction, a payout returned after being confirmed, Then the commit (or the statement) fails and nothing is kept. The same for two orders in one transaction, money set aside or refunded moved to another shop, a payout queued above what the shop has, any line that is not in the closed list (every kind, account and side is tried), a second release of an order, refunds above what was received for the order, and a write outside READ COMMITTED.
+- [x] 8. Given `post` called again with the same origin, Then the same lines answer `already` and write nothing, one after the other and at the same time; other lines throw.
+- [x] 9. Given a line of 3 000 000 000 F and its opposite, Then they are written and read back exactly.
+- [x] 10. Given a cancellation, an expiry, a suspension of the shop, a new « Payer » or the deletion of the reader's account at the same time as the settlement, When both end, Then there is no deadlock, and the ledger matches the order's final state (held if paid, suspense if not).
+- [x] 11. Given an order paid before this story, or by the dev script `order:mark-paid`, Then it has no line and no `OrderEscrow` row, and nothing fails.
+- [x] 12. Given each scenario above, When it ends, Then the balances recomputed from the orders and the payments alone equal the ledger's (`expectLedger`, plan.md).
+- [x] 13. Given the rollback file run by a plain `psql -f`, Then it refuses and changes nothing once either table or `OrderEscrow` has a row; on empty tables it removes everything and the migration applies again.
+- [x] 14. Given an order whose two fees are not its rates on its books (one franc off, or a rate changed alone), When it is written in plain SQL, Then it is refused; every order the migration of 08-03 filled, `providerFeeBps = 0` included, is accepted as it is.
 
 ## Edge Cases
 
