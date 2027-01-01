@@ -461,6 +461,48 @@ MMGate demande d'abord de le coder. En préview (mode développement), le fourni
 le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent
 que le paiement n'est pas ouvert : l'ouvrir est un changement de conditions.
 
+Avant la migration `20261231230000_ledger` (story 08-04, le grand livre) : le paiement est
+fermé. La première requête répond `0` : elle compte les encaissements déjà réussis, que le grand
+livre ne reprend pas.
+
+```sql
+SELECT count(*) FROM "ProviderOperation" WHERE "kind" = 'COLLECT' AND "state" = 'SUCCEEDED';
+```
+
+La deuxième répond `1` quand la migration `20261231120000_order_service_fees` (story 08-03) est
+déjà appliquée. Alors seulement, la troisième répond `0` : elle compte les commandes dont les frais
+ne suivent pas leurs taux. Quand 08-03 part dans le même déploiement, ses colonnes n'existent pas
+encore (la troisième échouerait) et sa migration les remplit en suivant cette règle : ne pas la
+lancer.
+
+```sql
+SELECT count(*) FROM "_prisma_migrations" WHERE "migration_name" = '20261231120000_order_service_fees' AND "finished_at" IS NOT NULL;
+SELECT count(*) FROM "Order" WHERE "buyerFeeXaf"::bigint + "shopFeeXaf" <> ("booksXaf"::bigint * ("commissionRateBps" + "providerFeeBps") + 5000) / 10000;
+```
+
+Si un compte à `0` attendu ne l'est pas, ne pas déployer. Des encaissements réussis (première) :
+les noter et décider pour chacun, à la main, du versement ou du remboursement, l'application ne le
+fera jamais. Des frais faux (troisième) : la migration échouerait sans rien laisser ; corriger ces
+commandes d'abord (`SELECT "ref"` avec la même condition les nomme).
+
+Après le déploiement, une fois l'ancienne API arrêtée : encore en service pendant le déploiement,
+elle confirme un paiement sans l'écrire au grand livre. Cette requête ne doit rien renvoyer.
+
+```sql
+SELECT o."ref", i."amountXaf", p."settledAt", p."orderOutcome"
+FROM "ProviderOperation" p
+JOIN "PaymentIntent" i ON i."id" = p."intentId"
+JOIN "Order" o ON o."id" = i."orderId"
+WHERE p."kind" = 'COLLECT' AND p."state" = 'SUCCEEDED'
+  AND NOT EXISTS (SELECT 1 FROM "LedgerTransaction" t WHERE t."originKind" = 'COLLECTION' AND t."originId" = p."id");
+```
+
+Chaque ligne est un encaissement que l'application ne suivra jamais : rien n'en est retenu, reversé
+ni remboursé, et le solde MMGate dépasse le grand livre d'autant. La noter, puis régler à la main :
+la boutique quand `orderOutcome` vaut `PAID`, le lecteur à rembourser sinon. Ne pas remettre
+l'opération en `PENDING` pour la relire : la relecture mettrait « à rembourser » l'argent d'une
+commande payée.
+
 ## Changer les conditions (nouvelle version)
 
 Les quatre pages légales et la case portent un numéro de version (story 13-03). Un changement de

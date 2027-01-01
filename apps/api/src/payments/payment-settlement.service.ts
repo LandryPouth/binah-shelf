@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PaymentOrderOutcome } from '../generated/prisma/enums.js';
+import { Ledger } from '../ledger/public/index.js';
 import { OrderPayments } from '../orders/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { bookCollection } from './collection-booking.js';
 import { OperationBook } from './operation-book.js';
 import { type OperationStep, stepAfterStatus, storedAnswer } from './operation-step.js';
 import { answerKindOf, POLLED_OPERATION_STATES } from './payment-state.js';
@@ -24,13 +26,15 @@ export class PaymentSettlement {
     private readonly prisma: PrismaService,
     private readonly orders: OrderPayments,
     private readonly book: OperationBook,
+    private readonly ledger: Ledger,
   ) {}
 
   /**
-   * A status read's answer. Paid: the operation, the intent, the order (`markPaidIn`) and the
-   * journal line are one unit of work; an order that can no longer be paid keeps why
-   * (`orderOutcome`) and gets a `PAYMENT_UNMATCHED` line, for 08-04 / 08-07 to book and refund. So
-   * does an order something else had already paid (`ALREADY_PAID`): this money bought nothing.
+   * A status read's answer. Paid: the operation, the intent, the order (`markPaidIn`), the journal
+   * line and the money's ledger entry (`bookCollection`, story 08-04) are one unit of work; an order
+   * that can no longer be paid keeps why (`orderOutcome`), gets a `PAYMENT_UNMATCHED` line and has
+   * its money set aside, for 08-07 to refund. So does an order something else had already paid
+   * (`ALREADY_PAID`): this money bought nothing.
    * Not final: read again later (`poll-schedule.ts`), past 24 h the owner's review (08-09). A
    * transaction that fails changed nothing: it is tried again, then its error is the caller's. When
    * only its answer was lost, the next try finds what the lost one wrote and does what it left: tells
@@ -83,6 +87,8 @@ export class PaymentSettlement {
       await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: 'SUCCEEDED', orderOutcome, settledAt: now, nextPollAt: null, dialCode: null } });
       await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { status: 'SUCCEEDED' } });
       await this.book.journal(tx, operation, orderOutcome === 'PAID' ? 'PAYMENT_SUCCEEDED' : 'PAYMENT_UNMATCHED', orderOutcome === 'PAID' ? {} : { orderOutcome });
+      // Last, so its locks are the last taken: the database checks the entry's balance at this commit.
+      await bookCollection(tx, this.ledger, { operationId, orderId: operation.orderId, amountXaf: operation.amountXaf, outcome: orderOutcome, at: now });
       return { tell, repeated, review: false };
     }
     if (step.to === 'CANCELLED') {
