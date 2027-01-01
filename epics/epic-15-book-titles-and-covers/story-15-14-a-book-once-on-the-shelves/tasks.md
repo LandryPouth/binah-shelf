@@ -1,6 +1,6 @@
 # Tasks — Story 15-14
 
-## Status: in-progress
+## Status: done
 
 After 15-12; it does not wait for 15-16. In order; tests first, seen failing; then the named files only. Paths without a prefix are under `apps/api/`. One commit at least per task.
 
@@ -32,7 +32,7 @@ After 15-12; it does not wait for 15-16. In order; tests first, seen failing; th
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 15); servers stopped after
-- [ ] `binah-heavy ai-flow verify --story`, once, at the end
+- [x] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
 
@@ -40,7 +40,7 @@ None blocks. After the deploy, if a search console is used: send `/sitemap.xml` 
 
 ## Result
 
-Built on start commit `a8cc3295` (develop with 15-11, 15-12, 15-13). Status stays in-progress: the full `verify`, the review and the pull request are not done.
+Built on start commit `a8cc3295` (develop with 15-11, 15-12, 15-13). Full `verify` green on 01/01/2027 (`2027-01-01T07-56-12-257Z-verify.json`), review round 1 PASS.
 
 **Done.** A book whose printings are one work is one card on the home's arrivals and top shelf, the idle search's shelves, « Du même rayon », « Pour vous », « Parce que vous avez aimé… » and the sitemap, under its title in the page's language, with that language's cover. « Demandes » counts a shop's book under either title. No migration.
 
@@ -88,4 +88,6 @@ Review round 1, 01/01/2027, same database: the shop « Page 237 » and another n
 
 Seen, not changed: on a phone, a « Pour vous » card cuts « dès 1 500 F · 4 boutiques » before the shops' count (the line is as before this story).
 
-**Open.** The full `verify`, the pull request and its CI run (the 100 ms lines of criterion 14). On a phone, a « Pour vous » card cuts « dès … · N boutiques »: that line is the same on develop, left as it is.
+**Open.** The pull request's CI run (the 100 ms lines of criterion 14). On a phone, a « Pour vous » card cuts « dès … · N boutiques »: that line is the same on develop, left as it is.
+
+**Rollback.** Revert the pull request: no migration, no stored data changes.
