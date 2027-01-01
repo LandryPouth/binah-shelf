@@ -67,4 +67,10 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
    * et contactez-nous : {{3}} »
    */
   payout_number_changing: 'WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING',
+  /**
+   * Story 08-07. Parameters: {{1}} the amount sent, {{2}} the order.
+   * fr: « Remboursement envoyé : {{1}} pour la commande {{2}}, sur le numéro qui a payé. »
+   * en: “Refund sent: {{1}} for order {{2}}, to the number that paid.”
+   */
+  refund_sent: 'WHATSAPP_TEMPLATE_REFUND_SENT',
 } as const;

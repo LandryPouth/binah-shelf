@@ -20,6 +20,7 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   DISPUTE_ANSWERED: 'dispute_answered',
   DISPUTE_DECIDED: 'dispute_decided',
   PAYOUT_NUMBER_CHANGING: 'payout_number_changing',
+  REFUND_SENT: 'refund_sent',
 };
 
 /**
@@ -41,6 +42,8 @@ export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationP
   DISPUTE_ANSWERED: 'ORDER_TRACKING',
   // Story 09-05: the owner's decision, to both parties.
   DISPUTE_DECIDED: 'ORDER_TRACKING',
+  // Story 08-07: the money of an order sent back.
+  REFUND_SENT: 'ORDER_TRACKING',
   // Story 08-05: a security notice, no switch turns it off (see `addressTo`).
   PAYOUT_NUMBER_CHANGING: null,
 };

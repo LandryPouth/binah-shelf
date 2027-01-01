@@ -99,6 +99,7 @@ const WHATSAPP_TEMPLATES = [
   'WHATSAPP_TEMPLATE_DISPUTE_ANSWERED',
   'WHATSAPP_TEMPLATE_DISPUTE_DECIDED',
   'WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING',
+  'WHATSAPP_TEMPLATE_REFUND_SENT',
 ];
 
 export const API_ENV: readonly EnvVariable[] = [
@@ -181,7 +182,7 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'WHATSAPP_PHONE_NUMBER_ID', requiredInProduction: true, secret: false, description: 'The WhatsApp Business number id.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   operator({ name: 'WHATSAPP_TEMPLATE_NAME', requiredInProduction: true, secret: false, description: 'Approved authentication template of the phone codes.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   ...WHATSAPP_TEMPLATES.map((name) =>
-    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all eleven or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
+    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all twelve or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
   ),
   operator({ name: 'WHATSAPP_APP_SECRET', requiredInProduction: true, secret: true, description: 'Meta app secret: the signature key of the WhatsApp webhook.', checkedBy: 'meta-webhook/config.ts' }),
   operator({ name: 'WHATSAPP_VERIFY_TOKEN', requiredInProduction: true, secret: true, description: 'Verify token of the WhatsApp webhook, the same in the Meta app.', checkedBy: 'meta-webhook/config.ts' }),
@@ -283,6 +284,14 @@ export const API_ENV: readonly EnvVariable[] = [
     description: 'Francs that may leave in 24 h, all kinds together; above, everything stops.',
     developmentDefault: '1000000',
     checkedBy: 'payments/disbursements/money-out.config.ts',
+  }),
+  operator({
+    name: 'REFUND_TO_ORANGE',
+    requiredInProduction: false,
+    secret: false,
+    description: 'on or off: whether a refund to an Orange number leaves by itself (story 08-07). off: it waits for the owner, until MMGate says another SIM may pay an Orange code.',
+    developmentDefault: 'off',
+    checkedBy: 'payments/refunds/refund-rule.ts',
   }),
 
   // Error reporting

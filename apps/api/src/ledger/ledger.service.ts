@@ -68,6 +68,12 @@ export async function balanceOf(db: Pick<Prisma.TransactionClient, 'ledgerEntry'
   return naturalXaf(account, francs(_sum.amountXaf));
 }
 
+/** What the entry of one origin booked on `account`, on its natural side; 0 when nothing was booked for it. */
+export async function bookedOn(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>, origin: LedgerOrigin, account: LedgerAccount): Promise<number> {
+  const { _sum } = await db.ledgerEntry.aggregate({ where: { account, transaction: { originKind: origin.kind, originId: origin.id } }, _sum: { amountXaf: true } });
+  return naturalXaf(account, francs(_sum.amountXaf));
+}
+
 /** One figure per account, on its natural side: the owner's view (08-09). */
 export async function totals(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>): Promise<Record<LedgerAccount, number>> {
   const rows = await db.ledgerEntry.groupBy({ by: ['account'], _sum: { amountXaf: true } });

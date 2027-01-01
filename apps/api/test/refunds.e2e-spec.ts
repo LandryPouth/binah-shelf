@@ -1,0 +1,718 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { vi } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { AuditService } from '../src/audit/public/index.js';
+import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
+import { OwnerDisputes } from '../src/disputes/public/index.js';
+import { balanceOf, credit, debit, Ledger } from '../src/ledger/public/index.js';
+import { OrderPayments } from '../src/orders/public/index.js';
+import {
+  databaseNow,
+  DisbursementHooks,
+  DisbursementJob,
+  EscrowRelease,
+  MmgateProvider,
+  PAYMENT_PROVIDER,
+  PaymentPoller,
+  type PaymentProvider,
+  Refunds,
+  RefundSweeps,
+} from '../src/payments/public/index.js';
+import { Pricing } from '../src/pricing/public/index.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
+import { expectLedger, forgetLedger } from './fixtures/ledger-world.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
+
+/** This file's own prefix: test files sharing the database clean up only their own rows. */
+const PREFIX = 'refunds-e2e-';
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const TEXT = 'Il manque un livre dans le colis remis.';
+/** 10 % + 3 % on the reader (N1), shared (N2). */
+const N1 = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 10_000 };
+const N2 = { commissionRateBps: 1000, providerFeeBps: 300, buyerShareBps: 5000 };
+const THREE = [4_000, 4_000, 5_000];
+
+type Body = Record<string, unknown>;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const gate = () => {
+  let open = () => {};
+  const promise = new Promise<void>((resolve) => (open = resolve));
+  return { open, promise };
+};
+
+describe('the refunds that start by themselves (story 08-07), through the simulated provider', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let sweeps: RefundSweeps;
+  let refunds: Refunds;
+  let poller: PaymentPoller;
+  let release: EscrowRelease;
+  let job: DisbursementJob;
+  let ledger: Ledger;
+  let provider: PaymentProvider;
+  let audit: AuditService;
+  const captured = vi.fn<(error: unknown, context: { errorCode?: string; refundId?: string; orderId?: string }) => void>();
+  let rates = N1;
+  let numbers = 0;
+  let offset = 0;
+  /** MMGate's bodies for the next `disburse` calls, one each; then the simulated provider's. */
+  let script: Body[] = [];
+  let sent: ReturnType<typeof vi.fn<PaymentProvider['disburse']>>;
+  const world = cartWorld(PREFIX, () => app, () => prisma);
+  const { http } = world;
+  const deleted: string[] = [];
+  /** The orders of the running test: their ledger is checked when it ends (criterion 12). */
+  const scenario: string[] = [];
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ErrorReporter)
+      .useValue({ capture: captured })
+      .overrideProvider(Pricing)
+      .useValue({ current: async () => rates })
+      .compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    sweeps = app.get(RefundSweeps);
+    refunds = app.get(Refunds);
+    poller = app.get(PaymentPoller);
+    release = app.get(EscrowRelease);
+    job = app.get(DisbursementJob);
+    ledger = app.get(Ledger);
+    audit = app.get(AuditService);
+    provider = app.get<PaymentProvider>(PAYMENT_PROVIDER);
+  });
+
+  beforeEach(async () => {
+    await prisma.moneyOutGate.updateMany({ data: { stoppedAt: null, stopCode: null, alertedAt: null } });
+    script = [];
+    const simulated = provider.disburse.bind(provider);
+    sent = vi.spyOn(provider, 'disburse').mockImplementation(async (asked) => {
+      // The simulated provider refuses the same number and amount within 10 real minutes; tests do not wait.
+      (provider as unknown as { paidOut: Map<string, number> }).paidOut.clear();
+      const next = script.shift();
+      if (next === undefined) return simulated(asked);
+      const answer = { MONT: asked.amountXaf, ...next, ...(next.IDOPER ? { IDOPER: `${next.IDOPER as string}${asked.partnerRef}` } : {}) };
+      return new MmgateProvider('fake-partner-token', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify(answer) })).disburse(asked);
+    }) as never;
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    captured.mockReset();
+    rates = N1;
+    (refunds as unknown as { config: { toOrange: boolean } }).config.toOrange = false;
+    await app.get(OrderPayments).settled();
+    const ids = scenario.splice(0);
+    if (ids.length > 0) await expectLedger(prisma, ids);
+  });
+
+  afterAll(async () => {
+    const ids = (await prisma.order.findMany({ where: { store: { slug: { startsWith: PREFIX } } }, select: { id: true } })).map((o) => o.id);
+    await forgetLedger(prisma, ids);
+    const disputes = (await prisma.dispute.findMany({ where: { orderId: { in: ids } }, select: { id: true } })).map((d) => d.id);
+    await prisma.notification.deleteMany({ where: { refType: 'Dispute', refId: { in: disputes } } });
+    await prisma.dispute.deleteMany({ where: { orderId: { in: ids } } });
+    await prisma.providerOperation.deleteMany({ where: { intent: { orderId: { in: ids } } } });
+    await prisma.paymentIntent.deleteMany({ where: { orderId: { in: ids } } });
+    await prisma.auditEntry.deleteMany({ where: { subjectType: 'Order', subjectId: { in: ids } } });
+    await world.cleanUp(deleted);
+    await app.close();
+  });
+
+  async function shop(label: string) {
+    const owner = await world.reader(`owner-${label}`);
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'SELLER', emailVerifiedAt: new Date() } });
+    const store = await world.shop(`Boutique ${label}`);
+    await prisma.store.update({ where: { id: store.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id } });
+    return { id: store.id, owner };
+  }
+
+  /** One order of its own reader at its own shop, awaiting payment: one copy per price, plus 1 000 F of delivery. */
+  async function order(label: string, { prices = [13_000], delivery = 1_000 }: { prices?: number[]; delivery?: number } = {}) {
+    const at = await shop(label);
+    const reader = await world.reader(label);
+    for (const [i, price] of prices.entries()) {
+      const copy = await world.copy(at.id, 1, price, `Livre ${i + 1}`);
+      await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    }
+    const { body } = await world.orderPickup(reader.cookie).expect(201);
+    const row = await prisma.order.findUniqueOrThrow({ where: { ref: body.ref }, select: { id: true, booksXaf: true, buyerFeeXaf: true, items: { orderBy: [{ title: 'asc' }], select: { id: true } } } });
+    const totalXaf = row.booksXaf + delivery + row.buyerFeeXaf;
+    await prisma.order.update({ where: { id: row.id }, data: { deliveryFeeXaf: delivery, totalXaf } });
+    // A number of its own, ending in 0: the simulated provider pays it, and no limit is shared.
+    numbers += 1;
+    const msisdn = `67${String((Date.now() + numbers * 97) % 1_000_000).padStart(6, '0')}0`;
+    return { id: row.id, ref: body.ref as string, totalXaf, storeId: at.id, owner: at.owner, reader, msisdn, itemIds: row.items.map((item) => item.id) };
+  }
+  type Order = Awaited<ReturnType<typeof order>>;
+
+  const pay = (o: Order) => http().post(`/v1/orders/${o.ref}/payments`).set('Cookie', o.reader.cookie).send({ operator: 'MTN', msisdn: o.msisdn });
+  const readPayments = async () => {
+    await poller.poll(() => new Date(Date.now() + 6_000));
+    await poller.poll(() => new Date(Date.now() + 12_000));
+  };
+
+  /** A paid order, its money held. */
+  async function paid(label: string, wanted: Parameters<typeof order>[1] = {}, at = N1): Promise<Order> {
+    rates = at;
+    const o = await order(label, wanted);
+    await pay(o).expect(202);
+    scenario.push(o.id);
+    await readPayments();
+    expect(await statusOf(o)).toBe('PAID');
+    return o;
+  }
+
+  /** Paid once the order could no longer be: `before` ends it between « Payer » and the job's reads. */
+  async function paidLate(label: string, before: (o: Order) => Promise<unknown>): Promise<Order> {
+    const o = await order(label);
+    await pay(o).expect(202);
+    scenario.push(o.id);
+    await before(o);
+    await readPayments();
+    return o;
+  }
+
+  /** A second collection of a paid order, as if its reader had paid twice. */
+  async function paidAgain(o: Order) {
+    const first = await prisma.providerOperation.findFirstOrThrow({ where: { intent: { orderId: o.id } }, select: { intentId: true } });
+    await prisma.providerOperation.create({ data: { intentId: first.intentId, kind: 'COLLECT', state: 'ACCEPTED', idoper: `SIM-pays-${randomUUID()}`, nextPollAt: new Date(), createdAt: new Date() } });
+    await readPayments();
+  }
+
+  const dbNow = () => prisma.$transaction((tx) => databaseNow(tx));
+  const statusOf = async (o: Order) => (await prisma.order.findUniqueOrThrow({ where: { id: o.id }, select: { status: true } })).status;
+  async function handOver(o: Order, ago: number) {
+    const handedOverAt = new Date((await dbNow()).getTime() - ago);
+    await prisma.order.update({ where: { id: o.id }, data: { status: 'HANDED_OVER', acceptedAt: new Date(handedOverAt.getTime() - HOUR), readyAt: new Date(handedOverAt.getTime() - 60_000), handedOverAt } });
+  }
+
+  async function disputed(o: Order) {
+    if ((await statusOf(o)) !== 'HANDED_OVER') await handOver(o, 2 * HOUR);
+    const res = await http().post(`/v1/orders/${o.ref}/dispute`).set('Cookie', o.reader.cookie).send({ reason: 'MISSING_BOOK', text: TEXT, itemIds: o.itemIds }).expect(201);
+    return res.body.dispute.id as string;
+  }
+  const shopRefunds = (o: Order, itemIds = o.itemIds) => http().post(`/v1/seller/orders/${o.ref}/dispute/refund`).set('Cookie', o.owner.cookie).send({ itemIds }).expect(200);
+  /** The shop agrees to give back these lines of a disputed order. */
+  async function agreed(o: Order, itemIds = o.itemIds) {
+    const id = await disputed(o);
+    await shopRefunds(o, itemIds);
+    return id;
+  }
+  async function admin(label: string) {
+    const account = await world.reader(`admin-${label}`);
+    await prisma.user.update({ where: { id: account.id }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
+    return account;
+  }
+  /** The owner decides `REFUND_ALL` on a disputed order. */
+  async function decided(o: Order) {
+    const disputeId = await disputed(o);
+    await prisma.dispute.update({ where: { id: disputeId }, data: { status: 'ESCALATED', escalatedBy: 'SYSTEM', escalatedAt: new Date() } });
+    await app.get(OwnerDisputes).decide((await admin(`d${numbers}`)).id, disputeId, { outcome: 'REFUND_ALL', decidedAgainst: 'NONE', reason: 'Décidé après lecture des deux parties.' });
+    return disputeId;
+  }
+
+  /** A settled refund outcome written as it stands, for an order no route would dispute any more. */
+  const refundOutcome = (o: Order) =>
+    prisma.dispute.create({ data: { orderId: o.id, reason: 'NOT_HANDED_OVER', itemIds: o.itemIds, status: 'RESOLVED', outcome: 'REFUND_ALL', outcomeBy: 'SHOP', refundItemIds: o.itemIds, resolvedAt: new Date() } });
+
+  /** Runs the disbursement job until nothing of it waits on the job, its clock moving 6 s a run. */
+  async function send(runs = 14) {
+    for (let run = 0; run < runs; run++) {
+      offset += 6_000;
+      await job.tick((time) => new Date(time.getTime() + offset));
+    }
+  }
+
+  const refundsOf = (o: Order) => prisma.refund.findMany({ where: { orderId: o.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { items: true } });
+  const onlyRefund = async (o: Order) => {
+    const rows = await refundsOf(o);
+    expect(rows).toHaveLength(1);
+    return rows[0]!;
+  };
+  const disbursementsOf = async (o: Order) => prisma.disbursement.findMany({ where: { originId: { in: (await refundsOf(o)).map((r) => r.id) } } });
+  const balance = (o: Order, account: 'ESCROW_HELD' | 'SUSPENSE' | 'REFUNDS_PENDING') => balanceOf(prisma, account, { orderId: o.id });
+  const escrowOf = (o: Order) => prisma.orderEscrow.findUnique({ where: { orderId: o.id } });
+  const available = (o: Order) => balanceOf(prisma, 'SHOP_AVAILABLE', { storeId: o.storeId });
+  const revenue = async (o: Order) => {
+    const lines = await prisma.ledgerEntry.findMany({ where: { orderId: o.id, account: 'PLATFORM_REVENUE' } });
+    // `|| 0`: no line must read 0, never -0.
+    return -lines.reduce((sum, line) => sum + Number(line.amountXaf), 0) || 0;
+  };
+  const journal = (o: Order, action: string) => prisma.auditEntry.findMany({ where: { subjectType: 'Order', subjectId: o.id, action } });
+  const reports = (errorCode: string) => captured.mock.calls.filter(([, context]) => context.errorCode === errorCode);
+
+  it.each([
+    ['N1 (R1)', N1, 15_690, 4_520, 11_170, 10_000],
+    ['N2 (R2)', N2, 14_845, 4_260, 10_585, 9_415],
+  ])('criteria 1 and 4: %s, the shop agrees to refund the 4 000 F book: sent to the paying number, then the rest released', async (_, rates_, total, back, left, shopXaf) => {
+    const o = await paid('ac1', { prices: THREE }, rates_);
+    expect(o.totalXaf).toBe(total);
+    await agreed(o, [o.itemIds[0]!]);
+    expect(await sweeps.sweep()).toBe(1);
+
+    const refund = await onlyRefund(o);
+    expect(refund).toMatchObject({ amountXaf: back, booksXaf: 4_000, whole: false, cause: 'DISPUTE_AGREED', status: 'QUEUED', reason: null, paidXaf: 0 });
+    expect(refund.items).toEqual([{ refundId: refund.id, orderItemId: o.itemIds[0], quantity: 1, amountXaf: 4_000 }]);
+    expect(await disbursementsOf(o)).toMatchObject([{ id: refund.disbursementId, kind: 'REFUND', amountXaf: back, msisdn: o.msisdn }]);
+    expect([await balance(o, 'ESCROW_HELD'), await balance(o, 'REFUNDS_PENDING')]).toEqual([left, back]);
+    expect(await escrowOf(o)).toMatchObject({ refundedBooksXaf: 4_000, closedAt: null, closedAs: null });
+    expect((await journal(o, 'REFUND_CREATED'))[0]).toMatchObject({ after: { orderRef: o.ref, refundId: refund.id, cause: 'DISPUTE_AGREED', amountXaf: back } });
+
+    await send();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'PAID', paidXaf: back, settledAt: expect.any(Date) });
+    expect(await balance(o, 'REFUNDS_PENDING')).toBe(0);
+    expect(sent.mock.calls.map(([asked]) => [asked.msisdn, asked.amountXaf])).toEqual([[o.msisdn, back]]);
+    expect(await journal(o, 'REFUND_SENT')).toHaveLength(1);
+    expect(await prisma.notification.findMany({ where: { refType: 'Refund', refId: refund.id } })).toMatchObject([{ kind: 'REFUND_SENT', userId: o.reader.id }]);
+
+    await handOver(o, 30 * HOUR);
+    await release.releaseDue();
+    expect([await available(o), await revenue(o), await balance(o, 'ESCROW_HELD')]).toEqual([shopXaf, 1_170, 0]);
+    expect(await escrowOf(o)).toMatchObject({ closedAs: 'RELEASED' });
+  });
+
+  it.each([
+    ['N1 (R3)', N1, 15_690],
+    ['N2 (R4)', N2, 14_845],
+  ])('criterion 2: %s, the owner decides REFUND_ALL: everything leaves, the order closed REFUNDED, never released', async (_, rates_, total) => {
+    const o = await paid('ac2-all', { prices: THREE }, rates_);
+    await decided(o);
+    await sweeps.sweep();
+    expect(await onlyRefund(o)).toMatchObject({ amountXaf: total, whole: true, cause: 'DISPUTE_DECIDED' });
+    expect(await escrowOf(o)).toMatchObject({ closedAs: 'REFUNDED', closedAt: expect.any(Date), refundedBooksXaf: 13_000 });
+    expect(await balance(o, 'ESCROW_HELD')).toBe(0);
+    await handOver(o, 30 * HOUR);
+    await release.releaseDue();
+    expect([await available(o), await revenue(o)]).toEqual([0, 0]);
+    await send();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'PAID', paidXaf: total });
+  });
+
+  /** R5 is reachable only by writing the dispute's row: the routes turn « every line » into REFUND_ALL. */
+  async function everyLineWithoutTheWhole(o: Order) {
+    const disputeId = await agreed(o, [o.itemIds[0]!]);
+    await prisma.dispute.update({ where: { id: disputeId }, data: { refundItemIds: o.itemIds } });
+  }
+
+  it('criterion 2: R5, every book and not the delivery: 14 690 F leaves and the shop later gets 1 000 F; without delivery, closed at once', async () => {
+    const o = await paid('ac2-r5', { prices: THREE });
+    await everyLineWithoutTheWhole(o);
+    const bare = await paid('ac2-r5-bare', { prices: THREE, delivery: 0 });
+    await everyLineWithoutTheWhole(bare);
+    await sweeps.sweep();
+
+    expect(await onlyRefund(o)).toMatchObject({ amountXaf: 14_690, booksXaf: 13_000, whole: false });
+    expect(await escrowOf(o)).toMatchObject({ closedAt: null });
+    expect(await onlyRefund(bare)).toMatchObject({ amountXaf: 14_690, whole: true });
+    expect(await escrowOf(bare)).toMatchObject({ closedAs: 'REFUNDED' });
+
+    await handOver(o, 30 * HOUR);
+    await handOver(bare, 30 * HOUR);
+    await release.releaseDue();
+    expect([await available(o), await revenue(o)]).toEqual([1_000, 0]);
+    expect([await available(bare), await balance(bare, 'ESCROW_HELD')]).toEqual([0, 0]);
+    await send();
+  });
+
+  it('criterion 2: paid twice then refunded whole by a dispute: two refunds of 15 690 F, one from each account, not a franc more', async () => {
+    // The dispute's payment is not its intent's last try any more: its number is not sure, it waits.
+    const o = await paid('ac2-twice');
+    await paidAgain(o);
+    await decided(o);
+    expect(await sweeps.sweep()).toBe(2);
+    const rows = await refundsOf(o);
+    expect(rows.map((r) => `${r.cause} ${r.amountXaf}`).sort((a, b) => a.localeCompare(b))).toEqual([
+      'DISPUTE_DECIDED 15690',
+      'DOUBLE_PAYMENT 15690',
+    ]);
+    expect([await balance(o, 'ESCROW_HELD'), await balance(o, 'SUSPENSE'), await balance(o, 'REFUNDS_PENDING')]).toEqual([0, 0, 31_380]);
+    await send(30);
+    expect((await refundsOf(o)).map((r) => `${r.cause} ${r.status} ${r.reason}`).sort((a, b) => a.localeCompare(b))).toEqual([
+      'DISPUTE_DECIDED WAITING_OWNER NUMBER_UNKNOWN',
+      'DOUBLE_PAYMENT PAID null',
+    ]);
+    expect(sent.mock.calls.reduce((sum, [asked]) => sum + asked.amountXaf, 0)).toBe(15_690);
+    expect(await balance(o, 'REFUNDS_PENDING')).toBe(15_690);
+    expect(await sweeps.sweep()).toBe(0);
+  });
+
+  it('criteria 3 and 11: every outcome of a collection that paid nothing leaves whole with its cause; nothing held moves', async () => {
+    const cases: Array<[outcome: string, cause: string, end: (o: Order) => Promise<unknown>]> = [
+      ['EXPIRED', 'LATE_PAYMENT', (o) => prisma.stockReservation.updateMany({ where: { holderRef: o.id }, data: { createdAt: new Date(Date.now() - 3_600_000), expiresAt: new Date(Date.now() - 60_000) } })],
+      ['RELEASED', 'LATE_PAYMENT', (o) => prisma.stockReservation.updateMany({ where: { holderRef: o.id }, data: { status: 'RELEASED', endedAt: new Date() } })],
+      ['PAYMENT_EXPIRED', 'LATE_PAYMENT', (o) => prisma.order.update({ where: { id: o.id }, data: { status: 'PAYMENT_EXPIRED' } })],
+      ['CANCELLED', 'LATE_PAYMENT', (o) => prisma.order.update({ where: { id: o.id }, data: { status: 'CANCELLED' } })],
+      // Criterion 11: its shop suspended after the order, the reader is refunded all the same.
+      ['SHOP_SUSPENDED', 'SHOP_SUSPENDED_PAID', (o) => prisma.store.update({ where: { id: o.storeId }, data: { status: 'SUSPENDED', suspendedAt: new Date() } })],
+    ];
+    const orders: Order[] = [];
+    for (const [outcome, , end] of cases) orders.push(await paidLate(`ac3-${outcome.toLowerCase()}`, end));
+    expect(await sweeps.sweep()).toBe(cases.length);
+    for (const [i, [outcome, cause]] of cases.entries()) {
+      const o = orders[i]!;
+      const operation = await prisma.providerOperation.findFirstOrThrow({ where: { intent: { orderId: o.id } } });
+      expect(operation.orderOutcome, outcome).toBe(outcome);
+      expect(await onlyRefund(o), outcome).toMatchObject({ cause, originId: operation.id, operationId: operation.id, amountXaf: 15_690, booksXaf: 0, whole: true, items: [] });
+      expect([await balance(o, 'SUSPENSE'), await balance(o, 'REFUNDS_PENDING'), await balance(o, 'ESCROW_HELD')], outcome).toEqual([0, 15_690, 0]);
+      expect(await escrowOf(o), outcome).toBeNull();
+    }
+    await send(40);
+    for (const o of orders) expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+  }, 60_000);
+
+  it('criterion 3: a collection whose money 08-04 has not set aside gets nothing; booked, the next run refunds it', async () => {
+    const o = await paid('ac3-unbooked');
+    const first = await prisma.providerOperation.findFirstOrThrow({ where: { intent: { orderId: o.id } } });
+    const unbooked = await prisma.providerOperation.create({ data: { intentId: first.intentId, kind: 'COLLECT', state: 'SUCCEEDED', orderOutcome: 'ALREADY_PAID', idoper: `SIM-pays-${randomUUID()}`, createdAt: new Date(), settledAt: new Date() } });
+    expect(await sweeps.sweep()).toBe(0);
+    expect(await refundsOf(o)).toEqual([]);
+    await prisma.$transaction((tx) => ledger.post(tx, { origin: { kind: 'COLLECTION', id: unbooked.id }, lines: [debit('PROVIDER_CASH', 15_690), credit('SUSPENSE', 15_690, { orderId: o.id })] }));
+    expect(await sweeps.sweep()).toBe(1);
+    expect(await onlyRefund(o)).toMatchObject({ cause: 'DOUBLE_PAYMENT', amountXaf: 15_690 });
+    await send();
+  });
+
+  it('criterion 5: a 403: FAILED, the money still owed, one alert, one more 24 h later, none in between', async () => {
+    const o = await paid('ac5', { prices: THREE });
+    await agreed(o, [o.itemIds[0]!]);
+    await sweeps.sweep();
+    script.push({ ETAT: 300, IDOPER: 'SIM-refused-' });
+    await send();
+    const refund = await onlyRefund(o);
+    expect(refund).toMatchObject({ status: 'FAILED', reason: 'REFUSED', paidXaf: 0, settledAt: null });
+    expect([await balance(o, 'REFUNDS_PENDING'), await balance(o, 'ESCROW_HELD')]).toEqual([4_520, 11_170]);
+    expect(await journal(o, 'REFUND_FAILED')).toHaveLength(1);
+    expect(await prisma.notification.count({ where: { refType: 'Refund', refId: refund.id } })).toBe(0);
+
+    const start = Date.now();
+    for (const later of [0, HOUR, 23 * HOUR]) await sweeps.sweep(new Date(start + later));
+    expect(reports('REFUND_WAITING').filter(([, c]) => c.refundId === refund.id)).toHaveLength(1);
+    await sweeps.sweep(new Date(start + 25 * HOUR));
+    expect(reports('REFUND_WAITING').filter(([, c]) => c.refundId === refund.id)).toHaveLength(2);
+  });
+
+  it('criterion 5: R9, three pieces and the last refused: 9 999 F booked as sent, 5 691 F still owed', async () => {
+    const o = await paid('ac5-r9');
+    await decided(o);
+    await sweeps.sweep();
+    script.push({ ETAT: 311, capaciteMaxUneOperation: 5_000 }, { ETAT: 300, IDOPER: 'SIM-pays-' }, { ETAT: 300, IDOPER: 'SIM-pays-' }, { ETAT: 300, IDOPER: 'SIM-refused-' });
+    await send(30);
+    expect(sent.mock.calls.map(([asked]) => asked.amountXaf).slice(0, 3)).toEqual([15_690, 5_000, 4_999]);
+    expect(await onlyRefund(o)).toMatchObject({ status: 'FAILED', reason: 'REFUSED', paidXaf: 9_999 });
+    expect(await balance(o, 'REFUNDS_PENDING')).toBe(5_691);
+  });
+
+  it('criterion 6: two jobs at once, then again: one refund, one disbursement, one entry', async () => {
+    const o = await paid('ac6');
+    const disputeId = await decided(o);
+    const [first, second] = await Promise.all([refunds.fromDispute(o.id), refunds.fromDispute(o.id)]);
+    expect([first, second].filter(Boolean)).toEqual([true]);
+    await Promise.all([sweeps.run(), sweeps.run()]);
+    await sweeps.sweep();
+    expect(await onlyRefund(o)).toMatchObject({ originId: disputeId });
+    expect(await disbursementsOf(o)).toHaveLength(1);
+    expect(await prisma.ledgerTransaction.count({ where: { originKind: 'REFUND_OWED', entries: { some: { orderId: o.id } } } })).toBe(1);
+    await send();
+  }, 30_000);
+
+  it('criterion 7: more than what is held: the service writes nothing and reports it; the database refuses it too', async () => {
+    const o = await paid('ac7');
+    await decided(o);
+    const of = { orderId: o.id, storeId: o.storeId };
+    // 1 F of the held money taken by an entry the order's amounts do not know.
+    const tampered = randomUUID();
+    await prisma.$transaction((tx) => ledger.post(tx, { origin: { kind: 'REFUND_OWED', id: tampered }, lines: [debit('ESCROW_HELD', 1, of), credit('REFUNDS_PENDING', 1, of)] }));
+    expect(await sweeps.sweep()).toBe(0);
+    expect(await refundsOf(o)).toEqual([]);
+    expect(await escrowOf(o)).toMatchObject({ closedAt: null, refundBookedAt: null });
+    expect(reports('REFUND_FAILED_TO_START').map(([, c]) => c.orderId)).toContain(o.id);
+    await expect(
+      prisma.$transaction((tx) => ledger.post(tx, { origin: { kind: 'REFUND_OWED', id: randomUUID() }, lines: [debit('ESCROW_HELD', 15_690, of), credit('REFUNDS_PENDING', 15_690, of)] })),
+    ).rejects.toThrow();
+    // The tampered entry is this test's own: the order is no longer the fixture's to check.
+    scenario.splice(scenario.indexOf(o.id), 1);
+  });
+
+  it('criterion 8: Orange, a number that may not be the payer’s, or above 500 000 F: booked, waiting, nothing sent; the rest released; the owner told', async () => {
+    const orange = await paid('ac8-orange', { prices: THREE });
+    await prisma.paymentIntent.updateMany({ where: { orderId: orange.id }, data: { msisdn: '699000010', operator: 'ORANGE' } });
+    const changed = await paid('ac8-unknown', { prices: THREE });
+    const first = await prisma.providerOperation.findFirstOrThrow({ where: { intent: { orderId: changed.id } } });
+    await prisma.providerOperation.create({ data: { intentId: first.intentId, kind: 'COLLECT', state: 'CANCELLED', settledAt: new Date(), createdAt: new Date(Date.now() + 60_000) } });
+    const big = await paid('ac8-big', { prices: [500_000] });
+    await agreed(orange, [orange.itemIds[0]!]);
+    await agreed(changed, [changed.itemIds[0]!]);
+    await decided(big);
+    await sweeps.sweep();
+
+    expect(await onlyRefund(orange)).toMatchObject({ status: 'WAITING_OWNER', reason: 'ORANGE_NUMBER', disbursementId: null });
+    expect(await onlyRefund(changed)).toMatchObject({ status: 'WAITING_OWNER', reason: 'NUMBER_UNKNOWN', disbursementId: null });
+    expect(await onlyRefund(big)).toMatchObject({ status: 'WAITING_OWNER', reason: 'ABOVE_MAX', disbursementId: null });
+    expect(reports('REFUND_WAITING')).toHaveLength(3);
+    await send(2);
+    expect(sent).not.toHaveBeenCalled();
+
+    await handOver(orange, 30 * HOUR);
+    await release.releaseDue();
+    expect(await available(orange)).toBe(10_000);
+
+    (refunds as unknown as { config: { toOrange: boolean } }).config.toOrange = true;
+    await sweeps.sweep();
+    await sweeps.sweep();
+    expect(await onlyRefund(orange)).toMatchObject({ status: 'QUEUED', reason: null });
+    expect(await disbursementsOf(orange)).toMatchObject([{ operator: 'ORANGE', msisdn: '699000010', amountXaf: 4_520 }]);
+    expect(await onlyRefund(changed)).toMatchObject({ status: 'WAITING_OWNER' });
+    expect(await onlyRefund(big)).toMatchObject({ status: 'WAITING_OWNER' });
+    await send();
+    expect(await onlyRefund(orange)).toMatchObject({ status: 'PAID' });
+  });
+
+  it('criterion 9: an order already released gets no refund and no entry', async () => {
+    const o = await paid('ac9-released');
+    await handOver(o, 30 * HOUR);
+    await release.releaseDue();
+    await refundOutcome(o);
+    expect(await sweeps.sweep()).toBe(0);
+    expect(await refunds.fromDispute(o.id)).toBe(false);
+    expect(await refundsOf(o)).toEqual([]);
+  });
+
+  /** A transaction of someone else that holds its locks until told to go on. */
+  function holding(first: (tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0]) => Promise<unknown>, then: (tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0]) => Promise<unknown>) {
+    const inside = gate();
+    const go = gate();
+    const done = prisma.$transaction(
+      async (tx) => {
+        await first(tx);
+        inside.open();
+        await go.promise;
+        await then(tx);
+      },
+      { timeout: 20_000 },
+    );
+    // A first step that fails says so, instead of a test waiting for its time limit.
+    return { inside: Promise.race([inside.promise, done]), go: go.open, done };
+  }
+  /** Whether `work` ended within half a second: a lock it waits for is not given. */
+  async function settlesNow(work: Promise<unknown>) {
+    let settled = false;
+    const end = () => (settled = true);
+    void work.then(end, end);
+    await wait(500);
+    return settled;
+  }
+
+  it('criterion 9: the release while the refund is being written waits for it, then pays the rest; before it, pays nothing', async () => {
+    const o = await paid('ac9-race', { prices: THREE });
+    await agreed(o, [o.itemIds[0]!]);
+    await handOver(o, 30 * HOUR);
+    // Release first: the refund is owed and not booked, nothing leaves.
+    await release.releaseDue();
+    expect(await escrowOf(o)).toMatchObject({ closedAt: null });
+
+    const inside = gate();
+    const go = gate();
+    const real = audit.record.bind(audit);
+    const record = vi.spyOn(audit, 'record').mockImplementation(async (tx, line) => {
+      if (line.action === 'REFUND_CREATED' && line.subjectId === o.id) {
+        inside.open();
+        await go.promise;
+      }
+      return real(tx, line);
+    });
+    const refund = refunds.fromDispute(o.id);
+    await inside.promise;
+    const releasing = release.releaseDue();
+    expect(await settlesNow(releasing), 'the release waits for the order’s lock').toBe(false);
+    go.open();
+    expect(await refund).toBe(true);
+    await releasing;
+    record.mockRestore();
+    await release.releaseDue();
+    expect([await available(o), await revenue(o), await balance(o, 'ESCROW_HELD'), await balance(o, 'REFUNDS_PENDING')]).toEqual([10_000, 1_170, 0, 4_520]);
+    await send();
+  }, 30_000);
+
+  it('criterion 10: a suspension in flight is waited for, then the reader is refunded', async () => {
+    const o = await paid('ac10-suspension');
+    await decided(o);
+    const suspension = holding(
+      (tx) => tx.$queryRaw`SELECT 1 FROM "Store" WHERE "id" = ${o.storeId}::uuid FOR UPDATE`,
+      (tx) => tx.store.update({ where: { id: o.storeId }, data: { status: 'SUSPENDED', suspendedAt: new Date() } }),
+    );
+    await suspension.inside;
+    const refund = refunds.fromDispute(o.id);
+    expect(await settlesNow(refund)).toBe(false);
+    suspension.go();
+    await suspension.done;
+    expect(await refund).toBe(true);
+    await send();
+  }, 30_000);
+
+  it('criterion 10: a shop’s write (« Accepter », the code: its row shared, then the order) and a refund cross without deadlock', async () => {
+    const o = await paid('ac10-shop');
+    await decided(o);
+    const write = holding(
+      (tx) => tx.$queryRaw`SELECT 1 FROM "Store" WHERE "id" = ${o.storeId}::uuid FOR SHARE`,
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Order" WHERE "id" = ${o.id}::uuid FOR UPDATE`;
+        await tx.order.update({ where: { id: o.id }, data: { readyAt: new Date() } });
+      },
+    );
+    await write.inside;
+    const refund = refunds.fromDispute(o.id);
+    expect(await settlesNow(refund), 'shared with the shop’s own lock: the refund does not wait').toBe(true);
+    write.go();
+    await write.done;
+    expect(await refund).toBe(true);
+    await send();
+  }, 30_000);
+
+  it('criterion 10: a dispute being settled is not seen until it is committed; the account deleted meanwhile keeps its number', async () => {
+    const o = await paid('ac10-dispute');
+    const disputeId = await disputed(o);
+    const settling = holding(
+      (tx) => tx.dispute.update({ where: { id: disputeId }, data: { status: 'RESOLVED', outcome: 'REFUND_ALL', outcomeBy: 'SHOP', refundItemIds: o.itemIds, resolvedAt: new Date() } }),
+      async () => {},
+    );
+    await settling.inside;
+    expect(await sweeps.sweep()).toBe(0);
+    settling.go();
+    await settling.done;
+    deleted.push(o.reader.id);
+    const [started] = await Promise.all([sweeps.sweep(), http().delete('/v1/me').set('Cookie', o.reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204)]);
+    expect(started).toBe(1);
+    expect((await prisma.paymentIntent.findFirstOrThrow({ where: { orderId: o.id } })).msisdn).toBe(o.msisdn);
+    await send();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+  }, 30_000);
+
+  it('criterion 12: « settled » for another disbursement or another amount throws and writes nothing', async () => {
+    const o = await paid('ac12');
+    await decided(o);
+    await sweeps.sweep();
+    const refund = await onlyRefund(o);
+    const hook = app.get(DisbursementHooks).get('REFUND')!;
+    const outcome = { id: refund.disbursementId!, kind: 'REFUND' as const, originId: refund.id, amountXaf: 15_690, paidXaf: 15_690, unpaidXaf: 0, outcome: 'paid' as const };
+    for (const wrong of [{ id: randomUUID() }, { amountXaf: 15_689, paidXaf: 15_689 }, { originId: randomUUID() }]) {
+      await expect(prisma.$transaction((tx) => hook.settled(tx, { ...outcome, ...wrong }))).rejects.toThrow();
+    }
+    expect(await onlyRefund(o)).toMatchObject({ status: 'QUEUED', paidXaf: 0 });
+    expect(await balance(o, 'REFUNDS_PENDING')).toBe(15_690);
+    await send();
+    // Final: told again, refused.
+    await expect(prisma.$transaction((tx) => hook.settled(tx, outcome))).rejects.toThrow();
+  });
+
+  it('criterion 13: the ledger owes less than the refund knows: maySend says no, nothing leaves', async () => {
+    const o = await paid('ac13');
+    await decided(o);
+    await sweeps.sweep();
+    const of = { orderId: o.id, storeId: o.storeId };
+    await prisma.$transaction((tx) => ledger.post(tx, { origin: { kind: 'REFUND_SETTLED', id: randomUUID() }, lines: [debit('REFUNDS_PENDING', 100, of), credit('PROVIDER_CASH', 100)] }));
+    await send(3);
+    expect(sent).not.toHaveBeenCalled();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'HELD', reason: 'ORIGIN_REFUSED' });
+    expect(await disbursementsOf(o)).toMatchObject([{ status: 'HELD', reason: 'ORIGIN_REFUSED' }]);
+    // The entry written by hand is this test's own.
+    scenario.splice(scenario.indexOf(o.id), 1);
+  });
+
+  it('criterion 13: a crash before the commit leaves nothing; in the hook, the end is undone and told again: sent once', async () => {
+    const o = await paid('ac13-crash');
+    await decided(o);
+    const post = vi.spyOn(ledger, 'post').mockRejectedValueOnce(new Error('the process died'));
+    expect(await sweeps.sweep()).toBe(0);
+    post.mockRestore();
+    expect(await refundsOf(o)).toEqual([]);
+    expect(await prisma.disbursement.count({ where: { kind: 'REFUND', msisdn: o.msisdn } })).toBe(0);
+    expect(await escrowOf(o)).toMatchObject({ refundBookedAt: null, closedAt: null });
+    expect(await sweeps.sweep()).toBe(1);
+
+    const real = audit.record.bind(audit);
+    const record = vi.spyOn(audit, 'record').mockImplementation(async (tx, line) => {
+      if (line.action === 'REFUND_SENT') throw new Error('the journal is down');
+      return real(tx, line);
+    });
+    await send(6);
+    expect(await onlyRefund(o)).toMatchObject({ status: 'QUEUED', paidXaf: 0 });
+    expect(await balance(o, 'REFUNDS_PENDING')).toBe(15_690);
+    record.mockRestore();
+    offset += 10 * 60_000;
+    await send();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'PAID', paidXaf: 15_690 });
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(await journal(o, 'REFUND_SENT')).toHaveLength(1);
+  });
+
+  it('criterion 15: the reader and the shop read their refunds; anyone else 404, signed out 401; never a number', async () => {
+    const o = await paid('ac15', { prices: THREE });
+    await agreed(o, [o.itemIds[0]!]);
+    const other = await paid('ac15-other');
+    const owner = await admin('ac15');
+    await proveSecondFactor(prisma, owner.id);
+    await sweeps.sweep();
+    const mine = () => http().get(`/v1/orders/${o.ref}/refunds`).set('Cookie', o.reader.cookie).expect(200);
+    const before = await mine();
+    expect(before.body).toEqual({ refunds: [{ amountXaf: 4_520, books: ['Livre 1'], whole: false, cause: 'DISPUTE_AGREED', state: 'IN_PROGRESS', at: expect.any(String) }] });
+    await send();
+    const after = await mine();
+    expect(after.body.refunds[0]).toMatchObject({ state: 'REFUNDED' });
+    const parcel = await http().get(`/v1/seller/orders/${o.ref}/refunds`).set('Cookie', o.owner.cookie).expect(200);
+    expect(parcel.body).toEqual({ ...after.body, shopReceivesXaf: 10_000 });
+    const desk = await http().get(`/v1/admin/orders/${o.ref}/refunds`).set('Cookie', owner.cookie).expect(200);
+    expect(desk.body).toEqual(after.body);
+
+    await http().get(`/v1/orders/${o.ref}/refunds`).set('Cookie', other.reader.cookie).expect(404);
+    await http().get(`/v1/seller/orders/${o.ref}/refunds`).set('Cookie', other.owner.cookie).expect(404);
+    await http().get(`/v1/seller/orders/${o.ref}/refunds`).set('Cookie', o.reader.cookie).expect(403);
+    // The owner's routes are not told to exist to anyone else.
+    await http().get(`/v1/admin/orders/${o.ref}/refunds`).set('Cookie', o.owner.cookie).expect(404);
+    await request(app.getHttpServer()).get(`/v1/orders/${o.ref}/refunds`).expect(401);
+    await request(app.getHttpServer()).get(`/v1/seller/orders/${o.ref}/refunds`).expect(401);
+    // Criterion 18: no route starts one.
+    for (const path of [`/v1/orders/${o.ref}/refunds`, `/v1/seller/orders/${o.ref}/refunds`, `/v1/admin/orders/${o.ref}/refunds`]) {
+      await http().post(path).set('Cookie', owner.cookie).send({ amountXaf: 1, msisdn: o.msisdn }).expect(404);
+    }
+
+    const lines = await prisma.auditEntry.findMany({ where: { subjectType: 'Order', subjectId: o.id } });
+    const logged = JSON.stringify([before.body, after.body, parcel.body, desk.body, lines.map((line) => line.after), captured.mock.calls]);
+    expect(logged).not.toContain(o.msisdn);
+    expect(logged).not.toContain('IDOPER');
+  });
+
+  it('criterion 16: a deleted account’s number stays until its refund is sent, then is masked 30 days after; without a refund, as before', async () => {
+    const o = await paid('ac16', { prices: THREE });
+    await handOver(o, 40 * DAY);
+    await refundOutcome(o);
+    const plain = await paid('ac16-plain');
+    await handOver(plain, 40 * DAY);
+    const numberOf = async (of: Order) => (await prisma.paymentIntent.findFirstOrThrow({ where: { orderId: of.id }, select: { msisdn: true } })).msisdn;
+    for (const of of [o, plain]) {
+      deleted.push(of.reader.id);
+      await http().delete('/v1/me').set('Cookie', of.reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+    }
+    // The outcome is not booked yet: kept. No refund at all: masked as before.
+    expect(await numberOf(o)).toBe(o.msisdn);
+    expect(await numberOf(plain)).toMatch(/^\*{7}/);
+    await sweeps.sweep();
+    await poller.poll(() => new Date(Date.now() + 31 * DAY));
+    expect(await numberOf(o), 'owed').toBe(o.msisdn);
+    await send();
+    expect(await onlyRefund(o)).toMatchObject({ status: 'PAID' });
+    await poller.poll(() => new Date(Date.now() + 29 * DAY));
+    expect(await numberOf(o), 'sent 29 days ago').toBe(o.msisdn);
+    await poller.poll(() => new Date(Date.now() + 31 * DAY));
+    expect(await numberOf(o)).toMatch(/^\*{7}/);
+  });
+});

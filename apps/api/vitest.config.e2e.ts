@@ -68,6 +68,7 @@ export default defineConfig({
       // The money going out as its defaults say (story 08-14), whatever apps/api/.env holds.
       MONEY_OUT: '',
       MONEY_OUT_DAILY_MAX_XAF: '',
+      REFUND_TO_ORANGE: '',
       MMGATE_V1_USER: '',
       MMGATE_V1_PASSWORD: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
@@ -91,6 +92,7 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: '',
       WHATSAPP_TEMPLATE_DISPUTE_DECIDED: '',
       WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING: '',
+      WHATSAPP_TEMPLATE_REFUND_SENT: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',
