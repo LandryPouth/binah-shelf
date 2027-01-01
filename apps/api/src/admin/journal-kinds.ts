@@ -43,6 +43,12 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   PAYMENT_UNMATCHED: 'payments',
   // Story 08-11: a reader confirmed a request identical to an earlier one.
   PAYMENT_DUPLICATE_CONFIRMED: 'payments',
+  // Story 08-05: a shop's payout number, masked in every line.
+  PAYOUT_NUMBER_SET: 'payments',
+  PAYOUT_NUMBER_CHANGED: 'payments',
+  PAYOUT_NUMBER_DECIDED: 'payments',
+  PAYOUT_NUMBER_CANCELLED: 'payments',
+  PAYOUT_NUMBER_BLOCKED: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

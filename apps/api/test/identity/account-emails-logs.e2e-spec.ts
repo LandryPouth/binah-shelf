@@ -7,7 +7,7 @@ import { AppLogger } from '../../src/common/logging/app-logger.js';
 import { MailSender } from '../../src/common/mail/mail-sender.js';
 import { PhoneCodeSender } from '../../src/common/phone-messages/phone-code-sender.js';
 import { AccountEmails } from '../../src/identity/account-emails.service.js';
-import { PAYMENT_PROVIDER } from '../../src/payments/public/index.js';
+import { HOLDER_NAMES, PAYMENT_PROVIDER } from '../../src/payments/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { emailWith, FakeMailSender, nextIp, tokenOf } from './account-email-helpers.js';
 import { TERMS_VERSION } from '../../src/identity/terms.js';
@@ -48,6 +48,9 @@ describe('account emails in production mode', () => {
       .useValue({ sendCode: () => Promise.resolve({ providerMessageId: null }) })
       // Production refuses the simulated provider (story 08-01); a test never reaches MMGate, and this file pays nothing.
       .overrideProvider(PAYMENT_PROVIDER)
+      .useValue({})
+      // Nor the v1 identity user of the holder check (story 08-05).
+      .overrideProvider(HOLDER_NAMES)
       .useValue({})
       .compile();
     app = configureApp(moduleRef.createNestApplication());

@@ -3,6 +3,7 @@ import { AuditModule } from '../audit/public/index.js';
 import { OwnerDisputesModule } from '../disputes/public/index.js';
 import { OwnerHandoverModule } from '../orders/public/index.js';
 import { PhoneCallbacksModule } from '../phone-verification/public/index.js';
+import { PayoutNumberOwnerModule } from '../payments/public/index.js';
 import { PricingModule } from '../pricing/public/index.js';
 import { RequestModerationModule } from '../requests/public/index.js';
 import { ShopReviewModule } from '../shops/public/index.js';
@@ -19,10 +20,11 @@ import { AdminPingController } from './ping.controller.js';
 import { AdminPricingController } from './pricing.controller.js';
 import { ShopApplicationsController } from './shop-applications.controller.js';
 import { TranslationController } from './translation.controller.js';
+import { AdminPayoutNumbersController } from './payout-numbers.controller.js';
 
 /** The admin desk (epic 10). Every controller here carries `@Roles('ADMIN')`. */
 @Module({
-  imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, RequestModerationModule, AuditModule, IsbnFactsModule, OwnerHandoverModule, OwnerDisputesModule, PricingModule],
+  imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, RequestModerationModule, AuditModule, IsbnFactsModule, OwnerHandoverModule, OwnerDisputesModule, PayoutNumberOwnerModule, PricingModule],
   controllers: [
     AdminPingController,
     ShopApplicationsController,
@@ -33,6 +35,7 @@ import { TranslationController } from './translation.controller.js';
     IsbnFactsController,
     AdminOrdersController,
     AdminDisputesController,
+    AdminPayoutNumbersController,
     AdminPricingController,
   ],
   providers: [JournalService],

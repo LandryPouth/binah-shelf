@@ -396,6 +396,24 @@ describe("/admin: the guichet (story 03-04)", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Valider" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Librairie Le Baobab est validée et en ligne."));
     expect(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")![0]).toBe("/api/v1/admin/shop-applications/s-1/approve");
+    // Story 08-05 (review 2): the applicant's name as the desk showed it goes with the approval.
+    expect(JSON.parse(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")![1]!.body as string)).toEqual({ ownerName: "Aïcha Ngono" });
+  });
+
+  it("the applicant renamed since the file was read: said, the file read again, nothing approved (story 08-05)", async () => {
+    queue([BAOBAB]);
+    const fetchMock = browser(() => Response.json({ error: { code: "OWNER_NAME_CHANGED" } }, { status: 409 }));
+    await desk();
+    const dialog = await openDetail();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Valider" }));
+    const reads = () => fetchMock.mock.calls.filter(([url, init]) => url === "/api/v1/admin/shop-applications/s-1" && (!init?.method || init.method === "GET")).length;
+    const before = reads();
+    const ask = await screen.findByRole("alertdialog", { name: "Valider Librairie Le Baobab ?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Le nom du compte a changé : relisez le dossier avant de valider."));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Librairie Le Baobab" })).toBeInTheDocument();
   });
 
   it("« Annuler » sends nothing, for « Valider » as for « Refuser » (review P2-3)", async () => {
@@ -431,7 +449,7 @@ describe("/admin: the guichet (story 03-04)", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Valider" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ note: "Vue sur place, bienvenue." });
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ note: "Vue sur place, bienvenue.", ownerName: "Aïcha Ngono" });
   });
 
   it("after a decision, focus goes to the next row's button, else to the heading; never to the page (review P2-3)", async () => {
@@ -563,6 +581,7 @@ describe("the guichet's calls, in the browser", () => {
     expect(await approveShop("s-1", refusing(409, "OWNER_GONE"))).toEqual({ ok: false, error: "ownerGone" });
     expect(await approveShop("s-1", refusing(409, "PHONE_IN_USE"))).toEqual({ ok: false, error: "phoneInUse" });
     expect(await approveShop("s-1", refusing(404))).toEqual({ ok: false, error: "notPending" });
+    expect(await approveShop("s-1", refusing(409, "OWNER_NAME_CHANGED"))).toEqual({ ok: false, error: "ownerNameChanged" });
     expect(await refuseShop("s-1", "Une raison assez longue.", refusing(403, "OWN_APPLICATION"))).toEqual({ ok: false, error: "own" });
     expect(await markCallbackDone("c-1", refusing(409, "CALLBACK_CLOSED"))).toEqual({ ok: false, error: "closed" });
     // Review 15-07 P3: a correction to another work's title and author.

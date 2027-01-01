@@ -48,6 +48,7 @@ export default defineConfig({
       REPORT_ACCOUNT_LIMIT: '1000',
       DISPUTE_ACCOUNT_LIMIT: '1000',
       PAYMENT_ACCOUNT_LIMIT: '1000',
+      PAYOUT_NUMBER_ACCOUNT_LIMIT: '1000',
       PAYMENT_NUMBER_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
@@ -64,6 +65,8 @@ export default defineConfig({
       // Never MMGate from a test, even with MMGATE_API_TOKEN in apps/api/.env (story 08-01): the simulated provider.
       PAYMENT_PROVIDER: 'simulated',
       MMGATE_API_TOKEN: '',
+      MMGATE_V1_USER: '',
+      MMGATE_V1_PASSWORD: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',
@@ -84,6 +87,7 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_DISPUTE_OPENED: '',
       WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: '',
       WHATSAPP_TEMPLATE_DISPUTE_DECIDED: '',
+      WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

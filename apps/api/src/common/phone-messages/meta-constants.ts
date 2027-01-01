@@ -60,4 +60,11 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
    * Meta (Utility, fr; en alike): « Binah Shelf a tranché le litige de la commande {{1}}. Le détail : {{2}} »
    */
   dispute_decided: 'WHATSAPP_TEMPLATE_DISPUTE_DECIDED',
+  /**
+   * Story 08-05, to a shop's current payout number, parameters in this order: shop, date the new
+   * number takes over, link to « Versements ». Never a number. Text for Meta (Utility, fr; en
+   * alike): « Le numéro de versement de {{1}} va changer le {{2}}. Ce n'est pas vous ? Annulez ici
+   * et contactez-nous : {{3}} »
+   */
+  payout_number_changing: 'WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING',
 } as const;

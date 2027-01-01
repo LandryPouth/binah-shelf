@@ -76,6 +76,10 @@ services:
         value: mmgate
       - key: MMGATE_API_TOKEN
         sync: false
+      - key: MMGATE_V1_USER
+        sync: false
+      - key: MMGATE_V1_PASSWORD
+        sync: false
       - key: SENTRY_DSN
         sync: false
       - key: SENTRY_ENVIRONMENT

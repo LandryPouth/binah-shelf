@@ -1,0 +1,115 @@
+{
+  "generatedAt": "2027-01-01T00:31:06.151Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-05-verified-payout-number",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2027-01-01T00:31:06.152Z",
+    "git": {
+      "commit": "dc933b7200c0501b8adb214e11e9d2c86f73ee5e",
+      "shortCommit": "dc933b7",
+      "branch": "story-08-05-verified-payout-number",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "9094be4038180953531105c2a0eff4a923b0785d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-05-verified-payout-number",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "ea08bf1ed91b2cf27973bab6b76b59d4b8451197",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "token",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261231211000_payout_number/migration.sql",
+      "apps/api/prisma/migrations/20261231211100_payout_number_notification/migration.sql",
+      "apps/api/prisma/migrations/20261231211200_payout_number_review/migration.sql",
+      "apps/api/prisma/rollbacks/20261231211000_payout_number.down.sql",
+      "apps/api/prisma/rollbacks/20261231211100_payout_number_notification.down.sql",
+      "apps/api/prisma/rollbacks/20261231211200_payout_number_review.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/payments/forget-payout-numbers.ts",
+      "apps/api/src/payments/owner-payout-numbers.service.ts",
+      "apps/api/src/payments/payments-writes.spec.ts",
+      "apps/api/src/payments/payments.boot.spec.ts",
+      "apps/api/src/payments/payments.module.ts",
+      "apps/api/src/payments/payout-cancel-limit.ts",
+      "apps/api/src/payments/payout-holder-checks.service.ts",
+      "apps/api/src/payments/payout-holder-closed.spec.ts",
+      "apps/api/src/payments/payout-name.spec.ts",
+      "apps/api/src/payments/payout-name.ts",
+      "apps/api/src/payments/payout-number-notices.ts",
+      "apps/api/src/payments/payout-number-owner.module.ts",
+      "apps/api/src/payments/payout-number.dto.ts",
+      "apps/api/src/payments/payout-number.errors.ts",
+      "apps/api/src/payments/payout-number.ts",
+      "apps/api/src/payments/payout-numbers.controller.ts",
+      "apps/api/src/payments/payout-numbers.service.ts",
+      "apps/api/src/payments/provider/holder-names.sentry.spec.ts",
+      "apps/api/src/payments/provider/holder-names.spec.ts",
+      "apps/api/src/payments/provider/holder-names.ts",
+      "apps/api/src/payments/public/index.ts",
+      "apps/api/test/migrations/payout-number.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261231211000_payout_number/migration.sql, apps/api/prisma/migrations/20261231211100_payout_number_notification/migration.sql, apps/api/prisma/migrations/20261231211200_payout_number_review/migration.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "See plan.md, « Rollback »: the three `.down.sql` scripts, newest first, right before the reverted code\nstarts.",
+  "remainingRisks": []
+}
