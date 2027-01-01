@@ -6,22 +6,22 @@ Right after 15-12. In order; tests first, seen failing; then the named files onl
 
 ## Pre-Implementation
 
-- [ ] Read `spec.md`, `plan.md` and 15-12's final `binah_title_pairs` (a function for the rule on numbers?), `src/catalog/title-aliases/title-aliases.ts`, `src/listings/title-alias-removal.controller.ts`, `src/catalog/works.ts`
-- [ ] Check that `OWNER` is in the database and ranked first (15-12's test with a row written by hand)
+- [x] Read `spec.md`, `plan.md` and 15-12's final `binah_title_pairs` (a function for the rule on numbers?), `src/catalog/title-aliases/title-aliases.ts`, `src/listings/title-alias-removal.controller.ts`, `src/catalog/works.ts`
+- [x] Check that `OWNER` is in the database and ranked first (15-12's test with a row written by hand)
 
 ## Implementation
 
-- [ ] **1. The link and its routes** (`linkTitles`, `titleCandidates`; `src/listings/title-links.controller.ts`; `src/admin/journal-kinds.ts`, `packages/shared/src/audit.ts`; `joinable` in `src/catalog/books.service.ts`, `book-page.dto.ts`)
+- [x] **1. The link and its routes** (`linkTitles`, `titleCandidates`; `src/listings/title-links.controller.ts`; `src/admin/journal-kinds.ts`, `packages/shared/src/audit.ts`; `joinable` in `src/catalog/books.service.ts`, `book-page.dto.ts`)
   - Tests: `test/title-aliases.e2e-spec.ts`: criteria 1 to 5 and 7; each refusal, nothing written; the journal line; two owner links; a title in two languages; 500 titles under one author; 15-12's criterion 5 pairs through the list and the link. `test/title-links.e2e-spec.ts`: a source after the owner's link. `test/reader-requests.e2e-spec.ts`: the answers back, a request found again with one message. `test/books.e2e-spec.ts`: `joinable`
-- [ ] **2. Crossings**
+- [x] **2. Crossings**
   - Tests: `test/works.e2e-spec.ts`: criterion 6; one deterministic test: a second session holds the author's lock, `linkTitles` waits on class 506 and holds no `Book` row
-- [ ] **3. Contract and web**: `pnpm run generate:api`, then `apps/web/`: `components/catalog/{book-titles,join-titles}.tsx`, `lib/title-aliases.ts`, `messages/{fr,en}.json`
+- [x] **3. Contract and web**: `pnpm run generate:api`, then `apps/web/`: `components/catalog/{book-titles,join-titles}.tsx`, `lib/title-aliases.ts`, `messages/{fr,en}.json`
   - Tests: `__tests__/title-aliases.test.tsx`: the list, loading, failed, empty, a book already joined, refused, without the second factor, a book that cannot be joined, the two confirmations' sentences, fr and en; `audit-actions.test.ts` stays green
 
 ## Validation
 
-- [ ] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
-- [ ] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
+- [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
+- [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 9); servers stopped after
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
@@ -29,3 +29,22 @@ Right after 15-12. In order; tests first, seen failing; then the named files onl
 None blocks. After the deploy, only if wanted: join « Une vie de boy » and « Houseboy » from the page.
 
 ## Result
+
+Implemented up to the full verify (01/01/2027); the verify, the review and the push are left.
+
+- API: `linkTitles` and `titleCandidates`, `GET /v1/admin/title-links/candidates`, `POST /v1/admin/title-links` (admin with the second factor), `TITLE_ALIAS_ADDED` in the journal, `joinable` on the book page, errors `TITLES_NOT_LINKABLE` and `TITLE_ALREADY_JOINED`.
+- Migration `20270101000100_owner_link_any_volume`, with its rollback: the pair function skips the volume and number tests for the owner's link only (plan, « Decisions »).
+- Web: « Réunir avec un autre titre » under the title (admin), the list and its confirmation, fr and en; the removal's sentence now says only the owner can join the two again.
+- Tests: 15-12's recomputation (`test/fixtures/stock-summary.ts`) states the same exemption; the removal's sentence asserted in `book-page.test.tsx` is the new one; web book fixtures gain `joinable`. No assertion loosened.
+- Each rule broken on purpose once, a test turning red: the admin guard, the lock before the writes, the run again after a deadlock, « already joined by the owner » writing nothing, languages, one key, one partner each, the earlier links removed, every printing's removal lifted, a row already there lifted to `OWNER`, the own work left out of the list, one line per title, `joinable`; in the web, admin only, no button with a partner or a book that cannot be joined, a joined title disabled, the list read again after a refusal, nothing posted before the confirmation. The author's rule alone is also held by the final database check (same 409): the test turns red with both removed.
+- Browser check (criterion 9): cdt on a private seeded database, 390 and 1440 px, `/fr` and `/en`: join, remove, join again, by keyboard alone at 1440 px; no sideways scroll, the list scrolls in the drawer and the window with its bar at the edge, no console error. Servers stopped.
+
+Targeted runs: API unit (`src/admin`, `src/catalog`, `src/common`) 829/829; the eight e2e files the story touches or leans on 210/212, then `title-links.e2e-spec.ts` alone 17/17 twice; the touched web tests 205/205; typecheck, lint, lint:deps, `generate:api` (no diff) and `launch-checklist --check` green.
+
+Left open, none blocking:
+
+- The two failures of the eight-file run were 15-05 tests of `title-links.e2e-spec.ts`, order only: they sort by `createdAt`, which the raw alias insert takes from the transaction's start, so two titles written by one run of the job can tie. Neither the insert nor those tests are changed here; not run on develop.
+
+- After a join or a removal the button the owner used leaves the page, so the keyboard's focus goes back to the top of the document (as « Retirer ce titre » already does).
+- A join that crosses two writes in a row answers 409 `REFERENCE_DECIDED`, and the page then says the two cannot be joined and reads the list again; picking again works.
+
