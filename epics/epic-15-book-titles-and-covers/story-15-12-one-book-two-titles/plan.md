@@ -10,7 +10,7 @@
 
 ## Decisions
 
-- **Criterion 12 narrowed (01/01/2027, orchestrator).** `20261231213100` adds two columns and fills them in one transaction, so reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. Kept: the catalogue, the search and the carts stay readable, `lock_timeout` is 5 s, and splitting the migration would leave a state between the two to handle.
+- **Criterion 12 narrowed (01/01/2027, orchestrator).** `20261231213100` adds two columns and fills them in one transaction, so reads of `BookRequest` and `BookTitleAliasVoucher` wait for its two updates. That includes every read that checks a title's link (`aliasLinkHolds`): a search waits too. Kept: `lock_timeout` bounds the wait for the lock to 5 s, the updates touch only the titles shops typed and the requests found, and splitting the migration would leave a state between the two to handle.
 
 ### The design
 

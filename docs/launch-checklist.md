@@ -339,7 +339,7 @@ main :
 #### 15-12 · Un livre, deux titres, un seul résultat ([story](../epics/epic-15-book-titles-and-covers/story-15-12-one-book-two-titles/))
 
 - [ ] (before: deploy) `OPEN_LIBRARY_CONTACT` set on the API host, and in the local `.env` to see links arrive: without it 15-05's job does nothing, and only two shops can join two titles. No test needs it.
-- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass, except that reads of `BookRequest` and `BookTitleAliasVoucher` wait for the two updates of `20261231213100_title_vouchers_and_found_books`). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231213100_title_vouchers_and_found_books` or `20261231213200_one_book_two_titles`), then deploy again.
+- [ ] (before: deploy) The migrations take `EXCLUSIVE` locks with a 5 s `lock_timeout` (readers pass, except that reads of `BookRequest` and `BookTitleAliasVoucher`, searches included, wait for the two updates of `20261231213100_title_vouchers_and_found_books`). If the second or the third one is cancelled, nothing of it is applied: `prisma migrate resolve --rolled-back` with its name (`20261231213100_title_vouchers_and_found_books` or `20261231213200_one_book_two_titles`), then deploy again.
 
 #### 15-13 · Chaque exemplaire dans sa langue ([story](../epics/epic-15-book-titles-and-covers/story-15-13-a-copy-joins-its-language/))
 
