@@ -107,4 +107,13 @@ describe('scheduled jobs run once across instances (story 14-04)', () => {
     await expect(stuck).rejects.toThrow();
     await expect(withCronLock(other, TEST_KEY, async () => 'next run', NO_HOLD)).resolves.toEqual({ status: 'ran', result: 'next run' });
   });
+
+  it('every scheduled job at once on one instance: each takes its lock and queries, none waits for a connection', async () => {
+    // At :00 and :30 most jobs start together (story 13-07, P2028 on the preview). Keys no real job uses.
+    const runs = Object.keys(CRON_LOCK).map((_, i) =>
+      withCronLock(other, (100 + i) as CronLockKey, () => other.$queryRaw`SELECT 1 AS ok`, { timeoutMs: 5_000, minHoldMs: 0 }),
+    );
+    const outcomes = await Promise.allSettled(runs);
+    expect(outcomes.filter((run) => run.status === 'fulfilled' && run.value.status === 'ran')).toHaveLength(runs.length);
+  });
 });

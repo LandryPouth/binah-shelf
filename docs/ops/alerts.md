@@ -65,6 +65,21 @@ Les moniteurs de préview peuvent être créés par le run ; ceux de production 
 Tant que Vercel protège la préview par sa connexion (réglage par défaut), les deux moniteurs du
 site de préview ne voient que cette protection (`deployment.md`, « Préview »).
 
+### Préview : les trois moniteurs en place (01/01/2027)
+
+Les intervalles du tableau (15 min) ne valent pour la préview que sur le site :
+
+| Moniteur | Identifiant | Adresse | Intervalle |
+|---|---|---|---|
+| Site | 805240092 | `https://<site de préview>/api/health` | 15 min |
+| API et base | 805240093 | `https://binah-api-preview.onrender.com/v1/health?deep=1` | une fois par jour |
+| Page d'accueil | 805240094 | `https://<site de préview>/fr` (mot-clé) | une fois par jour |
+
+Une visite toutes les 15 min de l'API, ou de l'accueil qui l'appelle, la garderait éveillée et, par
+ses tâches planifiées, la base Neon gratuite aussi : le quota du mois y passerait. Une panne de
+l'API de préview peut donc n'être signalée qu'au bout d'un jour. En production, les intervalles du
+tableau s'appliquent.
+
 ## Ce que voit chaque point de santé
 
 - `<API>/v1/health` : l'API répond. La base n'est pas interrogée.

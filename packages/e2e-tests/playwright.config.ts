@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
-import { API_DIR, assertE2eDatabase } from "./fixtures/e2e-env";
+import { API_DIR } from "./fixtures/e2e-env";
+import { isRemoteMode, journeyDatabaseUrl } from "./fixtures/remote-mode";
 import { ports, urls } from "./fixtures/test-data";
 
 /**
@@ -9,8 +10,14 @@ import { ports, urls } from "./fixtures/test-data";
  * would be connected to the dev database. One run at a time (through `heavy`): two runs share
  * binah_e2e and Page 237, and the web server takes `apps/web`'s Next dev lock, so a `pnpm dev`
  * already running in `apps/web` makes the run fail at start (no data at risk).
+ *
+ * Remote mode (story 13-07, `test:e2e:preview`, `fixtures/remote-mode.ts`): the same journeys
+ * against the hosted preview. No server is started, nothing is migrated or seeded, and the global
+ * teardown puts back what the journeys borrowed.
  */
-const databaseUrl = assertE2eDatabase();
+const remote = isRemoteMode();
+// Refused here, before anything starts, if the suite may not write to it.
+const databaseUrl = journeyDatabaseUrl();
 const webOrigins = `${urls.web},http://localhost:${ports.web}`;
 const ci = Boolean(process.env.CI);
 /**
@@ -29,7 +36,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   // One retry in CI to collect a trace, but a journey that only passes on its retry still fails the job.
-  retries: ci ? 1 : 0,
+  // None on the hosted preview: a retry would write its accounts' orders again.
+  retries: ci && !remote ? 1 : 0,
   failOnFlakyTests: ci,
   // Next compiles each route on its first visit in dev: the first journey pays for it.
   timeout: 120_000,
@@ -38,6 +46,7 @@ export default defineConfig({
   outputDir: productionWeb ? "test-results-csp" : "test-results",
   reporter: [[ci ? "github" : "list"], ["html", { open: "never", outputFolder: productionWeb ? "playwright-report-csp" : "playwright-report" }]],
   globalSetup: "./fixtures/global-setup.ts",
+  ...(remote ? { globalTeardown: "./fixtures/global-teardown.ts" } : {}),
   use: {
     baseURL: urls.web,
     // Optional, local only: a Chromium already on the machine instead of Playwright's own build.
@@ -57,7 +66,7 @@ export default defineConfig({
     // English: journey 1 only (the reader's order), at phone width.
     { name: "en-390", use: { ...phone, locale: "en-GB" }, metadata: { locale: "en" }, testMatch: /reader-orders\.spec\.ts/ },
   ],
-  webServer: [
+  webServer: remote ? undefined : [
     {
       // Built to its own folder: a `pnpm dev` watching `dist/` is never rewritten (and restarted) by a run.
       command: "pnpm exec tsc -p tsconfig.build.json --outDir dist-e2e && node --env-file-if-exists=.env dist-e2e/main.js",
