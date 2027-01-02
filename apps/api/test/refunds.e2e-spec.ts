@@ -71,6 +71,12 @@ describe('the refunds that start by themselves (story 08-07), through the simula
   const captured = vi.fn<(error: unknown, context: { errorCode?: string; refundId?: string; orderId?: string }) => void>();
   let rates = N1;
   let numbers = 0;
+  /**
+   * A number of this file's own, ending in 0: the simulated provider pays it. Each from the counter alone,
+   * so an order's paying number is never a shop's payout number (the clock read at each made two equal).
+   */
+  const numbersFrom = Date.now();
+  const newNumber = () => `67${String((numbersFrom + ++numbers) % 1_000_000).padStart(6, '0')}0`;
   let offset = 0;
   /** MMGate's bodies for the next `disburse` calls, one each; then the simulated provider's. */
   let script: Body[] = [];
@@ -163,9 +169,8 @@ describe('the refunds that start by themselves (story 08-07), through the simula
     const row = await prisma.order.findUniqueOrThrow({ where: { ref: body.ref }, select: { id: true, booksXaf: true, buyerFeeXaf: true, items: { orderBy: [{ title: 'asc' }], select: { id: true } } } });
     const totalXaf = row.booksXaf + delivery + row.buyerFeeXaf;
     await prisma.order.update({ where: { id: row.id }, data: { deliveryFeeXaf: delivery, totalXaf } });
-    // A number of its own, ending in 0: the simulated provider pays it, and no limit is shared.
-    numbers += 1;
-    const msisdn = `67${String((Date.now() + numbers * 97) % 1_000_000).padStart(6, '0')}0`;
+    // A number of its own: no limit is shared.
+    const msisdn = newNumber();
     return { id: row.id, ref: body.ref as string, totalXaf, storeId: at.id, owner: at.owner, reader, msisdn, itemIds: row.items.map((item) => item.id) };
   }
   type Order = Awaited<ReturnType<typeof order>>;
@@ -996,8 +1001,7 @@ describe('the refunds that start by themselves (story 08-07), through the simula
 
     /** The shop of `o` gets a confirmed number: the batch may pay it. Answers the number. */
     async function payable(o: Order) {
-      numbers += 1;
-      const msisdn = `67${String((Date.now() + numbers * 89) % 1_000_000).padStart(6, '0')}0`;
+      const msisdn = newNumber();
       const confirmedAt = new Date(Date.now() - HOUR);
       await prisma.payoutNumber.create({
         data: { storeId: o.storeId, operator: 'MTN', msisdn, status: 'ACTIVE', change: false, codeVerifiedAt: confirmedAt, holderCheckedAt: confirmedAt, confirmedByShopAt: confirmedAt, confirmedAt, activeFrom: confirmedAt },
