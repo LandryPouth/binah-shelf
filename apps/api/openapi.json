@@ -8240,6 +8240,98 @@
         ]
       }
     },
+    "/v1/me/reliability": {
+      "get": {
+        "operationId": "ReliabilityController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The reader’s own level, counted orders and faults; `Cache-Control: no-store`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReliabilityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the route takes no parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reliability"
+        ]
+      }
+    },
+    "/v1/seller/reliability": {
+      "get": {
+        "operationId": "SellerReliabilityController_shop",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The shop’s own level, counted orders and faults; `Cache-Control: no-store`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReliabilityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the route takes no parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED\n\nUNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not a seller; SHOP_NOT_APPROVED: no approved or suspended shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reliability"
+        ]
+      }
+    },
     "/v1/shop-application": {
       "get": {
         "operationId": "ShopApplicationController_find",
@@ -13725,6 +13817,159 @@
           },
           "404": {
             "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money": {
+      "get": {
+        "operationId": "AdminMoneyController_view",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The totals, the last comparisons and what waits, all of one instant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyViewDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money/shops": {
+      "get": {
+        "operationId": "AdminMoneyController_shops",
+        "parameters": [
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the page before",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each shop with money: those that owe first, then by what is available, 50 a page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopMoneyListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `after` is not a cursor of this list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/money/compare": {
+      "post": {
+        "operationId": "AdminMoneyController_compare",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "One comparison by hand, telling nobody; the night’s does not move",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyComparedDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RECONCILIATION_TOO_SOON: one a minute for everyone; `details.retryAt` says when",
             "content": {
               "application/json": {
                 "schema": {
@@ -22444,6 +22689,101 @@
           "shopRateBps"
         ]
       },
+      "ReliabilityLevel": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "VERY_RELIABLE",
+          "RELIABLE",
+          "TO_WATCH"
+        ]
+      },
+      "ReliabilityFaultKind": {
+        "type": "string",
+        "enum": [
+          "DISPUTE_LOST",
+          "DISPUTE_BAD_FAITH",
+          "ACCEPT_DEADLINE_MISSED",
+          "LISTING_MISLEADING"
+        ]
+      },
+      "ReliabilityFaultDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReliabilityFaultKind"
+              }
+            ]
+          },
+          "points": {
+            "type": "number",
+            "description": "0.5, 1 or 2",
+            "example": 1
+          },
+          "orderRef": {
+            "type": "string",
+            "nullable": true,
+            "description": "The order concerned; null for a removed listing"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "The book of the removed listing; null otherwise"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string",
+            "description": "It stops counting after this instant"
+          }
+        },
+        "required": [
+          "kind",
+          "points",
+          "orderRef",
+          "title",
+          "at",
+          "until"
+        ]
+      },
+      "ReliabilityDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReliabilityLevel"
+              }
+            ]
+          },
+          "handedOver": {
+            "type": "number",
+            "description": "Handed-over orders that count over the last 12 months"
+          },
+          "faults": {
+            "description": "The live faults, newest first, 50 at most",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityFaultDto"
+            }
+          },
+          "moreFaults": {
+            "type": "number",
+            "description": "Live faults beyond the 50 shown; they weigh in the level too"
+          }
+        },
+        "required": [
+          "level",
+          "handedOver",
+          "faults",
+          "moreFaults"
+        ]
+      },
       "StoreSpeciality": {
         "type": "string",
         "enum": [
@@ -26659,6 +26999,10 @@
               }
             ]
           },
+          "badFaith": {
+            "type": "boolean",
+            "description": "Story 18-01: the owner ticked a false statement against that side"
+          },
           "items": {
             "description": "Every line of the order, with the listing’s photo and the copy’s photos today",
             "type": "array",
@@ -26693,6 +27037,7 @@
           "decidedAt",
           "decisionReason",
           "decidedAgainst",
+          "badFaith",
           "items",
           "entries",
           "history"
@@ -26724,6 +27069,10 @@
                 "$ref": "#/components/schemas/DisputeDecidedAgainst"
               }
             ]
+          },
+          "badFaith": {
+            "type": "boolean",
+            "description": "Story 18-01: that party made a false statement (its fault counts double). False when absent; with NONE, DISPUTE_DECISION_INVALID."
           },
           "reason": {
             "type": "string",
@@ -27489,6 +27838,322 @@
         },
         "required": [
           "total"
+        ]
+      },
+      "ReconciliationVerdict": {
+        "type": "string",
+        "enum": [
+          "MATCH",
+          "IN_FLIGHT",
+          "FEES",
+          "DRIFT"
+        ]
+      },
+      "ReconciliationFailure": {
+        "type": "string",
+        "enum": [
+          "UNREACHABLE",
+          "REFUSED",
+          "NOT_A_BALANCE",
+          "MOVING"
+        ]
+      },
+      "MoneyRunDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last tried"
+          },
+          "verdict": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReconciliationVerdict"
+              }
+            ]
+          },
+          "failure": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReconciliationFailure"
+              }
+            ]
+          },
+          "final": {
+            "type": "boolean",
+            "description": "A failed night with no try left (08:00 passed, or an earlier day)"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "A night comparison older than the last one due: the job has not run since"
+          },
+          "soldeXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "MMGate’s balance, rounded down"
+          },
+          "cashXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "What the ledger says MMGate holds"
+          },
+          "paidNotBookedXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "Paid by MMGate, not yet written in the ledger"
+          },
+          "inFlightOutXaf": {
+            "type": "number",
+            "nullable": true
+          },
+          "inFlightInXaf": {
+            "type": "number",
+            "nullable": true
+          },
+          "feeMaxXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "The most MMGate’s fees not recorded can be"
+          },
+          "differenceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "SOLDE − (ledger − paid not written): below 0, MMGate has less"
+          },
+          "unbooked": {
+            "type": "number",
+            "description": "Payments received with no entry"
+          },
+          "stray": {
+            "type": "number",
+            "description": "Entries with no such payment"
+          },
+          "payouts": {
+            "type": "number",
+            "description": "Ended payouts or refunds wrongly written"
+          }
+        },
+        "required": [
+          "at",
+          "verdict",
+          "failure",
+          "final",
+          "stale",
+          "soldeXaf",
+          "cashXaf",
+          "paidNotBookedXaf",
+          "inFlightOutXaf",
+          "inFlightInXaf",
+          "feeMaxXaf",
+          "differenceXaf",
+          "unbooked",
+          "stray",
+          "payouts"
+        ]
+      },
+      "MoneyTotalsDto": {
+        "type": "object",
+        "properties": {
+          "heldXaf": {
+            "type": "number"
+          },
+          "setAsideXaf": {
+            "type": "number"
+          },
+          "availableXaf": {
+            "type": "number",
+            "description": "The sum of the shops’ balances above 0"
+          },
+          "owedByShopsXaf": {
+            "type": "number",
+            "description": "The sum of the shops’ balances below 0, as a positive figure"
+          },
+          "inFlightXaf": {
+            "type": "number"
+          },
+          "refundsXaf": {
+            "type": "number"
+          },
+          "revenueXaf": {
+            "type": "number"
+          },
+          "providerFeesXaf": {
+            "type": "number"
+          },
+          "withdrawnXaf": {
+            "type": "number"
+          },
+          "yoursXaf": {
+            "type": "number",
+            "description": "Earned − MMGate’s fees − withdrawn − owed by shops, never below 0"
+          }
+        },
+        "required": [
+          "heldXaf",
+          "setAsideXaf",
+          "availableXaf",
+          "owedByShopsXaf",
+          "inFlightXaf",
+          "refundsXaf",
+          "revenueXaf",
+          "providerFeesXaf",
+          "withdrawnXaf",
+          "yoursXaf"
+        ]
+      },
+      "MoneyCountsDto": {
+        "type": "object",
+        "properties": {
+          "sendingsWaiting": {
+            "type": "number",
+            "description": "Payouts and refunds held or unknown"
+          },
+          "operationsToCheck": {
+            "type": "number",
+            "description": "Payments in doubt that wait for a check"
+          },
+          "latePayments": {
+            "type": "number",
+            "description": "Payments received too late this month"
+          }
+        },
+        "required": [
+          "sendingsWaiting",
+          "operationsToCheck",
+          "latePayments"
+        ]
+      },
+      "MoneyViewDto": {
+        "type": "object",
+        "properties": {
+          "simulated": {
+            "type": "boolean",
+            "description": "The provider is the simulated one: its balance says nothing real"
+          },
+          "night": {
+            "nullable": true,
+            "description": "The last night’s comparison",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyRunDto"
+              }
+            ]
+          },
+          "byHand": {
+            "nullable": true,
+            "description": "A comparison by hand newer than the night’s",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyRunDto"
+              }
+            ]
+          },
+          "lastComparedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last comparison MMGate answered"
+          },
+          "answeredNight": {
+            "nullable": true,
+            "description": "When the night has no verdict: the last comparison that had one, a night’s or one by hand, made before or after it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyRunDto"
+              }
+            ]
+          },
+          "silentSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the night has no verdict: when MMGate last answered a comparison"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MoneyTotalsDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MoneyCountsDto"
+          }
+        },
+        "required": [
+          "simulated",
+          "night",
+          "byHand",
+          "lastComparedAt",
+          "answeredNight",
+          "silentSince",
+          "totals",
+          "counts"
+        ]
+      },
+      "ShopMoneyDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "heldXaf": {
+            "type": "number"
+          },
+          "availableXaf": {
+            "type": "number"
+          },
+          "owedXaf": {
+            "type": "number"
+          },
+          "inFlightXaf": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "storeId",
+          "name",
+          "heldXaf",
+          "availableXaf",
+          "owedXaf",
+          "inFlightXaf"
+        ]
+      },
+      "ShopMoneyListDto": {
+        "type": "object",
+        "properties": {
+          "shops": {
+            "description": "Those that owe first, then by what is available; 50 at most",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopMoneyDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "For the next page; null on the last one"
+          }
+        },
+        "required": [
+          "shops",
+          "nextCursor"
+        ]
+      },
+      "MoneyComparedDto": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/MoneyRunDto"
+          }
+        },
+        "required": [
+          "run"
         ]
       }
     }

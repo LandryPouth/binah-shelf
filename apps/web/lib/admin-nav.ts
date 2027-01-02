@@ -7,7 +7,7 @@ type NavTranslate = (key: "todo" | "shops" | "catalogue" | "ideas" | "orders" | 
 
 /**
  * The guichet's tabs, in order (story 10-01): « À traiter » (the whole queue), « Boutiques » (its
- * shops' chip), « Catalogue » (story 10-04), « Idées » with its unread count, « Commandes » (story 09-03: an order by its ref), « Litiges » (story 09-05: the escalated disputes), « Argent » (story 08-16: the owner’s fees and withdrawals), « Traduction » (story 12-05),
+ * shops' chip), « Catalogue » (story 10-04), « Idées » with its unread count, « Commandes » (story 09-03: an order by its ref), « Litiges » (story 09-05: the escalated disputes), « Argent » (story 08-09; story 08-16’s fees and withdrawals are a link of it), « Traduction » (story 12-05),
  * « Réglages » (story 08-12), « Journal » (story 10-02). Ideas never enter
  * the queue: « À traiter » counts applications only.
  */
@@ -19,7 +19,7 @@ export function adminNavItems(t: NavTranslate, unreadIdeas: number | null): Admi
     { key: "ideas", href: routes.adminIdeas, label: t("ideas"), count: unreadIdeas, ...(unreadIdeas ? { countLabel: t("unread", { count: unreadIdeas }) } : {}) },
     { key: "orders", href: routes.adminOrders, label: t("orders") },
     { key: "disputes", href: routes.adminDisputes, label: t("disputes") },
-    { key: "money", href: routes.adminMoneyEntries, label: t("money") },
+    { key: "money", href: routes.adminMoney, label: t("money") },
     { key: "translation", href: routes.adminTranslation, label: t("translation") },
     { key: "settings", href: routes.adminSettings, label: t("settings") },
     { key: "journal", href: routes.adminJournal, label: t("journal") },

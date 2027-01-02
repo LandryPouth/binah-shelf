@@ -61,6 +61,8 @@ export const AUDIT_KINDS = {
   // The money going out stopped for everyone, and restarted by the owner (story 08-14).
   MONEY_OUT_STOPPED: "payments",
   MONEY_OUT_RESTARTED: "payments",
+  // The night found MMGate and the ledger apart, and the owner was told (story 08-09).
+  RECONCILIATION_DRIFT: "payments",
   // A shop's payout number: first set, a change confirmed, the admin's decision, a change cancelled.
   PAYOUT_NUMBER_SET: "payments",
   PAYOUT_NUMBER_CHANGED: "payments",

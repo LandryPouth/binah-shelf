@@ -30,7 +30,7 @@ import { HomeModule } from './home/public/index.js';
 import { SupportModule } from './support/public/index.js';
 import { ModerationModule } from './moderation/public/index.js';
 import { DisputesModule } from './disputes/public/index.js';
-import { RatingsModule } from './reputation/public/index.js';
+import { RatingsModule, ReliabilityModule } from './reputation/public/index.js';
 import { CartModule } from './cart/public/index.js';
 import { OrdersModule } from './orders/public/index.js';
 import { PaymentsModule } from './payments/public/index.js';
@@ -63,6 +63,7 @@ import { ShopsModule } from './shops/shops.module.js';
     OrdersModule,
     PaymentsModule,
     PublicPricingModule,
+    ReliabilityModule,
     PhoneVerificationModule,
     ShopsModule,
     SellerModule,

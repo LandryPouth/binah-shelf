@@ -55,6 +55,7 @@ describe("seller tab by route", () => {
   it.each([
     ["/seller", "storefront"],
     ["/seller/ratings", "storefront"],
+    ["/seller/reliability", "storefront"],
     ["/seller/stock", "stock"],
     ["/seller/orders", "orders"],
     ["/seller/orders/42", "orders"],

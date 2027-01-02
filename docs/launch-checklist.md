@@ -158,6 +158,7 @@ main :
 
 - [ ] (before: deploy) Ask MMGate when `SOLDE` moves for a payout and for a collection (at the insertion or at the confirmation), and whether its fee leaves `SOLDE` at once.
 - [ ] (before: deploy) In the real-money test, note `SOLDE` before and after each operation, and set `RECONCILIATION_FEE_MAX_BPS` to the dearest fee seen, rounded up.
+- [ ] (before: deploy) Create the Sentry rule « MMGate et le grand livre »: `binah-api`, tag `source:payment`, `errorCode` starting with `RECONCILIATION_`, `environment:production`, every event (`docs/ops/alerts.md`).
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 
@@ -591,6 +592,11 @@ main :
 
 - [ ] (later) `DROP DATABASE binah14_browser` (copy of the dev database for this story's browser check).
 - [ ] (later) `DROP DATABASE binah14_test` (this worktree's private test database) once the story has landed.
+
+#### 18-01 · Les faits de fiabilité, des deux côtés ([story](../epics/epic-18-reputation/story-18-01-reliability-facts-both-sides/))
+
+- [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1801`.
 
 ### Sans échéance
 

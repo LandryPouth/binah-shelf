@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-02T04:01:12.920Z",
+  "story": "epics/epic-18-reputation/story-18-01-reliability-facts-both-sides",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "deep",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-02T04:01:10.950Z",
+    "git": {
+      "commit": "ab69acf7bc7e5fe4e211b9123104cbf5f23ac1b5",
+      "shortCommit": "ab69acf",
+      "branch": "story-18-01-reliability-facts-both-sides",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1b0e606e251649ee179c4eb81f11fe79dbf31ff5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

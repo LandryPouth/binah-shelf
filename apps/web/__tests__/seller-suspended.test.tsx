@@ -11,6 +11,8 @@ import { timelineOf } from "./order-timeline-fixture";
 /** Story 10-03: « Ma boutique » of a suspended shop says since when, why (as typed), and how to reach the team. */
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/seller", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
+// An async server component: reliability.test.tsx reads it, here only that the page holds it (story 18-01).
+vi.mock("@/components/reputation/reliability-entry", () => ({ ReliabilityLine: () => <p data-slot="reliability-line" /> }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 const pageLocale = vi.hoisted(() => ({ value: "fr" as "fr" | "en" }));
 vi.mock("next-intl/server", () => ({
@@ -71,6 +73,12 @@ describe("« Ma boutique » of a suspended shop (story 10-03)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Your shop has been suspended since/);
     expect(screen.getByText(`Reason given by Binah Shelf: ${REASON}`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/help#contact");
+  });
+
+  it("story 18-01: keeps the way to the shop's reliability", async () => {
+    answers["/v1/seller/store/suspension"] = { status: 200, data: { since: "2026-12-24T09:30:00.000Z", reason: REASON } };
+    const { container } = renderWithIntl(await SellerPage());
+    expect(container.querySelector('[data-slot="reliability-line"]')).not.toBeNull();
   });
 
   it("no shop and not suspended: the usual « no shop yet »", async () => {

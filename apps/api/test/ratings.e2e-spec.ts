@@ -516,6 +516,10 @@ describe('ratings (story 18-04)', () => {
     const onlyShop = await world.order(shop.id, leaver.id);
     await seller(owner.cookie).rate(onlyShop.ref).expect(201);
     const unrated = await world.order(shop.id, leaver.id);
+    // Story 18-01 erases its faults at the same deletion: both hooks of `reputation` run in it.
+    await prisma.reliabilityFault.create({
+      data: { party: 'READER', userId: leaver.id, kind: 'DISPUTE_LOST', halfPoints: 2, originKind: 'DISPUTE', originId: randomUUID(), at: new Date(), expiresAt: new Date(Date.now() + DAY) },
+    });
 
     await http().delete('/v1/me').set('Cookie', leaver.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
     deletedIds.push(leaver.id);
@@ -523,6 +527,7 @@ describe('ratings (story 18-04)', () => {
     expect((await rowsOf(published.id)).map((row) => row.side)).toEqual(['READER']);
     expect(await rowsOf(unpublished.id)).toEqual([]);
     expect(await rowsOf(onlyShop.id)).toEqual([]);
+    expect(await prisma.reliabilityFault.count({ where: { userId: leaver.id } })).toBe(0);
     expect((await publicRatings(shop.slug).expect(200)).body.items).toMatchObject([{ comment: 'Reste.', author: null, authorDeleted: true }]);
     // The shop cannot rate a reader who is gone.
     expect((await seller(owner.cookie).view(unrated.ref).expect(200)).body).toMatchObject({ open: false });

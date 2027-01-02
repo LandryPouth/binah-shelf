@@ -219,3 +219,6 @@ export type OwnerPayoutNumber = components['schemas']['OwnerPayoutNumberDto'];
 export type PayablePayoutNumber = components['schemas']['PayablePayoutNumberDto'];
 // Story 08-06: what leaves next for the seller's shop.
 export type NextPayoutView = components['schemas']['NextPayoutDto'];
+/** « Ma fiabilité » and « Fiabilité de la boutique » (story 18-01): the caller's own facts. */
+export type ReliabilityView = components['schemas']['ReliabilityDto'];
+export type ReliabilityFaultView = components['schemas']['ReliabilityFaultDto'];

@@ -22,6 +22,8 @@ export const routes = {
   /** « On cherche… », ask for a book and « Mes demandes » (story 11-01). */
   requests: "/requests",
   account: "/account",
+  /** « Ma fiabilité » (story 18-01). */
+  reliability: "/account/reliability",
   login: "/login",
   signup: "/signup",
   forgotPassword: "/forgot-password",
@@ -49,6 +51,8 @@ export const routes = {
   sellerMoney: "/seller/money",
   sellerRatings: "/seller/ratings",
   sellerSettings: "/seller/settings",
+  /** « Fiabilité de la boutique » (story 18-01), reached from « Ma vitrine ». */
+  sellerReliability: "/seller/reliability",
   admin: "/admin",
   /** The desk's « Idées » (story 10-01). */
   adminIdeas: "/admin/ideas",
@@ -64,6 +68,8 @@ export const routes = {
   adminMoneyEntries: "/admin/money/entries",
   /** « Litiges » of the guichet (story 09-05): the escalated disputes, one under it by id. */
   adminDisputes: "/admin/disputes",
+  // Story 08-09: « Argent », the money and the comparison with MMGate.
+  adminMoney: "/admin/money",
   /** « Catalogue » of the guichet (story 10-04): remove or restore a copy. */
   adminCatalogue: "/admin/catalogue",
 } as const;
@@ -116,7 +122,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
 ];
 
 const SELLER_TABS: Rule<SellerTab>[] = [
-  { key: "storefront", exact: [routes.seller], prefixes: [routes.sellerRatings] },
+  { key: "storefront", exact: [routes.seller], prefixes: [routes.sellerReliability, routes.sellerRatings] },
   { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks, routes.sellerStudio] },
   { key: "orders", prefixes: [routes.sellerOrders] },
   { key: "requests", prefixes: [routes.sellerRequests] },

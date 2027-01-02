@@ -1,0 +1,93 @@
+{
+  "generatedAt": "2027-01-02T04:01:15.016Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-18-01-reliability-facts-both-sides",
+  "policyFingerprint": "c967e22f1f60ec9caa799bd4a3b30d2b224b79e4",
+  "provenance": {
+    "capturedAt": "2027-01-02T04:01:15.016Z",
+    "git": {
+      "commit": "ab69acf7bc7e5fe4e211b9123104cbf5f23ac1b5",
+      "shortCommit": "ab69acf",
+      "branch": "story-18-01-reliability-facts-both-sides",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1b0e606e251649ee179c4eb81f11fe79dbf31ff5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-18-reputation/story-18-01-reliability-facts-both-sides",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3f3a0e888c9c60a1ef5c702a41efb0cf7d1ba7ce",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20270102010000_reliability/migration.sql",
+      "apps/api/prisma/rollbacks/20270102010000_reliability.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/reliability.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20270102010000_reliability/migration.sql, apps/api/prisma/rollbacks/20270102010000_reliability.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "docs/launch-checklist.md",
+    "epics/epic-18-reputation/story-18-01-reliability-facts-both-sides/spec.md",
+    "epics/epic-18-reputation/story-18-01-reliability-facts-both-sides/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the merge, then, once the reverted code is up, run `apps/api/prisma/rollbacks/20270102010000_reliability.down.sql`. Nothing else reads the two tables. Lost: the facts and faults, and the owner's « bad faith » ticks (the journal keeps them). To stop the job alone: remove its `@Cron` line.",
+  "remainingRisks": []
+}

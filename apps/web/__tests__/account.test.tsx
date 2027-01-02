@@ -86,6 +86,19 @@ describe("/account", () => {
     expect(desktop().getByRole("link", { name: "Mes commandes ↗" })).toHaveAttribute("href", "/orders");
   });
 
+  it("« Ma fiabilité » opens /account/reliability (story 18-01): in the contents, in « Profil » and, on a phone, under « Acheter »", () => {
+    show();
+    expect(desktop().getByRole("link", { name: "Ma fiabilité ↗" })).toHaveAttribute("href", "/account/reliability");
+    const row = desktop().getByRole("link", { name: "Voir" });
+    expect(row).toHaveAttribute("href", "/account/reliability");
+    expect(row).toHaveAccessibleDescription("Ma fiabilité");
+    expect(row.closest("section")!.id).toBe("profile");
+    const phone = mobile().getByRole("link", { name: /Ma fiabilité/ });
+    expect(phone).toHaveAttribute("href", "/account/reliability");
+    expect(phone.textContent).toContain("Vos commandes, et ce qui compte contre vous");
+    expect(phone.closest("section")!.querySelector("h2")!.textContent).toBe(messages.myAccount.groups.buy);
+  });
+
   it("shows the « à venir » section in its place, a full state under a section heading like the others", () => {
     show();
     const profileHeading = desktop().getByRole("heading", { level: 2, name: "Profil" });

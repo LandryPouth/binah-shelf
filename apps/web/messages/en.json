@@ -2447,6 +2447,7 @@
       "security": "Data & security",
       "orders": "My orders ↗",
       "shelf": "My shelf ↗",
+      "reliability": "My reliability ↗",
       "ratings": "Shop ratings"
     },
     "groups": {
@@ -2575,7 +2576,12 @@
       "tap": "My orders",
       "hint": "Track, cancel or put back in the cart"
     },
-    "sellerSpace": "Go to my seller space"
+    "sellerSpace": "Go to my seller space",
+    "reliability": {
+      "title": "My reliability",
+      "hint": "Your orders, and what counts against you",
+      "see": "See"
+    }
   },
   "adminDesk": {
     "brief": {
@@ -2586,7 +2592,12 @@
       "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
       "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}.",
       "payouts": "{count, plural, one {# payout number to check.} other {# payout numbers to check.}}",
-      "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}"
+      "late": "{count, plural, one {# paid order not handed over after 7 days} other {# paid orders not handed over after 7 days}}",
+      "moneyDrift": "MMGate’s money and the ledger do not say the same: a gap of {amount}.",
+      "moneyFees": "MMGate fees to record: about {amount}.",
+      "moneySilent": "{failure, select, moving {No comparison with MMGate since {date}: the money moves while it is read.} refused {MMGate refuses our access: no comparison since {date}.} invalid {MMGate has given no balance since {date}.} other {MMGate has not answered since {date}.}}",
+      "moneyStopped": "The night comparison has not run since {date}.",
+      "moneyGaps": "{count, plural, one {# money entry to explain} other {# money entries to explain}}."
     },
     "filters": {
       "label": "Filter the desk",
@@ -3442,6 +3453,7 @@
     "OWNER_NAME_CHANGED": "The account’s name changed. Read the file again before approving.",
     "PRICING_STALE": "The rates have just changed. Here are the current ones: check before saving.",
     "PRICING_UNCHANGED": "These are already the current rates.",
+    "RECONCILIATION_TOO_SOON": "A comparison has just been made. Try again in a minute.",
     "RATING_WINDOW_CLOSED": "The time to leave a rating is over.",
     "RATING_ALREADY_SENT": "Your rating has already been sent.",
     "RATING_OWN_SHOP": "This is your shop: you cannot rate it.",
@@ -4263,6 +4275,7 @@
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
       "SECOND_FACTOR_RESET": "Second factor reset",
       "DISPUTE_DECIDED": "Dispute decided by Binah Shelf",
+      "RECONCILIATION_DRIFT": "Gap found between MMGate and the ledger",
       "RATING_HIDDEN": "Comment hidden",
       "REFUND_CREATED": "Refund owed to the reader",
       "REFUND_SENT": "Refund sent",
@@ -4329,6 +4342,13 @@
       "operator": "Operator",
       "cause": "Cause",
       "orderOutcome": "Order",
+      "verdict": "Comparison",
+      "differenceXaf": "Gap (FCFA)",
+      "soldeXaf": "At MMGate (FCFA)",
+      "cashXaf": "In the ledger (FCFA)",
+      "unbooked": "Payments received with no entry",
+      "stray": "Entries with no payment",
+      "payouts": "Sendings written wrong",
       "activeFrom": "Active from",
       "outcome": "Decision",
       "commissionRateBps": "Binah Shelf commission",
@@ -4445,6 +4465,12 @@
         "CANCELLED": "Order cancelled",
         "SHOP_SUSPENDED": "Shop suspended",
         "NOT_FOUND": "Order not found"
+      },
+      "verdict": {
+        "MATCH": "The accounts agree",
+        "IN_FLIGHT": "Gap explained by operations under way",
+        "FEES": "Probably MMGate’s fees",
+        "DRIFT": "A gap to explain"
       },
       "outcome": {
         "CONFIRMED": "Confirmed",
@@ -4917,6 +4943,7 @@
       },
       "reason": "Reason: {reason}",
       "decided": {
+        "badFaith": "False statement upheld: the fault counts double.",
         "title": "Decision",
         "on": "Decided on {day} at {time}",
         "against": {
@@ -4963,11 +4990,16 @@
         "description": "The decision is final: the reader and the shop see it and are told.",
         "noRefund": "Nothing is refunded.",
         "cancel": "Go back",
-        "action": "Decide"
+        "action": "Decide",
+        "badFaith": "False statement: the decision counts double."
       },
       "done": "Dispute {ref} decided.",
       "outcomeNone": "Choose a decision.",
       "sideNone": "Choose in whose favour.",
+      "badFaith": {
+        "SHOP": "The shop made a false statement (counts double)",
+        "READER": "The reader made a false statement (counts double)"
+      },
       "money": "The refund leaves by itself after your decision. It waits for you if the paying number is uncertain, if it is an Orange number while sendings to Orange are not open, or if the amount is above the limit for one sending; once the day’s limit is reached, it leaves later."
     },
     "errors": {
@@ -5219,6 +5251,7 @@
             "b": "Why: to prepare and hand over your orders.",
             "c": "Basis: your consent.",
             "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet.",
+            "e": "Reliability: a level is worked out from your orders handed over and the disputes decided against you, and for a shop from orders accepted too late and listings removed as misleading; only you see yours, and each item stops counting after 12 months.",
             "f": "If you rate a bookshop, your rating becomes public once published, signed with your first name and the initial of your last name, like “Aïcha N.” (the first name alone if your account name is a single word, “A reader” if it cannot be published). What a bookshop says about you is shown only to that shop and to you; you see it mixed with what other shops say. When the account is deleted, your ratings not yet published and what bookshops said about you are erased with it; published ratings stay, signed “Deleted account”."
           }
         },
@@ -5421,6 +5454,76 @@
     "notGiven": "not given",
     "summary": "{count, plural, one {Language: {languages}} other {Languages: {languages}}}"
   },
+  "adminMoney": {
+    "eyebrow": "Desk · Money",
+    "title": "The money, line by line",
+    "entries": "Fees and withdrawals",
+    "simulated": "Simulated balance: this comparison says nothing real.",
+    "run": {
+      "night": "Night comparison, {date}",
+      "byHand": "Comparison by hand, {date}",
+      "none": "No comparison yet.",
+      "match": "{when, select, night {Last night, } other {At this comparison, }}MMGate and our ledger said the same: {amount}.",
+      "inFlight": "{when, select, night {Last night, } other {At this comparison, }}a gap of {amount}, explained by operations under way.",
+      "fees": "{when, select, night {Last night, } other {At this comparison, }}{apart, select, some {leaving aside the sendings under way, } other {}}MMGate had {amount} less than we do. These are probably its fees, not recorded yet.",
+      "drift": "A gap to explain: MMGate has {amount} {direction, select, more {more} other {less}} than our ledger.",
+      "underWay": {
+        "fees": "Sendings then under way, counted apart: {amount}. MMGate may already have paid them: they are not fees.",
+        "out": "Up to {amount} of this gap may come from sendings then under way, which MMGate may already have paid: do not record it as a fee or a withdrawal.",
+        "in": "Up to {amount} of this gap may come from payments then under way, which MMGate may already have received."
+      },
+      "failed": "{failure, select, moving {The money was moving during the comparison.} refused {MMGate refused our access: check the token.} invalid {MMGate did not give a balance.} other {{when, select, night {MMGate did not answer last night.} other {MMGate did not answer.}}}} {last, select, some {Last comparison: {date}.} other {No comparison has succeeded yet.}}",
+      "stale": "There has been no night comparison since {date}.",
+      "kept": "Last gap seen, {date}: MMGate had {amount} {direction, select, more {more} other {less}} than our ledger."
+    },
+    "gaps": {
+      "unbooked": "{count, plural, one {# payment received with no entry} other {# payments received with no entry}}",
+      "stray": "{count, plural, one {# entry with no payment} other {# entries with no payment}}",
+      "payouts": "{count, plural, one {# sending written wrong} other {# sendings written wrong}}"
+    },
+    "detail": {
+      "open": "Details",
+      "solde": "At MMGate",
+      "ledger": "In our ledger",
+      "paidNotBooked": "Gone, not written yet",
+      "out": "Under way, out",
+      "in": "Under way, in",
+      "fees": "Possible fees"
+    },
+    "compare": {
+      "button": "Compare now",
+      "tooSoon": "A comparison has just been made. Try again in a minute.",
+      "failed": "The comparison could not be made. Try again."
+    },
+    "totals": {
+      "title": "Right now",
+      "held": "Held for orders",
+      "setAside": "Set aside",
+      "available": "Available to shops",
+      "owed": "Owed by shops",
+      "inFlight": "On its way to shops",
+      "refunds": "Refunds to send",
+      "revenue": "Our service fees earned",
+      "providerFees": "MMGate fees recorded",
+      "withdrawn": "Withdrawn",
+      "yours": "Yours"
+    },
+    "counts": {
+      "sendingsWaiting": "{count, plural, one {# sending waiting for a decision} other {# sendings waiting for a decision}}",
+      "operationsToCheck": "{count, plural, one {# operation to check} other {# operations to check}}",
+      "latePayments": "{count, plural, one {# payment arrived too late this month} other {# payments arrived too late this month}}"
+    },
+    "shops": {
+      "title": "By shop",
+      "held": "Held {amount}",
+      "available": "Available {amount}",
+      "inFlight": "On its way {amount}",
+      "owes": "Owes {amount}",
+      "more": "See more",
+      "empty": "No shop has money here yet.",
+      "failed": "The rest could not be read. Try again."
+    }
+  },
   "sellerMoney": {
     "title": "Your money",
     "failed": "Your next payout could not be read. Try again.",
@@ -5459,6 +5562,56 @@
       "lastFailed": "The payout of {date} did not go through. {amount} is available again.",
       "lastPart": "{paid} sent on {date}. The remaining {amount} is available again."
     }
+  },
+  "reliability": {
+    "title": "My reliability",
+    "shopTitle": "Shop reliability",
+    "loading": "Reading your reliability…",
+    "sellerLine": "Shop reliability: {level}. <link>See details</link>",
+    "levels": {
+      "NEW": "New",
+      "VERY_RELIABLE": "Very reliable",
+      "RELIABLE": "Reliable",
+      "TO_WATCH": "Needs attention"
+    },
+    "sentences": {
+      "NEW": "Not enough orders for a level yet. It does not count against you.",
+      "VERY_RELIABLE": "Your orders go very well.",
+      "RELIABLE": "Your orders go well.",
+      "TO_WATCH": "What counts against you weighs heavily against your counted orders. Only you can see this level."
+    },
+    "count": "{count, plural, one {# order counted over 12 months} other {# orders counted over 12 months}}",
+    "faults": {
+      "title": "What counts against you",
+      "none": "Nothing counts against you.",
+      "more": "{count, plural, one {And # older fault.} other {And # older faults.}}",
+      "kinds": {
+        "DISPUTE_LOST": "Dispute decided against you",
+        "DISPUTE_BAD_FAITH": "Dispute decided against you, false statement",
+        "ACCEPT_DEADLINE_MISSED": "Order accepted too late, or not accepted",
+        "LISTING_MISLEADING": "Misleading listing removed: {title}"
+      }
+    },
+    "dates": "On {date}. Stops counting after {until}.",
+    "seeOrder": "See the order",
+    "how": {
+      "title": "How it is counted",
+      "handover": "An order handed over can count from 24 hours after the handover, once its disputes are over. If a dispute is decided against you, the order does not count for you.",
+      "pair": "Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books, the oldest first: the next one waits until the first is judged.",
+      "refund": "An order refunded in full does not count. Nor does an order whose recipient has the shop’s number.",
+      "same": "The rule is the same for readers and shops. Everything stops counting after 12 months."
+    },
+    "improve": {
+      "title": "How to improve",
+      "reader": "Give the code only once you hold the books. Report a problem with honest photos.",
+      "shop": "Accept orders on time. Describe the real condition of the books and show your own photos."
+    },
+    "forbidden": {
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s reliability, to its bookseller only."
+    },
+    "emptyTitle": "Your history starts with your first counted order.",
+    "error": "Your reliability could not be read."
   },
   "ratings": {
     "starsValue": "{n} out of 5",

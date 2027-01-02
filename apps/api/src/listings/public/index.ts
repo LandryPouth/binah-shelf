@@ -19,6 +19,7 @@ export { removedCovers } from '../covers/edition-covers.service.js';
 // Story 10-04: the owner removes and restores a copy, from `moderation`'s routes.
 export { ListingModerationModule } from '../listing-moderation.module.js';
 export {
+  LISTING_RESTORED,
   ListingModerationService,
   MODERATION_PAGE,
   MODERATION_SEARCH_MAX,
