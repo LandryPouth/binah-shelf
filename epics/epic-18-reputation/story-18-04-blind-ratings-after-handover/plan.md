@@ -127,7 +127,7 @@ A fourth shop's tags can be guessed by comparing two days. Both tags are kind an
 
 | Case | Result |
 |---|---|
-| Two tabs, a replay | one row, the other call 409; the page reads again and shows the first |
+| Two tabs, a replay | one row, the other call 409; the block reads the rating again, shows the first and says « already sent » |
 | Both sides at once | the advisory lock: the second sees the first, both published |
 | Account deleted while rating | `lockActiveAccount`: one waits for the other; nothing is left behind |
 | Shop suspended while it answers | the shop's row is held: one or the other |
@@ -174,19 +174,21 @@ Stars are icons in ink, never the accent colour, always with their text (« 4 su
 | Storefront, title | Avis des lecteurs | Readers' ratings |
 | Summary | {mean} sur 5 · {n} lecteurs | {mean} out of 5 · {n} readers |
 | Under 3 | Les étoiles s'affichent à partir de 3 lecteurs. | Stars appear from 3 readers. |
-| None | Pas encore d'avis. Ils viennent des lecteurs qui ont reçu leurs livres. | No ratings yet. They come from readers who received their books. |
+| No comment, under 3 readers | Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs. | No comment yet. Stars appear from 3 readers. |
+| Name not publishable | Un lecteur | A reader |
+| Text too long | Raccourcissez le texte : {max} caractères au plus. | Shorten the text: {max} characters at most. |
 | Deleted author | Compte supprimé | Deleted account |
 | Refund | Remboursement accordé | Refund granted |
 | Answer | Réponse de {shop} | {shop}'s reply |
 | More | Voir plus d'avis | See more ratings |
 | « Ma vitrine » line | Voir les avis de vos lecteurs | See your readers' ratings |
 | Shop's page, title | Les avis de vos lecteurs | Your readers' ratings |
-| Shop's page, none | Aucun avis publié pour l'instant. | No published ratings yet. |
+| Shop's page, none | Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs. | No comment yet. Stars appear from 3 readers. |
 | Reply | Répondre | Reply |
 | Reply, hint | Votre réponse sera publique. Vous ne pouvez répondre qu'une fois. | Your reply will be public. You can reply only once. |
 | Reply, done | Réponse publiée. | Reply published. |
 | Account, title | Ce que disent les boutiques | What shops say |
-| Account, none | Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez. | Your mentions appear from 3 shops. Only you can see them. |
+| Account, none | Vos mentions s'affichent à partir de 3 boutiques, mêlées. Chaque boutique ne revoit que les siennes. | Your mentions appear from 3 shops, mixed together. Each shop only sees the ones it gave. |
 | Hide | Masquer / Masquer ce commentaire ? / Raison, gardée au journal | Hide / Hide this comment? / Reason, kept in the journal |
 | Hide, effect | Le texte et la réponse disparaissent. Les étoiles restent. | The text and the reply disappear. The stars stay. |
 | Hide, second factor | Ouvrez d'abord le guichet avec votre code. | Open the desk with your code first. |
@@ -215,6 +217,8 @@ What was typed stays after a failure. Numbers and plurals go through the catalog
 - **No cron** (above).
 - **Final once sent:** an edit after publication would be a reprisal.
 - **Signed « Aïcha N. »**, as the board and as the desk names people.
+- **A name that cannot be published signs « Un lecteur »** (review 1), read at display time by one pure function, `common/public-signature.ts`: a name the 14-02 guard refuses, or holding a digit, `@`, `/`, `:`, `<` or a dot before a letter (initials « J.P. » excepted), or equal to the email's local part (case ignored). It is not « Compte supprimé » (`author` null, `authorDeleted` false).
+- **Nameless social accounts:** they are named after the email's local part (`social-accounts.service.ts`) and no column says so, for existing accounts or new ones. So any name equal to the local part is withheld, social or not: publishing it would publish most of the address. A reader whose real first name is also their address's local part is signed « Un lecteur »; changing the name in « Mon compte » is the way out. A local part written otherwise in the name (a dot turned into a space) is not recognised.
 - **« Remboursement accordé », not « commande remboursée »:** the decision exists today, the money leaves with 08-07. The mark comes from a dispute's `REFUND_ALL`; 08-20 will add its own refunds inside `fullRefundsAmong`.
 - **A refunded order's rating counts:** otherwise a shop could refund a bad rating away.
 - **Hiding is included,** though the spec does not name it: a public text by strangers with no way to take it down is not acceptable, and this costs the owner no new screen. The stars stay, so nobody can buy or beg a better mean.
@@ -242,7 +246,7 @@ Taken while coding (18-04):
 - `/seller/ratings` without an approved shop shows « Ma vitrine »'s own empty state; a suspended shop reads without « Répondre »; the page marks the « Ma vitrine » tab.
 - A date in a sentence is written with its weekday (« avant le vendredi 8 janvier »): the short month's point would double the full stop. A comment older than 30 days carries its date instead of « il y a N jours ».
 - The account's section also has its line in the desktop table of contents, « Avis des boutiques ».
-- The privacy sentences are the item « e » of « Vos commandes et vos livres »; the pinned hash of version 1 is replaced, as `legal-version.test.ts` says for a text not yet published.
+- The privacy sentences are the item « f » of « Vos commandes et vos livres » (« e » is 18-01's, which merges first; until then the page shows no gap, it lists the items without letters); the pinned hash of version 1 is replaced, as `legal-version.test.ts` says for a text not yet published.
 
 ## Security Questions
 
@@ -291,7 +295,7 @@ Fixture: `test/fixtures/rating-world.ts`; `handedOverAt` and `publishAt` written
 | 10 | `apps/api/test/ratings.e2e-spec.ts::AC 10: the owner hides a comment: text and answer leave every page, the stars stay, one journal line` |
 | 11 | `apps/api/test/ratings.e2e-spec.ts::AC 11: a deleted account takes its unpublished ratings and the tags it received; published ones stay, unsigned` |
 | 12 | `apps/api/test/ratings.e2e-spec.ts::AC 12: a rating of an order wholly refunded by a dispute stays, counts and says so` |
-| 13 | `apps/web/__tests__/rate-shop.test.tsx::says what the shop sees and until when, and how the rating is signed`; `apps/web/__tests__/rate-reader.test.tsx::two tags only, no star, and says the shop's name is not shown`; `apps/web/__tests__/store-ratings.test.tsx::no rating: the title, an empty shelf and one sentence`; `apps/web/__tests__/shop-ratings.test.tsx::no rating: the drawn empty state`; `apps/web/__tests__/account.test.tsx::says from how many shops the mentions appear, on the desktop section and the phone's drawer`; browser at 390 and 1440 px, fr and en (tasks.md « Result ») |
+| 13 | `apps/web/__tests__/rate-shop.test.tsx::says what the shop sees and until when, and how the rating is signed`; `apps/web/__tests__/rate-reader.test.tsx::two tags only, no star, and says the shop's name is not shown`; `apps/web/__tests__/store-ratings.test.tsx::no comment and under 3 readers: the title, an empty shelf and one sentence that stays true`; `apps/web/__tests__/shop-ratings.test.tsx::no rating: the drawn empty state`; `apps/web/__tests__/account.test.tsx::says from how many shops the mentions appear, on the desktop section and the phone's drawer`; browser at 390 and 1440 px, fr and en (tasks.md « Result ») |
 
 Also: `apps/api/src/reputation/ratings/rating-writes.spec.ts`, `apps/api/test/migrations/ratings.e2e-spec.ts` (up, each CHECK, down), `error-codes.spec.ts`, `env-list.spec.ts`, `apps/api/test/per-account-limits.e2e-spec.ts` (`perUserRating`), `apps/api/test/journal.e2e-spec.ts`.
 
@@ -316,3 +320,20 @@ Revert, then the down file (ratings are lost). Nothing else reads the table.
 ## Left out
 
 Everything in the spec's « Out of Scope »; structured data of ratings for search engines (the site is not published).
+
+For 18-06: the 14-02 contact guard (`common/text-guard`) lets through `699 et 123 456`, `six99123456` and `699l23456`, in a rating's comment or answer as everywhere else.
+
+## Review findings
+
+### Round 1 — FAIL (Sonnet, security and spec)
+
+- [x] P2-1 The public signature is the account name, unfiltered: a link, an email, a phone number or HTML become public, and a nameless social account is named after its email's local part. Fixed: `publicSignature`, read through `accountSignatures` (identity) by the preview, the public page and the shop's list; see Decisions.
+- [x] P2-2 With 1 or 2 published ratings and no comment, « Pas encore d'avis » and « Aucun avis publié » are false. Fixed: both say « Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs. »
+- [x] P3-1 The `stores` message segment lacks `shell.close`, used by « Masquer ». Added; tests render with the segment's own messages.
+- [x] P3-2 A comment or a reply over 500 characters gets « L'envoi n'a pas abouti ». The field says why and the button is disabled.
+- [x] P3-3 Two tabs: after « already rated » the first rating is not read again, against this plan. Read again, on both sides.
+- [x] P3-4 « vues que de vous » / « Vous seul les voyez » is false (the shop sees its own), and « prénom et initiale » is false for a one-word name or the neutral label. Privacy sentence and account sentence rewritten.
+- [x] P3-5 AC 2 reads « 4 sur 5 » in the spec and « 4,0 sur 5 » on screen. One decimal, as this plan and the screen: the spec line is corrected.
+- [x] P3-6 The spec's criteria are not boxes: the proof scan does not see them. Made boxes, left unticked until closure.
+- [~] P3-7 The older contact guard (14-02) lets some disguised numbers through. Set aside: not this story's guard; noted for 18-06 under « Left out ».
+- [ ] Merge: the privacy item « e » is also 18-01's; the two boundary rules are not worded as 18-01's.

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicRating, StoreRatings } from "@/lib/ratings";
-import { renderWithIntl } from "./intl";
+import { renderWithIntl, renderWithSegment } from "./intl";
 
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", async () => {
@@ -63,9 +63,11 @@ describe("a shop's public ratings (story 18-04)", () => {
     expect(screen.getByText("Livre bien emballé.")).toBeInTheDocument();
   });
 
-  it("no rating: the title, an empty shelf and one sentence", () => {
+  // 0, 1 or 2 published ratings without a comment look the same from here: the sentence is true of each.
+  it("no comment and under 3 readers: the title, an empty shelf and one sentence that stays true", () => {
     const { container } = show({ summary: null, tags: [], items: [], next: null });
-    expect(screen.getByText("Pas encore d'avis. Ils viennent des lecteurs qui ont reçu leurs livres.")).toBeInTheDocument();
+    expect(screen.getByText("Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs.")).toBeInTheDocument();
+    expect(screen.queryByText(/Pas encore d'avis/)).toBeNull();
     expect(container.querySelector("[aria-hidden=true]")).not.toBeNull();
   });
 
@@ -77,6 +79,26 @@ describe("a shop's public ratings (story 18-04)", () => {
   it("in English", () => {
     show(RATED, false, "en");
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBeTruthy();
+  });
+
+  it("a name that cannot be published is « Un lecteur », never « Compte supprimé »", () => {
+    show({ ...RATED, items: [row({ author: null })] });
+    expect(screen.getByText("Un lecteur · il y a 3 jours")).toBeInTheDocument();
+    expect(screen.queryByText(/Compte supprimé/)).toBeNull();
+  });
+
+  it("the same in English", () => {
+    const { errors } = renderWithSegment(<StoreRatingsSection slug="page-237" storeName="Page 237" initial={{ ...RATED, items: [row({ author: null })] }} admin={false} now={NOW} />, "stores", "en");
+    expect(screen.getByText(/^A reader · /)).toBeInTheDocument();
+    expect(errors).toEqual([]);
+  });
+
+  it("with the messages the shop's page really sends to the browser, « Masquer » has all its words", async () => {
+    const { errors } = renderWithSegment(<StoreRatingsSection slug="page-237" storeName="Page 237" initial={{ ...RATED, items: [row({ author: null })] }} admin now={NOW} />, "stores");
+    fireEvent.click(screen.getByRole("button", { name: "Masquer" }));
+    const dialog = await screen.findByRole("dialog", { name: "Masquer ce commentaire ?" });
+    expect(within(dialog).getByRole("button", { name: "Fermer" })).toBeInTheDocument();
+    expect(errors).toEqual([]);
   });
 
   it("« Voir plus d'avis » adds the next page", async () => {

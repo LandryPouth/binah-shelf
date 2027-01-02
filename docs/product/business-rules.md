@@ -67,7 +67,7 @@ dans le dossier technique.
 
 | # | Règle | Source |
 |---|---|---|
-| V1 | **Avis à l'aveugle après une remise.** Chaque côté a 7 jours ; un avis est public quand les deux ont noté, ou à la fin de la fenêtre ; une fois envoyé il ne change plus. Le lecteur note la boutique (1 à 5 étoiles, mentions, commentaire signé « Aïcha N. ») ; la boutique ne donne que des mentions, vues du seul lecteur à partir de 3 boutiques. | story 18-04 ; propriétaire, 01/01/2027 |
+| V1 | **Avis à l'aveugle après une remise.** Chaque côté a 7 jours ; un avis est public quand les deux ont noté, ou à la fin de la fenêtre ; une fois envoyé il ne change plus. Le lecteur note la boutique (1 à 5 étoiles, mentions, commentaire signé « Aïcha N. », ou « Un lecteur » quand le nom du compte ne peut pas être publié) ; la boutique ne donne que des mentions : elle revoit les siennes, et le lecteur les voit mêlées à partir de 3 boutiques. | story 18-04 ; propriétaire, 01/01/2027 |
 | V2 | Les étoiles et les mentions d'une boutique s'affichent à partir de 3 lecteurs ; seul le dernier avis de chaque lecteur compte ; moyenne (somme des étoiles + 20) / (lecteurs + 5). La boutique répond une fois à un commentaire ; le propriétaire peut masquer un commentaire, les étoiles restent. | story 18-04 ; propriétaire, 01/01/2027 |
 
 ## Administration

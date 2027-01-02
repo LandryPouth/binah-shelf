@@ -25,6 +25,16 @@ export async function readOrderRating(client: ApiClient, ref: string, side: Rati
   }
 }
 
+/** The same read from the browser, after « already sent »; null when it cannot be read. */
+export async function rereadOrderRating(ref: string, side: RatingSide, send: typeof fetch = fetch): Promise<OrderRating | null> {
+  try {
+    const res = await fetchWithSession(`/api${orderRating(side, ref)}`, { credentials: "same-origin", cache: "no-store" }, send);
+    return res.ok ? ((await res.json()) as OrderRating) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A shop's published ratings; null when unreadable: its page stands without the section. */
 export async function readStoreRatings(client: ApiClient, slug: string): Promise<StoreRatings | null> {
   try {

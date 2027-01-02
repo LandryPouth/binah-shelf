@@ -12,7 +12,7 @@ import { Link } from "@/i18n/navigation";
 import { useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { moreSellerRatings, replyRating, type SellerRating, type SellerRatings } from "@/lib/ratings";
-import { RatingText, useRatingRefusal } from "./rating-parts";
+import { RatingText, textTooLong, useRatingRefusal } from "./rating-parts";
 import { RatingRow } from "./rating-row";
 import { RatingSummary } from "./store-ratings";
 
@@ -88,7 +88,7 @@ function Reply({ rating, onReplied }: { rating: SellerRating; onReplied: (rating
   const [busy, setBusy] = useState(false);
 
   async function send() {
-    if (busy || !tidyRatingText(text)) return;
+    if (busy || !tidyRatingText(text) || textTooLong(text)) return;
     setError(null);
     setBusy(true);
     const outcome = await trackLoading(replyRating(rating.id, tidyRatingText(text)));
@@ -113,7 +113,7 @@ function Reply({ rating, onReplied }: { rating: SellerRating; onReplied: (rating
         description={t("replyHint")}
         closeLabel={close}
         footer={
-          <Button type="button" variant="ink" className="h-12 px-6" disabled={busy || !tidyRatingText(text)} onClick={send}>
+          <Button type="button" variant="ink" className="h-12 px-6" disabled={busy || !tidyRatingText(text) || textTooLong(text)} onClick={send}>
             {t("reply")}
           </Button>
         }

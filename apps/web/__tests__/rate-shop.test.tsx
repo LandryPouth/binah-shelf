@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderRating } from "@/lib/ratings";
-import { renderWithIntl } from "./intl";
+import { renderWithIntl, renderWithSegment } from "./intl";
 
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", async () => {
@@ -26,6 +26,7 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: "Envoyer m
 beforeEach(() => {
   vi.restoreAllMocks();
   refresh.mockReset();
+  toast.error.mockReset();
 });
 
 describe("rating the shop (story 18-04)", () => {
@@ -35,6 +36,36 @@ describe("rating the shop (story 18-04)", () => {
     expect(screen.getByText("La boutique ne verra rien avant d'avoir donné le sien, ou avant le vendredi 8 janvier. Votre avis sera public, signé « Aïcha N. ».", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Un avis envoyé ne se modifie plus.")).toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup", { name: "Votre note" })).getAllByRole("radio")).toHaveLength(5);
+  });
+
+  it("signs « Un lecteur » when the name cannot be published, with the order page's messages", () => {
+    const { errors } = renderWithSegment(<RateShop orderRef="BNH-0101-0001" storeName="Page 237" view={{ ...OPEN, signature: null }} />, "orders");
+    expect(screen.getByText("Votre avis sera public, signé « Un lecteur ».", { exact: false })).toBeInTheDocument();
+    expect(errors).toEqual([]);
+  });
+
+  it("a comment over 500 characters is said and cannot be sent", () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    const { errors } = renderWithSegment(<RateShop orderRef="BNH-0101-0001" storeName="Page 237" view={OPEN} />, "orders");
+    fireEvent.click(screen.getByRole("radio", { name: "5 sur 5" }));
+    fireEvent.change(screen.getByLabelText("Commentaire, si vous voulez"), { target: { value: "a".repeat(501) } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Raccourcissez le texte : 500 caractères au plus.");
+    expect(screen.getByRole("button", { name: "Envoyer mon avis" })).toBeDisabled();
+    fireEvent.submit(screen.getByRole("button", { name: "Envoyer mon avis" }).closest("form")!);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(errors).toEqual([]);
+  });
+
+  it("rated from another tab: says so, reads again and shows the first rating", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer(409, { error: { code: "RATING_ALREADY_SENT" } })).mockResolvedValueOnce(answer(200, mine({ stars: 2, comment: "Le premier." })));
+    renderWithIntl(<RateShop orderRef="BNH-0101-0001" storeName="Page 237" view={OPEN} />);
+    fireEvent.click(screen.getByRole("radio", { name: "5 sur 5" }));
+    send();
+    expect(await screen.findByText("Le premier.")).toBeInTheDocument();
+    expect(screen.getByText("2 sur 5")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Envoyer mon avis" })).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith("Votre avis est déjà envoyé.");
+    expect(fetch).toHaveBeenLastCalledWith("/api/v1/orders/BNH-0101-0001/rating", expect.objectContaining({ cache: "no-store" }));
   });
 
   it("asks for a star before sending", async () => {

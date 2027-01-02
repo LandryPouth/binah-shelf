@@ -9,7 +9,8 @@ vi.mock("@/i18n/navigation", async () => {
   return { ...actual, useRouter: () => ({ refresh, replace: vi.fn(), push: vi.fn() }) };
 });
 vi.mock("next/navigation", () => ({ usePathname: () => "/seller/orders/BNH-0101-0001", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh, replace: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const toast = { success: vi.fn(), error: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
 
 const { RateReader } = await import("@/components/reputation/rate-reader");
 
@@ -47,6 +48,18 @@ describe("the shop rating the reader (story 18-04)", () => {
     expect(await screen.findByText("Avis envoyé.")).toBeInTheDocument();
     expect(screen.getByText("À l'heure")).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/v1/seller/orders/BNH-0101-0001/rating", expect.objectContaining({ method: "POST", body: JSON.stringify({ tags: ["ON_TIME"] }) }));
+  });
+
+  it("rated from another tab: says so, reads again and shows the first rating", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer(409, { error: { code: "RATING_ALREADY_SENT" } })).mockResolvedValueOnce(answer(200, SENT));
+    renderWithIntl(<RateReader orderRef="BNH-0101-0001" buyerName="Aïcha Ngono" view={OPEN} />);
+    fireEvent.click(screen.getByRole("button", { name: "Courtois" }));
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByText("Avis envoyé.")).toBeInTheDocument();
+    expect(screen.getByText("À l'heure")).toBeInTheDocument();
+    expect(screen.queryByText("Courtois")).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith("Votre avis est déjà envoyé.");
+    expect(fetch).toHaveBeenLastCalledWith("/api/v1/seller/orders/BNH-0101-0001/rating", expect.objectContaining({ cache: "no-store" }));
   });
 
   it("shows nothing once the window is over and nothing was sent", () => {

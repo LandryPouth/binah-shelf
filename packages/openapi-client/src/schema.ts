@@ -4779,7 +4779,7 @@ export interface components {
              */
             until: string | null;
             /**
-             * @description The reader’s side: the name a public rating is signed with; null for the shop
+             * @description The reader’s side: the name a public rating is signed with, null when their name cannot be published (« Un lecteur »); null for the shop
              * @example Aïcha N.
              */
             signature: string | null;
@@ -4814,7 +4814,10 @@ export interface components {
         SellerRatingDto: {
             /** Format: uuid */
             id: string;
-            /** @example Aïcha N. */
+            /**
+             * @description Null when deleted, or when the name cannot be published
+             * @example Aïcha N.
+             */
             author: string | null;
             authorDeleted: boolean;
             /** @description Null under 3 readers */
@@ -4844,7 +4847,10 @@ export interface components {
         PublicRatingDto: {
             /** Format: uuid */
             id: string;
-            /** @example Aïcha N. */
+            /**
+             * @description Null when deleted, or when the name cannot be published
+             * @example Aïcha N.
+             */
             author: string | null;
             authorDeleted: boolean;
             /** @description Null under 3 readers */

@@ -1,11 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../../common/errors/api-error.js';
-import { firstNameAndInitial } from '../../common/first-name-and-initial.js';
 import { doualaDay } from '../../common/format.js';
 import { fullRefundsAmong } from '../../disputes/public/index.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { RatingTag } from '../../generated/prisma/enums.js';
-import { accountAuthors } from '../../identity/public/index.js';
+import { accountSignatures } from '../../identity/public/index.js';
 import { disputeOrderLabels } from '../../orders/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { approvedShopBySlug, ownApprovedOrSuspendedShop } from '../../shops/public/index.js';
@@ -117,16 +116,15 @@ export class StoreRatingsService {
 
   /** The names and refunds of one page; no stars under 3 readers. */
   private async present(comments: Comment[], withStars: boolean): Promise<(PublicRatingDto & { orderId: string })[]> {
-    const authors = await accountAuthors(this.prisma, comments.map((row) => row.readerId));
+    const authors = await accountSignatures(this.prisma, comments.map((row) => row.readerId));
     const refunded = await fullRefundsAmong(this.prisma, comments.map((row) => row.orderId));
     return comments.map((row) => {
       const author = authors.get(row.readerId);
-      const deleted = !author || author.deleted;
       return {
         id: row.id,
         orderId: row.orderId,
-        author: deleted ? null : firstNameAndInitial(author.name),
-        authorDeleted: deleted,
+        author: !author || author.deleted ? null : author.signature,
+        authorDeleted: !author || author.deleted,
         stars: withStars ? row.stars : null,
         comment: row.comment,
         at: doualaDay(row.publishAt),

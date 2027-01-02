@@ -33,8 +33,10 @@ function useAge(now: string) {
  */
 export function RatingRow({ rating, now, answerLabel, children }: { rating: PublicRating; now: string; answerLabel: string; children?: ReactNode }) {
   const t = useTranslations("ratings.store");
+  const tRatings = useTranslations("ratings");
   const age = useAge(now);
-  const who = rating.authorDeleted || rating.author === null ? t("deleted") : rating.author;
+  // No name and not deleted: the account's name cannot be published.
+  const who = rating.authorDeleted ? t("deleted") : (rating.author ?? tRatings("anonymous"));
   return (
     <li data-slot="rating" className="border-b border-line py-5">
       {rating.stars !== null ? <Stars value={rating.stars} /> : null}

@@ -8,7 +8,7 @@ import { sendRoom } from "@/components/disputes/dispute-reply";
 import { useTrackLoading } from "@/lib/loading";
 import { type OrderRating, sendReaderRating } from "@/lib/ratings";
 import { SentTags } from "./rate-shop";
-import { ratingTitleClass, TagChips, useRatingRefusal } from "./rating-parts";
+import { ratingTitleClass, TagChips, useFirstRating, useRatingRefusal } from "./rating-parts";
 
 /**
  * The shop's rating of the reader, on its handed-over parcel (story 18-04): tags only, never a star
@@ -18,6 +18,7 @@ export function RateReader({ orderRef, buyerName, view: initial }: { orderRef: s
   const t = useTranslations("ratings.shop");
   const tRatings = useTranslations("ratings");
   const refusal = useRatingRefusal();
+  const firstRating = useFirstRating(orderRef, "shop");
   const trackLoading = useTrackLoading();
   const id = useId();
   const [view, setView] = useState(initial);
@@ -35,6 +36,8 @@ export function RateReader({ orderRef, buyerName, view: initial }: { orderRef: s
     const outcome = await trackLoading(sendReaderRating(orderRef, tags));
     setBusy(false);
     if (outcome.ok) return setView(outcome.data);
+    const first = await firstRating(outcome);
+    if (first) return setView(first);
     setError(refusal(outcome));
   }
 

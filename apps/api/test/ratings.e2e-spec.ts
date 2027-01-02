@@ -233,6 +233,20 @@ describe('ratings (story 18-04)', () => {
     expect((await rowsOf(spoken.order.id))[0]).toMatchObject({ reply: null, repliedAt: null });
   });
 
+  it('a name that cannot be published signs nothing: a link, HTML, or the email’s local part (review 1 P2-1)', async () => {
+    const { shop } = await world.sellerShop('signature');
+    const who = await world.reader('signature');
+    const order = await world.order(shop.id, who.id);
+    await reader(who.cookie).rate(order.ref, { stars: 5, tags: [], comment: 'Parfait.' }).expect(201);
+    await publish(order.id);
+    const { email } = await prisma.user.findUniqueOrThrow({ where: { id: who.id }, select: { email: true } });
+    for (const name of ['wa.me/237699123456', '<b>x</b>', email.split('@')[0]!]) {
+      await prisma.user.update({ where: { id: who.id }, data: { name } });
+      expect((await reader(who.cookie).view(order.ref).expect(200)).body.signature).toBeNull();
+      expect((await publicRatings(shop.slug).expect(200)).body.items).toMatchObject([{ author: null, authorDeleted: false }]);
+    }
+  });
+
   describe('AC 4: once, within 7 days of the handover', () => {
     it('after the 7 days, or before the handover, is 409 RATING_WINDOW_CLOSED; just inside is taken', async () => {
       const { owner, shop } = await world.sellerShop('window');

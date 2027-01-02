@@ -5188,7 +5188,7 @@
             "b": "Why: to prepare and hand over your orders.",
             "c": "Basis: your consent.",
             "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet.",
-            "e": "If you rate a bookshop, your rating becomes public once published, signed with your first name and the initial of your last name, like “Aïcha N.”. What a bookshop says about you is seen by you only, mixed with what other shops say."
+            "f": "If you rate a bookshop, your rating becomes public once published, signed with your first name and the initial of your last name, like “Aïcha N.” (the first name alone if your account name is a single word, “A reader” if it cannot be published). What a bookshop says about you is shown only to that shop and to you; you see it mixed with what other shops say."
           }
         },
         "shops": {
@@ -5441,6 +5441,8 @@
     },
     "failed": "Sending failed. Try again.",
     "sent": "Rating sent.",
+    "anonymous": "A reader",
+    "tooLong": "Shorten the text: {max} characters at most.",
     "count": "{count} / {max}",
     "reader": {
       "title": "Your rating of {shop}",
@@ -5464,7 +5466,7 @@
       "title": "Readers' ratings",
       "summary": "{mean, number, ::.0} out of 5 · {count, plural, one {# reader} other {# readers}}",
       "underThree": "Stars appear from 3 readers.",
-      "none": "No ratings yet. They come from readers who received their books.",
+      "none": "No comment yet. Stars appear from 3 readers.",
       "deleted": "Deleted account",
       "refund": "Refund granted",
       "answer": "{shop}'s reply",
@@ -5474,7 +5476,7 @@
     "seller": {
       "storefrontLine": "See your readers' ratings",
       "title": "Your readers' ratings",
-      "none": "No published ratings yet.",
+      "none": "No comment yet. Stars appear from 3 readers.",
       "reply": "Reply",
       "replyHint": "Your reply will be public. You can reply only once.",
       "replyLabel": "Your reply",
@@ -5482,7 +5484,7 @@
     },
     "account": {
       "title": "What shops say",
-      "none": "Your mentions appear from 3 shops. Only you can see them."
+      "none": "Your mentions appear from 3 shops, mixed together. Each shop only sees the ones it gave."
     },
     "hide": {
       "button": "Hide",

@@ -8,7 +8,8 @@ import { cn } from "@binah/ui/lib/utils";
 import { StarIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, type ReactNode } from "react";
-import type { RatingOutcome, RatingTagCount } from "@/lib/ratings";
+import { toast } from "sonner";
+import { type OrderRating, type RatingOutcome, type RatingSide, type RatingTagCount, rereadOrderRating } from "@/lib/ratings";
 import { useRefreshWithLoading } from "@/lib/loading";
 
 /** The pieces every rating screen of story 18-04 draws: the stars, the tags, a public text, a refusal. */
@@ -69,24 +70,31 @@ export function TagCounts({ tags, className }: { tags: RatingTagCount[]; classNa
   );
 }
 
+/** A public text's length, counted as the API counts: tidied, in code points. */
+const textLength = (value: string) => Array.from(tidyRatingText(value)).length;
+
+/** Over the bound: said under the field, and not sent. */
+export const textTooLong = (value: string) => textLength(value) > RATING_RULES.textMax;
+
 /** A text that will be public (the comment, the shop's answer): its hint, its count, its refusal. */
 export function RatingText({ id, label, hint, value, onChange, error }: { id: string; label: string; hint?: ReactNode; value: string; onChange: (value: string) => void; error?: string | null }) {
   const t = useTranslations("ratings");
-  // Counted as the API counts: tidied, in code points.
-  const count = Array.from(tidyRatingText(value)).length;
+  const count = textLength(value);
+  const over = textTooLong(value);
+  const said = over ? t("tooLong", { max: RATING_RULES.textMax }) : error;
   return (
     <div>
       <Label htmlFor={id} className="mb-2 text-[13px] text-ink-2">
         {label}
       </Label>
-      <Textarea id={id} rows={4} value={value} aria-invalid={error || count > RATING_RULES.textMax ? true : undefined} aria-describedby={`${id}-hint`} onChange={(event) => onChange(event.target.value)} />
+      <Textarea id={id} rows={4} value={value} aria-invalid={said ? true : undefined} aria-describedby={`${id}-hint`} onChange={(event) => onChange(event.target.value)} />
       <div className="mt-1.5 flex items-start justify-between gap-4 text-[12.5px] text-muted">
         <p id={`${id}-hint`}>{hint}</p>
-        <p className={cn("shrink-0", count > RATING_RULES.textMax && "text-accent-strong")}>{t("count", { count, max: RATING_RULES.textMax })}</p>
+        <p className={cn("shrink-0", over && "text-accent-strong")}>{t("count", { count, max: RATING_RULES.textMax })}</p>
       </div>
-      {error ? (
+      {said ? (
         <p role="alert" className="mt-1.5 text-[13px] text-accent-strong">
-          {error}
+          {said}
         </p>
       ) : null}
     </div>
@@ -109,5 +117,23 @@ export function useRatingRefusal() {
       return t("failed");
     },
     [t, tRoot, refresh],
+  );
+}
+
+/**
+ * « Already sent » (another tab, a replay): the order's rating is read again, and the first one is
+ * what the page shows, said in a toast. Null for any other refusal, or when it cannot be read.
+ */
+export function useFirstRating(orderRef: string, side: RatingSide) {
+  const t = useTranslations("errors");
+  return useCallback(
+    async (outcome: Exclude<RatingOutcome<unknown>, { ok: true }>): Promise<OrderRating | null> => {
+      if (outcome.code !== "RATING_ALREADY_SENT") return null;
+      const view = await rereadOrderRating(orderRef, side);
+      if (!view?.mine) return null;
+      toast.error(t("RATING_ALREADY_SENT"));
+      return view;
+    },
+    [orderRef, side, t],
   );
 }

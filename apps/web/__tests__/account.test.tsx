@@ -573,10 +573,10 @@ describe("« Ce que disent les boutiques » (story 18-04)", () => {
     setViewport(390);
     withTags(null);
     expect(desktop().getByRole("heading", { name: "Ce que disent les boutiques" })).toBeInTheDocument();
-    expect(desktop().getByText("Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez.")).toBeInTheDocument();
+    expect(desktop().getByText("Vos mentions s'affichent à partir de 3 boutiques, mêlées. Chaque boutique ne revoit que les siennes.")).toBeInTheDocument();
     fireEvent.click(mobile().getByRole("button", { name: /Ce que disent les boutiques/ }));
     const drawer = await screen.findByRole("dialog", { name: "Ce que disent les boutiques" });
-    expect(within(drawer).getByText("Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez.")).toBeInTheDocument();
+    expect(within(drawer).getByText("Vos mentions s'affichent à partir de 3 boutiques, mêlées. Chaque boutique ne revoit que les siennes.")).toBeInTheDocument();
   });
 
   it("shows each mention with its count from 3 shops", () => {

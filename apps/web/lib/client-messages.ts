@@ -28,7 +28,7 @@ export const CLIENT_NAMESPACES = {
   /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01), « Ce qu’on vous envoie » and its WhatsApp code steps (story 11-03). */
   account: ["myAccount", "auth", "accountEmails", "shell", "language", "notificationPrefs", "phoneCode", "ratings.account", "ratings.tags"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels, the other title a card matched: story 15-03). */
-  stores: ["book", "search", "stores", "catalogEditions", "titleAlias", "ratings.store", "ratings.hide", "ratings.tags", "ratings.starsValue", "ratings.failed", ...RATING_ERRORS],
+  stores: ["book", "search", "stores", "catalogEditions", "titleAlias", "ratings.store", "ratings.hide", "ratings.tags", "ratings.starsValue", "ratings.failed", "ratings.anonymous", "shell.close", ...RATING_ERRORS],
   /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
   help: ["ideas"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
@@ -40,7 +40,7 @@ export const CLIENT_NAMESPACES = {
   /** /cart (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "serviceFee", "states.rateLimited", "errors", "copyLanguage"],
   /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08); the order page's « Frais de service » and its explanation (story 08-03). */
-  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited", "serviceFee", "copyLanguage", "ratings.reader", "ratings.contact", "ratings.tags", "ratings.starsValue", "ratings.starsLegend", "ratings.tagsLegend", "ratings.sent", "ratings.count", "ratings.failed", ...RATING_ERRORS],
+  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited", "serviceFee", "copyLanguage", "ratings.reader", "ratings.contact", "ratings.tags", "ratings.starsValue", "ratings.starsLegend", "ratings.tagsLegend", "ratings.sent", "ratings.count", "ratings.tooLong", "ratings.anonymous", "ratings.failed", ...RATING_ERRORS],
   /** /orders/<ref>/dispute (story 09-04): the form, the thread, its actions and toasts; a refusal's sentence from `errors`. */
   orderDispute: ["disputes", "errors", "copyLanguage"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
@@ -100,7 +100,7 @@ export const CLIENT_NAMESPACES = {
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02); the password field’s « Afficher » (story 08-05). */
   sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation", "auth.fields"],
   /** /seller/ratings (story 18-04): the rows, « Répondre » and its refusals. */
-  sellerRatings: ["ratings.seller", "ratings.store", "ratings.contact", "ratings.tags", "ratings.starsValue", "ratings.count", "ratings.failed", "shell.close", ...RATING_ERRORS],
+  sellerRatings: ["ratings.seller", "ratings.store", "ratings.contact", "ratings.tags", "ratings.starsValue", "ratings.count", "ratings.tooLong", "ratings.anonymous", "ratings.failed", "shell.close", ...RATING_ERRORS],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */

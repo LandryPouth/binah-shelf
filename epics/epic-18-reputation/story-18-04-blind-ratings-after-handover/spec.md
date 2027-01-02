@@ -21,19 +21,19 @@ After a handover, the reader rates the shop (stars, tags, a short public comment
 
 ## Acceptance Criteria
 
-1. Given a handover, When Aïcha rates and Page 237 has not, Then nothing is public nor told to the shop until Page 237 rates or 7 days pass; When Page 237 rates, Then both are published at once.
-2. Given a shop with 2 raters, Then neither its page nor its comments show stars; Given 3, Then the smoothed mean shows: 5, 5 and 2 read « 4 sur 5 ».
-3. Given a comment or an answer with a phone number, a link, an email or HTML, When sent, Then it is refused and nothing is written.
-4. Given 7 days and one second after the handover, or an order not handed over, Then 409 `RATING_WINDOW_CLOSED`; Given a second rating for the same order and side, from another tab or a replay, Then 409 `RATING_ALREADY_SENT` and the first is unchanged.
-5. Given both sides rating at the same instant, Then both are kept and published.
-6. Given a reader with 4 orders at one shop, each rated, Then they count once, with the latest.
-7. Given a reader rated by 2 shops, Then they see no tag; by 3, Then the counts; no other person can read them.
-8. Given another reader's order, another shop's, or an unknown ref, Then 404, the same for each; a suspended shop, 403; the owner of the shop who bought from it, 409 `RATING_OWN_SHOP`.
-9. Given a published comment, When the shop answers twice, Then the second is 409 `RATING_ALREADY_ANSWERED`; a comment not published or another shop's, 404.
-10. Given the owner hides a comment, Then its text and answer leave every public page, the stars stay, one journal line is written; anyone else gets 404.
-11. Given a reader who deletes their account, Then their unpublished ratings and the tags they received are deleted; their published ones stay, signed « Compte supprimé ».
-12. Given an order wholly refunded by a dispute, Then its rating stays and counts, marked « Remboursement accordé ».
-13. Given every screen at 390 px and 1440 px, `/fr` and `/en`, Then shadcn components only, at least the height of the screen, drawn empty states.
+- [ ] 1. Given a handover, When Aïcha rates and Page 237 has not, Then nothing is public nor told to the shop until Page 237 rates or 7 days pass; When Page 237 rates, Then both are published at once.
+- [ ] 2. Given a shop with 2 raters, Then neither its page nor its comments show stars; Given 3, Then the smoothed mean shows: 5, 5 and 2 read « 4,0 sur 5 ».
+- [ ] 3. Given a comment or an answer with a phone number, a link, an email or HTML, When sent, Then it is refused and nothing is written.
+- [ ] 4. Given 7 days and one second after the handover, or an order not handed over, Then 409 `RATING_WINDOW_CLOSED`; Given a second rating for the same order and side, from another tab or a replay, Then 409 `RATING_ALREADY_SENT` and the first is unchanged.
+- [ ] 5. Given both sides rating at the same instant, Then both are kept and published.
+- [ ] 6. Given a reader with 4 orders at one shop, each rated, Then they count once, with the latest.
+- [ ] 7. Given a reader rated by 2 shops, Then they see no tag; by 3, Then the counts; no other person can read them.
+- [ ] 8. Given another reader's order, another shop's, or an unknown ref, Then 404, the same for each; a suspended shop, 403; the owner of the shop who bought from it, 409 `RATING_OWN_SHOP`.
+- [ ] 9. Given a published comment, When the shop answers twice, Then the second is 409 `RATING_ALREADY_ANSWERED`; a comment not published or another shop's, 404.
+- [ ] 10. Given the owner hides a comment, Then its text and answer leave every public page, the stars stay, one journal line is written; anyone else gets 404.
+- [ ] 11. Given a reader who deletes their account, Then their unpublished ratings and the tags they received are deleted; their published ones stay, signed « Compte supprimé ».
+- [ ] 12. Given an order wholly refunded by a dispute, Then its rating stays and counts, marked « Remboursement accordé ».
+- [ ] 13. Given every screen at 390 px and 1440 px, `/fr` and `/en`, Then shadcn components only, at least the height of the screen, drawn empty states.
 
 ## Edge Cases
 

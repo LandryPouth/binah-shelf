@@ -105,7 +105,7 @@ export class MyRatingDto {
 export class OrderRatingDto {
   @ApiProperty({ description: 'The caller may send a rating now' }) open: boolean;
   @ApiProperty({ type: Date, nullable: true, description: 'The end of the window; null before the handover' }) until: Date | null;
-  @ApiProperty({ type: String, nullable: true, example: 'Aïcha N.', description: 'The reader’s side: the name a public rating is signed with; null for the shop' })
+  @ApiProperty({ type: String, nullable: true, example: 'Aïcha N.', description: 'The reader’s side: the name a public rating is signed with, null when their name cannot be published (« Un lecteur »); null for the shop' })
   signature: string | null;
   @ApiProperty({ type: MyRatingDto, nullable: true }) mine: MyRatingDto | null;
 }
@@ -126,7 +126,7 @@ export class RatingSummaryDto {
 
 export class PublicRatingDto {
   @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty({ type: String, nullable: true, example: 'Aïcha N.' }) author: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Aïcha N.', description: 'Null when deleted, or when the name cannot be published' }) author: string | null;
   @ApiProperty() authorDeleted: boolean;
   @ApiProperty({ type: Number, nullable: true, description: 'Null under 3 readers' }) stars: number | null;
   @ApiProperty() comment: string;

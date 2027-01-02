@@ -11,7 +11,7 @@ import { sendRoom } from "@/components/disputes/dispute-reply";
 import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
 import { type OrderRating, sendShopRating } from "@/lib/ratings";
-import { RatingText, ratingTitleClass, Star, Stars, TagChips, useRatingRefusal } from "./rating-parts";
+import { RatingText, ratingTitleClass, Star, Stars, TagChips, textTooLong, useFirstRating, useRatingRefusal } from "./rating-parts";
 
 const STARS = Array.from({ length: RATING_RULES.starsMax }, (_, index) => index + RATING_RULES.starsMin);
 
@@ -42,6 +42,7 @@ function RateForm({ orderRef, view, onSent }: { orderRef: string; view: OrderRat
   const tRatings = useTranslations("ratings");
   const format = useFormat();
   const refusal = useRatingRefusal();
+  const firstRating = useFirstRating(orderRef, "reader");
   const trackLoading = useTrackLoading();
   const id = useId();
   const [stars, setStars] = useState<number | null>(null);
@@ -52,7 +53,7 @@ function RateForm({ orderRef, view, onSent }: { orderRef: string; view: OrderRat
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || textTooLong(comment)) return;
     if (stars === null) return setErrors({ stars: t("noStar") });
     setErrors({});
     setBusy(true);
@@ -60,13 +61,15 @@ function RateForm({ orderRef, view, onSent }: { orderRef: string; view: OrderRat
     const outcome = await trackLoading(sendShopRating(orderRef, { stars, tags, ...(text ? { comment: text } : {}) }));
     setBusy(false);
     if (outcome.ok) return onSent(outcome.data);
+    const first = await firstRating(outcome);
+    if (first) return onSent(first);
     const sentence = refusal(outcome);
     if (sentence) setErrors(outcome.contact ? { comment: sentence } : { form: sentence });
   }
 
   return (
     <form onSubmit={submit} noValidate>
-      <p className="mt-3 text-[15px] text-ink-2">{t("sentence", { date: format.weekdayInSentence(view.until ?? ""), name: view.signature ?? "" })}</p>
+      <p className="mt-3 text-[15px] text-ink-2">{t("sentence", { date: format.weekdayInSentence(view.until ?? ""), name: view.signature ?? tRatings("anonymous") })}</p>
       <FieldSet className="mt-6 gap-0">
         <FieldLegend variant="label" className="mb-1 text-[13px] text-ink-2">
           {tRatings("starsLegend")}
@@ -100,7 +103,7 @@ function RateForm({ orderRef, view, onSent }: { orderRef: string; view: OrderRat
           {errors.form}
         </p>
       ) : null}
-      <Button type="submit" variant="ink" disabled={busy} className={`mt-5 h-12 w-full px-6 desktop:w-auto ${sendRoom}`}>
+      <Button type="submit" variant="ink" disabled={busy || textTooLong(comment)} className={`mt-5 h-12 w-full px-6 desktop:w-auto ${sendRoom}`}>
         {t("send")}
       </Button>
       <p className="mt-2.5 text-[12.5px] text-muted">{t("final")}</p>

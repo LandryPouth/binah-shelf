@@ -1,10 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
-import { firstNameAndInitial } from '../../common/first-name-and-initial.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { OrderStatus, RatingSide, RatingTag } from '../../generated/prisma/enums.js';
-import { accountAuthors, lockActiveAccount } from '../../identity/public/index.js';
+import { accountAuthors, accountSignatures, lockActiveAccount } from '../../identity/public/index.js';
 import { disputeOrder, type DisputeOrder } from '../../orders/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../../shops/public/index.js';
@@ -51,8 +50,8 @@ export class RatingsService {
   async readerView(userId: string, ref: string): Promise<OrderRatingDto> {
     const order = await disputeOrder(this.prisma, ref);
     if (!order || order.buyerId !== userId || !PAID.includes(order.status)) throw orderNotFound();
-    const name = (await accountAuthors(this.prisma, [userId])).get(userId);
-    return this.view(order, 'READER', name && !name.deleted ? firstNameAndInitial(name.name) : null);
+    const author = (await accountSignatures(this.prisma, [userId])).get(userId);
+    return this.view(order, 'READER', author && !author.deleted ? author.signature : null);
   }
 
   /** `POST /v1/orders/{ref}/rating`: the reader rates the shop. */

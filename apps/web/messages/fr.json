@@ -5188,7 +5188,7 @@
             "b": "Pourquoi : préparer et remettre vos commandes.",
             "c": "Base : votre accord.",
             "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée.",
-            "e": "Si vous notez une boutique, votre avis devient public une fois publié, signé de votre prénom et de l’initiale de votre nom, comme « Aïcha N. ». Les mentions qu’une boutique donne sur vous ne sont vues que de vous, mêlées à celles d’autres boutiques."
+            "f": "Si vous notez une boutique, votre avis devient public une fois publié, signé de votre prénom et de l’initiale de votre nom, comme « Aïcha N. » (le prénom seul si le nom de votre compte tient en un mot, « Un lecteur » s’il ne peut pas être publié). Les mentions qu’une boutique donne sur vous ne sont montrées qu’à elle et à vous ; vous les voyez mêlées à celles d’autres boutiques."
           }
         },
         "shops": {
@@ -5441,6 +5441,8 @@
     },
     "failed": "L'envoi n'a pas abouti. Réessayez.",
     "sent": "Avis envoyé.",
+    "anonymous": "Un lecteur",
+    "tooLong": "Raccourcissez le texte : {max} caractères au plus.",
     "count": "{count} / {max}",
     "reader": {
       "title": "Votre avis sur {shop}",
@@ -5464,7 +5466,7 @@
       "title": "Avis des lecteurs",
       "summary": "{mean, number, ::.0} sur 5 · {count, plural, one {# lecteur} other {# lecteurs}}",
       "underThree": "Les étoiles s'affichent à partir de 3 lecteurs.",
-      "none": "Pas encore d'avis. Ils viennent des lecteurs qui ont reçu leurs livres.",
+      "none": "Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs.",
       "deleted": "Compte supprimé",
       "refund": "Remboursement accordé",
       "answer": "Réponse de {shop}",
@@ -5474,7 +5476,7 @@
     "seller": {
       "storefrontLine": "Voir les avis de vos lecteurs",
       "title": "Les avis de vos lecteurs",
-      "none": "Aucun avis publié pour l'instant.",
+      "none": "Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs.",
       "reply": "Répondre",
       "replyHint": "Votre réponse sera publique. Vous ne pouvez répondre qu'une fois.",
       "replyLabel": "Votre réponse",
@@ -5482,7 +5484,7 @@
     },
     "account": {
       "title": "Ce que disent les boutiques",
-      "none": "Vos mentions s'affichent à partir de 3 boutiques. Vous seul les voyez."
+      "none": "Vos mentions s'affichent à partir de 3 boutiques, mêlées. Chaque boutique ne revoit que les siennes."
     },
     "hide": {
       "button": "Masquer",

@@ -18677,7 +18677,7 @@
             "type": "string",
             "nullable": true,
             "example": "Aïcha N.",
-            "description": "The reader’s side: the name a public rating is signed with; null for the shop"
+            "description": "The reader’s side: the name a public rating is signed with, null when their name cannot be published (« Un lecteur »); null for the shop"
           },
           "mine": {
             "nullable": true,
@@ -18810,7 +18810,8 @@
           "author": {
             "type": "string",
             "nullable": true,
-            "example": "Aïcha N."
+            "example": "Aïcha N.",
+            "description": "Null when deleted, or when the name cannot be published"
           },
           "authorDeleted": {
             "type": "boolean"
@@ -18913,7 +18914,8 @@
           "author": {
             "type": "string",
             "nullable": true,
-            "example": "Aïcha N."
+            "example": "Aïcha N.",
+            "description": "Null when deleted, or when the name cannot be published"
           },
           "authorDeleted": {
             "type": "boolean"

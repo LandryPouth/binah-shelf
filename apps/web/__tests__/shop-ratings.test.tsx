@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SellerRatings } from "@/lib/ratings";
-import { renderWithIntl } from "./intl";
+import { renderWithIntl, renderWithSegment } from "./intl";
 
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", async () => {
@@ -62,6 +62,22 @@ describe("the shop's ratings (story 18-04)", () => {
 
   it("no rating: the drawn empty state", () => {
     renderWithIntl(<ShopRatings initial={{ summary: null, tags: [], items: [], next: null }} readOnly={false} now={NOW} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Aucun avis publié pour l'instant." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs." })).toBeInTheDocument();
+  });
+
+  it("a reply over 500 characters is said and cannot be sent", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    const { errors } = renderWithSegment(<ShopRatings initial={{ ...RATED, items: [{ ...ROW, author: null }] }} readOnly={false} now={NOW} />, "sellerRatings");
+    expect(screen.getByText("Un lecteur · il y a 3 jours")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Répondre" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Votre réponse"), { target: { value: "a".repeat(501) } });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Raccourcissez le texte : 500 caractères au plus.");
+    expect(within(dialog).getByRole("button", { name: "Répondre" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Votre réponse"), { target: { value: "a".repeat(500) } });
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Répondre" })).toBeEnabled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(errors).toEqual([]);
   });
 });

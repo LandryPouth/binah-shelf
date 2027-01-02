@@ -9,7 +9,7 @@ import french from "../messages/fr.json";
  * languages, to the version in `packages/shared/src/terms.ts`.
  */
 const PINNED: Record<string, string> = {
-  "1": "366b08332a9abd95d337c57b459b085ed9cfa208f8ff8e5cc38f3da77f1a1658",
+  "1": "9b52a1a4cd664023d3bd79038531d732453950d5317623ff27ed3313bf3d9234",
 };
 
 describe("the legal texts and their version", () => {
