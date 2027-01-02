@@ -48,7 +48,7 @@ export const readDeskPayouts = (state: PayoutFilter, cursor?: string, send: type
   read<DeskPayoutList>(`/api/v1/admin/payouts?${new URLSearchParams({ state, ...(cursor ? { cursor } : {}) })}`, send);
 
 /** Refusals that changed nothing, each with its sentence. */
-export const DESK_REFUSALS = ["STOP_CHANGED", "PAYOUT_NOT_PAYABLE", "PAYOUT_NOT_HELD", "PAYOUT_NOT_CANCELLABLE", "PAYOUT_NOT_FOUND", "PAYOUT_NUMBER_NOT_REFUSED", "OWN_SHOP"] as const;
+export const DESK_REFUSALS = ["STOP_CHANGED", "PAYOUT_NOT_PAYABLE", "PAYOUT_ABOVE_DAILY_LIMIT", "PAYOUT_NO_ROOM", "PAYOUT_NOT_HELD", "PAYOUT_NOT_CANCELLABLE", "PAYOUT_NOT_FOUND", "PAYOUT_NUMBER_NOT_REFUSED", "OWN_SHOP"] as const;
 export type DeskRefusal = (typeof DESK_REFUSALS)[number];
 
 /** `unanswered`: no answer, or a broken server's: it may have been done, and the page reads again. */

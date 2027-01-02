@@ -5,6 +5,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { shopContacts } from '../../shops/public/index.js';
 import { databaseNow } from '../database-clock.js';
+import { MONEY_OUT_GATE_ID } from '../disbursements/disbursement-book.js';
 import { nextPiece, paidOf } from '../disbursements/disbursement-rule.js';
 import { DisbursementRefused, Disbursements, type RefusalCode } from '../disbursements/disbursements.service.js';
 import { MONEY_OUT_CONFIG, type MoneyOutConfig } from '../disbursements/money-out.config.js';
@@ -80,6 +81,9 @@ export class PayoutDesk {
   /** Whether money leaves, why not, and what waits. */
   async moneyOut(): Promise<MoneyOutDto> {
     const gate = await this.doors.gate();
+    // Read after the gate: a stop that commits in between is named here but not covered by `stopId`, so
+    // a restart from this answer is refused and the page reads again.
+    const laterStop = await this.laterStop(gate);
     const waiting = await this.prisma.disbursement.findMany({
       where: { status: 'QUEUED' },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -103,6 +107,7 @@ export class PayoutDesk {
       stopCode: gate.stopCode,
       stopId: gate.stopId,
       stoppedAt: gate.stoppedAt?.toISOString() ?? null,
+      laterStop,
       roomAt: roomAt?.toISOString() ?? null,
       queued: { count: queued.length, amountXaf: queued.reduce((sum, { unpaidXaf }) => sum + unpaidXaf, 0) },
       dailyMaxXaf: this.money.dailyMaxXaf,
@@ -110,13 +115,32 @@ export class PayoutDesk {
   }
 
   /**
+   * `RESTORE` is never replaced by a later cause (08-14): the restore's warning stays on screen, and
+   * the latest other cause journaled since the stop began is said beside it.
+   */
+  private async laterStop({ stopCode, stoppedAt }: { stopCode: string | null; stoppedAt: Date | null }): Promise<MoneyOutDto['laterStop']> {
+    if (stopCode !== 'RESTORE' || !stoppedAt) return null;
+    const lines = await this.audit.history('MoneyOutGate', [MONEY_OUT_GATE_ID], ['MONEY_OUT_STOPPED']);
+    const later = lines
+      .map(({ createdAt, after }) => ({ at: createdAt, code: (after as { cause?: string } | null)?.cause }))
+      .filter(({ at, code }) => at > stoppedAt && code !== undefined && code !== 'RESTORE')
+      .at(-1);
+    return later ? { code: later.code!, at: later.at.toISOString() } : null;
+  }
+
+  /**
    * From when the first transfer that waits fits in 08-14's 24 h (the job's own sum); null when it
    * fits now. One whose next part is above the limit alone is held by the job, not waited for.
    */
   private async roomAt(pieces: (number | null)[]): Promise<Date | null> {
+    const pieceXaf = pieces.find((piece): piece is number => piece !== null && piece <= this.money.dailyMaxXaf);
+    return pieceXaf === undefined ? null : this.fitsFrom(pieceXaf);
+  }
+
+  /** From when `xaf` fits in the 24 h, as the calls made leave them; null when it does now, or never can. */
+  private async fitsFrom(xaf: number): Promise<Date | null> {
     const limitXaf = this.money.dailyMaxXaf;
-    const pieceXaf = pieces.find((piece): piece is number => piece !== null && piece <= limitXaf);
-    if (pieceXaf === undefined) return null;
+    if (xaf > limitXaf) return null;
     const now = await databaseNow(this.prisma);
     const sent = await this.prisma.providerOperation.findMany({
       where: { kind: 'DISBURSE', state: { not: 'CANCELLED' }, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
@@ -126,7 +150,7 @@ export class PayoutDesk {
     let usedXaf = sent.reduce((sum, { amountXaf }) => sum + (amountXaf ?? 0), 0);
     let roomAt: Date | null = null;
     for (const { amountXaf, createdAt } of sent) {
-      if (usedXaf + pieceXaf <= limitXaf) break;
+      if (usedXaf + xaf <= limitXaf) break;
       usedXaf -= amountXaf ?? 0;
       roomAt = new Date(createdAt.getTime() + DAY_MS);
     }
@@ -152,7 +176,10 @@ export class PayoutDesk {
     return { items: await this.present(rows, blocking), attentionCount, next: last && { createdAt: last.createdAt, id: last.id } };
   }
 
-  /** « Relancer »: a held payout goes again, the same disbursement and number, when the shop may be paid on it now. */
+  /**
+   * « Relancer »: a held payout goes again, the same disbursement and number, when the shop may be paid
+   * on it now and what is left fits in the 24 h: above them, the job stops every send, refunds too.
+   */
   async resume(adminId: string, payoutId: string, reason: string): Promise<DeskPayoutDto> {
     return this.act(adminId, payoutId, async (tx, { disbursementId }) => {
       await through(() => this.doors.resume(tx, disbursementId));
@@ -161,6 +188,13 @@ export class PayoutDesk {
       if (payout.status !== 'HELD' || payout.disbursementId !== disbursementId) throw notHeld();
       if (!(await payableOn(tx, payout)))
         throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NOT_PAYABLE', 'Cette boutique ne peut pas être payée sur ce numéro.');
+      const { amountXaf, operations } = payout.disbursement;
+      const leftXaf = amountXaf - paidOf(operations.map((operation) => ({ state: operation.state, amountXaf: operation.amountXaf ?? 0 })));
+      if (leftXaf > this.money.dailyMaxXaf)
+        throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_ABOVE_DAILY_LIMIT', 'Ce qui reste à envoyer dépasse la limite de 24 h.');
+      // Counted with this one, queued again above.
+      if ((await this.doors.roomXaf(tx, await databaseNow(tx), this.money.dailyMaxXaf)) < 0)
+        throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NO_ROOM', 'La limite d’envoi en 24 h n’a pas assez de place.');
       await tx.payout.update({ where: { id: payoutId }, data: { status: 'QUEUED', reason: null } });
       await this.audit.record(tx, { actorId: adminId, action: PAYOUT_RETRIED, subjectType: 'Store', subjectId: payout.storeId, reason, after: { payoutId, amountXaf: payout.amountXaf } });
     });
@@ -214,7 +248,7 @@ export class PayoutDesk {
     await tx.$queryRaw`SELECT "id" FROM "Payout" WHERE "id" = ${payoutId}::uuid FOR UPDATE`;
     return tx.payout.findUniqueOrThrow({
       where: { id: payoutId },
-      select: { storeId: true, disbursementId: true, status: true, reason: true, day: true, amountXaf: true, paidXaf: true, payoutNumberId: true, numberClearedAt: true, disbursement: { select: { msisdn: true } } },
+      select: { storeId: true, disbursementId: true, status: true, reason: true, day: true, amountXaf: true, paidXaf: true, payoutNumberId: true, numberClearedAt: true, disbursement: { select: { msisdn: true, amountXaf: true, operations: { select: { state: true, amountXaf: true } } } } },
     });
   }
 
@@ -235,12 +269,17 @@ export class PayoutDesk {
   }
 
   private async present(rows: Row[], blocking: Set<string>): Promise<DeskPayoutDto[]> {
-    const [shops, gate] = await Promise.all([
+    const limitXaf = this.money.dailyMaxXaf;
+    const now = await databaseNow(this.prisma);
+    const [shops, gate, roomXaf, laterRoomXaf] = await Promise.all([
       shopContacts(
         this.prisma,
         rows.map((row) => row.storeId),
       ),
       this.doors.gate(),
+      this.doors.roomXaf(this.prisma, now, limitXaf),
+      // A day from now no call made counts any more: what is still taken is what waits to be asked.
+      this.doors.roomXaf(this.prisma, new Date(now.getTime() + DAY_MS), limitXaf),
     ]);
     const stopped = !this.money.enabled || gate.stopped;
     return Promise.all(rows.map(async (row) => {
@@ -254,7 +293,11 @@ export class PayoutDesk {
       const notPayable = held
         ? !(await payableOn(this.prisma, row))
         : status === 'FAILED' && reason === 'REFUSED' && !(await payableNumberNow(this.prisma, storeId));
-      const actions: PayoutAction[] = [...(held && !notPayable ? (['resume'] as const) : []), ...(held || queued ? (['cancel'] as const) : []), ...(blocking.has(id) ? (['clearNumber'] as const) : [])];
+      const leftXaf = amountXaf - paidOf(parts);
+      const overDailyMax = held && !notPayable && leftXaf > limitXaf;
+      const noRoom = held && !notPayable && !overDailyMax && leftXaf > roomXaf;
+      const roomAt = noRoom ? await this.fitsFrom(leftXaf + limitXaf - laterRoomXaf) : null;
+      const actions: PayoutAction[] = [...(held && !notPayable && !overDailyMax && !noRoom ? (['resume'] as const) : []), ...(held || queued ? (['cancel'] as const) : []), ...(blocking.has(id) ? (['clearNumber'] as const) : [])];
       return {
         id,
         shopName: shops.get(storeId)!.name,
@@ -266,6 +309,9 @@ export class PayoutDesk {
         reason,
         actions,
         notPayable,
+        overDailyMax,
+        noRoom,
+        roomAt: roomAt?.toISOString() ?? null,
         // A part handed over is on its way whatever stops the next ones.
         waiting: queued && stopped,
         parts,

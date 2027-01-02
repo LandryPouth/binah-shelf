@@ -3334,6 +3334,8 @@
     "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
     "STOP_CHANGED": "A new alert came in since. Read it before restarting.",
     "PAYOUT_NOT_PAYABLE": "This shop cannot be paid to this number. Cancel the payout, or settle the cause first.",
+    "PAYOUT_ABOVE_DAILY_LIMIT": "What is left to send is above the 24-hour limit: sent again, this payout would stop all money going out.",
+    "PAYOUT_NO_ROOM": "The 24-hour limit has not enough room: sent again now, this payout would stop all money going out. Try again later.",
     "PAYOUT_NOT_HELD": "This payout has changed meanwhile: the page is updating.",
     "PAYOUT_NOT_CANCELLABLE": "This payout has changed meanwhile: the page is updating.",
     "PAYOUT_NOT_FOUND": "This payout does not exist: the page is updating.",
@@ -4996,21 +4998,23 @@
     "band": {
       "open": "Money is going out normally.",
       "off": "Money going out is switched off. Nothing leaves.",
-      "stopped": "Money going out stopped since {date} at {time}. {count, plural, one {# transfer is waiting} other {# transfers are waiting}}, {amount} in all.",
+      "stopped": "Money going out stopped since {date} at {time}. {count, plural, one {# transfer is waiting} other {# transfers are waiting}}, payouts and refunds together, {amount} in all.",
       "causes": {
         "CEILING": "Our MMGate account’s ceiling is reached. Raise it, then restart.",
         "BALANCE": "There is not enough money on the MMGate account. Top it up, then restart.",
-        "DAILY_LIMIT": "The limit for 24 hours ({limit}) is reached. Check the transfers, then restart.",
+        "DAILY_LIMIT": "The limit for 24 hours ({limit}) is reached. Check the transfers at MMGate, then restart.",
         "AUTH": "MMGate refuses our access. Check our account and its key before restarting.",
         "IDENTIFICATION": "MMGate refuses our access. Check our account and its key before restarting.",
         "RESTORE": "The database was restored from a backup: it could send again money that has already left. Do not restart before checking against it every transfer that went to MMGate since the backup (step 7 of the restore).",
-        "other": "A transfer got no certain answer. Check it at MMGate before restarting. ({code})"
+        "MISMATCH": "For a payout or a refund, MMGate answered with another amount or another number than the one asked. Check it at MMGate before restarting.",
+        "other": "A payout or a refund got no certain answer. Check it at MMGate before restarting. ({code})"
       },
       "noRoom": "Before {at}, it will stop again at once.",
+      "later": "Another alert came in on {date} at {time}, to be dealt with too:",
       "missing": "The record of money going out is missing from the database: nothing leaves, and this page cannot restart it. Follow the runbook, “L’argent ne sort plus” (MONEY_OUT_STOPPED_GATE_MISSING).",
       "restart": "Restart money going out",
       "restartTitle": "Restart money going out?",
-      "restartWaiting": "{count, plural, =0 {No transfer is waiting.} one {The waiting transfer will leave, within the 24-hour limit.} other {The # waiting transfers will leave, within the 24-hour limit.}}",
+      "restartWaiting": "{count, plural, =0 {No transfer is waiting.} one {The waiting payout or refund will leave, within the 24-hour limit.} other {The # waiting payouts and refunds will leave, within the 24-hour limit.}}",
       "restartOff": "Money going out is switched off: nothing will leave while it stays so.",
       "restarted": "Money is going out again.",
       "restartedOff": "The stop is lifted. Money going out is still switched off: nothing leaves."
@@ -5064,7 +5068,10 @@
         "confirm": "Send again",
         "done": "Payout sent again.",
         "doneWaiting": "Payout queued again: it waits, nothing leaves for now.",
-        "notOffered": "“Send again” is not offered: the shop cannot be paid to this number at the moment."
+        "notOffered": "“Send again” is not offered: the shop cannot be paid to this number at the moment.",
+        "notOfferedAbove": "“Send again” is not offered: what is left to send is above the 24-hour limit on its own.",
+        "notOfferedRoom": "“Send again” is not offered: the 24-hour limit has not enough room. It frees up from {at}.",
+        "notOfferedRoomBusy": "“Send again” is not offered: the waiting transfers take up the 24-hour limit."
       },
       "cancel": {
         "button": "Cancel",
@@ -5090,16 +5097,16 @@
   },
   "heldReasons": {
     "why": {
-      "ORIGIN_REFUSED": "The shop is suspended, or its number changed.",
+      "ORIGIN_REFUSED": "The shop could not be paid to this number when the transfer was due to leave.",
       "ABOVE_DAILY_LIMIT": "This transfer alone is above the 24-hour limit.",
       "IDENTIFICATION": "MMGate refuses our request. Check our account before trying again.",
       "INVALID_REQUEST": "MMGate refuses our request. Check our account before trying again.",
       "TRIES_EXHAUSTED": "Too many refusals in 24 hours. Wait, or try again.",
-      "NOT_SENT": "A part did not leave after a doubt. Check at MMGate, then try again.",
+      "NOT_SENT": "All or part of the amount did not leave after a doubt. Check at MMGate, then try again.",
       "UNKNOWN": "Nobody knows whether this money left. It will never be sent again without your answer.",
       "BAD_NUMBER": "The operator refused {number}. The shop has been told.",
-      "REFUSED": "The operator refused. The money went back to the shop’s balance.",
-      "REFUSED_NOT_PAYABLE": "The operator refused. The money went back to the shop’s balance, and the shop cannot be paid at the moment.",
+      "REFUSED": "The operator refused. What had not been sent is back in the shop’s balance.",
+      "REFUSED_NOT_PAYABLE": "The operator refused. What had not been sent is back in the shop’s balance, and the shop cannot be paid at the moment.",
       "CANCELLED": "Cancelled. What had not been sent is back with the shop."
     },
     "other": "A reason this page does not know ({code}). Check at MMGate."

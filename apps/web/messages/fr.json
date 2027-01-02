@@ -3300,6 +3300,8 @@
     "ORDER_SHOP_UNAVAILABLE": "Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.",
     "STOP_CHANGED": "Une nouvelle alerte est arrivée depuis. Lisez-la avant de relancer.",
     "PAYOUT_NOT_PAYABLE": "Cette boutique ne peut pas être payée sur ce numéro. Annulez le versement, ou réglez la cause d’abord.",
+    "PAYOUT_ABOVE_DAILY_LIMIT": "Ce qui reste à envoyer dépasse la limite de 24 h : relancé, ce versement arrêterait toutes les sorties d’argent.",
+    "PAYOUT_NO_ROOM": "La limite d’envoi en 24 h n’a pas assez de place : relancé maintenant, ce versement arrêterait toutes les sorties d’argent. Réessayez plus tard.",
     "PAYOUT_NOT_HELD": "Ce versement a changé entre-temps : la page se met à jour.",
     "PAYOUT_NOT_CANCELLABLE": "Ce versement a changé entre-temps : la page se met à jour.",
     "PAYOUT_NOT_FOUND": "Ce versement n’existe pas : la page se met à jour.",
@@ -4996,21 +4998,23 @@
     "band": {
       "open": "L’argent sort normalement.",
       "off": "Les sorties d’argent sont désactivées. Rien ne part.",
-      "stopped": "Sorties d’argent arrêtées depuis le {date} à {time}. {count, plural, one {# envoi attend} other {# envois attendent}}, {amount} en tout.",
+      "stopped": "Sorties d’argent arrêtées depuis le {date} à {time}. {count, plural, one {# envoi attend} other {# envois attendent}}, versements et remboursements compris, {amount} en tout.",
       "causes": {
         "CEILING": "Le plafond de notre compte MMGate est atteint. Relevez-le, puis relancez.",
         "BALANCE": "Il n’y a plus assez d’argent sur le compte MMGate. Approvisionnez-le, puis relancez.",
-        "DAILY_LIMIT": "La limite d’envoi en 24 h ({limit}) est atteinte. Vérifiez les envois, puis relancez.",
+        "DAILY_LIMIT": "La limite d’envoi en 24 h ({limit}) est atteinte. Vérifiez les envois chez MMGate, puis relancez.",
         "AUTH": "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer.",
         "IDENTIFICATION": "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer.",
         "RESTORE": "La base a été restaurée depuis une sauvegarde : elle peut renvoyer de l’argent déjà parti. Ne relancez pas avant d’avoir comparé avec elle chaque envoi parti chez MMGate depuis la sauvegarde (étape 7 de la restauration).",
-        "other": "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. ({code})"
+        "MISMATCH": "Pour un versement ou un remboursement, MMGate a répondu avec un autre montant ou un autre numéro que celui demandé. Vérifiez-le chez MMGate avant de relancer.",
+        "other": "Un versement ou un remboursement n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. ({code})"
       },
       "noRoom": "Avant le {at}, l’arrêt reviendra aussitôt.",
+      "later": "Une autre alerte s’est ajoutée le {date} à {time}, à régler aussi :",
       "missing": "L’état des sorties d’argent est introuvable dans la base : rien ne part, et cette page ne peut pas relancer. Suivez le guide d’exploitation, « L’argent ne sort plus » (MONEY_OUT_STOPPED_GATE_MISSING).",
       "restart": "Relancer les sorties",
       "restartTitle": "Relancer les sorties d’argent ?",
-      "restartWaiting": "{count, plural, =0 {Aucun envoi n’attend.} one {L’envoi en attente partira, dans la limite des 24 h.} other {Les # envois en attente partiront, dans la limite des 24 h.}}",
+      "restartWaiting": "{count, plural, =0 {Aucun envoi n’attend.} one {Le versement ou remboursement en attente partira, dans la limite des 24 h.} other {Les # versements et remboursements en attente partiront, dans la limite des 24 h.}}",
       "restartOff": "Les sorties d’argent sont désactivées : rien ne partira tant qu’elles le restent.",
       "restarted": "Les sorties d’argent ont repris.",
       "restartedOff": "L’arrêt est levé. Les sorties d’argent restent désactivées : rien ne part."
@@ -5064,7 +5068,10 @@
         "confirm": "Relancer",
         "done": "Versement relancé.",
         "doneWaiting": "Versement relancé : il attend, rien ne part pour le moment.",
-        "notOffered": "« Relancer » n’est pas proposé : la boutique ne peut pas être payée sur ce numéro pour le moment."
+        "notOffered": "« Relancer » n’est pas proposé : la boutique ne peut pas être payée sur ce numéro pour le moment.",
+        "notOfferedAbove": "« Relancer » n’est pas proposé : ce qui reste à envoyer dépasse à lui seul la limite de 24 h.",
+        "notOfferedRoom": "« Relancer » n’est pas proposé : la limite d’envoi en 24 h n’a pas assez de place. Elle se libère à partir du {at}.",
+        "notOfferedRoomBusy": "« Relancer » n’est pas proposé : la limite d’envoi en 24 h est prise par les envois en attente."
       },
       "cancel": {
         "button": "Annuler",
@@ -5090,16 +5097,16 @@
   },
   "heldReasons": {
     "why": {
-      "ORIGIN_REFUSED": "La boutique est suspendue, ou son numéro a changé.",
+      "ORIGIN_REFUSED": "La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi.",
       "ABOVE_DAILY_LIMIT": "L’envoi dépasse la limite de 24 h à lui seul.",
       "IDENTIFICATION": "MMGate refuse notre demande. Vérifiez notre compte avant de relancer.",
       "INVALID_REQUEST": "MMGate refuse notre demande. Vérifiez notre compte avant de relancer.",
       "TRIES_EXHAUSTED": "Trop de refus en 24 h. Attendez, ou relancez.",
-      "NOT_SENT": "Une partie n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez.",
+      "NOT_SENT": "Tout ou partie de la somme n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez.",
       "UNKNOWN": "Personne ne sait si cet argent est parti. Il ne sera jamais renvoyé sans votre réponse.",
       "BAD_NUMBER": "L’opérateur a refusé le {number}. La boutique est prévenue.",
-      "REFUSED": "L’opérateur a refusé. L’argent est revenu dans le solde de la boutique.",
-      "REFUSED_NOT_PAYABLE": "L’opérateur a refusé. L’argent est revenu dans le solde de la boutique, qui ne peut pas être payée pour le moment.",
+      "REFUSED": "L’opérateur a refusé. La part non envoyée est revenue dans le solde de la boutique.",
+      "REFUSED_NOT_PAYABLE": "L’opérateur a refusé. La part non envoyée est revenue dans le solde de la boutique, qui ne peut pas être payée pour le moment.",
       "CANCELLED": "Annulé. La part non envoyée est revenue à la boutique."
     },
     "other": "Raison inconnue de cette page ({code}). Vérifiez chez MMGate."

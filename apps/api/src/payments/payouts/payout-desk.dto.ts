@@ -52,12 +52,18 @@ export class MoneyOutQueuedDto {
   @ApiProperty({ description: 'What of them was not paid yet, whole CFA francs' }) amountXaf!: number;
 }
 
+export class LaterStopDto {
+  @ApiProperty({ description: 'A cause journaled since the stop shown' }) code!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) at!: string;
+}
+
 export class MoneyOutDto {
   @ApiProperty({ description: '`MONEY_OUT`: off, nothing leaves whatever the gate says' }) enabled!: boolean;
   @ApiProperty() stopped!: boolean;
   @ApiProperty({ type: String, nullable: true }) stopCode!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) stopId!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) stoppedAt!: string | null;
+  @ApiProperty({ type: LaterStopDto, nullable: true, description: '`RESTORE` only, which stays on screen: the latest other cause journaled since' }) laterStop!: LaterStopDto | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: '`DAILY_LIMIT` only: before then, a restart stops again at once' }) roomAt!: string | null;
   @ApiProperty({ type: MoneyOutQueuedDto }) queued!: MoneyOutQueuedDto;
   @ApiProperty({ description: 'The most that may leave in 24 h (`MONEY_OUT_DAILY_MAX_XAF`)' }) dailyMaxXaf!: number;
@@ -80,6 +86,9 @@ export class DeskPayoutDto {
   @ApiProperty({ type: String, nullable: true, description: 'Why it is held or failed' }) reason!: string | null;
   @ApiProperty({ enum: PAYOUT_ACTIONS, enumName: 'DeskPayoutAction', isArray: true, description: 'What the desk may do now; the API checks again' }) actions!: PayoutAction[];
   @ApiProperty({ description: 'Held, and the shop cannot be paid on this number now (« Relancer » is not offered); or refused (`REFUSED`), and the shop cannot be paid on any number now' }) notPayable!: boolean;
+  @ApiProperty({ description: 'Held, and what is left is above the whole 24 h limit: « Relancer » is not offered' }) overDailyMax!: boolean;
+  @ApiProperty({ description: 'Held, and what is left does not fit in the 24 h now: « Relancer » is not offered, it would stop every send' }) noRoom!: boolean;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: '`noRoom` only: from when it fits, if nothing else is queued; null when no time alone frees it' }) roomAt!: string | null;
   @ApiProperty({ description: 'Queued, and nothing of it leaves now: the gate stopped or `MONEY_OUT` off' }) waiting!: boolean;
   @ApiProperty({ type: [PayoutPartDto], description: 'Each call to MMGate, oldest first' }) parts!: PayoutPartDto[];
 }

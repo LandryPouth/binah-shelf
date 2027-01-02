@@ -34,7 +34,7 @@ export class AdminPayoutsController {
   @ApiOkResponse({ type: DeskPayoutDto, description: 'Queued again: only what was not paid leaves' })
   @ApiBadRequestResponse(BAD_REASON)
   @ApiNotFoundResponse(NOT_FOUND)
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'PAYOUT_NOT_HELD; PAYOUT_NOT_PAYABLE: the shop cannot be paid to this number now; OWN_SHOP. Nothing written' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'PAYOUT_NOT_HELD; PAYOUT_NOT_PAYABLE: the shop cannot be paid to this number now; PAYOUT_ABOVE_DAILY_LIMIT or PAYOUT_NO_ROOM: what is left does not fit in the 24 h; OWN_SHOP. Nothing written' })
   resume(@Param('id', ParseUUIDPipe) id: string, @Body() body: DeskReasonDto, @CurrentUser() admin: SessionUser): Promise<DeskPayoutDto> {
     return this.desk.resume(admin.id, id, body.reason);
   }

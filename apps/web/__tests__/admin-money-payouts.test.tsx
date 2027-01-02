@@ -32,7 +32,7 @@ vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: PayoutsPage } = await import("@/app/[locale]/(admin)/admin/money/payouts/page");
 
-const OPEN = { enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, roomAt: null, queued: { count: 0, amountXaf: 0 }, dailyMaxXaf: 1_000_000 };
+const OPEN = { enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, laterStop: null, roomAt: null, queued: { count: 0, amountXaf: 0 }, dailyMaxXaf: 1_000_000 };
 const stopped = (overrides: Record<string, unknown> = {}) => ({ ...OPEN, stopped: true, stopCode: "BALANCE", stopId: "5f0c1111-1111-4111-8111-111111111111", stoppedAt: "2027-01-01T09:05:00.000Z", queued: { count: 2, amountXaf: 28_000 }, ...overrides });
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: "11111111-1111-4111-8111-111111111111",
@@ -45,6 +45,9 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   reason: "ORIGIN_REFUSED",
   actions: ["resume", "cancel"],
   notPayable: false,
+  overDailyMax: false,
+  noRoom: false,
+  roomAt: null,
   waiting: false,
   parts: [],
   ...overrides,
@@ -109,16 +112,16 @@ describe("/admin/money/payouts: the band (story 08-19)", () => {
   it.each<[string, string]>([
     ["CEILING", "Le plafond de notre compte MMGate est atteint. Relevez-le, puis relancez."],
     ["BALANCE", "Il n’y a plus assez d’argent sur le compte MMGate. Approvisionnez-le, puis relancez."],
-    ["DAILY_LIMIT", "La limite d’envoi en 24 h (1 000 000 F) est atteinte. Vérifiez les envois, puis relancez."],
+    ["DAILY_LIMIT", "La limite d’envoi en 24 h (1 000 000 F) est atteinte. Vérifiez les envois chez MMGate, puis relancez."],
     ["AUTH", "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer."],
     ["IDENTIFICATION", "MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer."],
-    ["UNKNOWN_ANSWER", "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (UNKNOWN_ANSWER)"],
-    ["MISMATCH", "Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (MISMATCH)"],
+    ["UNKNOWN_ANSWER", "Un versement ou un remboursement n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. (UNKNOWN_ANSWER)"],
+    ["MISMATCH", "Pour un versement ou un remboursement, MMGate a répondu avec un autre montant ou un autre numéro que celui demandé. Vérifiez-le chez MMGate avant de relancer."],
     ["RESTORE", "La base a été restaurée depuis une sauvegarde : elle peut renvoyer de l’argent déjà parti. Ne relancez pas avant d’avoir comparé avec elle chaque envoi parti chez MMGate depuis la sauvegarde (étape 7 de la restauration)."],
   ])("says why it stopped: %s", async (stopCode, sentence) => {
     const { container } = await show(stopped({ stopCode }));
     expect(loose(container.textContent)).toContain(sentence);
-    expect(loose(container.textContent)).toMatch(/Sorties d’argent arrêtées depuis le .+ à 10 h 05\. 2 envois attendent, 28 000 F en tout\./);
+    expect(loose(container.textContent)).toMatch(/Sorties d’argent arrêtées depuis le .+ à 10 h 05\. 2 envois attendent, versements et remboursements compris, 28 000 F en tout\./);
   });
 
   it("says from when there is room after DAILY_LIMIT", async () => {
@@ -129,6 +132,26 @@ describe("/admin/money/payouts: the band (story 08-19)", () => {
   it("after a restore: says to compare every transfer, in English too", () => {
     const t = createTranslator({ locale: "en", messages: en, namespace: "adminPayouts.band.causes" });
     expect(t("RESTORE")).toBe("The database was restored from a backup: it could send again money that has already left. Do not restart before checking against it every transfer that went to MMGate since the backup (step 7 of the restore).");
+  });
+
+  it("after a restore, a later cause is named beside it, and the restart still names the latest stop", async () => {
+    const restored = stopped({ stopCode: "RESTORE", laterStop: { code: "UNKNOWN_ANSWER", at: "2027-01-02T08:30:00.000Z" } });
+    const { container } = await show(restored);
+    const text = loose(container.textContent);
+    expect(text).toContain("Ne relancez pas avant d’avoir comparé avec elle chaque envoi parti chez MMGate");
+    expect(text).toMatch(/Une autre alerte s’est ajoutée le .*2 janv.* à 9 h 30, à régler aussi/);
+    expect(text).toContain("Un versement ou un remboursement n’a pas eu de réponse sûre.");
+    open("Relancer les sorties");
+    because(WHY);
+    reply({ ...OPEN });
+    reread(OPEN, page([]));
+    press("Relancer les sorties");
+    await waitFor(() => expect(posts()[0]?.body).toEqual({ reason: WHY, stopId: restored.stopId }));
+  });
+
+  it("no later cause: nothing more is said", async () => {
+    const { container } = await show(stopped({ stopCode: "RESTORE" }));
+    expect(loose(container.textContent)).not.toContain("Une autre alerte");
   });
 
   it("the gate’s line missing: no restart button, which could only fail; the runbook instead", async () => {
@@ -153,7 +176,7 @@ describe("/admin/money/payouts: the band (story 08-19)", () => {
   it("restarts the stop on screen, with its reason; a short one keeps the dialog open", async () => {
     await show(stopped());
     open("Relancer les sorties");
-    expect(loose(dialog().textContent)).toContain("Les 2 envois en attente partiront, dans la limite des 24 h.");
+    expect(loose(dialog().textContent)).toContain("Les 2 versements et remboursements en attente partiront, dans la limite des 24 h.");
     because("trop");
     press("Relancer les sorties");
     expect(within(dialog()).getByRole("alert")).toHaveTextContent("Écrivez une raison de 10 à 300 caractères.");
@@ -182,14 +205,14 @@ describe("/admin/money/payouts: the band (story 08-19)", () => {
 
 describe("/admin/money/payouts: the rows", () => {
   it.each<[string, string, string, string]>([
-    ["HELD", "ORIGIN_REFUSED", "En attente", "La boutique est suspendue, ou son numéro a changé."],
+    ["HELD", "ORIGIN_REFUSED", "En attente", "La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi."],
     ["HELD", "ABOVE_DAILY_LIMIT", "En attente", "L’envoi dépasse la limite de 24 h à lui seul."],
     ["HELD", "IDENTIFICATION", "En attente", "MMGate refuse notre demande."],
     ["HELD", "INVALID_REQUEST", "En attente", "MMGate refuse notre demande."],
     ["HELD", "TRIES_EXHAUSTED", "En attente", "Trop de refus en 24 h."],
-    ["HELD", "NOT_SENT", "En attente", "Une partie n’est pas partie après un doute."],
+    ["HELD", "NOT_SENT", "En attente", "Tout ou partie de la somme n’est pas partie après un doute."],
     ["FAILED", "BAD_NUMBER", "Refusé", "L’opérateur a refusé le +237 6•• •• •• 21. La boutique est prévenue."],
-    ["FAILED", "REFUSED", "Refusé", "L’opérateur a refusé. L’argent est revenu dans le solde de la boutique."],
+    ["FAILED", "REFUSED", "Refusé", "L’opérateur a refusé. La part non envoyée est revenue dans le solde de la boutique."],
     ["FAILED", "CANCELLED", "Annulé", "Annulé. La part non envoyée est revenue à la boutique."],
   ])("%s %s: the state and the reason in plain words, never the code", async (status, reason, state, sentence) => {
     const { container } = await show(OPEN, page([row({ status, reason, actions: [] })]));
@@ -213,17 +236,29 @@ describe("/admin/money/payouts: the rows", () => {
     expect(loose(container.textContent)).toContain("« Relancer » n’est pas proposé : la boutique ne peut pas être payée sur ce numéro pour le moment.");
   });
 
+  it.each<[string, Record<string, unknown>, RegExp]>([
+    ["above the daily limit", { overDailyMax: true }, /« Relancer » n’est pas proposé : ce qui reste à envoyer dépasse à lui seul la limite de 24 h\./],
+    ["no room until a time", { noRoom: true, roomAt: "2027-01-02T09:05:00.000Z" }, /« Relancer » n’est pas proposé : la limite d’envoi en 24 h n’a pas assez de place\. Elle se libère à partir du .*2 janv.*/],
+    ["no room, whatever the time", { noRoom: true }, /« Relancer » n’est pas proposé : la limite d’envoi en 24 h est prise par les envois en attente\./],
+  ])("a held payout %s: no « Relancer », and why", async (_, overrides, sentence) => {
+    const { container } = await show(OPEN, page([row({ actions: ["cancel"], ...overrides })]));
+    expect(screen.queryByRole("button", { name: "Relancer" })).toBeNull();
+    expect(loose(container.textContent)).toMatch(sentence);
+  });
+
   it("a refused payout promises no next one, and says when the shop cannot be paid now", async () => {
     const refused = { status: "FAILED", reason: "REFUSED", actions: [] };
     const first = await show(OPEN, page([row(refused)]));
     expect(loose(first.container.textContent)).not.toMatch(/prochain envoi|ne peut pas être payée/);
     first.unmount();
     const { container } = await show(OPEN, page([row({ ...refused, notPayable: true })]));
-    expect(loose(container.textContent)).toContain("L’argent est revenu dans le solde de la boutique, qui ne peut pas être payée pour le moment.");
+    expect(loose(container.textContent)).toContain("La part non envoyée est revenue dans le solde de la boutique, qui ne peut pas être payée pour le moment.");
     expect(loose(container.textContent)).not.toContain("« Relancer »");
     expect(container.textContent).not.toContain("REFUSED");
-    expect(en.heldReasons.why.REFUSED).toBe("The operator refused. The money went back to the shop’s balance.");
-    expect(en.heldReasons.why.REFUSED_NOT_PAYABLE).toBe("The operator refused. The money went back to the shop’s balance, and the shop cannot be paid at the moment.");
+    expect(en.heldReasons.why.REFUSED).toBe("The operator refused. What had not been sent is back in the shop’s balance.");
+    expect(en.heldReasons.why.REFUSED_NOT_PAYABLE).toBe("The operator refused. What had not been sent is back in the shop’s balance, and the shop cannot be paid at the moment.");
+    expect(en.heldReasons.why.ORIGIN_REFUSED).toBe("The shop could not be paid to this number when the transfer was due to leave.");
+    expect(en.heldReasons.why.NOT_SENT).toBe("All or part of the amount did not leave after a doubt. Check at MMGate, then try again.");
   });
 
   it("a payout sent again while nothing can leave is said to wait, never sent", async () => {
@@ -288,6 +323,8 @@ describe("/admin/money/payouts: the rows", () => {
   it.each<[string, number, string]>([
     ["PAYOUT_NOT_PAYABLE", 409, "Cette boutique ne peut pas être payée sur ce numéro. Annulez le versement, ou réglez la cause d’abord."],
     ["PAYOUT_NOT_HELD", 409, "Ce versement a changé entre-temps : la page se met à jour."],
+    ["PAYOUT_ABOVE_DAILY_LIMIT", 409, "Ce qui reste à envoyer dépasse la limite de 24 h : relancé, ce versement arrêterait toutes les sorties d’argent."],
+    ["PAYOUT_NO_ROOM", 409, "La limite d’envoi en 24 h n’a pas assez de place : relancé maintenant, ce versement arrêterait toutes les sorties d’argent. Réessayez plus tard."],
     ["OWN_SHOP", 409, "C’est votre boutique : un autre administrateur s’en occupe."],
   ])("says a refusal: %s, then reads again", async (code, status, sentence) => {
     await show();
@@ -384,11 +421,11 @@ describe("« À traiter » and the tab (story 08-19)", () => {
     const reasons = [...union("HeldReason"), ...union("FailedReason"), "UNKNOWN"];
     for (const messages of [fr, en]) {
       expect(reasons.filter((reason) => !(reason in messages.heldReasons.why))).toEqual([]);
-      // Any cause without its own line reads « other » (plan): the five of today that have one.
-      for (const cause of ["CEILING", "BALANCE", "DAILY_LIMIT", "AUTH", "IDENTIFICATION"]) expect(union("GateStopCode")).toContain(cause);
+      // Any cause without its own line reads « other » (plan): those that have one are the API’s.
+      for (const cause of ["CEILING", "BALANCE", "DAILY_LIMIT", "AUTH", "IDENTIFICATION", "MISMATCH"]) expect(union("GateStopCode")).toContain(cause);
       // `RESTORE` is written by hand, in the restore's step 3 (docs/ops/backups.md): it has its own line too.
       expect(readText(join(import.meta.dirname, "..", "..", ".."), "docs/ops/backups.md")).toContain(`"stopCode" = 'RESTORE'`);
-      expect(Object.keys(messages.adminPayouts.band.causes).sort()).toEqual(["AUTH", "BALANCE", "CEILING", "DAILY_LIMIT", "IDENTIFICATION", "RESTORE", "other"]);
+      expect(Object.keys(messages.adminPayouts.band.causes).sort()).toEqual(["AUTH", "BALANCE", "CEILING", "DAILY_LIMIT", "IDENTIFICATION", "MISMATCH", "RESTORE", "other"]);
     }
   });
 });

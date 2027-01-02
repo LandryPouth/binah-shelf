@@ -27,6 +27,16 @@ export function PayoutList({ items, label, onDecide }: { items: DeskPayout[]; la
       {items.map((item) => {
         // An unknown answer has no reason of its own: its state says it.
         const why = item.status === "UNKNOWN" ? "UNKNOWN" : item.reason === "REFUSED" && item.notPayable ? "REFUSED_NOT_PAYABLE" : item.reason;
+        // Why a held payout has no « Relancer »: the API refuses it for the same reason.
+        const notOffered = item.notPayable
+          ? t("actions.resume.notOffered")
+          : item.overDailyMax
+            ? t("actions.resume.notOfferedAbove")
+            : item.noRoom
+              ? item.roomAt
+                ? t("actions.resume.notOfferedRoom", { at: format.dateTime(item.roomAt) })
+                : t("actions.resume.notOfferedRoomBusy")
+              : null;
         return (
           <li key={item.id} className={rowClass} data-payout={item.id}>
             <span>
@@ -42,7 +52,7 @@ export function PayoutList({ items, label, onDecide }: { items: DeskPayout[]; la
                   <HeldReason reason={why} number={unbroken(item.numberMasked)} />
                 </span>
               ) : null}
-              {item.status === "HELD" && item.notPayable ? <span className="mt-1 block text-[14px] break-words text-ink-2">{t("actions.resume.notOffered")}</span> : null}
+              {item.status === "HELD" && notOffered ? <span className="mt-1 block text-[14px] break-words text-ink-2">{notOffered}</span> : null}
               {item.parts.length ? (
                 <ul aria-label={t("parts.label")} className="mt-1.5 text-[13px] text-muted">
                   {item.parts.map((part, index) => (

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { ModulesContainer } from '@nestjs/core';
 import { vi } from 'vitest';
 import { AuditService } from '../src/audit/public/index.js';
-import { DisbursementBook } from '../src/payments/public/index.js';
+import { DisbursementBook, DisbursementHooks, Disbursements, MONEY_OUT_CONFIG, PAYMENT_PROVIDER } from '../src/payments/public/index.js';
 import { DAY, inserted, payoutWorld } from './fixtures/payout-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 
@@ -38,7 +39,7 @@ describe('the payouts desk (story 08-19)', () => {
   const moneyOut = async () => (await http().get('/v1/admin/money-out').set('Cookie', admin.cookie).expect(200)).body as Record<string, unknown>;
   const restart = (stopId: unknown, body: Record<string, unknown> = {}, cookie = admin.cookie) =>
     http().post('/v1/admin/money-out/restart').set('Cookie', cookie).send({ reason: REASON, stopId, ...body });
-  type Row = { id: string; status: string; reason: string | null; actions: string[]; notPayable: boolean; waiting: boolean; amountXaf: number; sentXaf: number; numberMasked: string; shopName: string; day: string; parts: { amountXaf: number; state: string; at: string }[] };
+  type Row = { id: string; status: string; reason: string | null; actions: string[]; notPayable: boolean; overDailyMax: boolean; noRoom: boolean; roomAt: string | null; waiting: boolean; amountXaf: number; sentXaf: number; numberMasked: string; shopName: string; day: string; parts: { amountXaf: number; state: string; at: string }[] };
   type Page = { items: Row[]; nextCursor: string | null; attentionCount: number };
   const list = async (query: Record<string, string> = {}) => (await http().get('/v1/admin/payouts').query(query).set('Cookie', admin.cookie).expect(200)).body as Page;
   const rowOf = async (payoutId: string) => (await list({ state: 'all' })).items.find((item) => item.id === payoutId)!;
@@ -132,6 +133,14 @@ describe('the payouts desk (story 08-19)', () => {
     );
   const answer = (call: ReturnType<typeof act>) => call.then((res) => [res.status, res.body.error?.code ?? null] as const);
 
+  it('one registry of hooks and one set of doors in the whole API: with two, « Annuler » would answer 500', () => {
+    const instances = (token: unknown) =>
+      new Set([...world.app.get(ModulesContainer).values()].flatMap((module) => [...module.providers.values()].filter((provider) => provider.token === token).map((provider) => provider.instance)));
+    for (const token of [DisbursementHooks, Disbursements, MONEY_OUT_CONFIG, PAYMENT_PROVIDER]) expect(instances(token).size).toBe(1);
+    const hooks = world.app.get(DisbursementHooks);
+    expect([hooks.get('SHOP'), hooks.get('REFUND')].map(Boolean)).toEqual([true, true]);
+  });
+
   describe('restart after a stop', () => {
     /** Two shops' payouts queued, the first call answered 307: everything stops. */
     async function stoppedByBalance() {
@@ -145,7 +154,7 @@ describe('the payouts desk (story 08-19)', () => {
     }
 
     it('the page says whether money leaves, why not, and what waits', async () => {
-      expect(await moneyOut()).toEqual({ enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, roomAt: null, queued: { count: 0, amountXaf: 0 }, dailyMaxXaf: 1_000_000 });
+      expect(await moneyOut()).toEqual({ enabled: true, stopped: false, stopCode: null, stopId: null, stoppedAt: null, laterStop: null, roomAt: null, queued: { count: 0, amountXaf: 0 }, dailyMaxXaf: 1_000_000 });
       await stoppedByBalance();
       const stop = await gate();
       expect(await moneyOut()).toEqual({
@@ -154,6 +163,7 @@ describe('the payouts desk (story 08-19)', () => {
         stopCode: 'BALANCE',
         stopId: stop.stopId,
         stoppedAt: stop.stoppedAt!.toISOString(),
+        laterStop: null,
         roomAt: null,
         queued: { count: 2, amountXaf: 28_000 },
         dailyMaxXaf: 1_000_000,
@@ -202,6 +212,27 @@ describe('the payouts desk (story 08-19)', () => {
       expect(now).toMatchObject({ stopped: true, stopCode: 'UNKNOWN_ANSWER' });
       expect(now.stopId).not.toBe(stopId);
       await restart(now.stopId).expect(200);
+    });
+
+    it('after a restore, a later serious stop is shown beside it and RESTORE stays; restarting needs the latest stop', async () => {
+      const book = world.app.get(DisbursementBook);
+      // An earlier stop, lifted since: not a later one.
+      await book.stopGate('BALANCE', (time) => time);
+      await restart((await moneyOut()).stopId).expect(200);
+      // Step 3 of the restore, as docs/ops/backups.md has it written by hand.
+      await world.prisma.$executeRaw`UPDATE "MoneyOutGate" SET "stoppedAt" = coalesce("stoppedAt", now() AT TIME ZONE 'UTC'), "stopCode" = 'RESTORE', "stopId" = gen_random_uuid(), "stopDisbursementId" = NULL, "alertedAt" = NULL`;
+      const restored = await moneyOut();
+      expect(restored).toMatchObject({ stopCode: 'RESTORE', laterStop: null });
+
+      await book.stopGate('UNKNOWN_ANSWER', (time) => time);
+      const later = await moneyOut();
+      expect(later).toMatchObject({ stopCode: 'RESTORE', stoppedAt: restored.stoppedAt, laterStop: { code: 'UNKNOWN_ANSWER', at: expect.any(String) } });
+      expect(later.stopId).not.toBe(restored.stopId);
+      expect(await codeOf(restart(restored.stopId))).toBe('STOP_CHANGED');
+      // The latest cause is the one named.
+      await book.stopGate('MISMATCH', (time) => time);
+      expect(await moneyOut()).toMatchObject({ stopCode: 'RESTORE', laterStop: { code: 'MISMATCH' } });
+      expect((await restart((await moneyOut()).stopId).expect(200)).body).toMatchObject({ stopped: false, laterStop: null });
     });
 
     it('MONEY_OUT off: restarting stays possible and sends nothing', async () => {
@@ -375,6 +406,66 @@ describe('the payouts desk (story 08-19)', () => {
       expect(await only(page.id)).toMatchObject({ status: 'FAILED', reason: 'CANCELLED' });
       expect([await available(page.id), await inFlight(page.id)]).toEqual([14_000, 0]);
       await checkLedger(page.id);
+    });
+
+    /** Every call made so far leaves the 24 h window. */
+    const aDayPasses = () => world.prisma.providerOperation.updateMany({ where: { kind: 'DISBURSE' }, data: { createdAt: new Date(Date.now() - 2 * DAY) } });
+
+    it('no « Relancer » while the 24 h have no room for what is left, by the page or the API: resumed, it would stop everything', async () => {
+      const { page, payout } = await heldBeforeAnyCall();
+      await reinstate(page.id);
+      const other = await shop('room');
+      await released(other.id, 8_000);
+      world.money.dailyMaxXaf = 20_000;
+      await pass(0, '10:10');
+      // Queued, not asked yet: it takes the room, and no time alone frees it.
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['cancel'], notPayable: false, overDailyMax: false, noRoom: true, roomAt: null });
+      const before = await written();
+      expect(await codeOf(act('resume', payout.id))).toBe('PAYOUT_NO_ROOM');
+      expect(await written()).toEqual(before);
+
+      await send();
+      const asked = await world.prisma.providerOperation.findFirstOrThrow({ where: { kind: 'DISBURSE', state: 'SUCCEEDED' }, select: { createdAt: true } });
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['cancel'], noRoom: true, roomAt: new Date(asked.createdAt.getTime() + DAY).toISOString() });
+      expect(await codeOf(act('resume', payout.id))).toBe('PAYOUT_NO_ROOM');
+
+      await aDayPasses();
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['resume', 'cancel'], noRoom: false, roomAt: null });
+      await act('resume', payout.id).expect(200);
+      await send();
+      expect(await only(page.id)).toMatchObject({ status: 'PAID' });
+      expect(await gate()).toMatchObject({ stopped: false });
+    });
+
+    it('the room asked is for what is left only, D2: 4 001 F beside the 9 999 F already sent', async () => {
+      const { page, payout } = await heldPartPaid();
+      world.money.dailyMaxXaf = 13_999;
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['cancel'], noRoom: true });
+      expect(await codeOf(act('resume', payout.id))).toBe('PAYOUT_NO_ROOM');
+      world.money.dailyMaxXaf = 14_000;
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['resume', 'cancel'], noRoom: false });
+      await act('resume', payout.id).expect(200);
+      await send();
+      expect(await only(page.id)).toMatchObject({ status: 'PAID' });
+      expect(await gate()).toMatchObject({ stopped: false });
+    });
+
+    it('what is left above the whole daily limit: no « Relancer », by the page or the API, whatever the time', async () => {
+      const page = await shop('big');
+      await released(page.id);
+      await pass();
+      world.money.dailyMaxXaf = 10_000;
+      await send();
+      const payout = await only(page.id);
+      expect(payout).toMatchObject({ status: 'HELD', reason: 'ABOVE_DAILY_LIMIT' });
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['cancel'], notPayable: false, overDailyMax: true, noRoom: false, roomAt: null });
+      const before = await written();
+      expect(await codeOf(act('resume', payout.id))).toBe('PAYOUT_ABOVE_DAILY_LIMIT');
+      expect(await written()).toEqual(before);
+
+      world.money.dailyMaxXaf = 14_000;
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['resume', 'cancel'], overDailyMax: false });
+      await act('resume', payout.id).expect(200);
     });
 
     it('is refused on a payout that is not held: queued, paid', async () => {
@@ -629,6 +720,9 @@ describe('the payouts desk (story 08-19)', () => {
         reason: 'ORIGIN_REFUSED',
         actions: ['cancel'],
         notPayable: true,
+        overDailyMax: false,
+        noRoom: false,
+        roomAt: null,
         waiting: false,
         parts: [],
       });
