@@ -187,3 +187,14 @@ Money logic, lock order, access and masking hold; two sentences mislead the owne
 - [x] Proof scan: test renamed in `payouts.e2e-spec.ts:1028` (criterion 20) — name it under `## Test Exemption`. — Named under `## Test Exemption` in tasks.md.
 
 Open point for the reviewer (logic not changed): a later serious stop (unknown answer, mismatch) does **not** replace `RESTORE` — `DisbursementBook.stop` replaces only `BENIGN_STOPS`, and `UNKNOWN_ANSWER` for a `MISMATCH`; `RESTORE` is in neither (read in the code, not run). The restore warning therefore stays, and the other way round is what to judge: the page does not show the new serious cause. The stop gets a new id (a restart from an older page answers `STOP_CHANGED`), the journal holds the cause, and an unknown payout is listed in « À décider » with no button.
+
+### Round 2 — PASS (Opus)
+
+Six P3, all fixed before close.
+
+- [ ] P3 `disbursement-book.ts:125`, `fr.json:3283`, `en.json:3311` — after `RESTORE`, a later serious stop changes the stop id (409 « Une nouvelle alerte est arrivée ») but is never shown; a page opened afterwards lifts both without naming the second — fix: keep `RESTORE` on screen and show the later cause, from the latest `MONEY_OUT_STOPPED` entry newer than `stoppedAt` with another cause. Restarting still needs the latest stop's id. Nothing that stops or sends money changes.
+- [ ] P3 `fr.json:5070`, `en.json:5070` (`REFUSED`, `REFUSED_NOT_PAYABLE`) — « L’argent est revenu » is false when a part was already paid — fix: « La part non envoyée est revenue dans le solde de la boutique. »
+- [ ] P3 `payout-desk.service.ts:156` — resuming a payout larger than the 24 h room makes the next run stop the gate for everyone (`DAILY_LIMIT`), refunds included — fix: say it in the dialog with the time room comes back, or refuse until there is room.
+- [ ] P3 `payout-desk.service.ts:257`, `fr.json:5063` — « Relancer » offered on `ABOVE_DAILY_LIMIT`, held again at once — fix: hide it while the next part exceeds the daily maximum, and refuse it on the server the same way.
+- [ ] P3 `fr.json:4976`, `en.json:4976` — `MISMATCH` says there was no sure answer; MMGate answered another amount or number — fix: its own sentence.
+- [ ] P3 `fr.json:5062` (`ORIGIN_REFUSED`), `fr.json:5067` (`NOT_SENT`) — reasons not always true — fix: « La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi » ; « Tout ou partie… ». Same in English.
