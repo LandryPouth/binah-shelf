@@ -105,6 +105,9 @@
         "DATABASE_URL",
         "TEST_DATABASE_URL"
       ],
+      "passThroughEnv": [
+        "E2E_GROUPS"
+      ],
       "cache": false
     },
     "generate:openapi": {

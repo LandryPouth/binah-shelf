@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
-import { testDatabaseUrl } from './test/test-database-url.js';
+import { e2eGroups, testDatabaseUrl } from './test/test-database-url.js';
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
@@ -115,12 +115,13 @@ export default defineConfig({
       OPEN_LIBRARY_CONTACT: '',
       CLOUDINARY_FOLDER: 'binah-test',
     },
-    // Two groups of files at the same time, each on its own database and one file at a time inside
-    // a group (test/worker-database.ts). Two: each verify leaves cores for a second one.
+    // Groups of files at the same time, each on its own database and one file at a time inside a
+    // group (test/worker-database.ts). E2E_GROUPS sets their number, 2 by default: many targeted
+    // runs share the development machine. CI (ci.yml) and `ai-flow verify` (.coding-flow) ask for 3.
     // The `test` script runs search.e2e-spec.ts then works-speed.e2e-spec.ts after them, each alone:
     // their timings (the search's p95 in CI, the writes' 200 ms) need a quiet machine, and went over
     // beside a second group.
-    maxWorkers: 2,
+    maxWorkers: e2eGroups(),
     // Real database and scrypt hashing: 5 s is too short when two stories run their
     // suites at once (02-02 beside 06-01 on 29/11, load ~24). Assertions are unchanged.
     testTimeout: 20_000,

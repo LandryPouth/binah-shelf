@@ -17,11 +17,12 @@ function taskEnv(task) {
   return found.environmentVariables.specified;
 }
 
-test('the API test task receives the database URLs from the environment', () => {
+test('the API test task receives the database URLs and the number of e2e groups from the environment', () => {
   const env = taskEnv('test');
   const declared = [...(env.env ?? []), ...(env.passThroughEnv ?? [])];
   assert.ok(declared.includes('DATABASE_URL'), JSON.stringify(env));
   assert.ok(declared.includes('TEST_DATABASE_URL'), JSON.stringify(env));
+  assert.ok(declared.includes('E2E_GROUPS'), JSON.stringify(env));
 });
 
 test('the OpenAPI export receives DATABASE_URL from the environment', () => {

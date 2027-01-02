@@ -573,7 +573,7 @@ describe('a shop’s verified payout number (story 08-05)', () => {
       .send({ confirmation: 'SUPPRIMER', current: READER_PASS })
       .then((r) => r.status);
     await vi.waitFor(async () => {
-      const [waiting] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE "locktype" = 'advisory' AND NOT "granted"`;
+      const [waiting] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE "locktype" = 'advisory' AND NOT "granted" AND "database" = (SELECT oid FROM pg_database WHERE datname = current_database())`;
       expect(waiting!.n).toBeGreaterThan(0);
     });
     go.done();
