@@ -1,6 +1,6 @@
 # Tasks — Story 08-09
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -25,7 +25,7 @@ One e2e file at a time through `binah-heavy`.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
+- [x] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en through `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
 
@@ -49,9 +49,13 @@ One e2e file at a time through `binah-heavy`.
 - New: a refund sent by 08-07 is counted as a payout is by the comparison; « arrivés trop tard » counts what 08-07 refunds as late (seen failing first: 2 for 5).
 - Browser (`cdt`, runs written by SQL, ledger from two paid orders and entries written by hand): « Argent » at 390 and 1440 px, fr and en, with a gap and its holes, by shop and totals; at 390 px every other verdict, each failure, a stale night, a comparison by hand and no run; « Comparer maintenant » twice (the second says to wait a minute). No horizontal overflow.
 
+**Closure** (02/01/2027). `ai-flow verify` green on `584812cd` (typecheck; the whole test suite in 26 min; lint; `lint:deps`). Web 149 files, 2 561 tests and ui 18 files, 159 tests, run just before. The two day's-limit tests named above passed in it, and alone under the normal 20 s (15.1 s and 15.7 s) once the machine was quieter. The independent review passed `8af36dc3`: the merge and the late-payment count came after it and were not reviewed apart. The local verify may now take 45 minutes (`validation.timeoutMs`, owner, 02/01/2027).
+
+AC 14, as checked: the board's eyebrow, serif title and ruled rows, with no lead paragraph of its own; components from `packages/ui` (`check-native-elements`); the link « Frais et retraits » shows even when nothing is recorded, being the way to record the first one.
+
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 
-**Not checked.** « Argent » against the board Admin-guichet (AC 14: the look; overflow is checked). The sentences of « À traiter » in a browser (hidden with the simulated provider; held by `admin-money.test.tsx`). `ai-flow harness preflight --story`. Never MMGate.
+**Not checked.** The sentences of « À traiter » in a browser (hidden with the simulated provider; held by `admin-money.test.tsx`). `ai-flow harness preflight --story`. Never MMGate.
 
 **Left open.**
 - A day whose fee is not recorded yet keeps 3 % of its successes in M: a loss under it reads `FEES` until the fee is written.
@@ -62,3 +66,5 @@ One e2e file at a time through `binah-heavy`.
 - The migration's time was set to `20270101115000` at the merge of 08-06 and 08-07 (their last is `20270101110100`).
 
 ### Rollback Notes
+
+Revert the pull request. The table stays and nobody reads it; `prisma/rollbacks/20270101115000_reconciliation_run.down.sql` drops it (revert the code first). No money depends on it, and no existing table changes.

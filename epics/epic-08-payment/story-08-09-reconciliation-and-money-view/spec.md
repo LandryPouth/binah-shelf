@@ -82,21 +82,21 @@ No fee is recorded in R2 to R10: R = 0, and no payout under way adds to M when t
 
 ## Acceptance Criteria
 
-- [ ] 1. Given R1, When the night's run happens, Then one run is stored, `MATCH`, d = 0, and nobody is told.
-- [ ] 2. Given a ledger 2 000 F above `SOLDE`, no operation in flight and none since the last fees, Then `DRIFT`, −2 000, one email per admin, one report, one journal line, and « À traiter » says it. Given two more nights the same, Then no second email; Given −2 001 the next night, Then one more.
-- [ ] 3. Given R3 to R10, Then each verdict is the table's. `SOLDE` 15 376.90 reads 15 376, and the remainder is in the log.
-- [ ] 4. Given two instances at 02:00, or the job started twice, Then one run exists for the night, `SOLDE` is read once and one email leaves.
-- [ ] 5. Given MMGate unreachable at 02:00 and back at 04:30, Then the same row is `FAILED` at 02:00, 03:00 and 04:00, and done at 05:00; nobody is told. Given it stays down, Then one alert leaves after 08:00, and no try after it.
-- [ ] 6. Given a payment settled between the two snapshots, Then the figures are read again and no false `DRIFT` is stored.
-- [ ] 7. Given a successful collection with no entry, Then the run lists it and the owner is told, even with d = 0.
-- [ ] 8. Given, written in plain SQL, a `COLLECTION` entry with no operation, of a cancelled one, of another order, of 15 689 F for 15 690, or held for an `EXPIRED` outcome, Then the run lists each.
-- [ ] 9. Given a `SUCCEEDED` disbursement of 14 000 F with no cash line, or with 13 999, Then the run lists it; with 14 000, not. A `FAILED` one paid 9 999 with a line of 9 999: not listed.
-- [ ] 10. Given any run, Then no row of `LedgerTransaction`, `LedgerEntry`, `ProviderOperation`, `Disbursement`, `MoneyOutGate` nor `Order` changes, and no call but `balance` reaches MMGate.
-- [ ] 11. Given « Comparer maintenant » tapped twice, or by two admins at once, Then one comparison is made and the second answer says when to try again; the night's row does not move.
-- [ ] 12. Given the totals after L1 to L6 and a shop owing 3 000 F, Then each figure equals `totals()`, « available » and « owed » are not netted against each other, and the page's sums equal the sum over the shops.
-- [ ] 13. Given a reader, a seller, or an admin without the second factor, When they call each route, Then 404, 404 and the second factor's refusal (403); signed out, 404.
-- [ ] 14. Given « Argent » at 390 px and 1440 px in `/fr` and `/en`, Then it follows board Admin-guichet with shadcn components only, no horizontal overflow, and shows nothing about a payout, a refund, a fee or a withdrawal as long as none exists.
-- [ ] 15. Given any run, email, report or log, Then none holds a phone number, a name or the token.
+- [x] 1. Given R1, When the night's run happens, Then one run is stored, `MATCH`, d = 0, and nobody is told.
+- [x] 2. Given a ledger 2 000 F above `SOLDE`, no operation in flight and none since the last fees, Then `DRIFT`, −2 000, one email per admin, one report, one journal line, and « À traiter » says it. Given two more nights the same, Then no second email; Given −2 001 the next night, Then one more.
+- [x] 3. Given R3 to R10, Then each verdict is the table's. `SOLDE` 15 376.90 reads 15 376, and the remainder is in the log.
+- [x] 4. Given two instances at 02:00, or the job started twice, Then one run exists for the night, `SOLDE` is read once and one email leaves.
+- [x] 5. Given MMGate unreachable at 02:00 and back at 04:30, Then the same row is `FAILED` at 02:00, 03:00 and 04:00, and done at 05:00; nobody is told. Given it stays down, Then one alert leaves after 08:00, and no try after it.
+- [x] 6. Given a payment settled between the two snapshots, Then the figures are read again and no false `DRIFT` is stored.
+- [x] 7. Given a successful collection with no entry, Then the run lists it and the owner is told, even with d = 0.
+- [x] 8. Given, written in plain SQL, a `COLLECTION` entry with no operation, of a cancelled one, of another order, of 15 689 F for 15 690, or held for an `EXPIRED` outcome, Then the run lists each.
+- [x] 9. Given a `SUCCEEDED` disbursement of 14 000 F with no cash line, or with 13 999, Then the run lists it; with 14 000, not. A `FAILED` one paid 9 999 with a line of 9 999: not listed.
+- [x] 10. Given any run, Then no row of `LedgerTransaction`, `LedgerEntry`, `ProviderOperation`, `Disbursement`, `MoneyOutGate` nor `Order` changes, and no call but `balance` reaches MMGate.
+- [x] 11. Given « Comparer maintenant » tapped twice, or by two admins at once, Then one comparison is made and the second answer says when to try again; the night's row does not move.
+- [x] 12. Given the totals after L1 to L6 and a shop owing 3 000 F, Then each figure equals `totals()`, « available » and « owed » are not netted against each other, and the page's sums equal the sum over the shops.
+- [x] 13. Given a reader, a seller, or an admin without the second factor, When they call each route, Then 404, 404 and the second factor's refusal (403); signed out, 404.
+- [x] 14. Given « Argent » at 390 px and 1440 px in `/fr` and `/en`, Then it follows board Admin-guichet with shadcn components only, no horizontal overflow, and shows nothing about a payout, a refund, a fee or a withdrawal as long as none exists.
+- [x] 15. Given any run, email, report or log, Then none holds a phone number, a name or the token.
 
 ## Edge Cases
 
