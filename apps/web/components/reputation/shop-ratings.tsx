@@ -38,7 +38,7 @@ export function ShopRatings({ initial, readOnly, now }: { initial: SellerRatings
     setNext(page.next);
   }
 
-  if (!initial.summary && initial.items.length === 0) return <EmptyState art="empty" level={1} title={t("none")} />;
+  if (!initial.summary && initial.items.length === 0) return <EmptyState art="empty" level={1} title={t("none")} description={t("noneDetail")} />;
 
   return (
     <div data-slot="shop-ratings" className="pb-16">

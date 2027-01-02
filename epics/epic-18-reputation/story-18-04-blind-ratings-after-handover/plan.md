@@ -183,7 +183,7 @@ Stars are icons in ink, never the accent colour, always with their text (« 4 su
 | More | Voir plus d'avis | See more ratings |
 | « Ma vitrine » line | Voir les avis de vos lecteurs | See your readers' ratings |
 | Shop's page, title | Les avis de vos lecteurs | Your readers' ratings |
-| Shop's page, none | Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs. | No comment yet. Stars appear from 3 readers. |
+| Shop's page, none (title, then sentence) | Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs. | No comment yet. Stars appear from 3 readers. |
 | Reply | Répondre | Reply |
 | Reply, hint | Votre réponse sera publique. Vous ne pouvez répondre qu'une fois. | Your reply will be public. You can reply only once. |
 | Reply, done | Réponse publiée. | Reply published. |

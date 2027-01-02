@@ -5507,7 +5507,8 @@
     "seller": {
       "storefrontLine": "Voir les avis de vos lecteurs",
       "title": "Les avis de vos lecteurs",
-      "none": "Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs.",
+      "none": "Pas encore de commentaire.",
+      "noneDetail": "Les étoiles s'affichent à partir de 3 lecteurs.",
       "reply": "Répondre",
       "replyHint": "Votre réponse sera publique. Vous ne pouvez répondre qu'une fois.",
       "replyLabel": "Votre réponse",

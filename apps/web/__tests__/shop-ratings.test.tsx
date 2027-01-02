@@ -62,7 +62,8 @@ describe("the shop's ratings (story 18-04)", () => {
 
   it("no rating: the drawn empty state", () => {
     renderWithIntl(<ShopRatings initial={{ summary: null, tags: [], items: [], next: null }} readOnly={false} now={NOW} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Pas encore de commentaire." })).toBeInTheDocument();
+    expect(screen.getByText("Les étoiles s'affichent à partir de 3 lecteurs.")).toBeInTheDocument();
   });
 
   it("a reply over 500 characters is said and cannot be sent", async () => {

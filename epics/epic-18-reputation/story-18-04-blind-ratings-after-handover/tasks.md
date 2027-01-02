@@ -65,6 +65,17 @@ Browser (built app, scratch accounts): the order's block (form, refused phone nu
 
 Not checked: « Remboursement accordé » and « Compte supprimé » in the browser (component and e2e tests only); a suspended shop in the browser; a keyboard-only pass; a real phone.
 
+### Review round 1 (fixed 02/01/2027)
+
+Findings and their outcome are in `plan.md`, « Review findings ». `origin/develop` merged at `3f3a0e88` (08-07, 13-07); `20270102020000_ratings` sorts after every migration merged. The older Result above says what is no longer true of the names, the empty states and the privacy sentence.
+
+- Database (`binah_s1804f1_test`): ratings, its migration, per-account limits and the journal, 36/36.
+- Unit: API `reputation`, `common`, `identity`, `disputes`, `admin`, `shops` 952/952, the legal register and coverage specs 63/63, `packages/shared` 69/69. Web: reputation, account, client messages, legal, navigation, order, parcel, seller and shop files 480/480.
+- `tsc` (api, web, shared), web `oxlint`, `lint:deps`, the check-* scripts: clean.
+- Browser (built app, scratch accounts, `cdt`, own context): « Remboursement accordé », « Compte supprimé » and « Un lecteur » on the shop's page (fr, en; 390, 1440); no comment under 3 readers, public and shop's own page; the privacy sentence; one keyboard-only rating (stars by arrows, tags, comment, send); over 500 characters (comment, reply); a second tab's rating read back; the parcel's block in English; the account's sentence.
+- Not checked: a suspended shop in the browser; a real phone; a real social sign-in without a name.
+- Seen, not changed: after sending, keyboard focus goes back to the page's start (the button leaves the screen).
+
 ### Rollback Notes
 
 Revert the branch’s commits, then apply `apps/api/prisma/rollbacks/20270102020000_ratings.down.sql` (the ratings are lost; nothing else reads the table). The hidden-comment journal lines stay. `RATING_ACCOUNT_LIMIT` is optional.

@@ -5507,7 +5507,8 @@
     "seller": {
       "storefrontLine": "See your readers' ratings",
       "title": "Your readers' ratings",
-      "none": "No comment yet. Stars appear from 3 readers.",
+      "none": "No comment yet.",
+      "noneDetail": "Stars appear from 3 readers.",
       "reply": "Reply",
       "replyHint": "Your reply will be public. You can reply only once.",
       "replyLabel": "Your reply",
