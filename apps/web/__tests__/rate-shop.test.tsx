@@ -58,10 +58,11 @@ describe("rating the shop (story 18-04)", () => {
 
   it("rated from another tab: says so, reads again and shows the first rating", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer(409, { error: { code: "RATING_ALREADY_SENT" } })).mockResolvedValueOnce(answer(200, mine({ stars: 2, comment: "Le premier." })));
-    renderWithIntl(<RateShop orderRef="BNH-0101-0001" storeName="Page 237" view={OPEN} />);
+    const { errors } = renderWithSegment(<RateShop orderRef="BNH-0101-0001" storeName="Page 237" view={OPEN} />, "orders");
     fireEvent.click(screen.getByRole("radio", { name: "5 sur 5" }));
     send();
     expect(await screen.findByText("Le premier.")).toBeInTheDocument();
+    expect(errors).toEqual([]);
     expect(screen.getByText("2 sur 5")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Envoyer mon avis" })).toBeNull();
     expect(toast.error).toHaveBeenCalledWith("Votre avis est déjà envoyé.");

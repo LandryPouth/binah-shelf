@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderRating } from "@/lib/ratings";
-import { renderWithIntl } from "./intl";
+import { renderWithIntl, renderWithSegment } from "./intl";
 
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", async () => {
@@ -52,13 +52,14 @@ describe("the shop rating the reader (story 18-04)", () => {
 
   it("rated from another tab: says so, reads again and shows the first rating", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer(409, { error: { code: "RATING_ALREADY_SENT" } })).mockResolvedValueOnce(answer(200, SENT));
-    renderWithIntl(<RateReader orderRef="BNH-0101-0001" buyerName="Aïcha Ngono" view={OPEN} />);
+    const { errors } = renderWithSegment(<RateReader orderRef="BNH-0101-0001" buyerName="Aïcha Ngono" view={OPEN} />, "sellerParcel");
     fireEvent.click(screen.getByRole("button", { name: "Courtois" }));
     fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(await screen.findByText("Avis envoyé.")).toBeInTheDocument();
     expect(screen.getByText("À l'heure")).toBeInTheDocument();
     expect(screen.queryByText("Courtois")).toBeNull();
     expect(toast.error).toHaveBeenCalledWith("Votre avis est déjà envoyé.");
+    expect(errors).toEqual([]);
     expect(fetch).toHaveBeenLastCalledWith("/api/v1/seller/orders/BNH-0101-0001/rating", expect.objectContaining({ cache: "no-store" }));
   });
 

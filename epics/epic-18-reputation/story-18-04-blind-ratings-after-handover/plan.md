@@ -219,7 +219,7 @@ What was typed stays after a failure. Numbers and plurals go through the catalog
 - **Signed « Aïcha N. »**, as the board and as the desk names people.
 - **A name that cannot be published signs « Un lecteur »** (review 1), read at display time by one pure function, `common/public-signature.ts`: a name the 14-02 guard refuses, or holding a digit, `@`, `/`, `:`, `<` or a dot before a letter (initials « J.P. » excepted), or equal to the email's local part (case ignored). It is not « Compte supprimé » (`author` null, `authorDeleted` false).
 - **Nameless social accounts:** they are named after the email's local part (`social-accounts.service.ts`) and no column says so, for existing accounts or new ones. So any name equal to the local part is withheld, social or not: publishing it would publish most of the address. A reader whose real first name is also their address's local part is signed « Un lecteur »; changing the name in « Mon compte » is the way out. A local part written otherwise in the name (a dot turned into a space) is not recognised.
-- **« Remboursement accordé », not « commande remboursée »:** the decision exists today, the money leaves with 08-07. The mark comes from a dispute's `REFUND_ALL`; 08-20 will add its own refunds inside `fullRefundsAmong`.
+- **« Remboursement accordé », not « commande remboursée »:** the mark is the decision, not the money sent (08-07 sends it). It comes from a dispute's `REFUND_ALL` only: a part refunded (`REFUND_ITEMS`) is not marked. A refund with no dispute (`OWNER`) comes with 08-20, which adds it inside `fullRefundsAmong`.
 - **A refunded order's rating counts:** otherwise a shop could refund a bad rating away.
 - **Hiding is included,** though the spec does not name it: a public text by strangers with no way to take it down is not acceptable, and this costs the owner no new screen. The stars stay, so nobody can buy or beg a better mean.
 - **The comment is not translated:** the words are a person's own, and each translation is paid.
@@ -336,4 +336,4 @@ For 18-06: the 14-02 contact guard (`common/text-guard`) lets through `699 et 12
 - [x] P3-5 AC 2 reads « 4 sur 5 » in the spec and « 4,0 sur 5 » on screen. One decimal, as this plan and the screen: the spec line is corrected.
 - [x] P3-6 The spec's criteria are not boxes: the proof scan does not see them. Made boxes, left unticked until closure.
 - [~] P3-7 The older contact guard (14-02) lets some disguised numbers through. Set aside: not this story's guard; noted for 18-06 under « Left out ».
-- [ ] Merge: the privacy item « e » is also 18-01's; the two boundary rules are not worded as 18-01's.
+- [x] Merge: the privacy item « e » is also 18-01's; the two boundary rules are not worded as 18-01's. Ours is « f »; the two rules are 18-01's text, at its place. **If 18-01 does not merge before this story, rename « f » to « e » at the merge** (and replace the legal hash).
