@@ -24,6 +24,9 @@ export type ErrorContext = {
   disbursementId?: string;
   /** `payment`: the shop whose payout failed (story 08-06): a uuid of ours. */
   storeId?: string;
+  /** `payment`: a refund, or the order one is owed on (story 08-07): uuids of ours. */
+  refundId?: string;
+  orderId?: string;
   /**
    * `payment`: the provider's operation id when our database could not keep it (story 08-01): the
    * only trace left of it. As `IDOPER-…`: bare digits would be scrubbed as a phone number.
@@ -58,6 +61,8 @@ const NEVER_HELD_BACK: ReadonlySet<string> = new Set([
   'PAYMENT_IDOPER_TAKEN',
   'PAYMENT_SENDING_STALE',
   'PAYMENT_REQUIRES_REVIEW',
+  // Story 08-07: one a day a refund, its own timer.
+  'REFUND_WAITING',
   'ESCROW_MISMATCH',
   'ESCROW_RELEASE_FAILED',
 ]);
@@ -73,9 +78,9 @@ const neverHeldBack = ({ source, errorCode = '' }: ErrorContext) =>
 function failureKey(error: unknown, safe: Error, context: ErrorContext): string {
   const frames = (safe.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line));
   const ours = frames.find((line) => !line.includes('node_modules') && !line.includes('node:'));
-  const { source, errorCode, job, step, disbursementId, operationId, storeId, route } = context;
+  const { source, errorCode, job, step, disbursementId, operationId, refundId, orderId, storeId, route } = context;
   // An `HttpException`'s message may hold what changes at each request: not part of the key.
-  return JSON.stringify([safe.name, error instanceof HttpException ? '' : safe.message, source, errorCode, job, step, disbursementId, operationId, storeId, route, frames[0], ours]);
+  return JSON.stringify([safe.name, error instanceof HttpException ? '' : safe.message, source, errorCode, job, step, disbursementId, operationId, refundId, orderId, storeId, route, frames[0], ours]);
 }
 
 /**
@@ -160,7 +165,7 @@ export class SentryErrorReporter extends ErrorReporter {
     try {
       const safe = reportableError(error);
       // A money alert's message is its code alone: without this, every payout's is one issue.
-      const subject = context.disbursementId ?? context.operationId ?? context.storeId ?? '';
+      const subject = context.disbursementId ?? context.refundId ?? context.operationId ?? context.storeId ?? context.orderId ?? '';
       if (!neverHeldBack(context) && this.sentLately(failureKey(error, safe, context))) {
         this.logger.warn(`Report not sent, the same one left under 15 min ago: ${[safe.message, context.source, context.errorCode, context.job, context.step, subject].filter((part) => part !== undefined && part !== '').join(', ')}`);
         return;
@@ -175,6 +180,8 @@ export class SentryErrorReporter extends ErrorReporter {
           ...(context.operationId ? { operationId: context.operationId } : {}),
           ...(context.disbursementId ? { disbursementId: context.disbursementId } : {}),
           ...(context.storeId ? { storeId: context.storeId } : {}),
+          ...(context.refundId ? { refundId: context.refundId } : {}),
+          ...(context.orderId ? { orderId: context.orderId } : {}),
           ...(context.providerRef ? { providerRef: context.providerRef } : {}),
           ...(context.job !== undefined ? { job: String(context.job) } : {}),
           ...(context.step ? { step: context.step } : {}),

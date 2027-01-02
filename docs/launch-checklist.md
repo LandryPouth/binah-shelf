@@ -144,14 +144,15 @@ main :
 
 - [ ] (before: deploy) Answer: must a shop's first payout number also wait 72 h? It changes 08-05 only.
 - [ ] (before: deploy) MMGate ceiling of « binah-api » raised to the expected daily payouts; balance topped up.
-- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too (thirteen or none).
+- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too, and 08-07's `refund_sent` (fourteen or none).
 - [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too.
 
 #### 08-07 · Remboursements, entiers ou partiels ([story](../epics/epic-08-payment/story-08-07-refunds-whole-or-partial/))
 
 - [ ] (before: deploy) MMGate question 15: can another SIM pay an Orange code? If no, set `REFUND_TO_ORANGE=on`. Until then each Orange refund waits for you.
-- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable.
+- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable. With 08-06 the templates are fourteen: set them all or none, or the API refuses to start.
 - [ ] (before: deploy) 08-20 and 08-17 merged before `MONEY_OUT=on`: without the first a failed refund can only be looked at, without the second an unknown one never ends.
+- [ ] (before: deploy) Payment stays closed to readers until 08-20 is live too, not only 08-07 and 08-17 (lines of 08-01 and 08-02): without it a paid order nobody hands over cannot be cancelled nor refunded.
 
 #### 08-09 · Le rapprochement de chaque nuit et la vue de l'argent ([story](../epics/epic-08-payment/story-08-09-reconciliation-and-money-view/))
 
@@ -592,6 +593,10 @@ main :
 
 - [ ] (later) `DROP DATABASE binah14_browser` (copy of the dev database for this story's browser check).
 - [ ] (later) `DROP DATABASE binah14_test` (this worktree's private test database) once the story has landed.
+
+#### 18-01 · Les faits de fiabilité, des deux côtés ([story](../epics/epic-18-reputation/story-18-01-reliability-facts-both-sides/))
+
+- [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
 
 ### Sans échéance
 

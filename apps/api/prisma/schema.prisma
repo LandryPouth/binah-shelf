@@ -88,6 +88,7 @@ model Store {
   /// Story 18-01, owned by `reputation`: its handed-over orders and the faults against it.
   reliabilityFacts  ReliabilityFact[]
   reliabilityFaults ReliabilityFault[]
+  refunds           Refund[]
 
   /// How the shop hands its books over (story 07-03), written by `shops` only: its delivery zones,
   /// its weekly pickup hours (pickup is always at `address`), a note for pickup (≤ 120, CHECK
@@ -1157,6 +1158,9 @@ model Order {
   shopEscrows            OrderEscrow[]         @relation("OrderEscrowShopOfOrder")
   /// Story 18-01: whether and for whom this order counts in the reliability level (`reputation`).
   reliabilityFact        ReliabilityFact?
+  /// What is owed back to the reader (story 08-07), by order and by order and shop together.
+  refunds                Refund[]
+  shopRefunds            Refund[]              @relation("RefundShopOfOrder")
 
   @@unique([buyerId, idempotencyKey])
   /// What the ledger's and the escrow's composite keys point to (story 08-04).
@@ -1196,6 +1200,7 @@ model OrderItem {
   storeDistrict String
   /// When the shop ticked this book as in hand while preparing the parcel (story 07-07); null: not yet.
   pickedAt      DateTime?
+  refunds       RefundItem[]
 
   @@index([orderId])
   @@index([listingId])
@@ -1570,6 +1575,8 @@ enum NotificationKind {
   PAYOUT_SENT
   /// Story 08-06: the operator refused the shop's payout number, to its owner's account number.
   PAYOUT_NUMBER_REFUSED
+  /// A refund of theirs was sent to the number that paid (story 08-07).
+  REFUND_SENT
 }
 
 enum NotificationChannel {
@@ -2306,6 +2313,8 @@ model ProviderOperation {
   dialUntil    DateTime?
   /// The order's payment it brought in, held since (story 08-04).
   escrow       OrderEscrow?
+  /// The refunds of the money this collection brought (story 08-07).
+  refunds      Refund[]
 
   @@unique([intentId], map: "ProviderOperation_one_open", where: raw("\"state\" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN')"))
   @@index([intentId, createdAt])
@@ -2372,6 +2381,8 @@ model Disbursement {
   operations  ProviderOperation[]
   /// The payout it pays, when of kind SHOP (story 08-06).
   payout      Payout?
+  /// The refund it sends (story 08-07), when its kind is REFUND.
+  refund      Refund?
 
   @@unique([kind, originId], map: "Disbursement_once_per_origin", where: raw("\"retryOfId\" IS NULL"))
   @@index([status, nextStepAt])
@@ -2602,6 +2613,83 @@ model PayoutNumber {
   @@unique([storeId], map: "PayoutNumber_one_first", where: raw("NOT \"change\" AND \"activeFrom\" IS NOT NULL"))
   @@index([storeId, createdAt])
   @@index([status, nextHolderCheckAt])
+}
+
+enum RefundCause {
+  SHOP_CANCELLED
+  NOT_HANDED_OVER_7D
+  DISPUTE_AGREED
+  DISPUTE_DECIDED
+  LATE_PAYMENT
+  DOUBLE_PAYMENT
+  SHOP_SUSPENDED_PAID
+  OWNER
+}
+
+/// CLOSED: paid another way, by the owner (story 08-20).
+enum RefundStatus {
+  WAITING_OWNER
+  QUEUED
+  HELD
+  PAID
+  FAILED
+  CLOSED
+}
+
+/// One sum owed to one reader for one order and one cause (story 08-07). Written by `payments` only;
+/// never a number in it. Its amounts never change, what was sent only grows (triggers).
+/// @personal
+model Refund {
+  id             String            @id @db.Uuid
+  orderId        String            @db.Uuid
+  order          Order             @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  storeId        String            @db.Uuid
+  store          Store             @relation(fields: [storeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderOfStore   Order             @relation("RefundShopOfOrder", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict, onUpdate: Restrict)
+  cause          RefundCause
+  /// The dispute, the collection, or the order (08-20): unique, so a cause refunds once.
+  originId       String            @unique @db.Uuid
+  /// The collection given back: its number and operator.
+  operationId    String            @db.Uuid
+  operation      ProviderOperation @relation(fields: [operationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Nothing is left held (or the whole payment set aside) once it is booked.
+  whole          Boolean
+  /// The refunded books, without fee nor delivery; 0 for money set aside.
+  booksXaf       Int
+  /// Whole CFA francs owed.
+  amountXaf      Int
+  /// What MMGate confirmed as sent.
+  paidXaf        Int               @default(0)
+  status         RefundStatus
+  /// A code, when WAITING_OWNER, HELD, FAILED or CLOSED.
+  reason         String?
+  /// The current disbursement.
+  disbursementId String?           @unique @db.Uuid
+  disbursement   Disbursement?     @relation(fields: [disbursementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// When the owner was last told it waits or failed.
+  alertedAt      DateTime?
+  createdAt      DateTime          @default(now())
+  settledAt      DateTime?
+  items          RefundItem[]
+
+  @@index([orderId])
+  @@index([operationId])
+  @@index([status, createdAt])
+}
+
+/// A book line of a refund, as it was refunded (story 08-07): never changed.
+/// @personal
+model RefundItem {
+  refundId    String    @db.Uuid
+  refund      Refund    @relation(fields: [refundId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItemId String    @db.Uuid
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  quantity    Int
+  /// The books' price, without fee.
+  amountXaf   Int
+
+  @@id([refundId, orderItemId])
+  @@index([orderItemId])
 }
 
 enum OwnerEntryKind {

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useHandoverWords } from "@/components/orders/handover-words";
 import { OrderTimeline } from "@/components/orders/order-timeline";
 import { ShopEscrowLine } from "@/components/orders/escrow-line";
+import { ShopRefundLine } from "@/components/orders/refund-line";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link } from "@/i18n/navigation";
@@ -20,8 +21,11 @@ import type { OrderEscrow } from "@/lib/escrow";
 import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
+import { type OrderRefunds, refundedWhole } from "@/lib/refunds";
 import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, pickItem } from "@/lib/seller-parcel";
 import { HandoverEntry } from "./handover-entry";
+
+const NO_REFUND: OrderRefunds = { refunds: [], shopReceivesXaf: null };
 
 /**
  * « Préparer un colis » (story 07-07; boards Vendeur-commande and Vendeur-commande-mobile): where
@@ -31,9 +35,11 @@ import { HandoverEntry } from "./handover-entry";
  * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ». Story 09-02:
  * the progress bar is the order's timeline, the same as the reader's (`OrderTimeline`). `readOnly` (a
  * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
- * `children`: the order's « Litige » (story 09-04), shown under the timeline.
+ * `children`: the order's « Litige » (story 09-04), shown under the timeline. Story 08-07: what was
+ * refunded, and « Pour vous » what the shop still receives; a ready parcel refunded whole says so
+ * in place of the handover.
  */
-export function ParcelView({ parcel: initial, escrow = null, readOnly = false, children }: { parcel: SellerParcel; escrow?: OrderEscrow | null; readOnly?: boolean; children?: React.ReactNode }) {
+export function ParcelView({ parcel: initial, escrow = null, refunds = NO_REFUND, readOnly = false, children }: { parcel: SellerParcel; escrow?: OrderEscrow | null; refunds?: OrderRefunds; readOnly?: boolean; children?: React.ReactNode }) {
   const t = useTranslations("sellerParcel");
   const refresh = useRefreshWithLoading();
   const trackLoading = useTrackLoading();
@@ -132,6 +138,11 @@ export function ParcelView({ parcel: initial, escrow = null, readOnly = false, c
                 </Button>
               ) : parcel.status === "HANDED_OVER" ? (
                 <HandedOver parcel={parcel} />
+              ) : refundedWhole(refunds.refunds) ? (
+                // Story 08-07: the reader has their money back, so no handover is offered.
+                <output data-slot="parcel-refunded-whole" className="mt-6 block rounded-dialog border border-line bg-mist p-4.5 font-semibold text-ink">
+                  {t("money.refund.whole")}
+                </output>
               ) : (
                 <>
                   <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
@@ -147,7 +158,7 @@ export function ParcelView({ parcel: initial, escrow = null, readOnly = false, c
 
         <aside className="grid gap-6">
           <Buyer parcel={parcel} />
-          <Money parcel={parcel} escrow={escrow} />
+          <Money parcel={parcel} escrow={escrow} refunds={refunds} />
         </aside>
       </div>
     </div>
@@ -238,11 +249,13 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
   );
 }
 
-function Money({ parcel, escrow }: { parcel: SellerParcel; escrow: OrderEscrow | null }) {
+function Money({ parcel, escrow, refunds }: { parcel: SellerParcel; escrow: OrderEscrow | null; refunds: OrderRefunds }) {
   const t = useTranslations("sellerParcel");
   const price = useFormat().price;
   const { booksXaf, deliveryFeeXaf, shopFeeXaf, payoutXaf } = parcel.money;
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
+  // Story 08-07: after a refund, « Pour vous » is what is left, and the difference is said.
+  const forYou = refunds.shopReceivesXaf ?? payoutXaf;
   return (
     <section aria-labelledby="parcel-money" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
       <h2 id="parcel-money" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
@@ -259,9 +272,16 @@ function Money({ parcel, escrow }: { parcel: SellerParcel; escrow: OrderEscrow |
             <dd className="text-right font-mono text-ink">− {price(shopFeeXaf)}</dd>
           </>
         ) : null}
+        {forYou < payoutXaf ? (
+          <>
+            <dt className="text-ink-2">{t("money.refunded")}</dt>
+            <dd className="text-right font-mono text-ink">− {price(payoutXaf - forYou)}</dd>
+          </>
+        ) : null}
         <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
-        <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
+        <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(forYou)}</dd>
       </dl>
+      <ShopRefundLine refunds={refunds.refunds} shopReceivesXaf={refunds.shopReceivesXaf} handedOver={parcel.status === "HANDED_OVER"} />
       <ShopEscrowLine escrow={escrow} />
     </section>
   );

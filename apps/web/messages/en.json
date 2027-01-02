@@ -1130,7 +1130,25 @@
       "stopped": "Your payment is held.",
       "dispute": "Your payment is held during the dispute.",
       "refund": "Your payment is held: a refund is due to you.",
-      "released": "Payment credited to the bookshop on {date}."
+      "released": "Payment credited to the bookshop on {date}.",
+      "refunded": "Your money is being given back to you."
+    },
+    "refund": {
+      "pending": "Refund of {amount} in progress.",
+      "pendingBooks": "Refund of {amount} in progress, for {titles}.",
+      "done": "{amount} refunded on {date}, to the number that paid.",
+      "late": {
+        "pending": "Payment received after it expired. Refund of {amount} in progress.",
+        "done": "Payment received after it expired, refunded on {date}: {amount}."
+      },
+      "twice": {
+        "pending": "This order was already paid. Refund of {amount} in progress.",
+        "done": "This order was already paid: {amount} refunded on {date}."
+      },
+      "suspended": {
+        "pending": "The shop is no longer open. Refund of {amount} in progress.",
+        "done": "The shop is no longer open: {amount} refunded on {date}."
+      }
     }
   },
   "serviceFee": {
@@ -3192,6 +3210,12 @@
         "dispute": "Held during the dispute.",
         "refund": "Held: a refund is due to the reader.",
         "released": "Available since {date}."
+      },
+      "refunded": "Refunded to the reader",
+      "refund": {
+        "books": "{titles}: refunded to the reader. You receive {amount} for the rest.",
+        "whole": "Order refunded to the reader: do not hand this parcel over.",
+        "wholeHandedOver": "Order refunded to the reader. You receive nothing for it."
       }
     },
     "errors": {
@@ -4238,7 +4262,10 @@
       "SECOND_FACTOR_FAILED": "Wrong verification code",
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
       "SECOND_FACTOR_RESET": "Second factor reset",
-      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf"
+      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf",
+      "REFUND_CREATED": "Refund owed to the reader",
+      "REFUND_SENT": "Refund sent",
+      "REFUND_FAILED": "Refund refused by the operator"
     },
     "actors": {
       "you": "You",
@@ -4687,7 +4714,6 @@
       "binah": "Binah Shelf",
       "photos": "Photos",
       "photo": "Photo {n}",
-      "refundLater": "This refund is owed to you.",
       "kinds": {
         "OPENED": "Reported: {reason}",
         "DISAGREE": "Does not agree: {reason}",
@@ -4701,7 +4727,11 @@
         "DECIDED_REFUND_ITEMS": "Decided: refund of {titles}",
         "DECIDED_NO_REFUND": "Decided: no refund"
       },
-      "decidedRefundLater": "Any refund decided here is owed to the reader."
+      "refund": {
+        "pending": "Refund of {amount} in progress.",
+        "done": "{amount} refunded to the reader on {date}.",
+        "soon": "The refund leaves in the next few minutes."
+      }
     },
     "status": {
       "OPEN_reader": "{shop} received your report and answers within 48 h.",
@@ -4799,7 +4829,7 @@
       "items": "The ticked books",
       "confirm": "Refund",
       "done": "Refund recorded.",
-      "later": "The reader will see that this refund is owed to them."
+      "later": "Binah Shelf refunds the reader from the money of their order: you have nothing to send them."
     },
     "disagree": {
       "action": "I do not agree",
@@ -4930,19 +4960,20 @@
       "confirm": {
         "title": "Decide dispute {ref}?",
         "choice": "{outcome}{count, plural, =0 {} one { (# book)} other { (# books)}} · {side}.",
-        "description": "The decision is final: the reader and the shop see it and are told. No money moves here.",
+        "description": "The decision is final: the reader and the shop see it and are told.",
+        "noRefund": "Nothing is refunded.",
         "cancel": "Go back",
         "action": "Decide",
         "badFaith": "False statement: the decision counts double."
       },
       "done": "Dispute {ref} decided.",
-      "noMoney": "No money is sent from here: any refund decided is still owed to the reader.",
       "outcomeNone": "Choose a decision.",
       "sideNone": "Choose in whose favour.",
       "badFaith": {
         "SHOP": "The shop made a false statement (counts double)",
         "READER": "The reader made a false statement (counts double)"
-      }
+      },
+      "money": "The refund leaves by itself after your decision. It waits for you if the paying number is uncertain, if it is an Orange number while sendings to Orange are not open, or if the amount is above the limit for one sending; once the day’s limit is reached, it leaves later."
     },
     "errors": {
       "refused": "Your desk session has expired.",

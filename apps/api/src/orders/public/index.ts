@@ -7,7 +7,7 @@
 export { OrdersModule } from '../orders.module.js';
 export { OrderPayments, type MarkPaidResult } from '../mark-paid.js';
 // Story 08-01: what `payments` reads of an order (buyer, status, total, hold end, the number to prefill).
-export { lockPaymentOrder, paymentOrder, type PaymentOrder, settledOrderWhere, shopCanTakeOrder } from '../payment-facts.js';
+export { lockOrderShop, lockPaymentOrder, paymentOrder, type PaymentOrder, settledOrderWhere, shopCanTakeOrder } from '../payment-facts.js';
 // Story 08-01: `payments` says here that an order is being paid, so its reader cannot cancel it.
 export { OrderCancelGuards } from '../order-cancel-guards.js';
 // `OrderExpiry` and the job's name are exported for the e2e of story 07-05 only (it runs the

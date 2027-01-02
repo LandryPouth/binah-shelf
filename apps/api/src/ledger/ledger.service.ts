@@ -69,6 +69,12 @@ export async function balanceOf(db: Pick<Prisma.TransactionClient, 'ledgerEntry'
   return naturalXaf(account, francs(_sum.amountXaf));
 }
 
+/** What the entry of one origin booked on `account`, on its natural side; 0 when nothing was booked for it. */
+export async function bookedOn(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>, origin: LedgerOrigin, account: LedgerAccount): Promise<number> {
+  const { _sum } = await db.ledgerEntry.aggregate({ where: { account, transaction: { originKind: origin.kind, originId: origin.id } }, _sum: { amountXaf: true } });
+  return naturalXaf(account, francs(_sum.amountXaf));
+}
+
 /** The shops whose `account` is at `minXaf` or more, on its natural side: the 10:00 batch's candidates (08-06). */
 export async function shopsWithAtLeast(db: Pick<Prisma.TransactionClient, 'ledgerEntry'>, account: LedgerAccount, minXaf: number): Promise<string[]> {
   const rows = await db.ledgerEntry.groupBy({ by: ['storeId'], where: { account, storeId: { not: null } }, _sum: { amountXaf: true } });

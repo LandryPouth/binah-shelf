@@ -1616,6 +1616,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{ref}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderRefundsController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerOrderRefundsController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-verifications": {
         parameters: {
             query?: never;
@@ -2904,6 +2936,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["AdminEscrowController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{ref}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminRefundsController_read"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5812,6 +5860,39 @@ export interface components {
             /** @description Always masked */
             numberMasked: string | null;
             last: components["schemas"]["LastPayoutDto"] | null;
+        };
+        /** @enum {string} */
+        RefundCause: "SHOP_CANCELLED" | "NOT_HANDED_OVER_7D" | "DISPUTE_AGREED" | "DISPUTE_DECIDED" | "LATE_PAYMENT" | "DOUBLE_PAYMENT" | "SHOP_SUSPENDED_PAID" | "OWNER";
+        /**
+         * @description IN_PROGRESS covers a refund waiting or refused too: the money is owed and followed
+         * @enum {string}
+         */
+        RefundState: "IN_PROGRESS" | "REFUNDED";
+        OrderRefundDto: {
+            /** @description Whole CFA francs */
+            amountXaf: number;
+            /** @description The refunded books’ titles, as the order kept them; none for a payment given back whole (late, twice, suspended shop) */
+            books: string[];
+            /** @description Nothing of the order, or of that payment, is left */
+            whole: boolean;
+            cause: components["schemas"]["RefundCause"];
+            /** @description IN_PROGRESS covers a refund waiting or refused too: the money is owed and followed */
+            state: components["schemas"]["RefundState"];
+            /**
+             * Format: date-time
+             * @description When it was sent once REFUNDED, else when it was decided
+             */
+            at: string;
+        };
+        OrderRefundsDto: {
+            /** @description The oldest first */
+            refunds: components["schemas"]["OrderRefundDto"][];
+        };
+        SellerOrderRefundsDto: {
+            /** @description The oldest first */
+            refunds: components["schemas"]["OrderRefundDto"][];
+            /** @description Whole CFA francs the shop still receives for the order; null when nothing was refunded from it */
+            shopReceivesXaf: number | null;
         };
         VerifiedPhoneDto: {
             /**
@@ -13412,6 +13493,99 @@ export interface operations {
             };
         };
     };
+    OrderRefundsController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is given back on the reader’s own order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRefundsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrderRefundsController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was refunded from the order’s money, and what the shop still receives; a suspended shop still reads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderRefundsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     PhoneVerificationController_mine: {
         parameters: {
             query?: never;
@@ -18278,6 +18452,46 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminRefundsController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As the reader’s route, for any order; never a number */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRefundsDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
