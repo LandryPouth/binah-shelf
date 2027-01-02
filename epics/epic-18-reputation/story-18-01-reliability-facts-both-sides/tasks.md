@@ -94,4 +94,14 @@ Built as planned; what differs is in `plan.md` « Taken while implementing ».
 - A deadline is looked for in orders paid in the last 9 days: a job down longer forgets it, in the shop's favour.
 - 08-20 will add ends of a paid order: `missedDeadlines` reads the paid statuses only, so it must decide what an order cancelled unaccepted counts.
 
+### Review round 1 (findings in `plan.md` « Review findings »)
+
+Tests on the tree with develop merged (08-07), single files, on `binah_s1801f1_test`; no full suite nor verify.
+
+- API e2e: `reliability` 30/30 and its migration 6/6; `refunds` 31/31; `disputes-admin` 13/13. The four files in one run on a loaded machine had 15 failures (20 s timeouts and what followed them) in `refunds` and `reliability`; each passed run by itself.
+- API unit (`reputation`, `disputes`, `orders`, `moderation`, `listings`, `common`, routes, register): 929/932 in 76 files; the 3 are 5 s timeouts of `env.spec.ts` under load, 21/21 alone.
+- Web, 20 files touched or neighbouring: 331/331. `typecheck`, `lint` (with the `check-*` scripts), `lint:deps`: green.
+- Browser (`cdt`, production build, 390 and 1440, fr and en): the reader's and the shop's pages with the new texts, the suspended shop's line, the admin's « réservé » state, a decided dispute with and without the tick. The suspended line's left alignment was changed after the screenshots and checked by removing the class in the page, not rebuilt.
+- Not checked: the decision's confirmation in the browser (component test only), full verify, review capture.
+
 ### Rollback Notes
