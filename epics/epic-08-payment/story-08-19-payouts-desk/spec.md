@@ -41,18 +41,18 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 ## Acceptance Criteria
 
-- [ ] 1. Given the gate stopped by a 307, When the owner restarts with a reason and the shown `stopId`, Then it is open, one journal line names them and the reason, and each queued payout leaves once. Given the button clicked twice, Then one restart; the second answers the page's fresh state, not an error.
-- [ ] 2. Given a newer stop than the one shown, Then 409 `STOP_CHANGED`, nothing restarts, and the page shows the new cause.
-- [ ] 3. Given D3, When « Relancer » is clicked, twice, in two tabs, Then one `resume`, one call of 4 001 F, one journal line.
-- [ ] 4. Given a held payout of a suspended shop, or whose number changed, Then « Relancer » answers 409 and changes nothing; « Annuler » works.
-- [ ] 5. Given D1 and D2, When cancelled, Then those entries, the payout `FAILED` with `CANCELLED`, the shop's figure is right. Twice: the second answers 409 `PAYOUT_NOT_CANCELLABLE`, nothing more is written.
-- [ ] 6. Given « Annuler » and the job at once, Then either it is cancelled and nothing leaves, or it left and the button is refused. « Annuler » and « Relancer » at once: one wins.
-- [ ] 7. Given an unknown payout, Then the three actions answer 409 and the page offers none.
-- [ ] 8. Given a payout refused with 310, When « Le numéro est bon » is clicked, Then the next batch pays the shop on the same number, in a new payout; refused again, it blocks again.
-- [ ] 9. Given a shop, a reader or signed out, Then 404 on the six routes, signed out too (rule D2); an admin without the second factor, 403; and nothing is written. Given an admin who owns the shop, Then 409 `OWN_SHOP`.
-- [ ] 10. Given no reason, 9 or 301 characters, Then 400 and nothing changes.
-- [ ] 11. Given the page, its states and dialogs at 390 px and 1440 px, `/fr` and `/en`, Then every text of plan.md, shadcn components only, no horizontal overflow, no whole number anywhere.
-- [ ] 12. Given a crash before the commit of any action, Then nothing of it remains, journal included.
+- [x] 1. Given the gate stopped by a 307, When the owner restarts with a reason and the shown `stopId`, Then it is open, one journal line names them and the reason, and each queued payout leaves once. Given the button clicked twice, Then one restart; the second answers the page's fresh state, not an error.
+- [x] 2. Given a newer stop than the one shown, Then 409 `STOP_CHANGED`, nothing restarts, and the page shows the new cause.
+- [x] 3. Given D3, When « Relancer » is clicked, twice, in two tabs, Then one `resume`, one call of 4 001 F, one journal line.
+- [x] 4. Given a held payout of a suspended shop, or whose number changed, Then « Relancer » answers 409 and changes nothing; « Annuler » works.
+- [x] 5. Given D1 and D2, When cancelled, Then those entries, the payout `FAILED` with `CANCELLED`, the shop's figure is right. Twice: the second answers 409 `PAYOUT_NOT_CANCELLABLE`, nothing more is written.
+- [x] 6. Given « Annuler » and the job at once, Then either it is cancelled and nothing leaves, or it left and the button is refused. « Annuler » and « Relancer » at once: one wins.
+- [x] 7. Given an unknown payout, Then the three actions answer 409 and the page offers none.
+- [x] 8. Given a payout refused with 310, When « Le numéro est bon » is clicked, Then the next batch pays the shop on the same number, in a new payout; refused again, it blocks again.
+- [x] 9. Given a shop, a reader or signed out, Then 404 on the six routes, signed out too (rule D2); an admin without the second factor, 403; and nothing is written. Given an admin who owns the shop, Then 409 `OWN_SHOP`.
+- [x] 10. Given no reason, 9 or 301 characters, Then 400 and nothing changes.
+- [x] 11. Given the page, its states and dialogs at 390 px and 1440 px, `/fr` and `/en`, Then every text of plan.md, shadcn components only, no horizontal overflow, no whole number anywhere.
+- [x] 12. Given a crash before the commit of any action, Then nothing of it remains, journal included.
 
 ## Edge Cases
 

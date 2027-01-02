@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-02T06:47:11.916Z",
+  "story": "epics/epic-08-payment/story-08-19-payouts-desk",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "deep",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-02T06:47:06.613Z",
+    "git": {
+      "commit": "432c81903c8ff623f054bd9d0f17c4fd83d367c5",
+      "shortCommit": "432c819",
+      "branch": "story-08-19-payouts-desk",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f2e89c0abd3e7f406979c0a4e8ad7e443cb6c9a2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
