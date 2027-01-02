@@ -45,6 +45,7 @@ Le tag `job` donne la tâche :
 | 16 | nouvelle demande du nom du titulaire d'un numéro de versement |
 | 17 | libération du séquestre et alerte des 7 jours ([« Le séquestre n'est pas libéré »](#le-séquestre-nest-pas-libéré)) |
 | 18 | envoi de l'argent (versements et remboursements) |
+| 23 | faits de fiabilité des lecteurs et des boutiques, chaque heure (story 18-01) ; une commande, un litige ou une annonce qui échoue est repris au passage suivant |
 
 1. La pile dans Sentry et les lignes `cron-…` de même `requestId` dans Render.
 2. La base répond-elle (`?deep=1`) ? Une coupure fait échouer plusieurs tâches à la fois.

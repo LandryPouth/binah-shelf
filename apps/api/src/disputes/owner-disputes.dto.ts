@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 import { CharLength } from '../common/validation/char-length.js';
 import { DisputeDecidedAgainst, DisputeEntryKind, DisputeEscalatedBy, DisputeOutcome, DisputeReason, DisputeSide, DisputeStatus, OrderStatus } from '../generated/prisma/enums.js';
 import { DECIDED_AGAINST, DECISION_OUTCOMES, DECISION_REASON_MAX, DECISION_REASON_MIN, type DecidedAgainst, type DecisionOutcome } from './dispute-decision.js';
@@ -31,6 +31,11 @@ export class DecideDisputeDto {
   @ApiProperty({ enum: DECIDED_AGAINST, enumName: 'DisputeDecidedAgainst', description: 'A refund: SHOP or NONE; no refund: READER (« en faveur de la boutique ») or NONE (« sans suite »)' })
   @IsIn(DECIDED_AGAINST)
   decidedAgainst: DecidedAgainst;
+
+  @ApiPropertyOptional({ type: Boolean, description: 'Story 18-01: that party made a false statement (its fault counts double). False when absent; with NONE, DISPUTE_DECISION_INVALID.' })
+  @IsOptional()
+  @IsBoolean()
+  badFaith?: boolean;
 
   @ApiProperty({ minLength: DECISION_REASON_MIN, maxLength: DECISION_REASON_MAX, example: 'Les photos montrent des pages manquantes que l’annonce ne disait pas.' })
   @Transform(tidy)
@@ -115,6 +120,7 @@ export class OwnerDisputeDto {
   @ApiProperty({ type: Date, nullable: true }) decidedAt: Date | null;
   @ApiProperty({ type: String, nullable: true }) decisionReason: string | null;
   @ApiProperty({ enum: DisputeDecidedAgainst, enumName: 'DisputeDecidedAgainst', nullable: true }) decidedAgainst: DisputeDecidedAgainst | null;
+  @ApiProperty({ description: 'Story 18-01: the owner ticked a false statement against that side' }) badFaith: boolean;
   @ApiProperty({ type: [DisputeItemDto], description: 'Every line of the order, with the listing’s photo and the copy’s photos today' }) items: DisputeItemDto[];
   @ApiProperty({ type: [DisputeEntryDto] }) entries: DisputeEntryDto[];
   @ApiProperty({ type: DisputeHistoryDto }) history: DisputeHistoryDto;

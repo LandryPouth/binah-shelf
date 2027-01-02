@@ -85,6 +85,9 @@ model Store {
   /// Its ledger lines and the held payments of its orders (story 08-04).
   ledgerEntries     LedgerEntry[]
   escrows           OrderEscrow[]
+  /// Story 18-01, owned by `reputation`: its handed-over orders and the faults against it.
+  reliabilityFacts  ReliabilityFact[]
+  reliabilityFaults ReliabilityFault[]
   refunds           Refund[]
 
   /// How the shop hands its books over (story 07-03), written by `shops` only: its delivery zones,
@@ -560,6 +563,9 @@ model User {
   disputesOpened          Dispute[]                @relation("DisputeOpener")
   disputeMessages         DisputeMessage[]         @relation("DisputeMessageAuthor")
   disputesDecided         Dispute[]                @relation("DisputeDecider")
+  /// Story 18-01, owned by `reputation`: the handed-over orders as a reader, and the faults against this account.
+  reliabilityFacts        ReliabilityFact[]
+  reliabilityFaults       ReliabilityFault[]
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1150,6 +1156,8 @@ model Order {
   /// The same rows by order and shop together: the database refuses one that names another shop.
   shopLedgerEntries      LedgerEntry[]         @relation("LedgerEntryShopOfOrder")
   shopEscrows            OrderEscrow[]         @relation("OrderEscrowShopOfOrder")
+  /// Story 18-01: whether and for whom this order counts in the reliability level (`reputation`).
+  reliabilityFact        ReliabilityFact?
   /// What is owed back to the reader (story 08-07), by order and by order and shop together.
   refunds                Refund[]
   shopRefunds            Refund[]              @relation("RefundShopOfOrder")
@@ -1161,6 +1169,8 @@ model Order {
   @@index([storeId, status])
   /// « Les plus demandés » (story 16-03): the orders paid over the last 30 days.
   @@index([status, paidAt])
+  /// The orders handed over since a date, read by the reliability job (story 18-01).
+  @@index([handedOverAt])
   /// The expiry sweep's read (story 07-05): unpaid orders past their 15 minutes, oldest first.
   @@index([holdExpiresAt], map: "Order_pending_holdExpiresAt_idx", where: raw("\"status\" = 'PENDING_PAYMENT'"))
 }
@@ -2130,8 +2140,11 @@ model Dispute {
   decidedBy              User?                  @relation("DisputeDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   /// Shown to both parties as written; 10–500 code points (CHECK `Dispute_decision_reason_range`).
   decisionReason         String?
-  /// Read by 08-08's trust option and epic 18; never shown to the parties.
+  /// Read by 08-08's trust option and epic 18; shown to that party only, on its own reliability page.
   decidedAgainst         DisputeDecidedAgainst?
+  /// The owner found that party made a false statement (story 18-01): counts double. CHECK
+  /// `Dispute_bad_faith_side`: only with a side (SHOP or READER).
+  badFaith               Boolean                @default(false)
   messages               DisputeMessage[]
 
   @@unique([orderId], map: "Dispute_one_open_per_order", where: raw("\"status\" IN ('OPEN', 'SHOP_ANSWERED', 'ESCALATED')"))
@@ -2755,4 +2768,79 @@ model OwnerEntry {
   createdAt   DateTime
 
   @@index([createdAt, id])
+}
+
+// --- Reliability (story 18-01), owned by `reputation` ---
+
+enum ReliabilityParty {
+  READER
+  SHOP
+}
+
+/// What counts against a party. One table of weights for both (`reliability-rules.ts`).
+enum ReliabilityFaultKind {
+  DISPUTE_LOST
+  DISPUTE_BAD_FAITH
+  ACCEPT_DEADLINE_MISSED
+  LISTING_MISLEADING
+}
+
+enum ReliabilityOrigin {
+  DISPUTE
+  ORDER_DEADLINE
+  LISTING_REMOVAL
+}
+
+/// One handed-over order (story 18-01). `settledAt` null: it waits for the dispute window or an open
+/// dispute, and counts for nobody (CHECK `ReliabilityFact_waiting`). Once settled, `forReader` and
+/// `forShop` say for whom it counts; no reason is kept for an order that does not. Written by
+/// `reputation/reliability` only.
+/// @personal
+model ReliabilityFact {
+  orderId   String    @id @db.Uuid
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  readerId  String    @db.Uuid
+  reader    User      @relation(fields: [readerId], references: [id], onDelete: Restrict)
+  storeId   String    @db.Uuid
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The order's `handedOverAt`.
+  at        DateTime
+  settledAt DateTime?
+  forReader Boolean   @default(false)
+  forShop   Boolean   @default(false)
+
+  @@index([readerId, storeId, at])
+  @@index([storeId, at])
+  @@index([at])
+  @@index([at, orderId], map: "ReliabilityFact_waiting_idx", where: raw("\"settledAt\" IS NULL"))
+}
+
+/// One fault against a reader (`userId`) or a shop (`storeId`), never both (CHECK
+/// `ReliabilityFault_party`), in half points (CHECK `ReliabilityFault_points`). Once per origin; voided
+/// (both columns, CHECK `ReliabilityFault_void_whole`) when its origin is reversed. A dated record: its
+/// origin has no foreign key, and it keeps the order's ref or the removed book's title. Erased with a
+/// reader's account. Written by `reputation/reliability` only.
+/// @personal
+model ReliabilityFault {
+  id         String               @id @default(uuid()) @db.Uuid
+  party      ReliabilityParty
+  userId     String?              @db.Uuid
+  user       User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId    String?              @db.Uuid
+  store      Store?               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  kind       ReliabilityFaultKind
+  halfPoints Int
+  originKind ReliabilityOrigin
+  originId   String               @db.Uuid
+  orderRef   String?
+  title      String?
+  at         DateTime
+  expiresAt  DateTime
+  voidedAt   DateTime?
+  voidReason String?
+  createdAt  DateTime             @default(now())
+
+  @@unique([originKind, originId])
+  @@index([userId, expiresAt])
+  @@index([storeId, expiresAt])
 }

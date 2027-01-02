@@ -15,3 +15,5 @@ export { DecideDisputeDto, OwnerDisputeCountDto, OwnerDisputeDto, OwnerDisputeLi
 export { DISPUTE_ESCALATION_JOB, DisputeSweeps } from '../dispute-sweeps.service.js';
 // Story 08-13, for its e2e only: an opening at a chosen time (the API's clock).
 export { DisputesService } from '../disputes.service.js';
+// Story 18-01: what `reputation` reads of a dispute (an order's verdicts, the decisions against a party).
+export { decisionsAgainst, disputeVerdicts, type DisputeVerdict, type LostDispute } from '../reliability-facts.js';

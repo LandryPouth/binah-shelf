@@ -34,6 +34,7 @@ import { CartModule } from './cart/public/index.js';
 import { OrdersModule } from './orders/public/index.js';
 import { PaymentsModule } from './payments/public/index.js';
 import { PublicPricingModule } from './pricing/public/index.js';
+import { ReliabilityModule } from './reputation/public/index.js';
 import { ShopsModule } from './shops/shops.module.js';
 
 @Module({
@@ -61,6 +62,7 @@ import { ShopsModule } from './shops/shops.module.js';
     OrdersModule,
     PaymentsModule,
     PublicPricingModule,
+    ReliabilityModule,
     PhoneVerificationModule,
     ShopsModule,
     SellerModule,

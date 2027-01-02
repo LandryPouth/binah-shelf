@@ -7623,6 +7623,98 @@
         ]
       }
     },
+    "/v1/me/reliability": {
+      "get": {
+        "operationId": "ReliabilityController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The reader’s own level, counted orders and faults; `Cache-Control: no-store`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReliabilityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the route takes no parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reliability"
+        ]
+      }
+    },
+    "/v1/seller/reliability": {
+      "get": {
+        "operationId": "SellerReliabilityController_shop",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The shop’s own level, counted orders and faults; `Cache-Control: no-store`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReliabilityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the route takes no parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED\n\nUNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not a seller; SHOP_NOT_APPROVED: no approved or suspended shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reliability"
+        ]
+      }
+    },
     "/v1/shop-application": {
       "get": {
         "operationId": "ShopApplicationController_find",
@@ -21982,6 +22074,101 @@
           "shopRateBps"
         ]
       },
+      "ReliabilityLevel": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "VERY_RELIABLE",
+          "RELIABLE",
+          "TO_WATCH"
+        ]
+      },
+      "ReliabilityFaultKind": {
+        "type": "string",
+        "enum": [
+          "DISPUTE_LOST",
+          "DISPUTE_BAD_FAITH",
+          "ACCEPT_DEADLINE_MISSED",
+          "LISTING_MISLEADING"
+        ]
+      },
+      "ReliabilityFaultDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReliabilityFaultKind"
+              }
+            ]
+          },
+          "points": {
+            "type": "number",
+            "description": "0.5, 1 or 2",
+            "example": 1
+          },
+          "orderRef": {
+            "type": "string",
+            "nullable": true,
+            "description": "The order concerned; null for a removed listing"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "The book of the removed listing; null otherwise"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string",
+            "description": "It stops counting after this instant"
+          }
+        },
+        "required": [
+          "kind",
+          "points",
+          "orderRef",
+          "title",
+          "at",
+          "until"
+        ]
+      },
+      "ReliabilityDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReliabilityLevel"
+              }
+            ]
+          },
+          "handedOver": {
+            "type": "number",
+            "description": "Handed-over orders that count over the last 12 months"
+          },
+          "faults": {
+            "description": "The live faults, newest first, 50 at most",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityFaultDto"
+            }
+          },
+          "moreFaults": {
+            "type": "number",
+            "description": "Live faults beyond the 50 shown; they weigh in the level too"
+          }
+        },
+        "required": [
+          "level",
+          "handedOver",
+          "faults",
+          "moreFaults"
+        ]
+      },
       "StoreSpeciality": {
         "type": "string",
         "enum": [
@@ -26197,6 +26384,10 @@
               }
             ]
           },
+          "badFaith": {
+            "type": "boolean",
+            "description": "Story 18-01: the owner ticked a false statement against that side"
+          },
           "items": {
             "description": "Every line of the order, with the listing’s photo and the copy’s photos today",
             "type": "array",
@@ -26231,6 +26422,7 @@
           "decidedAt",
           "decisionReason",
           "decidedAgainst",
+          "badFaith",
           "items",
           "entries",
           "history"
@@ -26262,6 +26454,10 @@
                 "$ref": "#/components/schemas/DisputeDecidedAgainst"
               }
             ]
+          },
+          "badFaith": {
+            "type": "boolean",
+            "description": "Story 18-01: that party made a false statement (its fault counts double). False when absent; with NONE, DISPUTE_DECISION_INVALID."
           },
           "reason": {
             "type": "string",

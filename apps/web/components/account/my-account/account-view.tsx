@@ -278,6 +278,9 @@ function DesktopSections({
         <Link href={routes.shelf} className="border-l-2 border-transparent py-2.25 pl-3.5 text-[14.5px] text-muted no-underline hover:text-ink">
           {t("toc.shelf")}
         </Link>
+        <Link href={routes.reliability} className="border-l-2 border-transparent py-2.25 pl-3.5 text-[14.5px] text-muted no-underline hover:text-ink">
+          {t("toc.reliability")}
+        </Link>
       </nav>
       <div>
         <Group id="profile" title={t("profile.title")}>
@@ -291,6 +294,11 @@ function DesktopSections({
             <Row title={t("profile.providers")} detail={providers} action={() => <Status ok>{t("profile.linked")}</Status>} />
           ) : null}
           <LanguageRow />
+          <Row title={t("reliability.title")} detail={t("reliability.hint")} action={(describedBy) => (
+            <Link href={routes.reliability} className={ghostLink} aria-describedby={describedBy}>
+              {t("reliability.see")}
+            </Link>
+          )} />
         </Group>
         <Group id="addresses" title={t("addresses.title")}>
           <p className="max-w-[440px] pt-5 text-ink-2">{t("addresses.description")}</p>
@@ -357,6 +365,7 @@ function MobileSections({
         <TapRow value={t("orders.tap")} hint={t("orders.hint")} href={routes.orders} linkAs={Link} />
         <TapRow value={t("addresses.tap")} hint={t("addresses.hint")} onClick={open("addresses")} />
         <TapRow value={t("soon.payment.tap")} hint={t("soon.payment.hint")} onClick={open("payment")} />
+        <TapRow value={t("reliability.title")} hint={t("reliability.hint")} href={routes.reliability} linkAs={Link} />
       </MobileGroup>
       <MobileGroup title={t("groups.preferences")}>
         <LanguageRow compact />

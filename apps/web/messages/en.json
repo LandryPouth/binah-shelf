@@ -2446,7 +2446,8 @@
       "notifications": "Notifications",
       "security": "Data & security",
       "orders": "My orders ↗",
-      "shelf": "My shelf ↗"
+      "shelf": "My shelf ↗",
+      "reliability": "My reliability ↗"
     },
     "groups": {
       "profile": "Profile",
@@ -2574,7 +2575,12 @@
       "tap": "My orders",
       "hint": "Track, cancel or put back in the cart"
     },
-    "sellerSpace": "Go to my seller space"
+    "sellerSpace": "Go to my seller space",
+    "reliability": {
+      "title": "My reliability",
+      "hint": "Your orders, and what counts against you",
+      "see": "See"
+    }
   },
   "adminDesk": {
     "brief": {
@@ -4949,6 +4955,7 @@
       },
       "reason": "Reason: {reason}",
       "decided": {
+        "badFaith": "False statement upheld: the fault counts double.",
         "title": "Decision",
         "on": "Decided on {day} at {time}",
         "against": {
@@ -4995,11 +5002,16 @@
         "description": "The decision is final: the reader and the shop see it and are told.",
         "noRefund": "Nothing is refunded.",
         "cancel": "Go back",
-        "action": "Decide"
+        "action": "Decide",
+        "badFaith": "False statement: the decision counts double."
       },
       "done": "Dispute {ref} decided.",
       "outcomeNone": "Choose a decision.",
       "sideNone": "Choose in whose favour.",
+      "badFaith": {
+        "SHOP": "The shop made a false statement (counts double)",
+        "READER": "The reader made a false statement (counts double)"
+      },
       "money": "The refund leaves by itself after your decision. It waits for you if the paying number is uncertain, if it is an Orange number while sendings to Orange are not open, or if the amount is above the limit for one sending; once the day’s limit is reached, it leaves later."
     },
     "errors": {
@@ -5371,7 +5383,8 @@
             "a": "Data: cart, kept books, name and number of the person receiving, address, order history.",
             "b": "Why: to prepare and hand over your orders.",
             "c": "Basis: your consent.",
-            "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet."
+            "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet.",
+            "e": "Reliability: a level is worked out from your orders handed over and the disputes decided against you, and for a shop from orders accepted too late and listings removed as misleading; only you see yours, and each item stops counting after 12 months."
           }
         },
         "shops": {
@@ -5682,5 +5695,55 @@
       "lastFailed": "The payout of {date} did not go through. {amount} is available again.",
       "lastPart": "{paid} sent on {date}. The remaining {amount} is available again."
     }
+  },
+  "reliability": {
+    "title": "My reliability",
+    "shopTitle": "Shop reliability",
+    "loading": "Reading your reliability…",
+    "sellerLine": "Shop reliability: {level}. <link>See details</link>",
+    "levels": {
+      "NEW": "New",
+      "VERY_RELIABLE": "Very reliable",
+      "RELIABLE": "Reliable",
+      "TO_WATCH": "Needs attention"
+    },
+    "sentences": {
+      "NEW": "Not enough orders for a level yet. It does not count against you.",
+      "VERY_RELIABLE": "Your orders go very well.",
+      "RELIABLE": "Your orders go well.",
+      "TO_WATCH": "What counts against you weighs heavily against your counted orders. Only you can see this level."
+    },
+    "count": "{count, plural, one {# order counted over 12 months} other {# orders counted over 12 months}}",
+    "faults": {
+      "title": "What counts against you",
+      "none": "Nothing counts against you.",
+      "more": "{count, plural, one {And # older fault.} other {And # older faults.}}",
+      "kinds": {
+        "DISPUTE_LOST": "Dispute decided against you",
+        "DISPUTE_BAD_FAITH": "Dispute decided against you, false statement",
+        "ACCEPT_DEADLINE_MISSED": "Order accepted too late, or not accepted",
+        "LISTING_MISLEADING": "Misleading listing removed: {title}"
+      }
+    },
+    "dates": "On {date}. Stops counting after {until}.",
+    "seeOrder": "See the order",
+    "how": {
+      "title": "How it is counted",
+      "handover": "An order handed over can count from 24 hours after the handover, once its disputes are over. If a dispute is decided against you, the order does not count for you.",
+      "pair": "Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books, the oldest first: the next one waits until the first is judged.",
+      "refund": "An order refunded in full does not count. Nor does an order whose recipient has the shop’s number.",
+      "same": "The rule is the same for readers and shops. Everything stops counting after 12 months."
+    },
+    "improve": {
+      "title": "How to improve",
+      "reader": "Give the code only once you hold the books. Report a problem with honest photos.",
+      "shop": "Accept orders on time. Describe the real condition of the books and show your own photos."
+    },
+    "forbidden": {
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s reliability, to its bookseller only."
+    },
+    "emptyTitle": "Your history starts with your first counted order.",
+    "error": "Your reliability could not be read."
   }
 }

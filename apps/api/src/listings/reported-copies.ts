@@ -44,6 +44,7 @@ export type ReportedCopy = {
   title: string;
   author: string | null;
   bookSlug: string;
+  storeId: string;
   shopName: string;
   shopSlug: string;
   condition: BookCondition;
@@ -62,7 +63,7 @@ export async function reportedCopies(
   if (ids.length === 0) return new Map();
   const rows = await db.$queryRaw<ReportedCopy[]>(Prisma.sql`
     SELECT l."id", l."status"::text AS "status", b."title", b."author", b."slug" AS "bookSlug",
-           s."name" AS "shopName", s."slug" AS "shopSlug", l."condition"::text AS "condition", l."priceXaf",
+           s."id" AS "storeId", s."name" AS "shopName", s."slug" AS "shopSlug", l."condition"::text AS "condition", l."priceXaf",
            ${COPY_PICTURE_URL} AS "photoUrl",
            COALESCE((SELECT array_agg(p."url" ORDER BY p."position") FROM "ListingPhoto" p WHERE p."listingId" = l."id"), '{}') AS "photos"
     FROM "Listing" l

@@ -589,6 +589,11 @@ main :
 - [ ] (later) `DROP DATABASE binah14_browser` (copy of the dev database for this story's browser check).
 - [ ] (later) `DROP DATABASE binah14_test` (this worktree's private test database) once the story has landed.
 
+#### 18-01 · Les faits de fiabilité, des deux côtés ([story](../epics/epic-18-reputation/story-18-01-reliability-facts-both-sides/))
+
+- [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1801`.
+
 ### Sans échéance
 
 #### 01-03 · L'overlay unique et les composants partagés ([story](../epics/epic-01-foundations/story-01-03-overlay-and-shared-components/))
