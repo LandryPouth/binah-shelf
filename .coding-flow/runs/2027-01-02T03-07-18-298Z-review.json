@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2027-01-02T03:07:18.298Z",
+  "story": "epics/epic-08-payment/story-08-09-reconciliation-and-money-view",
+  "ok": true,
+  "verdict": "pass",
+  "round": 2,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "deep",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 1
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-02T03:07:15.960Z",
+    "git": {
+      "commit": "6c88de1ebe6dbdf1c364e2ad0a72a3705021710d",
+      "shortCommit": "6c88de1",
+      "branch": "story-08-09-reconciliation-and-money-view",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "98cac8c1d8ae83b6b9afe047a5bac594c124bec2"
+    },
+    "pr": {
+      "number": 197,
+      "url": "https://github.com/LandryPouth/binah-shelf/pull/197"
+    },
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Tasks — Story 08-09
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -50,7 +50,7 @@ One e2e file at a time through `binah-heavy`.
 - New: a refund sent by 08-07 is counted as a payout is by the comparison; « arrivés trop tard » counts what 08-07 refunds as late (seen failing first: 2 for 5).
 - Browser (`cdt`, runs written by SQL, ledger from two paid orders and entries written by hand): « Argent » at 390 and 1440 px, fr and en, with a gap and its holes, by shop and totals; at 390 px every other verdict, each failure, a stale night, a comparison by hand and no run; « Comparer maintenant » twice (the second says to wait a minute). No horizontal overflow.
 
-**Closure** (02/01/2027). `ai-flow verify` green on `584812cd` (typecheck; the whole test suite in 26 min; lint; `lint:deps`). Web 149 files, 2 561 tests and ui 18 files, 159 tests, run just before. The two day's-limit tests named above passed in it, and alone under the normal 20 s (15.1 s and 15.7 s) once the machine was quieter. The independent review passed `8af36dc3`: the merge and the late-payment count came after it and were not reviewed apart. The local verify may now take 45 minutes (`validation.timeoutMs`, owner, 02/01/2027).
+**First closure** (02/01/2027). `ai-flow verify` green on `584812cd`; the two day's-limit tests named above passed in it, and alone under the normal 20 s (15.1 s and 15.7 s) once the machine was quieter. The independent review passed `8af36dc3`. Review round 4 then reopened the story (the merge and the late-payment count). The local verify may now take 45 minutes (`validation.timeoutMs`, owner, 02/01/2027).
 
 AC 14, as checked: the board's eyebrow, serif title and ruled rows, with no lead paragraph of its own; components from `packages/ui` (`check-native-elements`); the link « Frais et retraits » shows even when nothing is recorded, being the way to record the first one.
 
@@ -58,7 +58,12 @@ AC 14, as checked: the board's eyebrow, serif title and ruled rows, with no lead
 - e2e `reconciliation` and `money-view`, 2 files, 67 tests; unit: API `payments`, `ledger`, `common/mail`, 31 files, 591 tests; web `admin-money`, the messages, journal, nav and owner entries, 6 files, 131 tests.
 - Typecheck of `api` and `web`, oxlint of the files touched, `lint:deps`, the `check-*` scripts.
 - Browser (`cdt`, own database `binah_s0809f4_browser`, runs written by SQL): « Argent » at 390 and 1440 px, fr and en, for a `FEES` night with a sending under way, a gap each way, and a kept gap. No horizontal overflow. The emails not seen in a mail client.
-- After the merge of `develop` (13-07): typecheck, `lint:deps`, the `check-*` scripts, and e2e `reconciliation`, `money-view` and `cron-lock` again. The full verify is still to run.
+- After the merge of `develop` (13-07): typecheck, `lint:deps`, the `check-*` scripts, and e2e `reconciliation`, `money-view` and `cron-lock` again.
+
+**After review round 5** (02/01/2027, own database `binah_s0809c_test`). Round 5 passed on round 4's fixes with one P3: beside a silent night, the last answer now stands even when it was made by hand after the night and a later comparison by hand got none.
+- Seen failing first: 3 tests of `money-view.e2e-spec.ts`. Then e2e `money-view` and `reconciliation`, 2 files, 69 tests; web `admin-money`, 47 tests; typecheck of `api` and `web`, oxlint of the files touched, `api-check`. That fix was not reviewed apart, and no screen was looked at again (it changes none).
+
+**Closure** (02/01/2027). `ai-flow verify` green on `6c88de1e`, on a fresh `binah_s0809cv_test`, in about 30 minutes: typecheck; the whole test suite (web 150 files, 2 573 tests); lint; `lint:deps`.
 
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 
@@ -71,6 +76,8 @@ AC 14, as checked: the board's eyebrow, serif title and ruled rows, with no lead
 - A list of holes keeps 100 ids: one replaced by another beyond them is not seen as a change.
 - An error of the balance read that is not « unreachable » fails the try and is reported by the cron; at 08:00 no « no answer » email leaves for it.
 - The migration's time was set to `20270101115000` at the merge of 08-06 and 08-07 (their last is `20270101110100`).
+- A loss below the margin, or a sending under way for more than 48 h, can still read « sans doute ses frais ».
+- A `DRIFT` night stays in « À traiter » until the next night, even when a later comparison by hand adds up.
 
 ### Rollback Notes
 
