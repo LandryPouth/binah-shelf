@@ -19,6 +19,7 @@ const NO_PERSONAL_DATA = [
   'IsbnFacts',
   'MoneyOutGate',
   'PickupHours',
+  'ReconciliationRun',
   'RequestAnswer',
   'RequestVisit',
   'WorkOfferSummary',

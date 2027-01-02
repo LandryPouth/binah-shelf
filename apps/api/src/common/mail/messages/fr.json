@@ -68,5 +68,20 @@
     "subject": "Commandes payées, pas encore remises : {count}",
     "line": "Payées il y a 7 jours ou plus et pas encore remises : {refs}. Leur argent reste gardé : rien n’est versé ni remboursé tout seul.",
     "button": "Voir les commandes"
+  },
+  "moneyDrift": {
+    "subject": "Argent : un écart de {amount} à comprendre",
+    "line": "Chez MMGate : {solde}. Dans le grand livre : {cash}{gone, select, some {, dont {paid} déjà partis, pas encore écrits} other {}}. {direction, select, more {MMGate a plus que le grand livre. Si vous y avez ajouté votre propre argent, c’est peut-être cet écart : il ne peut pas encore être enregistré.} other {MMGate a moins que le grand livre. Si vous y avez retiré de l’argent, ou si MMGate a pris des frais, c’est peut-être cet écart : enregistrez-les dans « Argent », « Frais et retraits ».}}{way, select, out { Jusqu’à {underWay} de cet écart peuvent venir d’envois en cours, que MMGate a peut-être déjà payés : ne les comptez ni en frais ni en retrait.} in { Jusqu’à {underWay} de cet écart peuvent venir de paiements en cours, que MMGate a peut-être déjà reçus.} other {}}{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
+    "button": "Ouvrir « Argent »"
+  },
+  "moneyGaps": {
+    "subject": "Argent : des écritures à comprendre",
+    "line": "Chez MMGate : {solde}. Dans le grand livre : {cash}{gone, select, some {, dont {paid} déjà partis, pas encore écrits} other {}}.{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
+    "button": "Ouvrir « Argent »"
+  },
+  "moneyNoAnswer": {
+    "subject": "{failure, select, moving {Argent : la comparaison de la nuit n’a pas pu se faire} refused {Argent : MMGate a refusé notre accès} invalid {Argent : MMGate n’a pas donné de solde} other {Argent : MMGate n’a pas répondu cette nuit}}",
+    "line": "La comparaison de cette nuit avec MMGate n’a pas pu se faire.{failure, select, moving { L’argent bougeait à chaque lecture.} refused { MMGate a refusé notre accès : le jeton est à vérifier.} invalid { MMGate n’a pas donné de solde.} other { MMGate n’a pas répondu.}}{unbooked, plural, =0 {} one { # paiement reçu sans écriture.} other { # paiements reçus sans écriture.}}{stray, plural, =0 {} one { # écriture sans paiement.} other { # écritures sans paiement.}}{payouts, plural, =0 {} one { # envoi mal écrit.} other { # envois mal écrits.}} Rien n’a été changé. Ouvrez « Argent » dans le guichet.",
+    "button": "Ouvrir « Argent »"
   }
 }

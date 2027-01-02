@@ -18,29 +18,33 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * (04-05) send through it.
  */
 export function deliverLater(mail: MailSender, logger: Logger, compose: () => MailMessage, failure: string, context: Record<string, unknown>): void {
-  void (async () => {
-    let message: MailMessage;
+  void deliver(mail, logger, compose, failure, context);
+}
+
+/** `deliverLater`, for a caller that keeps what was told (08-09): resolves to whether the email left. Never rejects. */
+export async function deliver(mail: MailSender, logger: Logger, compose: () => MailMessage, failure: string, context: Record<string, unknown>): Promise<boolean> {
+  let message: MailMessage;
+  try {
+    message = compose();
+  } catch {
+    logger.error(failure, { ...context, errorCode: 'MAIL_UNEXPECTED' });
+    return false;
+  }
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      message = compose();
-    } catch {
-      logger.error(failure, { ...context, errorCode: 'MAIL_UNEXPECTED' });
-      return;
-    }
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        await mail.send(message);
-        return;
-      } catch (error) {
-        if (attempt < 2) {
-          await pause(mailRetry.delayMs);
-          continue;
-        }
-        logger.error(failure, {
-          ...context,
-          errorCode: error instanceof MailDeliveryError ? error.code : 'MAIL_UNEXPECTED',
-          ...(error instanceof MailDeliveryError && error.status !== undefined && { status: error.status }),
-        });
+      await mail.send(message);
+      return true;
+    } catch (error) {
+      if (attempt < 2) {
+        await pause(mailRetry.delayMs);
+        continue;
       }
+      logger.error(failure, {
+        ...context,
+        errorCode: error instanceof MailDeliveryError ? error.code : 'MAIL_UNEXPECTED',
+        ...(error instanceof MailDeliveryError && error.status !== undefined && { status: error.status }),
+      });
     }
-  })();
+  }
+  return false;
 }

@@ -165,6 +165,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `MMGATE_BASE_URL` | API | — | — | vous | https://www.mmgate.org/mmgweb | MMGate's base, if MMGate moves it (an https URL). |
 | `MONEY_OUT` | API | — | — | vous | on with the simulated provider in development and tests, off in every other case | on or off: whether payouts and refunds may leave. on in production needs SENTRY_DSN. |
 | `MONEY_OUT_DAILY_MAX_XAF` | API | — | — | vous | 1000000 | Francs that may leave in 24 h, all kinds together; above, everything stops. 1000000 at most, else the API does not start. |
+| `RECONCILIATION_FEE_MAX_BPS` | API | — | — | vous | 300 | The most MMGate takes of an operation, in basis points (0 to 1000, else the API does not start): below that, a balance short of the ledger reads as fees not recorded. 3 % is unconfirmed: set it from the real-money test. |
 | `PAYOUT_BATCH_ENABLED` | API | — | — | vous | true | true or false: false queues no new 10:00 payout (story 08-06); what is already queued still leaves. |
 | `REFUND_TO_ORANGE` | API | — | — | vous | off | on or off: whether a refund to an Orange number leaves by itself (story 08-07). off: it waits for the owner, until MMGate says another SIM may pay an Orange code. |
 | `TRANSLATION_DAILY_CHARACTERS` | API | — | — | vous | 200000 | Billed characters a day for the app. |
@@ -602,6 +603,9 @@ ni remboursé, et le solde MMGate dépasse le grand livre d'autant. La noter, pu
 la boutique quand `orderOutcome` vaut `PAID`, le lecteur à rembourser sinon. Ne pas remettre
 l'opération en `PENDING` pour la relire : la relecture mettrait « à rembourser » l'argent d'une
 commande payée.
+
+Depuis la story 08-09, la comparaison de chaque nuit fait elle-même cette requête : sa liste « paiement
+reçu sans écriture » est dite au propriétaire (`runbook.md`, « MMGate et le grand livre »).
 
 ## Changer les conditions (nouvelle version)
 

@@ -2615,6 +2615,54 @@ model PayoutNumber {
   @@index([status, nextHolderCheckAt])
 }
 
+/// A comparison of the night, or one the owner asked for by hand (story 08-09).
+enum ReconciliationKind {
+  NIGHTLY
+  BY_HAND
+}
+
+/// What the difference between MMGate's balance and our ledger is (`reconciliation-rule.ts`).
+enum ReconciliationVerdict {
+  MATCH
+  IN_FLIGHT
+  FEES
+  DRIFT
+}
+
+/// One comparison of our ledger with MMGate's balance (story 08-09). A record: nothing reads it as a
+/// balance. Written only by `payments`. CHECKs: a verdict or a failure; with a verdict, the seven
+/// amounts, and the difference they give. No name, no number: `gaps` holds counts and our own ids.
+model ReconciliationRun {
+  id               String                 @id @default(uuid()) @db.Uuid
+  kind             ReconciliationKind
+  /// The day in Douala.
+  day              DateTime               @db.Date
+  /// Null: the comparison failed, and `failure` says why.
+  verdict          ReconciliationVerdict?
+  /// UNREACHABLE, REFUSED, NOT_A_BALANCE or MOVING.
+  failure          String?
+  attempts         Int                    @default(1)
+  soldeXaf         BigInt?
+  cashXaf          BigInt?
+  paidNotBookedXaf BigInt?
+  inFlightOutXaf   BigInt?
+  inFlightInXaf    BigInt?
+  feeMaxXaf        BigInt?
+  differenceXaf    BigInt?
+  /// `{ unbooked, stray, payouts, old }`, each `{ count, ids }` with 100 ids at most.
+  gaps             Json
+  /// The first three lists: old operations are listed, not counted as a hole.
+  gapCount         Int                    @default(0)
+  /// When the owner was told of this run; null: not told.
+  toldAt           DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  /// One run a night.
+  @@unique([day], map: "ReconciliationRun_one_a_night", where: raw("\"kind\" = 'NIGHTLY'"))
+  @@index([createdAt])
+}
+
 enum RefundCause {
   SHOP_CANCELLED
   NOT_HANDED_OVER_7D

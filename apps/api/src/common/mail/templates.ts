@@ -22,7 +22,8 @@ export interface MailContent {
 /** An email to compose: its catalogue key, its ICU parameters, and the one link of its button. */
 export interface MailRequest {
   key: MailKey;
-  params?: Record<string, string>;
+  /** Numbers for a plural (story 08-09's counts). */
+  params?: Record<string, string | number>;
   link: string;
 }
 
@@ -48,7 +49,7 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;');
 
 /** One message of the catalogue in `locale`: plain text, parameters as given (escaped later, in the HTML only). */
-function say(locale: MailLocale, key: MailKey, part: 'subject' | 'line' | 'button', params: Record<string, string>): string {
+function say(locale: MailLocale, key: MailKey, part: 'subject' | 'line' | 'button', params: Record<string, string | number>): string {
   return String(new IntlMessageFormat(MAIL_CATALOGUES[locale][key][part], locale, undefined, { ignoreTag: true }).format(params));
 }
 

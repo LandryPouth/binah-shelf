@@ -37,8 +37,9 @@ import { PayoutBatch } from './payouts/payout-batch.service.js';
 import { PayoutHook } from './payouts/payout-hook.js';
 import { PayoutNotices } from './payouts/payout-notices.js';
 import { createHolderNames, HOLDER_NAMES } from './provider/holder-names.js';
+import { PaymentProviderModule } from './provider/payment-provider.module.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provider.js';
-import { createPaymentProvider } from './provider/provider.config.js';
+import { ReconciliationModule } from './reconciliation.module.js';
 import { OrderRefundsController } from './refunds/order-refunds.controller.js';
 import { RefundHook } from './refunds/refund-hook.js';
 import { RefundNotices } from './refunds/refund-notices.js';
@@ -72,7 +73,7 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
  * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, RefundViewsModule],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, RefundViewsModule, PaymentProviderModule, ReconciliationModule],
   controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController, OrderRefundsController, SellerOrderRefundsController],
   providers: [
     PaymentsService,
@@ -90,7 +91,6 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
     Disbursements,
     DisbursementBook,
     DisbursementJob,
-    { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() },
     { provide: MONEY_OUT_CONFIG, useFactory: (provider: PaymentProvider) => moneyOutConfig(provider.name), inject: [PAYMENT_PROVIDER] },
     PayoutNumbers,
     PayoutCancelLimit,

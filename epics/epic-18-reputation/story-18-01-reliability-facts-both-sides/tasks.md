@@ -112,7 +112,7 @@ Revert the merge, then, once the reverted code is up, run `apps/api/prisma/rollb
 ### Close (02/01/2027)
 
 - Review round 2 (Opus, whole diff): FAIL, one P2 and four P3. The P2 and three P3 are fixed, P3-2 is set aside (plan.md « Review findings »). The fixes of round 2 are held by their tests; no reviewer read them again.
-- `RELIABILITY_SINCE` is 02/01/2027 00:00 Douala. The migration `20270102010000_reliability` sorts after every migration of develop (3f3a0e88, contained) and after the one of 08-09 (`20270101115000`), not merged yet.
+- `RELIABILITY_SINCE` is 02/01/2027 00:00 Douala. The migration `20270102010000_reliability` sorts after every migration of develop (1624bf6a, contained), 08-09's `20270101115000` included.
 - Tests of the round 2 fixes, on `binah_s1801c_test`: `reliability` e2e 31/31, and 30/31 with the later facts of a pair not looked at (`lt: row.at`); API unit `reputation` and roles 60/60; web, 4 files, 89/89; typecheck, oxlint of api and web, the `check-*` scripts: green.
 - `ai-flow verify` on ab69acf7, fresh database `binah_s1801cv_test`: typecheck, test, lint, `lint:deps` green, no scan finding; its warning: the criteria then unticked. Web 150 files, 2538 tests. The log keeps no count of the API tests (their task is never cached); the command passes only when unit, e2e and both speed files pass.
 - Browser (`cdt`, production build, 390 and 1440, fr and en): a reader with no history, a reader « Très fiable » with the new texts, the admin's state without its label. The shop's page with facts was not looked at again.
