@@ -41,19 +41,19 @@ Every reader and every shop gets a reliability level built only from established
 
 ## Acceptance Criteria
 
-- [ ] 1. Given Aïcha with 5 orders handed over that count (5 shops) and no fault, When she opens « Ma fiabilité », Then she reads « Très fiable », « 5 commandes comptées » and no fault.
-- [ ] 2. Given a shop and a reader each with one dispute decided against them, When computed, Then both faults weigh 1 and both end 12 months after the decision; with bad faith ticked, 2 for either.
-- [ ] 3. Given a new shop with 0 orders, Then it is « Nouveau »; Given 1 order and 1.5 points of faults, Then still « Nouveau ».
-- [ ] 4. Given 4 orders of one reader at one shop within 30 days, Then 1 counts; Given the shop's number as the order's recipient number or as a number the buyer verified and still kept (30 days), or the shop's owner as the buyer, Then none does.
-- [ ] 5. Given a fault 12 months and 1 day old, or voided, Then it no longer counts nor shows.
-- [ ] 6. Given any signed-in person, When they call the routes with somebody else's id in any place, Then they get a 404 or a 400, never somebody else's facts; signed out, 401; a reader on the seller's route, 403.
-- [ ] 7. Given an order with an open dispute, Then it does not count yet; Given the dispute decided against the shop with part of the books refunded, Then it counts for the reader, not for the shop, and the shop has one fault; Given it refunded whole, Then it counts for nobody.
-- [ ] 8. Given an order paid at 22:30 (deadline 00:30), When the shop accepts at 09:00, Then no fault; When it accepts at 11:00, Then one fault of 0.5; Given the shop suspended meanwhile, Then none.
-- [ ] 9. Given a listing removed from « Signalement » with a report of misleading condition, Then the shop has one fault of 1; When the owner restores the listing, Then the fault is voided. Removed from « Catalogue », or for piracy only: no fault.
-- [ ] 10. Given the job run twice, by two instances at once, or after a crash, Then each fact and each fault exists once.
-- [ ] 11. Given facts before `RELIABILITY_SINCE`, Then none counts.
-- [ ] 12. Given a reader who deletes their account, Then their faults are erased and never written again; the shop's count does not change.
-- [ ] 13. Given both pages at 390 px and 1440 px, `/fr` and `/en`, Then shadcn components only, at least the height of the screen, a drawn empty state for no history.
+- [x] 1. Given Aïcha with 5 orders handed over that count (5 shops) and no fault, When she opens « Ma fiabilité », Then she reads « Très fiable », « 5 commandes comptées » and no fault.
+- [x] 2. Given a shop and a reader each with one dispute decided against them, When computed, Then both faults weigh 1 and both end 12 months after the decision; with bad faith ticked, 2 for either.
+- [x] 3. Given a new shop with 0 orders, Then it is « Nouveau »; Given 1 order and 1.5 points of faults, Then still « Nouveau ».
+- [x] 4. Given 4 orders of one reader at one shop within 30 days, Then 1 counts; Given the shop's number as the order's recipient number or as a number the buyer verified and still kept (30 days), or the shop's owner as the buyer, Then none does.
+- [x] 5. Given a fault 12 months and 1 day old, or voided, Then it no longer counts nor shows.
+- [x] 6. Given any signed-in person, When they call the routes with somebody else's id in any place, Then they get a 404 or a 400, never somebody else's facts; signed out, 401; a reader on the seller's route, 403.
+- [x] 7. Given an order with an open dispute, Then it does not count yet; Given the dispute decided against the shop with part of the books refunded, Then it counts for the reader, not for the shop, and the shop has one fault; Given it refunded whole, Then it counts for nobody.
+- [x] 8. Given an order paid at 22:30 (deadline 00:30), When the shop accepts at 09:00, Then no fault; When it accepts at 11:00, Then one fault of 0.5; Given the shop suspended meanwhile, Then none.
+- [x] 9. Given a listing removed from « Signalement » with a report of misleading condition, Then the shop has one fault of 1; When the owner restores the listing, Then the fault is voided. Removed from « Catalogue », or for piracy only: no fault.
+- [x] 10. Given the job run twice, by two instances at once, or after a crash, Then each fact and each fault exists once.
+- [x] 11. Given facts before `RELIABILITY_SINCE`, Then none counts.
+- [x] 12. Given a reader who deletes their account, Then their faults are erased and never written again; the shop's count does not change.
+- [x] 13. Given both pages at 390 px and 1440 px, `/fr` and `/en`, Then shadcn components only, at least the height of the screen, a drawn empty state for no history.
 
 ## Edge Cases
 

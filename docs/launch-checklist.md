@@ -591,6 +591,7 @@ main :
 #### 18-01 · Les faits de fiabilité, des deux côtés ([story](../epics/epic-18-reputation/story-18-01-reliability-facts-both-sides/))
 
 - [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1801`.
 
 ### Sans échéance
 

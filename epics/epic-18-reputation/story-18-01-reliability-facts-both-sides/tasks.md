@@ -1,6 +1,6 @@
 # Tasks — Story 18-01
 
-## Status: in-progress
+## Status: done
 
 Mode **STRICT**. Nothing unmerged is needed.
 
@@ -25,9 +25,9 @@ Tests first in each step.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close)
+- [x] Commands green via `heavy` (one verify at close)
 - [x] Browser, 390 and 1440, fr and en, through `binah-heavy binah-serve` and `cdt`: every level, no history, a fault of each kind, the tick
-- [ ] `RELIABILITY_SINCE` set to the merge day; the migration renamed after the last merged one
+- [x] `RELIABILITY_SINCE` set to the merge day; the migration renamed after the last merged one
 
 ## Acceptance Traceability
 
@@ -48,6 +48,7 @@ Tests first in each step.
 ## Human to-do
 
 - [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1801`.
 
 ## Result
 
@@ -105,3 +106,14 @@ Tests on the tree with develop merged (08-07), single files, on `binah_s1801f1_t
 - Not checked: the decision's confirmation in the browser (component test only), full verify, review capture.
 
 ### Rollback Notes
+
+Revert the merge, then, once the reverted code is up, run `apps/api/prisma/rollbacks/20270102010000_reliability.down.sql`. Nothing else reads the two tables. Lost: the facts and faults, and the owner's « bad faith » ticks (the journal keeps them). To stop the job alone: remove its `@Cron` line.
+
+### Close (02/01/2027)
+
+- Review round 2 (Opus, whole diff): FAIL, one P2 and four P3. The P2 and three P3 are fixed, P3-2 is set aside (plan.md « Review findings »). The fixes of round 2 are held by their tests; no reviewer read them again.
+- `RELIABILITY_SINCE` is 02/01/2027 00:00 Douala. The migration `20270102010000_reliability` sorts after every migration of develop (3f3a0e88, contained) and after the one of 08-09 (`20270101115000`), not merged yet.
+- Tests of the round 2 fixes, on `binah_s1801c_test`: `reliability` e2e 31/31, and 30/31 with the later facts of a pair not looked at (`lt: row.at`); API unit `reputation` and roles 60/60; web, 4 files, 89/89; typecheck, oxlint of api and web, the `check-*` scripts: green.
+- `ai-flow verify` on ab69acf7, fresh database `binah_s1801cv_test`: typecheck, test, lint, `lint:deps` green, no scan finding; its warning: the criteria then unticked. Web 150 files, 2538 tests. The log keeps no count of the API tests (their task is never cached); the command passes only when unit, e2e and both speed files pass.
+- Browser (`cdt`, production build, 390 and 1440, fr and en): a reader with no history, a reader « Très fiable » with the new texts, the admin's state without its label. The shop's page with facts was not looked at again.
+- Not run: the Playwright journeys (`test:e2e:web`), the cron firing by itself, this branch merged with 08-09.
