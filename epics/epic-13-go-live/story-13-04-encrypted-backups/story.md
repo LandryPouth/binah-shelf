@@ -14,11 +14,11 @@ The run proves the workflows against the **preview** database (same secrets name
 
 ## Acceptance Criteria
 
-- [~] Given the preview database and preview secrets, When `backup.yml` runs (dispatch), Then one encrypted object lands in the preview bucket, and the job log shows no connection string, no data and no key. — Not proven: no preview bucket nor secrets (owner's accounts); Human to-do « Preview first ».
-- [~] Given that object, When `backup-restore-test.yml` runs, Then it restores into a service container and the checks pass; Given a corrupted object, Then the job fails and opens an issue. — Not proven on GitHub: needs the preview bucket and secrets; same to-do.
-- [~] Given the bucket, When inspected, Then a 30-day lifecycle rule exists (documented command in the runbook). — Not proven: no bucket (owner's Cloudflare account); command in the runbook, same to-do.
+- [x] Given the preview database and preview secrets, When `backup.yml` runs (dispatch), Then one encrypted object lands in the preview bucket, and the job log shows no connection string, no data and no key. — Proven on the preview, 01/01/2027: [run 53191195862](https://github.com/LandryPouth/binah-shelf/actions/runs/53191195862) green, « uploaded binah/2027-01-01.dump.age (340827 bytes, 71 tables) »; its log holds no connection string, address, email or key (searched).
+- [x] Given that object, When `backup-restore-test.yml` runs, Then it restores into a service container and the checks pass; Given a corrupted object, Then the job fails and opens an issue. — Proven 01/01/2027: [run 53191389296](https://github.com/LandryPouth/binah-shelf/actions/runs/53191389296) restored that backup and passed (71 tables); [run 53191542293](https://github.com/LandryPouth/binah-shelf/actions/runs/53191542293), on a truncated copy under `test/abime`, failed (« failed to decrypt ») and opened issue #194.
+- [x] Given the bucket, When inspected, Then a 30-day lifecycle rule exists (documented command in the runbook). — Proven 01/01/2027 on the preview bucket, rules read back with the API: on `binah/`, deletion after 30 days and a lock of 29 days.
 - [x] Given `backup-role.sql`, When reviewed, Then the role can only `SELECT` (and `USAGE` on schemas), never write.
-- [~] Given `docs/ops/backups.md`, When followed on the preview, Then a manual restore to a new database works (run's proof in `## Result`). — Not proven on the preview: needs the owner's preview bucket and database; local restore only (Result), same to-do.
+- [x] Given `docs/ops/backups.md`, When followed on the preview, Then a manual restore to a new database works (run's proof in `## Result`). — Proven 01/01/2027: the preview's backup restored by hand (`BACKUP_FILE`) into a new, empty database, a **local** one (`## Result`); the switch of `DATABASE_URL` (step 5) was not played.
 
 ## Commands
 
@@ -31,13 +31,13 @@ shellcheck scripts/backup/*.sh
 
 - [ ] (before: deploy) Create the storage bucket (R2 or per Decisions), a token limited to it, the 30-day lifecycle; generate the `age` key pair (private key in the password manager, offline copy); set GitHub secrets `BACKUP_DATABASE_URL`, `BACKUP_AGE_RECIPIENT`, `BACKUP_AGE_IDENTITY`, `R2_*` for production.
 - [ ] (before: deploy) Run `backup-role.sql` on the production database (production action, explicit go) and store the role's password in the password manager.
-- [ ] (before: deploy) Preview first: bucket, lifecycle, `age` key, `backup-role.sql` on the preview database, the secrets of `docs/ops/backups.md` with preview values, variable `PG_MAJOR` if the database is not 17; then dispatch both workflows, try the corrupted object and one restore by hand (criteria 1, 2, 3, 5).
+- [x] (before: deploy) Preview first: bucket, lifecycle, `age` key, `backup-role.sql` on the preview database, the secrets of `docs/ops/backups.md` with preview values, variable `PG_MAJOR` if the database is not 17; then dispatch both workflows, try the corrupted object and one restore by hand (criteria 1, 2, 3, 5). Done 01/01/2027 (`## Result`).
 - [ ] (before: deploy) Set the repository variable `BACKUP_DEPLOYED_REF=main` when the secrets move to production.
-- [ ] (before: deploy) GitHub environment `backup`, deployment branches limited to `develop` and `main`, created before the secrets: the backup secrets are its secrets, not the repository's. Then set the repository variable `BACKUP_ENABLED=true` (until then the scheduled runs do nothing).
+- [ ] (before: deploy) GitHub environment `backup`, deployment branches limited to `develop` and `main`, created before the secrets: the backup secrets are its secrets, not the repository's. Then set the repository variable `BACKUP_ENABLED=true` (until then the scheduled runs do nothing). Preview: `BACKUP_ENABLED=true` set on 01/01/2027.
 - [ ] (before: deploy) Two R2 tokens, both in the password manager: read and write for the nightly run, read only for the restore test (`R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY`); add the 29-day bucket lock of the runbook.
 - [ ] (before: deploy) On the preview first, set the role's password with the runbook's `ALTER ROLE` and check that Neon accepts it.
 - [ ] (before: deploy) Before the repository goes private: on a free plan GitHub stops the environment and its secrets; choose GitHub Pro or move the secrets to the repository, then run both workflows again (runbook, step 5).
-- [ ] (before: deploy) The day after each setup, check that a scheduled run of *Backup* did the job, not only a manual one.
+- [ ] (before: deploy) The day after each setup, check that a scheduled run of *Backup* did the job, not only a manual one. Preview, set up on 01/01/2027: its first scheduled night run is still to be observed.
 - [ ] (before: deploy) With 13-05: a heartbeat monitor that alerts when the nightly backup stops (a disabled schedule is silent).
 
 ## Result
@@ -56,8 +56,17 @@ shellcheck scripts/backup/*.sh
   - databases of that container, now stopped, not removed (`binah-1304-fix-pg`): `postgres`, `restore`, `restore_after`, `restore_before`, `rt_dst1`, `rt_dst2`, `rt_src`, `rt2_dst1`, `rt2_dst2`, `rt2_src`, `src`.
 - After review round 2 (30/12), outside verify: `node --test scripts/backup.test.mjs` 37/37, `node --test "scripts/*.test.mjs"` 158/158, shellcheck clean, lint exit 0. On a throwaway `postgres:17-alpine` (`binah-1304-r2-pg`, removed on stop), after `prisma migrate deploy` with the runbook's `DATABASE_URL=…` form: `backup-role.sql` passes fresh and rerun, refuses an existing role with a table, column or sequence write right, a write through PUBLIC, schema `CREATE`, a default write privilege or an owned table; the runbook's `ALTER ROLE` with `PGPASSWORD` works and the role signs in. The gate step was run by the test, not by GitHub.
 - Checks after round 1: `node --test scripts/backup.test.mjs` 32/32; `node --test "scripts/*.test.mjs"` 153/153; `shellcheck scripts/backup/*.sh` (0.11.0) clean; `heavy pnpm run lint` exit 0. No package's TypeScript touched: no typecheck.
-- Not proven: nothing ran on GitHub Actions (workflows, service container, PGDG install, issue creation) nor against R2 or any preview; `pg_restore` 17 on a GitHub runner, the `backup` environment, the bucket lock, R2's `AccessDenied`-style labels and `ALTER ROLE` on Neon were not run; the lifecycle command comes from Cloudflare's documentation.
+- Not proven at closure (30/12; what the preview has proven since is below): nothing ran on GitHub Actions (workflows, service container, PGDG install, issue creation) nor against R2 or any preview; `pg_restore` 17 on a GitHub runner, the `backup` environment, the bucket lock, R2's `AccessDenied`-style labels and `ALTER ROLE` on Neon were not run; the lifecycle command comes from Cloudflare's documentation.
 - Found, not fixed (outside the story): `pnpm --filter @binah/api seed:demo` stops at `bookRequest.create()` on `budgetXaf`, a field the schema no longer has.
+
+### Preview, 01/01/2027 (done by the run, outside verify)
+
+- *Backup*: the very first run refused a database without any user, on purpose, and opened issue #192; [run 53191195862](https://github.com/LandryPouth/binah-shelf/actions/runs/53191195862) then uploaded `binah/2027-01-01.dump.age` (340827 bytes, 71 tables).
+- *Backup restore test*: [run 53191389296](https://github.com/LandryPouth/binah-shelf/actions/runs/53191389296) passed on that backup; [run 53191542293](https://github.com/LandryPouth/binah-shelf/actions/runs/53191542293), on a truncated copy under `test/abime`, failed (« failed to decrypt ») and opened issue #194. Object deleted, issues closed.
+- By hand: the backup restored with `BACKUP_FILE` into a new empty local database: 71 tables, last migration `20270101100100_payout_notifications`, 11 users, 5 orders, 45 listings; a wrong `EXPECTED_TABLES` (70) was refused.
+- Bucket rules read back with the API: lifecycle 30 days and lock 29 days on `binah/`.
+- `BACKUP_ENABLED=true` set on 01/01/2027. **Open**: the first scheduled night run is still to be observed (Human to-do).
+- What the setup taught is in `docs/ops/backups.md`.
 
 ### Rollback Notes
 
@@ -67,11 +76,11 @@ shellcheck scripts/backup/*.sh
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | Preview dispatch: one encrypted object, clean log | Not proven: no preview secrets nor bucket. Local round trip in Result (outside verify); `scripts/backup.test.mjs::a good dump is uploaded encrypted under the date` |
-| 2 | Restore workflow passes; a corrupted object fails and opens an issue | Not proven on GitHub. `scripts/backup.test.mjs::restore: fails on a corrupted or empty object, an empty bucket and a stale backup`, `::a failed run opens one issue, then comments on it`, `::restore: the server log is silenced before any row reaches it`; local corrupted restore (outside verify) |
-| 3 | 30-day lifecycle rule on the bucket | Not proven: no bucket. Command in `docs/ops/backups.md` |
+| 1 | Preview dispatch: one encrypted object, clean log | Out of the suite, preview (01/01/2027): run 53191195862. In it: `scripts/backup.test.mjs::a good dump is uploaded encrypted under the date` |
+| 2 | Restore workflow passes; a corrupted object fails and opens an issue | Preview (01/01/2027): runs 53191389296 (passes) and 53191542293 (truncated copy: fails, issue #194). `scripts/backup.test.mjs::restore: fails on a corrupted or empty object, an empty bucket and a stale backup`, `::a failed run opens one issue, then comments on it`, `::restore: the server log is silenced before any row reaches it` |
+| 3 | 30-day lifecycle rule on the bucket | Preview bucket (01/01/2027): rules read back with the API. Command in `docs/ops/backups.md` |
 | 4 | The role only reads | `scripts/backup.test.mjs::the backup role is granted reading only`; refusals on a real database (outside verify, Result) |
-| 5 | Manual restore on the preview following the runbook | Not proven on the preview. Local restore into a new database (outside verify, Result) |
+| 5 | Manual restore on the preview following the runbook | Preview backup restored by hand into a new local database (01/01/2027, `## Result`) |
 
 ## Review findings
 

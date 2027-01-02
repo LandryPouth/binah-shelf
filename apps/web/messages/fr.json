@@ -2931,7 +2931,25 @@
       "stopped": "Votre paiement est gardé.",
       "dispute": "Votre paiement est gardé pendant le litige.",
       "refund": "Votre paiement est gardé : un remboursement vous est dû.",
-      "released": "Paiement versé au compte de la boutique le {date}."
+      "released": "Paiement versé au compte de la boutique le {date}.",
+      "refunded": "Votre argent vous est rendu."
+    },
+    "refund": {
+      "pending": "Remboursement de {amount} en cours.",
+      "pendingBooks": "Remboursement de {amount} en cours, pour {titles}.",
+      "done": "{amount} remboursés le {date}, sur le numéro qui a payé.",
+      "late": {
+        "pending": "Paiement reçu après expiration. Remboursement de {amount} en cours.",
+        "done": "Paiement reçu après expiration, remboursé le {date} : {amount}."
+      },
+      "twice": {
+        "pending": "Cette commande était déjà payée. Remboursement de {amount} en cours.",
+        "done": "Cette commande était déjà payée : {amount} remboursés le {date}."
+      },
+      "suspended": {
+        "pending": "La boutique n’est plus ouverte. Remboursement de {amount} en cours.",
+        "done": "La boutique n’est plus ouverte : {amount} remboursés le {date}."
+      }
     }
   },
   "serviceFee": {
@@ -3420,6 +3438,12 @@
         "dispute": "Gardé pendant le litige.",
         "refund": "Gardé : un remboursement est dû au lecteur.",
         "released": "Disponible depuis le {date}."
+      },
+      "refunded": "Remboursé au lecteur",
+      "refund": {
+        "books": "{titles} : remboursé au lecteur. Vous recevez {amount} pour le reste.",
+        "whole": "Commande remboursée au lecteur : ne remettez pas ce colis.",
+        "wholeHandedOver": "Commande remboursée au lecteur. Vous ne recevez rien pour elle."
       }
     },
     "errors": {
@@ -4239,7 +4263,10 @@
       "SECOND_FACTOR_RECOVERY_USED": "Code de secours utilisé",
       "SECOND_FACTOR_RESET": "Double vérification réinitialisée",
       "DISPUTE_DECIDED": "Litige tranché par Binah Shelf",
-      "RATING_HIDDEN": "Commentaire masqué"
+      "RATING_HIDDEN": "Commentaire masqué",
+      "REFUND_CREATED": "Remboursement dû au lecteur",
+      "REFUND_SENT": "Remboursement envoyé",
+      "REFUND_FAILED": "Remboursement refusé par l’opérateur"
     },
     "actors": {
       "you": "Vous",
@@ -4688,7 +4715,6 @@
       "binah": "Binah Shelf",
       "photos": "Photos",
       "photo": "Photo {n}",
-      "refundLater": "Ce remboursement vous est dû.",
       "kinds": {
         "OPENED": "A signalé : {reason}",
         "DISAGREE": "N’est pas d’accord : {reason}",
@@ -4702,7 +4728,11 @@
         "DECIDED_REFUND_ITEMS": "A tranché : remboursement de {titles}",
         "DECIDED_NO_REFUND": "A tranché : pas de remboursement"
       },
-      "decidedRefundLater": "Tout remboursement décidé est dû au lecteur."
+      "refund": {
+        "pending": "Remboursement de {amount} en cours.",
+        "done": "{amount} remboursés au lecteur le {date}.",
+        "soon": "Le remboursement part dans les minutes qui viennent."
+      }
     },
     "status": {
       "OPEN_reader": "{shop} a reçu votre signalement et vous répond sous 48 h.",
@@ -4800,7 +4830,7 @@
       "items": "Les livres cochés",
       "confirm": "Rembourser",
       "done": "Remboursement enregistré.",
-      "later": "Le lecteur lira que ce remboursement lui est dû."
+      "later": "Binah Shelf rembourse le lecteur sur l’argent de sa commande : vous n’avez rien à lui envoyer."
     },
     "disagree": {
       "action": "Je ne suis pas d’accord",
@@ -4930,14 +4960,15 @@
       "confirm": {
         "title": "Trancher le litige {ref} ?",
         "choice": "{outcome}{count, plural, =0 {} one { (# livre)} other { (# livres)}} · {side}.",
-        "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus. Aucun argent ne bouge ici.",
+        "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus.",
+        "noRefund": "Rien n’est remboursé.",
         "cancel": "Revenir",
         "action": "Trancher"
       },
       "done": "Litige {ref} tranché.",
-      "noMoney": "Aucun argent ne part d’ici : tout remboursement décidé reste dû au lecteur.",
       "outcomeNone": "Choisissez une décision.",
-      "sideNone": "Choisissez en faveur de qui."
+      "sideNone": "Choisissez en faveur de qui.",
+      "money": "Le remboursement part tout seul après votre décision. Il vous attend si le numéro qui a payé est incertain, s’il est Orange sans que les envois vers Orange soient ouverts, ou si la somme dépasse la limite d’un envoi ; la limite du jour atteinte, il part plus tard."
     },
     "errors": {
       "refused": "Votre session de guichet a expiré.",

@@ -144,14 +144,15 @@ main :
 
 - [ ] (before: deploy) Answer: must a shop's first payout number also wait 72 h? It changes 08-05 only.
 - [ ] (before: deploy) MMGate ceiling of « binah-api » raised to the expected daily payouts; balance topped up.
-- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too (thirteen or none).
+- [ ] (before: deploy) Create the WhatsApp templates `payout_sent` and `payout_number_refused` in Meta, in French and English, and set their two variables. Where the other eleven are already set, the API refuses to start until these two are set too, and 08-07's `refund_sent` (fourteen or none).
 - [ ] (before: deploy) 08-19 and 08-17 merged before `MONEY_OUT=on`: without the first nobody can restart a stopped gate from a screen, without the second an unknown payout stops its shop's payouts for ever. 08-07 and 08-20 too.
 
 #### 08-07 · Remboursements, entiers ou partiels ([story](../epics/epic-08-payment/story-08-07-refunds-whole-or-partial/))
 
 - [ ] (before: deploy) MMGate question 15: can another SIM pay an Orange code? If no, set `REFUND_TO_ORANGE=on`. Until then each Orange refund waits for you.
-- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable.
+- [ ] (before: deploy) Create the WhatsApp template `refund_sent` in Meta, in French and English, and set its variable. With 08-06 the templates are fourteen: set them all or none, or the API refuses to start.
 - [ ] (before: deploy) 08-20 and 08-17 merged before `MONEY_OUT=on`: without the first a failed refund can only be looked at, without the second an unknown one never ends.
+- [ ] (before: deploy) Payment stays closed to readers until 08-20 is live too, not only 08-07 and 08-17 (lines of 08-01 and 08-02): without it a paid order nobody hands over cannot be cancelled nor refunded.
 
 #### 08-09 · Le rapprochement de chaque nuit et la vue de l'argent ([story](../epics/epic-08-payment/story-08-09-reconciliation-and-money-view/))
 
@@ -304,7 +305,6 @@ main :
 
 #### 13-01 · L'application se déploie ([story](../epics/epic-13-go-live/story-13-01-deployable/))
 
-- [ ] (before: deploy) Create the accounts: Vercel (project root `apps/web`), Render (blueprint from `render.yaml`), the database provider (production + preview), per Decisions; give the run access to the **preview** only.
 - [ ] (before: deploy) Set every production variable of `docs/deployment.md` in Render and Vercel (secrets generated randomly, copied to the password manager).
 - [ ] (before: deploy) Choose the `binah-api` plan (`docs/deployment.md`, « Mémoire de l'API »: 1 GB of memory or more, or scrypt logN 16 in the code first; `render.yaml` still says `starter`, 512 MB), then add a payment card to Render (`render blueprints validate` answers `need_payment_info` until then).
 
@@ -335,24 +335,20 @@ main :
 
 - [ ] (before: deploy) Create the storage bucket (R2 or per Decisions), a token limited to it, the 30-day lifecycle; generate the `age` key pair (private key in the password manager, offline copy); set GitHub secrets `BACKUP_DATABASE_URL`, `BACKUP_AGE_RECIPIENT`, `BACKUP_AGE_IDENTITY`, `R2_*` for production.
 - [ ] (before: deploy) Run `backup-role.sql` on the production database (production action, explicit go) and store the role's password in the password manager.
-- [ ] (before: deploy) Preview first: bucket, lifecycle, `age` key, `backup-role.sql` on the preview database, the secrets of `docs/ops/backups.md` with preview values, variable `PG_MAJOR` if the database is not 17; then dispatch both workflows, try the corrupted object and one restore by hand (criteria 1, 2, 3, 5).
 - [ ] (before: deploy) Set the repository variable `BACKUP_DEPLOYED_REF=main` when the secrets move to production.
-- [ ] (before: deploy) GitHub environment `backup`, deployment branches limited to `develop` and `main`, created before the secrets: the backup secrets are its secrets, not the repository's. Then set the repository variable `BACKUP_ENABLED=true` (until then the scheduled runs do nothing).
+- [ ] (before: deploy) GitHub environment `backup`, deployment branches limited to `develop` and `main`, created before the secrets: the backup secrets are its secrets, not the repository's. Then set the repository variable `BACKUP_ENABLED=true` (until then the scheduled runs do nothing). Preview: `BACKUP_ENABLED=true` set on 01/01/2027.
 - [ ] (before: deploy) Two R2 tokens, both in the password manager: read and write for the nightly run, read only for the restore test (`R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY`); add the 29-day bucket lock of the runbook.
 - [ ] (before: deploy) On the preview first, set the role's password with the runbook's `ALTER ROLE` and check that Neon accepts it.
 - [ ] (before: deploy) Before the repository goes private: on a free plan GitHub stops the environment and its secrets; choose GitHub Pro or move the secrets to the repository, then run both workflows again (runbook, step 5).
-- [ ] (before: deploy) The day after each setup, check that a scheduled run of *Backup* did the job, not only a manual one.
+- [ ] (before: deploy) The day after each setup, check that a scheduled run of *Backup* did the job, not only a manual one. Preview, set up on 01/01/2027: its first scheduled night run is still to be observed.
 - [ ] (before: deploy) With 13-05: a heartbeat monitor that alerts when the nightly backup stops (a disabled schedule is silent).
 
 #### 13-05 · On voit les pannes en production ([story](../epics/epic-13-go-live/story-13-05-production-monitoring/))
 
-- [ ] (before: deploy) Create the Sentry organisation in the EU region with projects `binah-api` and `binah-web`; set the two DSNs in Render and Vercel, and `SENTRY_AUTH_TOKEN` (project:releases scope), `SENTRY_ORG`, `SENTRY_PROJECT` in Vercel only (`docs/deployment.md`, « Surveillance »).
-- [ ] (before: deploy) In Vercel, set `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`preview` on Preview, `production` on Production) and keep « Automatically expose System Environment Variables » ticked.
-- [ ] (before: deploy) In each Sentry project, create a second DSN key for the preview with a rate limit (*Client Keys (DSN)* → *Configure*), and use it on the preview only.
+- [ ] (before: deploy) Create the Sentry organisation in the EU region with projects `binah-api` and `binah-web`; set the two DSNs in Render and Vercel, and `SENTRY_AUTH_TOKEN` (project:releases scope), `SENTRY_ORG`, `SENTRY_PROJECT` in Vercel only (`docs/deployment.md`, « Surveillance »). Done for the preview (01/01/2027); production's values remain.
+- [ ] (before: deploy) In Vercel, set `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`preview` on Preview, `production` on Production) and keep « Automatically expose System Environment Variables » ticked. Done on Preview (01/01/2027); Production remains.
+- [ ] (before: deploy) In each Sentry project, create a second DSN key for the preview with a rate limit (*Client Keys (DSN)* → *Configure*), and use it on the preview only. The rate limit was asked through Sentry's API on 01/01/2027 and ignored (it stays empty), probably not offered on the free plan.
 - [ ] (before: deploy) On GitHub, *Watch* → *Custom* → *Issues* on this repository: the backup alert (13-04) arrives that way.
-- [ ] (before: deploy) Create the UptimeRobot account and its alert contact (your email), and give the run its API key for the `uptimerobot` CLI.
-- [ ] (before: deploy) On the preview, open both `sentry-probe` addresses and check in Sentry the environment `preview`, the commit SHA and a readable stack (criterion 1).
-- [ ] (before: deploy) Once the preview is up, have the run create the preview UptimeRobot monitors, or create them, from `docs/ops/alerts.md` (criterion 6); check Vercel's preview protection lets them in.
 - [ ] (before: deploy) Go for the run to create the production UptimeRobot monitors and Sentry alert rules from the docs (or create them yourself).
 - [ ] (before: deploy) On the first deploy, check that Render's production health check path still ends with `?deep=1` and that no `.map` file is served by the Vercel build (neither could be checked without the accounts).
 
@@ -365,7 +361,8 @@ main :
 #### 13-07 · La préview en ligne, de bout en bout ([story](../epics/epic-13-go-live/story-13-07-preview-deployment/))
 
 - [ ] (before: deploy) Décider : lancer sans paiement (il faut alors un nouvel interrupteur « paiement fermé », aucun n'existe) ou attendre MMGate (epic 08).
-- [ ] (before: deploy) Décider : l'adresse de la préview est publique, ou protégée par la connexion Vercel (réglage par défaut).
+- [ ] (before: deploy) On the preview, try Google and Facebook sign-in with an account declared as a tester in both apps.
+- [ ] (before: deploy) The run, once this branch is on `develop`: no new Sentry `P2028` after a :30 on the preview, then resolve BINAH-API-1 to 5 and 7; check that `/favicon.ico` answers 200 there and that an API event keeps its innermost frame.
 
 #### 14-01 · Les pannes remontent, sans données personnelles ([story](../epics/epic-14-mvp-foundation/story-14-01-error-reporting/))
 
@@ -405,6 +402,10 @@ main :
 #### 15-15 · La langue de l'exemplaire, du panier à la commande ([story](../epics/epic-15-book-titles-and-covers/story-15-15-the-copy-language-in-cart-and-order/))
 
 - [ ] (before: deploy) Apply `20261231090000_order_item_language` (`prisma migrate deploy`) before the new API and web go out. Rolling back: the old code first, then `apps/api/prisma/rollbacks/20261231090000_order_item_language.down.sql` (the languages kept since are lost).
+
+#### 18-04 · Les avis à l'aveugle après la remise ([story](../epics/epic-18-reputation/story-18-04-blind-ratings-after-handover/))
+
+- [ ] (before: deploy) At the site’s opening, raise `TERMS_VERSION` and `TERMS_DATE` once so that accounts accept the privacy sentence added here (owner’s decision of 01/01/2027: not before).
 
 ### Autres échéances
 
@@ -524,8 +525,6 @@ main :
 
 #### 13-01 · L'application se déploie ([story](../epics/epic-13-go-live/story-13-01-deployable/))
 
-- [ ] (before: next-story) For the preview: a Neon branch `preview`, then the Blueprint's preview variables (`DATABASE_URL` of the branch, `PRODUCTION_DB_HOST`, `FRONTEND_URL` = Vercel's develop URL, `EDGE_PROXY_SECRET`, `CLOUDINARY_CLOUD_NAME`, `OPEN_LIBRARY_CONTACT`) and Vercel's Preview variables (`API_URL` of `binah-api-preview`, `EDGE_PROXY_SECRET`); then give the run access to the preview only (criterion 7).
-- [ ] (before: next-story) Note the production database host (without `-pooler`) and set `PRODUCTION_DB_HOST` on every machine that seeds or runs a dev script against a remote base, and in the preview service on Render (its start refuses to run without it).
 - [ ] (later) When Meta has approved the ten message templates (seven, plus the two dispute ones of 09-04 and the decision one of 09-05), add all ten `WHATSAPP_TEMPLATE_*` to `binah-api` on Render together (until then WhatsApp messages other than codes are « SKIPPED · NOT_CONFIGURED »).
 
 #### 13-03 · Pages légales et conditions acceptées à l'inscription ([story](../epics/epic-13-go-live/story-13-03-legal-pages-and-terms/))

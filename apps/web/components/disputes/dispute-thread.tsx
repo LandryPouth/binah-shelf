@@ -4,18 +4,19 @@ import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import type { DisputeDetail, DisputeItem, DisputeSide } from "@/lib/disputes";
 import { useFormat } from "@/lib/format";
+import type { OrderRefund } from "@/lib/refunds";
 
 /**
  * « Échanges » of a dispute (story 09-04, boards Litige and Vendeur-commande): every step in order,
  * whoever wrote it (« Vous », the shop, the reader, Binah Shelf, « Compte supprimé »), when, its
  * words and its photos. The thread is the record; talking happens on WhatsApp (story 11-08).
- * Story 09-05: Binah Shelf's decision, its outcome and its reason as written, then « Tout
- * remboursement décidé est dû au lecteur. » on both parties' pages; the owner's desk shows the same
- * thread (`side="owner"`: the owner's own steps are « Vous », the reader is « Le lecteur »).
+ * Story 09-05: Binah Shelf's decision, its outcome and its reason as written; the owner's desk shows
+ * the same thread (there the owner's own steps are « Vous », the reader is « Le lecteur »).
+ * Story 08-07: a settled refund ends the thread with where it stands, on all three pages.
  */
 type ThreadDispute = Pick<DisputeDetail, "entries" | "outcome" | "reason" | "status" | "decisionReason">;
 
-export function DisputeThread({ dispute, items, side, storeName }: { dispute: ThreadDispute; items: DisputeItem[]; side: DisputeSide | "owner"; storeName: string }) {
+export function DisputeThread({ dispute, items, storeName, refunds = [] }: { dispute: ThreadDispute; items: DisputeItem[]; storeName: string; refunds?: readonly OrderRefund[] }) {
   const t = useTranslations("disputes.thread");
   const tDisputes = useTranslations("disputes");
   const format = useFormat();
@@ -78,11 +79,20 @@ export function DisputeThread({ dispute, items, side, storeName }: { dispute: Th
           </li>
         );
       })}
-      {side === "reader" && dispute.status === "RESOLVED" && dispute.outcome !== "NO_REFUND" ? (
-        <li className="border-t border-line py-4 text-[14px] text-ink-2">{t("refundLater")}</li>
-      ) : null}
-      {side !== "owner" && dispute.status === "DECIDED" ? <li className="border-t border-line py-4 text-[14px] text-ink-2">{t("decidedRefundLater")}</li> : null}
+      {dispute.outcome === "REFUND_ALL" || dispute.outcome === "REFUND_ITEMS" ? <RefundState refunds={refunds} /> : null}
     </ol>
+  );
+}
+
+/** The dispute's refund (the order's other payments given back are not its): under way, sent, or not written yet. */
+function RefundState({ refunds }: { refunds: readonly OrderRefund[] }) {
+  const t = useTranslations("disputes.thread.refund");
+  const format = useFormat();
+  const refund = refunds.find((one) => one.cause === "DISPUTE_AGREED" || one.cause === "DISPUTE_DECIDED");
+  return (
+    <li data-slot="dispute-refund" className="border-t border-line py-4 text-[14px] text-ink-2">
+      {!refund ? t("soon") : refund.state === "REFUNDED" ? t("done", { amount: format.price(refund.amountXaf), date: format.date(refund.at) }) : t("pending", { amount: format.price(refund.amountXaf) })}
+    </li>
   );
 }
 

@@ -161,7 +161,7 @@ describe("disputes (story 09-04)", () => {
     expect(within(section).getByRole("button", { name: "Répondre" })).toBeInTheDocument();
   });
 
-  it("decided by Binah Shelf (story 09-05): both parties read the outcome, the reason and that any refund comes with the payment; never whom it went against; no action left", () => {
+  it("decided by Binah Shelf (story 09-05): both parties read the outcome, the reason and where the refund stands (story 08-07); never whom it went against; no action left", () => {
     const decided: DisputeView = {
       ...OPEN,
       dispute: {
@@ -186,7 +186,7 @@ describe("disputes (story 09-04)", () => {
       const thread = screen.getByRole("list", { name: "Échanges" });
       expect(thread.textContent).toContain("A tranché : remboursement de Ville cruelle");
       expect(thread.textContent).toContain("Les photos montrent les pages collées.");
-      expect(thread.textContent).toContain("Tout remboursement décidé est dû au lecteur.");
+      expect(thread.textContent).toContain("Le remboursement part dans les minutes qui viennent.");
       expect(document.body.textContent).toContain("L’équipe Binah Shelf a tranché.");
       expect(document.body.textContent).not.toMatch(/En faveur|Sans suite/);
       expect(screen.queryByRole("button", { name: "Rembourser" })).toBeNull();

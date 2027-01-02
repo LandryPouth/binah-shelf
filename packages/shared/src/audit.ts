@@ -54,6 +54,9 @@ export const AUDIT_KINDS = {
   PAYMENT_DUPLICATE_CONFIRMED: "payments",
   // Story 08-13: an order's money released to its shop, and one paid but not handed over after 7 days.
   ESCROW_RELEASED: "payments",
+  REFUND_CREATED: "payments",
+  REFUND_SENT: "payments",
+  REFUND_FAILED: "payments",
   ORDER_NOT_HANDED_OVER_SEVEN_DAYS: "payments",
   // The money going out stopped for everyone, and restarted by the owner (story 08-14).
   MONEY_OUT_STOPPED: "payments",

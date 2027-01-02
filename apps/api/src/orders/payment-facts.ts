@@ -38,15 +38,23 @@ export async function lockPaymentOrder(tx: Prisma.TransactionClient, ref: string
 }
 
 /**
- * Whether the order's shop can still take it, its order's row already locked by the caller. A shop
- * suspended since the order was placed cannot (story 10-03, review P2). The shop's row is held (`FOR
- * SHARE`) until `tx` ends: a suspension in flight waits for the caller, or the caller sees it.
+ * The order's shop, its row held `FOR SHARE` until `tx` ends, the order's row already locked by the
+ * caller: a suspension in flight waits for the caller, or the caller sees it. Shared only: the shop's
+ * own writes hold its row shared and then wait for the order. Answers its status.
  */
-export async function shopCanTakeOrder(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+export async function lockOrderShop(tx: Prisma.TransactionClient, orderId: string): Promise<string | undefined> {
   const [shop] = await tx.$queryRaw<Array<{ status: string }>>`
     SELECT s."status"::text AS "status" FROM "Store" s JOIN "Order" o ON o."storeId" = s."id"
     WHERE o."id" = ${orderId}::uuid FOR SHARE OF s`;
-  return shop?.status !== 'SUSPENDED';
+  return shop?.status;
+}
+
+/**
+ * Whether the order's shop can still take it, its order's row already locked by the caller. A shop
+ * suspended since the order was placed cannot (story 10-03, review P2); its row is held (`lockOrderShop`).
+ */
+export async function shopCanTakeOrder(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+  return (await lockOrderShop(tx, orderId)) !== 'SUSPENDED';
 }
 
 /**

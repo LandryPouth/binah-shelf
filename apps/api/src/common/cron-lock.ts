@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import type { PrismaService } from '../prisma/prisma.service.js';
+import type { PrismaClient } from '../generated/prisma/client.js';
 import { currentRequestId, runWithRequestContext } from './logging/request-context.js';
 import { type ErrorReporter, NoopErrorReporter } from './reporting/error-reporter.js';
 
@@ -40,6 +40,8 @@ export const CRON_LOCK = {
   DISBURSEMENTS: 18,
   // Story 08-06's 10:00 payouts to the shops.
   PAYOUT_BATCH: 19,
+  // Story 08-07's refunds that start by themselves.
+  REFUNDS: 20,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];
@@ -114,7 +116,8 @@ export function reportCronError(error: unknown, key: CronLockKey): void {
  * Each run gets its own correlation id, so the lines of two runs of one job never mix in the logs.
  */
 export async function withCronLock<T>(
-  prisma: PrismaService,
+  // Not `PrismaService`: it reads `CRON_LOCK` to size its pool, and the two files would import each other.
+  prisma: Pick<PrismaClient, '$transaction'>,
   key: CronLockKey,
   job: () => Promise<T>,
   { timeoutMs = DEFAULT_TIMEOUT_MS, minHoldMs = DEFAULT_MIN_HOLD_MS }: { timeoutMs?: number; minHoldMs?: number } = {},

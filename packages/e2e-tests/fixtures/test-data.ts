@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isRemoteMode, remoteTarget } from "./remote-mode";
 
 /**
  * The journeys' accounts (story 14-07), new on every run: the global setup registers them through
@@ -30,7 +31,7 @@ export const ports = {
   web: Number(process.env.E2E_WEB_PORT ?? 3187),
 };
 
-export const urls = {
-  api: `http://127.0.0.1:${ports.api}`,
-  web: `http://127.0.0.1:${ports.web}`,
-};
+/** The servers the journeys talk to: the ones the config starts, or the preview's in remote mode. */
+export const urls: { api: string; web: string } = isRemoteMode()
+  ? remoteTarget()
+  : { api: `http://127.0.0.1:${ports.api}`, web: `http://127.0.0.1:${ports.web}` };

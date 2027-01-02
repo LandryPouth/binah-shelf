@@ -8,6 +8,7 @@ import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { readDispute } from "@/lib/disputes";
 import { readEscrow } from "@/lib/escrow";
+import { readRefunds } from "@/lib/refunds";
 import { orderRefOf, readOrder } from "@/lib/orders";
 import { readPaymentOrUnread, withoutCode } from "@/lib/payments";
 import { requireSession } from "@/lib/session";
@@ -27,6 +28,7 @@ const UNPAID: ReadonlySet<Order["status"]> = new Set(["PENDING_PAYMENT", "PAYMEN
  * ended unpaid too (the money may come after), and never needed to show the order.
  * Story 08-02: this page shows no code, so none of an Orange payment's `dial` goes down with it.
  * Story 08-13: where a paid order's money stands, from `/v1/orders/{ref}/escrow`; not needed to show it.
+ * Story 08-07: what is given back, from `/v1/orders/{ref}/refunds`, whatever the order's status.
  */
 export default async function OrderPage({ params }: { params: Promise<{ ref: string }> }) {
   const ref = orderRefOf((await params).ref);
@@ -37,7 +39,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   if (!access.user) return <SessionRefresh next={access.next} />;
   if (access.user.termsAccepted === false) return <TermsPending />;
   const client = await visitorApi();
-  const [read, dispute] = await Promise.all([readOrder(client, ref), readDispute(client, ref, "reader")]);
+  const [read, dispute, { refunds }] = await Promise.all([readOrder(client, ref), readDispute(client, ref, "reader"), readRefunds(client, ref, "reader")]);
   if (read.kind === "signedOut") return <SessionRefresh next={here} />;
   if (read.kind === "notFound") notFound();
   const payment = UNPAID.has(read.order.status) ? await readPaymentOrUnread(client, ref) : null;
@@ -50,7 +52,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   const rating = read.order.status === "HANDED_OVER" ? await readOrderRating(client, ref, "reader") : null;
   return (
     <ClientMessages segment="orders">
-      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} escrow={escrow} payment={payment?.kind === "payment" ? { ...withoutCode(payment.payment), dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"}>
+      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} escrow={escrow} payment={payment?.kind === "payment" ? { ...withoutCode(payment.payment), dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} refunds={refunds}>
         {rating ? <RateShop orderRef={ref} storeName={read.order.store.name} view={rating} /> : null}
       </OrderView>
     </ClientMessages>

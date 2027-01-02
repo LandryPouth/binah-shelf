@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import pg from "pg";
 import { API_DIR, assertE2eDatabase, E2E_DB_NAME } from "./e2e-env";
+import { isRemoteMode } from "./remote-mode";
 
 async function ensureDatabase(url: string): Promise<void> {
   const admin = new URL(url);
@@ -37,6 +38,9 @@ function prisma(args: string[], url: string): void {
 }
 
 async function main(): Promise<void> {
+  if (isRemoteMode()) {
+    throw new Error("e2e: en mode distant, la base n’est ni migrée ni seedée par la suite (lancer test:e2e:preview).");
+  }
   const url = assertE2eDatabase();
   await ensureDatabase(url);
   prisma(["migrate", "deploy"], url);

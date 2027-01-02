@@ -3,8 +3,9 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { type APIRequestContext, request } from "@playwright/test";
 import { accountRoleSql, ownedShopSql, topUpStockSql, withE2eDb } from "./db-sql";
-import { assertE2eDatabase } from "./e2e-env";
 import { TERMS_VERSION } from "../../shared/src/terms";
+import { cleanupRemote, prepareRemote } from "./remote-cleanup";
+import { isRemoteMode, journeyDatabaseUrl, PREPARED } from "./remote-mode";
 import { base32Decode, totpCode } from "./totp";
 import { accountEmail, accounts, authState, BOOK, type AccountName, urls } from "./test-data";
 
@@ -12,12 +13,31 @@ import { accountEmail, accounts, authState, BOOK, type AccountName, urls } from 
  * After both servers answer (story 14-07): this run's accounts, their roles, the seller's shop and
  * enough stock, then one signed-in state per account. Every step is idempotent or new.
  *
- * The accounts are registered through the API, then looked up in `binah_e2e`: if the API were
- * connected to another database (an env that did not take), they would be missing there and the
+ * The accounts are registered through the API, then looked up in the suite's database: if the API
+ * were connected to another database (an env that did not take), they would be missing there and the
  * suite stops before any journey writes.
+ *
+ * In remote mode (story 13-07) the preview is first woken and checked to read that database, before
+ * any write; a setup that fails puts back what it took. A preview that is refused is written to by
+ * neither this setup nor the teardown.
  */
 export default async function globalSetup(): Promise<void> {
-  const databaseUrl = assertE2eDatabase();
+  const databaseUrl = journeyDatabaseUrl();
+  if (!isRemoteMode()) return setUp(databaseUrl);
+  delete process.env[PREPARED];
+  await prepareRemote(databaseUrl);
+  // Set before the first write: a run interrupted during the setup is still cleaned up.
+  process.env[PREPARED] = "1";
+  try {
+    await setUp(databaseUrl);
+  } catch (error) {
+    await cleanupRemote(databaseUrl);
+    delete process.env[PREPARED];
+    throw error;
+  }
+}
+
+async function setUp(databaseUrl: string): Promise<void> {
   const run = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
   // Lives in this process only: the journeys use the saved cookies, never the password.
   const password = randomBytes(18).toString("base64url");
@@ -41,7 +61,7 @@ export default async function globalSetup(): Promise<void> {
     const found = await db.query('SELECT email FROM "User" WHERE email = ANY($1)', [emails]);
     if (found.rowCount !== emails.length) {
       throw new Error(
-        "e2e: l’API n’écrit pas dans binah_e2e (comptes introuvables). Un serveur de dev déjà lancé, ou une DATABASE_URL qui n’a pas pris ?",
+        "e2e: l’API n’écrit pas dans la base des parcours (comptes introuvables). Un serveur de dev déjà lancé, ou une DATABASE_URL qui n’a pas pris ?",
       );
     }
     for (const name of names) await db.query(accountRoleSql(email(name), accounts[name].role));

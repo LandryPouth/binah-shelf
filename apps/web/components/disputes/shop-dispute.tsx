@@ -17,6 +17,7 @@ import { useTrackLoading } from "@/lib/loading";
 import { SHOP_PHOTOS } from "@/lib/photo-upload";
 import { DisputeReply, DisputeText, useDisputeRefusal } from "./dispute-reply";
 import { DisputeStatusLine, DisputeThread } from "./dispute-thread";
+import type { OrderRefund } from "@/lib/refunds";
 
 /**
  * The « Litige » of a parcel (story 09-04, board Vendeur-commande): the banner, the books concerned
@@ -25,7 +26,7 @@ import { DisputeStatusLine, DisputeThread } from "./dispute-thread";
  * with the payment, epic 08), « Répondre », « Je ne suis pas d'accord », « Marquer comme résolu »,
  * « Demander l'aide de Binah Shelf » (from 24 h). `readOnly` (a suspended shop): the thread only.
  */
-export function ShopDispute({ view: initial, readOnly = false }: { view: DisputeView; readOnly?: boolean }) {
+export function ShopDispute({ view: initial, refunds, readOnly = false }: { view: DisputeView; refunds?: readonly OrderRefund[]; readOnly?: boolean }) {
   const t = useTranslations("disputes");
   const refusal = useDisputeRefusal();
   const trackLoading = useTrackLoading();
@@ -80,7 +81,7 @@ export function ShopDispute({ view: initial, readOnly = false }: { view: Dispute
       </ul>
 
       <h3 className="mt-7 text-xs font-semibold tracking-[0.12em] text-muted uppercase">{t("thread.title")}</h3>
-      <DisputeThread dispute={dispute} items={view.items} side="shop" storeName={view.storeName} />
+      <DisputeThread dispute={dispute} items={view.items} storeName={view.storeName} refunds={refunds} />
 
       {canAct ? (
         <>
@@ -157,7 +158,7 @@ function PhotoColumn({ label, urls, empty }: { label: string; urls: string[]; em
 
 type OverlayProps = { open: boolean; onOpenChange: (open: boolean) => void; view: DisputeView; onDone: (view: DisputeView) => void };
 
-/** « Rembourser »: the whole order, or the books ticked among the dispute's. Recorded only: no money moves here. */
+/** « Rembourser »: the whole order, or the books ticked among the dispute's. The call moves no money: the refunds job then does (story 08-07). */
 function RefundOverlay({ open, onOpenChange, view, onDone }: OverlayProps) {
   const t = useTranslations("disputes.refund");
   const tAll = useTranslations("disputes");

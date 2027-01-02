@@ -7,6 +7,7 @@ import { CopyLanguage } from "@/components/catalog/copy-language";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ReaderEscrowLine } from "@/components/orders/escrow-line";
+import { ReaderRefundLines } from "@/components/orders/refund-line";
 import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
 import type { OrderEscrow } from "@/lib/escrow";
 import { OrderActions } from "@/components/orders/order-actions";
@@ -21,6 +22,7 @@ import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 import { holdsMoney } from "@/lib/payments";
+import { allRefunded, type OrderRefund, refundedWhole } from "@/lib/refunds";
 
 /**
  * One order (story 07-01, completed by 07-05): its ref and status with its history, the books as
@@ -35,14 +37,18 @@ import { holdsMoney } from "@/lib/payments";
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
  * Story 08-13: under the total, where the money stands (`ReaderEscrowLine`).
+ * Story 08-07: what is given back (`ReaderRefundLines`), in place of the payment's notice; money
+ * received and given back no longer holds the order, so « Remettre dans le panier » comes back.
+ * An order refunded whole shows no handover code.
  * `children`: « Votre avis sur <boutique> » (story 18-04), shown under the header.
  */
-export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, children }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; children?: React.ReactNode }) {
+export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, refunds = [], children }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; refunds?: readonly OrderRefund[]; children?: React.ReactNode }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
-  const holding = holdsMoney(payment);
+  const refundDue = payment?.state === "REFUND_DUE";
+  const holding = holdsMoney(payment) && !(refundDue && allRefunded(refunds));
   const paymentStatus =
     !holding || order.status === "CANCELLED"
       ? undefined
@@ -51,7 +57,9 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
         : payment.orderEnded || !pending
           ? t("payment.checking.status")
           : undefined;
-  const awaiting = pending && !paymentStatus;
+  // Money received for it is given back: there is nothing to pay or follow, and no book is held for it.
+  const givenBack = pending && refundDue;
+  const awaiting = pending && !paymentStatus && !givenBack;
   return (
     <article data-slot="order" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -64,14 +72,15 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
         <OrderStatus order={order} label={paymentStatus} className="mt-3" />
         <HandedOverLine order={order} day={order.handedOverAt ? format.dayMonth(order.handedOverAt) : ""} time={order.handedOverAt ? doualaTime(order.handedOverAt, format.locale) : ""} />
         <ReaderWhatsApp order={order} readerName={order.handover?.recipientName || readerName} className="mt-3.5" />
-        <HandoverCode order={order} />
+        {refundedWhole(refunds) ? null : <HandoverCode order={order} />}
         {awaiting ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
             <p>{t("held", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
           </div>
         ) : null}
-        {holding || paymentUnread ? (
+        <ReaderRefundLines refunds={refunds} />
+        {(holding && !(refundDue && refunds.length > 0)) || paymentUnread ? (
           <p data-slot="order-payment" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {!holding
               ? t("payment.notice.unread")
@@ -85,7 +94,7 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
-          {(pending && !paymentUnread) || holding ? <PayOrder order={order} payment={payment} /> : null}
+          {!givenBack && ((pending && !paymentUnread) || holding) ? <PayOrder order={order} payment={payment} /> : null}
           <OrderActions order={order} paymentHolds={holding} paymentUnread={paymentUnread} />
           {disputeEntry ? (
             <Button asChild variant="outline" className="h-11.5 rounded-full px-5.5">
