@@ -71,6 +71,13 @@ dans le dossier technique.
 | F2 | Une commande remise peut compter à partir de 24 h après la remise, une fois ses litiges terminés, jamais pour la partie contre qui un litige est tranché ; une seule par lecteur et boutique sur 30 jours glissants, la plus ancienne d'abord (une commande attend tant qu'une plus ancienne de la paire, de moins de 30 jours, n'est pas jugée), à partir de 1 000 F de livres gardés ; jamais une commande remboursée en entier, ni passée par le propriétaire de la boutique, ni avec le numéro de la boutique comme numéro du destinataire ou numéro vérifié du lecteur (gardé 30 jours). | story 18-01 |
 | F3 | Comptent contre : un litige tranché contre soi (1, ou 2 avec fausse déclaration cochée par le propriétaire) ; pour une boutique, une échéance d'acceptation manquée (0,5 ; une échéance de nuit est jugée à 10:00, aucune pendant une suspension) et une annonce retirée comme trompeuse (1). Tout cesse de compter après 12 mois. | story 18-01 ; échéance de nuit : propriétaire, 01/01/2027 |
 
+## Avis
+
+| # | Règle | Source |
+|---|---|---|
+| V1 | **Avis à l'aveugle après une remise.** Chaque côté a 7 jours ; un avis est public quand les deux ont noté, ou à la fin de la fenêtre ; une fois envoyé il ne change plus. Le lecteur note la boutique (1 à 5 étoiles, mentions, commentaire signé « Aïcha N. », ou « Un lecteur » quand le nom du compte ne peut pas être publié) ; la boutique ne donne que des mentions : elle revoit les siennes, et le lecteur les voit mêlées à partir de 3 boutiques. | story 18-04 ; propriétaire, 01/01/2027 |
+| V2 | Les étoiles et les mentions d'une boutique s'affichent à partir de 3 lecteurs ; seul le dernier avis de chaque lecteur compte ; moyenne (somme des étoiles + 20) / (lecteurs + 5). La boutique répond une fois à un commentaire ; le propriétaire peut masquer un commentaire, les étoiles restent. | story 18-04 ; propriétaire, 01/01/2027 |
+
 ## Administration
 
 | # | Règle | Source |

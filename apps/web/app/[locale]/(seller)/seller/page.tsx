@@ -78,6 +78,7 @@ export default async function SellerStorefrontPage() {
   const user = await getSessionUser();
   const format = await getFormat();
   const cityName = await cityNames();
+  const ratings = await getTranslations("ratings.seller");
   // « Vendredi 27 novembre » on /fr, « Friday 27 November » on /en (story 12-03).
   const date = format.weekdayDate(new Date());
   const firstName = user?.name.trim().split(/\s+/)[0] ?? "";
@@ -98,6 +99,12 @@ export default async function SellerStorefrontPage() {
             <Suspense>
               <ReliabilityLine />
             </Suspense>
+            {/* Story 18-04: the way to what readers say. */}
+            <p>
+              <Link href={routes.sellerRatings} className="inline-flex min-h-11 items-center text-[14px] font-medium text-ink underline underline-offset-3 hover:text-accent-strong">
+                {ratings("storefrontLine")}
+              </Link>
+            </p>
           </>
         }
       />

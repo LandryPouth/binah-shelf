@@ -6,6 +6,7 @@ import { ShopDispute } from "@/components/disputes/shop-dispute";
 import { TermsPending } from "@/components/legal/terms-pending";
 import { ParcelView } from "@/components/seller/parcel/parcel-view";
 import { SuspendedNotice } from "@/components/seller/suspended-state";
+import { RateReader } from "@/components/reputation/rate-reader";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { visitorApi } from "@/lib/api";
@@ -16,6 +17,7 @@ import { readRefunds } from "@/lib/refunds";
 import { getMyParcel } from "@/lib/seller-parcel-server";
 import { getMySuspension } from "@/lib/shops";
 import { awaitsTerms } from "@/lib/terms-page";
+import { readOrderRating } from "@/lib/ratings";
 
 export async function generateMetadata({ params }: { params: Promise<{ ref: string }> }): Promise<Metadata> {
   const { ref } = await params;
@@ -65,11 +67,14 @@ export default async function SellerParcelPage({ params }: { params: Promise<{ r
       />
     );
   }
+  // Story 18-04: the shop rates the reader once the books are handed over; not while suspended.
+  const rating = read.parcel.status === "HANDED_OVER" && !suspension ? await readOrderRating(client, ref, "shop") : null;
   return (
     <ClientMessages segment="sellerParcel">
       {suspension ? <SuspendedNotice since={suspension.since} reason={suspension.reason} /> : null}
       <ParcelView key={`${read.parcel.status}-${read.parcel.readyAt ?? ""}`} parcel={read.parcel} escrow={escrow} refunds={refunds} readOnly={suspension !== null}>
         {dispute.kind === "view" && dispute.view.dispute ? <ShopDispute view={dispute.view} refunds={refunds.refunds} readOnly={suspension !== null} /> : null}
+        {rating ? <RateReader orderRef={ref} buyerName={read.parcel.buyer.name} view={rating} /> : null}
       </ParcelView>
     </ClientMessages>
   );

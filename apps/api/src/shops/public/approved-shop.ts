@@ -23,3 +23,9 @@ export function approvedShop(): Prisma.Sql {
 export function inApprovedShop(storeId: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`${storeId} NOT IN (SELECT h."id" FROM "Store" h WHERE h."status" <> 'APPROVED'::"StoreStatus")`;
 }
+
+/** The approved shop of `slug`, or null (unknown, or not approved): the public ratings' shop (story 18-04). */
+export async function approvedShopBySlug(db: Pick<Prisma.TransactionClient, '$queryRaw'>, slug: string): Promise<{ id: string } | null> {
+  const [shop] = await db.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT s."id" FROM "Store" s WHERE s."slug" = ${slug} AND ${approvedShop()}`);
+  return shop ?? null;
+}

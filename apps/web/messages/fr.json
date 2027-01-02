@@ -803,7 +803,8 @@
       "security": "Données & sécurité",
       "orders": "Mes commandes ↗",
       "shelf": "Mon étagère ↗",
-      "reliability": "Ma fiabilité ↗"
+      "reliability": "Ma fiabilité ↗",
+      "ratings": "Avis des boutiques"
     },
     "groups": {
       "profile": "Profil",
@@ -3361,7 +3362,12 @@
     "OWNER_NAME_CHANGED": "Le nom du compte a changé. Relisez le dossier avant de valider.",
     "PRICING_STALE": "Les taux viennent de changer. Voici ceux de maintenant : vérifiez avant d’enregistrer.",
     "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui.",
-    "RECONCILIATION_TOO_SOON": "Une comparaison vient d’être faite. Réessayez dans une minute."
+    "RECONCILIATION_TOO_SOON": "Une comparaison vient d’être faite. Réessayez dans une minute.",
+    "RATING_WINDOW_CLOSED": "Le délai pour donner un avis est passé.",
+    "RATING_ALREADY_SENT": "Votre avis est déjà envoyé.",
+    "RATING_OWN_SHOP": "C'est votre boutique : vous ne pouvez pas la noter.",
+    "RATING_ALREADY_ANSWERED": "Vous avez déjà répondu à cet avis.",
+    "RATING_NOT_FOUND": "Cet avis n'est plus disponible."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -4283,6 +4289,7 @@
       "SECOND_FACTOR_RESET": "Double vérification réinitialisée",
       "DISPUTE_DECIDED": "Litige tranché par Binah Shelf",
       "RECONCILIATION_DRIFT": "Écart trouvé entre MMGate et le grand livre",
+      "RATING_HIDDEN": "Commentaire masqué",
       "REFUND_CREATED": "Remboursement dû au lecteur",
       "REFUND_SENT": "Remboursement envoyé",
       "REFUND_FAILED": "Remboursement refusé par l’opérateur"
@@ -5384,7 +5391,8 @@
             "b": "Pourquoi : préparer et remettre vos commandes.",
             "c": "Base : votre accord.",
             "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée.",
-            "e": "Fiabilité : un niveau est calculé à partir de vos commandes remises et de vos litiges tranchés, et pour une boutique des commandes acceptées trop tard et des annonces retirées comme trompeuses ; vous seul voyez le vôtre, et chaque élément cesse de compter après 12 mois."
+            "e": "Fiabilité : un niveau est calculé à partir de vos commandes remises et de vos litiges tranchés, et pour une boutique des commandes acceptées trop tard et des annonces retirées comme trompeuses ; vous seul voyez le vôtre, et chaque élément cesse de compter après 12 mois.",
+            "f": "Si vous notez une boutique, votre avis devient public une fois publié, signé de votre prénom et de l’initiale de votre nom, comme « Aïcha N. » (le prénom seul si le nom de votre compte tient en un mot, « Un lecteur » s’il ne peut pas être publié). Les mentions qu’une boutique donne sur vous ne sont montrées qu’à elle et à vous ; vous les voyez mêlées à celles d’autres boutiques. À la suppression du compte, vos avis pas encore publiés et les mentions reçues sont effacés avec lui ; les avis déjà publiés restent, signés « Compte supprimé »."
           }
         },
         "shops": {
@@ -5494,7 +5502,7 @@
             "d": "Vous pouvez saisir l’Autorité de protection des données à caractère personnel prévue par la loi.",
             "e": "Dans « Mon compte », vous changez votre nom et vos choix de messages, et vous pouvez supprimer votre compte. La suppression est aussi proposée sur l’écran d’acceptation des conditions.",
             "f": "La suppression efface le nom et l’email de votre compte, vos moyens de connexion, vos sessions, vos adresses enregistrées, votre panier, vos livres gardés, vos demandes et vos notifications.",
-            "g": "Elle conserve les commandes passées, avec le nom, le numéro et l’adresse de la personne qui reçoit, les messages de litige et une boutique déjà ouverte. La boutique d’une commande voit encore ce nom ; elle ne voit le numéro et l’adresse qu’entre son acceptation et la remise.",
+            "g": "Elle conserve les commandes passées, avec le nom, le numéro et l’adresse de la personne qui reçoit, les messages de litige, une boutique déjà ouverte et vos avis déjà publiés, signés « Compte supprimé ». La boutique d’une commande voit encore ce nom ; elle ne voit le numéro et l’adresse qu’entre son acceptation et la remise.",
             "h": "Pour toute autre demande, écrivez-nous au contact ci-dessous."
           }
         }
@@ -5745,5 +5753,79 @@
     },
     "emptyTitle": "Votre historique commence à la première commande comptée.",
     "error": "Votre fiabilité n’a pas pu être lue."
+  },
+  "ratings": {
+    "starsValue": "{n} sur 5",
+    "starsLegend": "Votre note",
+    "tagsLegend": "Ce qui s'est bien passé",
+    "tags": {
+      "WELL_PACKED": "Bien emballé",
+      "ON_TIME": "À l'heure",
+      "AS_DESCRIBED": "Conforme à l'annonce",
+      "COURTEOUS": "Courtois"
+    },
+    "failed": "L'envoi n'a pas abouti. Réessayez.",
+    "sent": "Avis envoyé.",
+    "anonymous": "Un lecteur",
+    "tooLong": "Raccourcissez le texte : {max} caractères au plus.",
+    "count": "{count} / {max}",
+    "reader": {
+      "title": "Votre avis sur {shop}",
+      "sentence": "La boutique ne verra rien avant d'avoir donné le sien, ou avant le {date}. Votre avis sera public, signé « {name} ».",
+      "comment": "Commentaire, si vous voulez",
+      "commentHint": "500 caractères au plus, sans numéro ni lien.",
+      "send": "Envoyer mon avis",
+      "final": "Un avis envoyé ne se modifie plus.",
+      "noStar": "Choisissez une note.",
+      "waiting": "Public dès que la boutique aura donné son avis, au plus tard le {date}.",
+      "published": "Publié le {date}.",
+      "hidden": "Votre commentaire a été masqué par Binah Shelf. Masquer le commentaire n'a pas changé votre note."
+    },
+    "shop": {
+      "title": "Votre avis sur {name}",
+      "sentence": "Seul le lecteur verra ces mentions, mélangées à celles d'autres boutiques. Le nom de votre boutique n'apparaît pas.",
+      "send": "Envoyer",
+      "none": "Choisissez au moins une mention."
+    },
+    "store": {
+      "title": "Avis des lecteurs",
+      "summary": "{mean, number, ::.0} sur 5 · {count, plural, one {# lecteur} other {# lecteurs}}",
+      "underThree": "Les étoiles s'affichent à partir de 3 lecteurs.",
+      "none": "Aucun commentaire à afficher. Les étoiles s'affichent à partir de 3 lecteurs.",
+      "noComment": "Aucun commentaire à afficher.",
+      "deleted": "Compte supprimé",
+      "refund": "Remboursement accordé",
+      "answer": "Réponse de {shop}",
+      "more": "Voir plus d'avis",
+      "today": "aujourd'hui"
+    },
+    "seller": {
+      "storefrontLine": "Voir les avis de vos lecteurs",
+      "title": "Les avis de vos lecteurs",
+      "none": "Aucun commentaire à afficher.",
+      "noneDetail": "Les étoiles s'affichent à partir de 3 lecteurs.",
+      "reply": "Répondre",
+      "replyHint": "Votre réponse sera publique. Vous ne pouvez répondre qu'une fois.",
+      "replyLabel": "Votre réponse",
+      "replyDone": "Réponse publiée."
+    },
+    "account": {
+      "title": "Ce que disent les boutiques",
+      "none": "Vos mentions s'affichent à partir de 3 boutiques, mêlées. Chaque boutique ne revoit que les siennes."
+    },
+    "hide": {
+      "button": "Masquer",
+      "title": "Masquer ce commentaire ?",
+      "reason": "Raison, gardée au journal",
+      "effect": "Le texte et la réponse disparaissent. Les étoiles restent.",
+      "secondFactor": "Ouvrez d'abord le guichet avec votre code.",
+      "desk": "Ouvrir le guichet"
+    },
+    "contact": {
+      "phone": "Retirez le numéro de téléphone : ce texte sera public.",
+      "link": "Retirez le lien : ce texte sera public.",
+      "email": "Retirez l'adresse e-mail : ce texte sera public.",
+      "html": "Écrivez en texte simple, sans balises."
+    }
   }
 }

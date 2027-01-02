@@ -2,6 +2,7 @@ import type { Order } from "@binah/openapi-client";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { TermsPending } from "@/components/legal/terms-pending";
 import { OrderView } from "@/components/cart/order-view";
+import { RateShop } from "@/components/reputation/rate-shop";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
@@ -11,6 +12,7 @@ import { readRefunds } from "@/lib/refunds";
 import { orderRefOf, readOrder } from "@/lib/orders";
 import { readPaymentOrUnread, withoutCode } from "@/lib/payments";
 import { requireSession } from "@/lib/session";
+import { readOrderRating } from "@/lib/ratings";
 import { notFound } from "next/navigation";
 
 const UNPAID: ReadonlySet<Order["status"]> = new Set(["PENDING_PAYMENT", "PAYMENT_EXPIRED", "CANCELLED"]);
@@ -46,9 +48,13 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   // Story 09-04: « Un souci avec cette commande ? » while the window is open, or the dispute's link.
   const view = dispute.kind === "view" ? dispute.view : null;
   const disputeEntry = view?.dispute ? ("see" as const) : view && view.openable.length > 0 ? ("open" as const) : null;
+  // Story 18-04: the reader's own rating, once the books are handed over.
+  const rating = read.order.status === "HANDED_OVER" ? await readOrderRating(client, ref, "reader") : null;
   return (
     <ClientMessages segment="orders">
-      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} escrow={escrow} payment={payment?.kind === "payment" ? { ...withoutCode(payment.payment), dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} refunds={refunds} />
+      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} escrow={escrow} payment={payment?.kind === "payment" ? { ...withoutCode(payment.payment), dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} refunds={refunds}>
+        {rating ? <RateShop orderRef={ref} storeName={read.order.store.name} view={rating} /> : null}
+      </OrderView>
     </ClientMessages>
   );
 }

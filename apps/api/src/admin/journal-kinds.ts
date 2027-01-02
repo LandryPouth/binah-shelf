@@ -23,6 +23,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   REPORT_DISMISSED: 'moderation',
   REPORT_CLOSED_REMOVED: 'moderation',
   EDITION_COVER_REMOVED: 'moderation',
+  // A comment of a rating the owner hid (story 18-04).
+  RATING_HIDDEN: 'moderation',
   // A wrong title link the owner takes down (story 15-03).
   TITLE_ALIAS_REMOVED: 'moderation',
   // Two titles the owner joins (story 15-16).

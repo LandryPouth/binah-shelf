@@ -154,6 +154,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `PAYOUT_NUMBER_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `PAYOUT_CANCEL_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `PAYOUT_CANCEL_MISS_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite lowers it). |
+| `RATING_ACCOUNT_LIMIT` | API | — | — | outil/test | the built-in limit | A per-account limit. Honoured in development and tests only (the e2e suite raises it). |
 | `PAYMENT_NUMBER_LIMIT` | API | — | — | outil/test | the built-in limit | Payment requests an hour to one paying number, whatever the account. Honoured in development and tests only (the e2e suite raises it). |
 | `OPEN_LIBRARY_CONTACT` | API | oui | — | vous | contact@example.org (apps/api/.env.example) | The contact Open Library asks of identified clients (in the User-Agent); unset, no cover or fact is looked up. |
 | `DEEPL_API_KEY` | API | — | oui | vous | — | DeepL key of the shops' texts translation; unset, texts show as written. |

@@ -30,11 +30,11 @@ import { HomeModule } from './home/public/index.js';
 import { SupportModule } from './support/public/index.js';
 import { ModerationModule } from './moderation/public/index.js';
 import { DisputesModule } from './disputes/public/index.js';
+import { RatingsModule, ReliabilityModule } from './reputation/public/index.js';
 import { CartModule } from './cart/public/index.js';
 import { OrdersModule } from './orders/public/index.js';
 import { PaymentsModule } from './payments/public/index.js';
 import { PublicPricingModule } from './pricing/public/index.js';
-import { ReliabilityModule } from './reputation/public/index.js';
 import { ShopsModule } from './shops/shops.module.js';
 
 @Module({
@@ -58,6 +58,7 @@ import { ShopsModule } from './shops/shops.module.js';
     SupportModule,
     ModerationModule,
     DisputesModule,
+    RatingsModule,
     CartModule,
     OrdersModule,
     PaymentsModule,

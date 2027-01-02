@@ -8,7 +8,7 @@
  * seam, and the pause a cart refuses a copy on (`ordersPausedUntil`, through the catalogue seam) (story 07-03), and the checkout's own reading of them with zone ids (`checkoutOptions`, story 07-04), the price of each district (`districtGrid`, `priceOfDistrict`, story 07-08); an order's pickup point, for `orders` (story 07-01); a shop's WhatsApp number once an order is accepted, for `orders` (story 11-08); suspending and reinstating a shop, for `moderation`, and the owner's own suspension, for `seller` (story 10-03); the names of shops a journal line is about, for `admin` (story 10-02). Everything else is
  * internal.
  */
-export { approvedShop, inApprovedShop } from './approved-shop.js';
+export { approvedShop, approvedShopBySlug, inApprovedShop } from './approved-shop.js';
 export { ownApprovedOrSuspendedShop, ownApprovedShop, type OwnApprovedShop, ownShop, type OwnShop, ownUnsuspendedShop, shopNotApproved } from '../own-shop.js';
 export { ShopReviewModule } from '../shop-review.module.js';
 export { ShopReviewService, SHOP_QUEUE_MAX } from '../shop-review.service.js';

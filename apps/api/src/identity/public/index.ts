@@ -39,6 +39,8 @@ export { lockActiveAccount } from './active-account.js';
 export { IdentityProof, IdentityProofModule } from './identity-proof.js';
 export { PASSWORD_MAX } from '../auth.dto.js';
 export { type AccountAuthor, accountAuthors } from './account-authors.js';
+// Story 18-04: the name a page anyone may read signs an account with.
+export { type AccountSignature, accountSignatures } from './account-signatures.js';
 export { RoleGrants, ROLE_RANK, type RoleChange } from './role-grants.js';
 export { RoleGrantsModule } from './role-grants.module.js';
 // The site language of an `Accept-Language` (story 12-01), for a module that records the language a user wrote in (story 12-04).
