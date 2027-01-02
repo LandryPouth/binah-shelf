@@ -57,6 +57,8 @@ AC 14, as checked: the board's eyebrow, serif title and ruled rows, with no lead
 **After review round 4** (02/01/2027, own database `binah_s0809f4_test`). « Argent » and « À traiter » say the same fee figure, never the money under way; a gap names the money under way it may hold, on the page and in the email, whose ledger figure is now the page's; a gap a later comparison by hand no longer saw is not said again.
 - e2e `reconciliation` and `money-view`, 2 files, 67 tests; unit: API `payments`, `ledger`, `common/mail`, 31 files, 591 tests; web `admin-money`, the messages, journal, nav and owner entries, 6 files, 131 tests.
 - Typecheck of `api` and `web`, oxlint of the files touched, `lint:deps`, the `check-*` scripts.
+- Browser (`cdt`, own database `binah_s0809f4_browser`, runs written by SQL): « Argent » at 390 and 1440 px, fr and en, for a `FEES` night with a sending under way, a gap each way, and a kept gap. No horizontal overflow. The emails not seen in a mail client.
+- After the merge of `develop` (13-07): typecheck, `lint:deps`, the `check-*` scripts, and e2e `reconciliation`, `money-view` and `cron-lock` again. The full verify is still to run.
 
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 
