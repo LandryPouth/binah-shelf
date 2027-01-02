@@ -63,11 +63,11 @@ describe("admin desk menu", () => {
     expect(within(strip).getByRole("link", { name: "Traduction" })).toHaveAttribute("href", "/admin/translation");
   });
 
-  it("« Argent » opens the fees and withdrawals, and is the current tab there (story 08-16)", async () => {
+  it("« Argent » opens /admin/money, and is the current tab on its fees and withdrawals too (stories 08-09, 08-16)", async () => {
     await renderDesk("/admin/money/entries");
     for (const name of ["Guichet, rubriques", "Guichet, navigation mobile"]) {
       const money = within(screen.getByRole("navigation", { name })).getByRole("link", { name: "Argent" });
-      expect(money).toHaveAttribute("href", "/admin/money/entries");
+      expect(money).toHaveAttribute("href", "/admin/money");
       expect(money).toHaveAttribute("aria-current", "page");
     }
   });

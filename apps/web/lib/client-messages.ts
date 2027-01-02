@@ -58,6 +58,8 @@ export const CLIENT_NAMESPACES = {
   adminTranslation: ["adminTranslation"],
   /** /admin/settings (story 08-12): the rates, their example and changes, the form, its confirmation and refusals. */
   adminSettings: ["adminSettings", "errors.PRICING_STALE", "errors.PRICING_UNCHANGED"],
+  /** /admin/money (story 08-09): the comparisons, their detail, the totals, the shops and « Comparer maintenant ». */
+  adminMoney: ["adminMoney"],
   /** /admin/money/entries (story 08-16): « à vous », the rows, the form, its confirmation and refusals, the undo. */
   adminMoneyEntries: ["ownerEntries", "errors.ENTRY_ID_TAKEN", "errors.ENTRY_ALREADY_UNDONE", "errors.PERIOD_OVERLAP", "errors.PERIOD_NOT_OVER"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */

@@ -2912,6 +2912,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminMoneyController_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/money/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminMoneyController_shops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/money/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminMoneyController_compare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/{ref}/refunds": {
         parameters: {
             query?: never;
@@ -7686,6 +7734,103 @@ export interface components {
         LateOrderCountDto: {
             /** @description Every paid order not handed over after 7 days, its money held */
             total: number;
+        };
+        /** @enum {string} */
+        ReconciliationVerdict: "MATCH" | "IN_FLIGHT" | "FEES" | "DRIFT";
+        /** @enum {string} */
+        ReconciliationFailure: "UNREACHABLE" | "REFUSED" | "NOT_A_BALANCE" | "MOVING";
+        MoneyRunDto: {
+            /**
+             * Format: date-time
+             * @description When it was last tried
+             */
+            at: string;
+            verdict: components["schemas"]["ReconciliationVerdict"] | null;
+            failure: components["schemas"]["ReconciliationFailure"] | null;
+            /** @description A failed night with no try left (08:00 passed, or an earlier day) */
+            final: boolean;
+            /** @description A night comparison older than the last one due: the job has not run since */
+            stale: boolean;
+            /** @description MMGate’s balance, rounded down */
+            soldeXaf: number | null;
+            /** @description What the ledger says MMGate holds */
+            cashXaf: number | null;
+            /** @description Paid by MMGate, not yet written in the ledger */
+            paidNotBookedXaf: number | null;
+            inFlightOutXaf: number | null;
+            inFlightInXaf: number | null;
+            /** @description The most MMGate’s fees not recorded can be */
+            feeMaxXaf: number | null;
+            /** @description SOLDE − (ledger − paid not written): below 0, MMGate has less */
+            differenceXaf: number | null;
+            /** @description Payments received with no entry */
+            unbooked: number;
+            /** @description Entries with no such payment */
+            stray: number;
+            /** @description Ended payouts or refunds wrongly written */
+            payouts: number;
+        };
+        MoneyTotalsDto: {
+            heldXaf: number;
+            setAsideXaf: number;
+            /** @description The sum of the shops’ balances above 0 */
+            availableXaf: number;
+            /** @description The sum of the shops’ balances below 0, as a positive figure */
+            owedByShopsXaf: number;
+            inFlightXaf: number;
+            refundsXaf: number;
+            revenueXaf: number;
+            providerFeesXaf: number;
+            withdrawnXaf: number;
+            /** @description Earned − MMGate’s fees − withdrawn − owed by shops, never below 0 */
+            yoursXaf: number;
+        };
+        MoneyCountsDto: {
+            /** @description Payouts and refunds held or unknown */
+            sendingsWaiting: number;
+            /** @description Payments in doubt that wait for a check */
+            operationsToCheck: number;
+            /** @description Payments received too late this month */
+            latePayments: number;
+        };
+        MoneyViewDto: {
+            /** @description The provider is the simulated one: its balance says nothing real */
+            simulated: boolean;
+            /** @description The last night’s comparison */
+            night: components["schemas"]["MoneyRunDto"] | null;
+            /** @description A comparison by hand newer than the night’s */
+            byHand: components["schemas"]["MoneyRunDto"] | null;
+            /**
+             * Format: date-time
+             * @description The last comparison MMGate answered
+             */
+            lastComparedAt: string | null;
+            /** @description When the night has no verdict: the last comparison that had one, a night’s or one by hand, made before or after it */
+            answeredNight: components["schemas"]["MoneyRunDto"] | null;
+            /**
+             * Format: date-time
+             * @description When the night has no verdict: when MMGate last answered a comparison
+             */
+            silentSince: string | null;
+            totals: components["schemas"]["MoneyTotalsDto"];
+            counts: components["schemas"]["MoneyCountsDto"];
+        };
+        ShopMoneyDto: {
+            storeId: string;
+            name: string;
+            heldXaf: number;
+            availableXaf: number;
+            owedXaf: number;
+            inFlightXaf: number;
+        };
+        ShopMoneyListDto: {
+            /** @description Those that owe first, then by what is available; 50 at most */
+            shops: components["schemas"]["ShopMoneyDto"][];
+            /** @description For the next page; null on the last one */
+            nextCursor: string | null;
+        };
+        MoneyComparedDto: {
+            run: components["schemas"]["MoneyRunDto"];
         };
     };
     responses: never;
@@ -18296,6 +18441,141 @@ export interface operations {
             };
             /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminMoneyController_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals, the last comparisons and what waits, all of one instant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyViewDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminMoneyController_shops: {
+        parameters: {
+            query?: {
+                /** @description `nextCursor` of the page before */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each shop with money: those that owe first, then by what is available, 50 a page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopMoneyListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `after` is not a cursor of this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminMoneyController_compare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One comparison by hand, telling nobody; the night’s does not move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyComparedDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RECONCILIATION_TOO_SOON: one a minute for everyone; `details.retryAt` says when */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

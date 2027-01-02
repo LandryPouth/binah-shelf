@@ -158,6 +158,7 @@ main :
 
 - [ ] (before: deploy) Ask MMGate when `SOLDE` moves for a payout and for a collection (at the insertion or at the confirmation), and whether its fee leaves `SOLDE` at once.
 - [ ] (before: deploy) In the real-money test, note `SOLDE` before and after each operation, and set `RECONCILIATION_FEE_MAX_BPS` to the dearest fee seen, rounded up.
+- [ ] (before: deploy) Create the Sentry rule « MMGate et le grand livre »: `binah-api`, tag `source:payment`, `errorCode` starting with `RECONCILIATION_`, `environment:production`, every event (`docs/ops/alerts.md`).
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 

@@ -92,6 +92,20 @@ describe('who touches a payment (epic 08 boundaries)', () => {
     expect(writers.filter((path) => !path.startsWith('payments/'))).toEqual([]);
   });
 
+  it('only payments writes ReconciliationRun (story 08-09), and the comparison moves no money', () => {
+    const runs = new RegExp(`\\.reconciliationRun\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"ReconciliationRun"`);
+    expect(runs.test('tx.reconciliationRun.create({')).toBe(true);
+    const writers = matching(runs);
+    expect(writers).toEqual(['payments/reconciliation/reconciliation.service.ts']);
+    const comparison = files.filter(({ path }) => path.startsWith('payments/reconciliation'));
+    expect(comparison.length).toBeGreaterThan(3);
+    // Nothing of it calls the provider but `balance`, books an entry, nor writes another table.
+    const moves = new RegExp(`\\.(?:collect|disburse|status)\\s*\\(|ledger\\.post|\\.(?!reconciliationRun\\b)[a-zA-Z]+\\s*\\.\\s*(?:${WRITE})\\s*\\(`);
+    expect(moves.test('tx.order.update({')).toBe(true);
+    expect(moves.test('tx.reconciliationRun.update({')).toBe(false);
+    expect(comparison.filter(({ text }) => moves.test(text)).map(({ path }) => path)).toEqual([]);
+  });
+
   it('only payments writes Payout (story 08-06)', () => {
     const payouts = new RegExp(`\\.payout\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"Payout"`);
     expect(payouts.test('tx.payout.create({')).toBe(true);

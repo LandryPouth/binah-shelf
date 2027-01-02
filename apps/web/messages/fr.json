@@ -1077,7 +1077,12 @@
       "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
       "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}.",
       "payouts": "{count, plural, one {# numéro de versement à vérifier.} other {# numéros de versement à vérifier.}}",
-      "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}"
+      "late": "{count, plural, one {# commande payée, pas encore remise après 7 jours} other {# commandes payées, pas encore remises après 7 jours}}",
+      "moneyDrift": "L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart.",
+      "moneyFees": "Frais MMGate à enregistrer : environ {amount}.",
+      "moneySilent": "{failure, select, moving {Pas de comparaison avec MMGate depuis le {date} : l’argent bouge pendant la lecture.} refused {MMGate refuse notre accès : aucune comparaison depuis le {date}.} invalid {MMGate ne donne plus de solde depuis le {date}.} other {MMGate ne répond plus depuis le {date}.}}",
+      "moneyStopped": "La comparaison de la nuit ne se fait plus depuis le {date}.",
+      "moneyGaps": "{count, plural, one {# écriture d’argent à comprendre} other {# écritures d’argent à comprendre}}."
     },
     "filters": {
       "label": "Filtrer le guichet",
@@ -3339,7 +3344,8 @@
     "SERVICE_FEE_CHANGED": "Les frais de service ont changé : ils sont maintenant de {serviceFeeXaf, number} F. Vérifiez le total avant de payer.",
     "OWNER_NAME_CHANGED": "Le nom du compte a changé. Relisez le dossier avant de valider.",
     "PRICING_STALE": "Les taux viennent de changer. Voici ceux de maintenant : vérifiez avant d’enregistrer.",
-    "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui."
+    "PRICING_UNCHANGED": "Ces taux sont déjà ceux d’aujourd’hui.",
+    "RECONCILIATION_TOO_SOON": "Une comparaison vient d’être faite. Réessayez dans une minute."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -4257,6 +4263,7 @@
       "SECOND_FACTOR_RECOVERY_USED": "Code de secours utilisé",
       "SECOND_FACTOR_RESET": "Double vérification réinitialisée",
       "DISPUTE_DECIDED": "Litige tranché par Binah Shelf",
+      "RECONCILIATION_DRIFT": "Écart trouvé entre MMGate et le grand livre",
       "REFUND_CREATED": "Remboursement dû au lecteur",
       "REFUND_SENT": "Remboursement envoyé",
       "REFUND_FAILED": "Remboursement refusé par l’opérateur"
@@ -4322,6 +4329,13 @@
       "operator": "Opérateur",
       "cause": "Cause",
       "orderOutcome": "Commande",
+      "verdict": "Comparaison",
+      "differenceXaf": "Écart (F)",
+      "soldeXaf": "Chez MMGate (F)",
+      "cashXaf": "Dans le grand livre (F)",
+      "unbooked": "Paiements reçus sans écriture",
+      "stray": "Écritures sans paiement",
+      "payouts": "Envois mal écrits",
       "activeFrom": "Actif à partir du",
       "outcome": "Décision",
       "commissionRateBps": "Commission Binah Shelf",
@@ -4438,6 +4452,12 @@
         "CANCELLED": "Commande annulée",
         "SHOP_SUSPENDED": "Boutique suspendue",
         "NOT_FOUND": "Commande introuvable"
+      },
+      "verdict": {
+        "MATCH": "Les comptes concordent",
+        "IN_FLIGHT": "Écart expliqué par des opérations en cours",
+        "FEES": "Sans doute des frais MMGate",
+        "DRIFT": "Écart à comprendre"
       },
       "outcome": {
         "CONFIRMED": "Confirmé",
@@ -5412,6 +5432,76 @@
     "unknown": "Langue non précisée",
     "notGiven": "non précisée",
     "summary": "{count, plural, one {Langue : {languages}} other {Langues : {languages}}}"
+  },
+  "adminMoney": {
+    "eyebrow": "Guichet · Argent",
+    "title": "L’argent, ligne par ligne",
+    "entries": "Frais et retraits",
+    "simulated": "Solde simulé : cette comparaison ne dit rien de réel.",
+    "run": {
+      "night": "Comparaison de la nuit, {date}",
+      "byHand": "Comparaison à la main, {date}",
+      "none": "Aucune comparaison pour l’instant.",
+      "match": "{when, select, night {Cette nuit, } other {À cette comparaison, }}MMGate et notre grand livre disent la même chose : {amount}.",
+      "inFlight": "{when, select, night {Cette nuit, } other {À cette comparaison, }}{amount} d’écart, expliqués par des opérations en cours.",
+      "fees": "{when, select, night {Cette nuit, } other {À cette comparaison, }}{apart, select, some {sans compter les envois en cours, } other {}}MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés.",
+      "drift": "Écart à comprendre : MMGate a {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre.",
+      "underWay": {
+        "fees": "Envois alors en cours, comptés à part : {amount}. MMGate les avait peut-être déjà payés : ce ne sont pas des frais.",
+        "out": "Jusqu’à {amount} de cet écart peuvent venir d’envois alors en cours, que MMGate avait peut-être déjà payés : ne les comptez ni en frais ni en retrait.",
+        "in": "Jusqu’à {amount} de cet écart peuvent venir de paiements alors en cours, que MMGate avait peut-être déjà reçus."
+      },
+      "failed": "{failure, select, moving {L’argent bougeait pendant la comparaison.} refused {MMGate a refusé notre accès : le jeton est à vérifier.} invalid {MMGate n’a pas donné de solde.} other {{when, select, night {MMGate n’a pas répondu cette nuit.} other {MMGate n’a pas répondu.}}}} {last, select, some {Dernière comparaison : {date}.} other {Aucune comparaison réussie pour l’instant.}}",
+      "stale": "La comparaison de la nuit n’a plus eu lieu depuis le {date}.",
+      "kept": "Dernier écart vu, le {date} : MMGate avait {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre."
+    },
+    "gaps": {
+      "unbooked": "{count, plural, one {# paiement reçu sans écriture} other {# paiements reçus sans écriture}}",
+      "stray": "{count, plural, one {# écriture sans paiement} other {# écritures sans paiement}}",
+      "payouts": "{count, plural, one {# envoi mal écrit} other {# envois mal écrits}}"
+    },
+    "detail": {
+      "open": "Le détail",
+      "solde": "Chez MMGate",
+      "ledger": "Dans notre grand livre",
+      "paidNotBooked": "Parti, pas encore écrit",
+      "out": "En cours, sortie",
+      "in": "En cours, entrée",
+      "fees": "Frais possibles"
+    },
+    "compare": {
+      "button": "Comparer maintenant",
+      "tooSoon": "Une comparaison vient d’être faite. Réessayez dans une minute.",
+      "failed": "La comparaison n’a pas pu se faire. Réessayez."
+    },
+    "totals": {
+      "title": "En ce moment",
+      "held": "Gardé pour des commandes",
+      "setAside": "Mis de côté",
+      "available": "Disponible pour les boutiques",
+      "owed": "Dû par des boutiques",
+      "inFlight": "En route vers des boutiques",
+      "refunds": "Remboursements à envoyer",
+      "revenue": "Nos frais de service gagnés",
+      "providerFees": "Frais MMGate enregistrés",
+      "withdrawn": "Retiré",
+      "yours": "À vous"
+    },
+    "counts": {
+      "sendingsWaiting": "{count, plural, one {# envoi en attente d’une décision} other {# envois en attente d’une décision}}",
+      "operationsToCheck": "{count, plural, one {# opération à vérifier} other {# opérations à vérifier}}",
+      "latePayments": "{count, plural, one {# paiement arrivé trop tard ce mois-ci} other {# paiements arrivés trop tard ce mois-ci}}"
+    },
+    "shops": {
+      "title": "Par boutique",
+      "held": "Gardé {amount}",
+      "available": "Disponible {amount}",
+      "inFlight": "En route {amount}",
+      "owes": "Doit {amount}",
+      "more": "Voir la suite",
+      "empty": "Aucune boutique n’a encore d’argent ici.",
+      "failed": "La suite n’a pas pu être lue. Réessayez."
+    }
   },
   "sellerMoney": {
     "title": "Votre argent",
