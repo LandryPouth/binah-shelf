@@ -39,7 +39,7 @@ type RunProps = {
   run: MoneyRun;
   when: "night" | "byHand";
   lastComparedAt: string | null;
-  /** Under a night with no answer: the gap an earlier night saw, which the silence does not take away. */
+  /** Under a night with no answer: the gap the last answered comparison saw, which the silence does not take away. */
   kept?: MoneyRun | null;
 };
 

@@ -63,7 +63,7 @@ export function deskMoney(view: Pick<MoneyView, "simulated" | "night" | "byHand"
   // ends the silence: what it saw is what stands.
   const byHand = !night.verdict && view.byHand?.verdict ? view.byHand : null;
   const current = byHand ?? night;
-  // A night with no verdict does not end a gap: the last comparison that had one before it still says it.
+  // A night with no verdict does not end a gap: the last comparison that had one still says it.
   const seen = current.verdict ? current : view.answeredNight;
   if (seen?.verdict === "DRIFT") said.push({ kind: "drift", amountXaf: Math.abs(seen.differenceXaf ?? 0) });
   if (current.verdict === "FEES") said.push({ kind: "fees", amountXaf: feesXaf(current) });

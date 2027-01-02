@@ -7805,11 +7805,11 @@ export interface components {
              * @description The last comparison MMGate answered
              */
             lastComparedAt: string | null;
-            /** @description When the night has no verdict: the last comparison that had one before it, a night’s or one by hand */
+            /** @description When the night has no verdict: the last comparison that had one, a night’s or one by hand, made before or after it */
             answeredNight: components["schemas"]["MoneyRunDto"] | null;
             /**
              * Format: date-time
-             * @description When the night has no verdict: the last comparison MMGate answered before it
+             * @description When the night has no verdict: when MMGate last answered a comparison
              */
             silentSince: string | null;
             totals: components["schemas"]["MoneyTotalsDto"];

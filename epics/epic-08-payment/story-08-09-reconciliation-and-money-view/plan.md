@@ -185,6 +185,12 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - Beside a failed night, `answeredNight` is now the last comparison that had a verdict before it, a night's or one by hand: a gap a later comparison by hand no longer saw is not said again, and one it saw is said with its figure and date.
 - Not changed: under `FEES`, money under way in that MMGate already received would make the fee part read lower than it is; the verdict rules leave Fi out of a shortfall.
 
+### Taken after review round 5 (02/01/2027)
+
+- Beside a failed night, `answeredNight` and `silentSince` come from the last comparison with a verdict, without the « before the night » bound of rounds 2 and 4. With it, an answer by hand got after the silent night was lost as soon as a later comparison by hand got none: a solved gap came back, or a real one was hidden. The web is unchanged: it still takes the last comparison by hand over what is kept when that one has a verdict.
+- « MMGate ne répond plus depuis … » stays true: the date is the last time MMGate answered. The sentence of « Argent » and its kept gap use the same comparison.
+- Test of review 2 (`money-view.e2e-spec.ts`::keeps, beside a failed night, the last verdict and the last answer before it): it compared by hand, then expected the gap and the date of the night before, and `lastComparedAt` different from `silentSince`. Those values are now asserted before the comparison by hand, unchanged. After it, the expected values are the comparison by hand's for `answeredNight`, `silentSince` and `lastComparedAt`: MMGate answered then, so a silence dated from the earlier night would be false. Round 2's wrong sentence does not come back: « À traiter » says no silence while the last comparison by hand has a verdict.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`. Namespace `adminMoney`.
@@ -331,3 +337,9 @@ Independent, a fresh Opus, 01/01/2027. Six P3, all settled.
 - [x] P3-2 `## Human to-do` lacks the Sentry rule « MMGate et le grand livre » — fix: add it (before: deploy). Added; `docs/launch-checklist.md` written again.
 - [x] P3-3 `reconciliation.service.ts` `mailOf` — « Dans le grand livre » prints cash − P, the page and the journal print cash — fix: the same figure, and the part already gone named. Fixed, in `moneyDrift` and `moneyGaps`. Tests seen failing first: `reconciliation.e2e-spec.ts`::writes the ledger’s cash as « Argent » does; ::names a payment under way a surplus may hold.
 - [x] P3-4 `plan.md`, traceability 14 « not compared with the board » contradicts `tasks.md`. Fixed: line 14 points to `tasks.md`.
+
+### Round 5 — PASS (Opus, check of round 4's fixes)
+
+- [x] P3 `money-view.service.ts` `view()` — `byHand` is the last comparison by hand, with or without a verdict, and `answeredNight` looked only before the silent night: an answer by hand made after it was lost once a later one got none (a solved gap said again, or a real one hidden) — fix: beside a failed night, `answeredNight` and `silentSince` come from the last comparison with a verdict, without that bound. Fixed. Tests seen failing first: `money-view.e2e-spec.ts`::keeps, beside a failed night, the last answer by hand when a later comparison gets none (a gap it no longer saw; a gap it saw), and ::keeps, beside a failed night, the last verdict and the last answer before it (Decisions, « Taken after review round 5 »).
+- Accepted note: a loss below the margin, or a sending under way for more than 48 h, can still read as « sans doute ses frais ».
+- Accepted note: when the night is `DRIFT` and a later comparison by hand is `MATCH`, « À traiter » keeps the gap until the next night.

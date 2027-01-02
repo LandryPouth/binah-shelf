@@ -26,12 +26,11 @@ export class MoneyView {
       const now = await databaseNow(tx);
       const night = await tx.reconciliationRun.findFirst({ where: { kind: 'NIGHTLY' }, orderBy: { day: 'desc' } });
       const byHand = await tx.reconciliationRun.findFirst({ where: { kind: 'BY_HAND' }, orderBy: { createdAt: 'desc' } });
-      const answered = await tx.reconciliationRun.findFirst({ where: { verdict: { not: null } }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } });
-      // A night with no verdict says nothing of the money: the last answer before it stands, a night's or
-      // one by hand made since (a gap it no longer saw is not said again), and dates the silence. An answer
-      // got after the night fell silent is `byHand`, which the page takes over both.
-      const failed = night && night.verdict === null ? night : null;
-      const answeredBefore = failed ? await tx.reconciliationRun.findFirst({ where: { verdict: { not: null }, updatedAt: { lt: failed.updatedAt } }, orderBy: { updatedAt: 'desc' } }) : null;
+      const answered = await tx.reconciliationRun.findFirst({ where: { verdict: { not: null } }, orderBy: { updatedAt: 'desc' } });
+      // A night with no verdict says nothing of the money: the last answer stands, a night's or one by hand,
+      // got before or after the night fell silent (a later comparison that got none takes nothing away),
+      // and dates the silence.
+      const kept = night && night.verdict === null ? answered : null;
       const ledger = await totals(tx);
       const owed = await owedByShops(tx);
       return {
@@ -39,8 +38,8 @@ export class MoneyView {
         night: night ? runOf(night, now) : null,
         byHand: byHand && (!night || byHand.updatedAt > night.updatedAt) ? runOf(byHand, now) : null,
         lastComparedAt: answered?.updatedAt ?? null,
-        answeredNight: answeredBefore ? runOf(answeredBefore, now) : null,
-        silentSince: answeredBefore?.updatedAt ?? null,
+        answeredNight: kept ? runOf(kept, now) : null,
+        silentSince: kept?.updatedAt ?? null,
         totals: {
           heldXaf: ledger.ESCROW_HELD,
           setAsideXaf: ledger.SUSPENSE,

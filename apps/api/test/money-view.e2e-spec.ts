@@ -270,15 +270,55 @@ describe('« Argent » (story 08-09)', () => {
       throw new ProviderUnreachable('timeout');
     });
     await nightOf(3);
-    // Answered since, by hand: not the date the night fell silent.
-    balance.mockImplementation(async () => ({ kind: 'solde', amount: 0 }));
-    await compare().expect(200);
 
     const { body } = await view().expect(200);
     expect(body.night).toMatchObject({ verdict: null, failure: 'UNREACHABLE' });
     expect(body.answeredNight).toMatchObject({ verdict: 'DRIFT', differenceXaf: 100, at: '2026-11-02T01:00:00.000Z' });
     expect(body.silentSince).toBe('2026-11-02T01:00:00.000Z');
-    expect(body.lastComparedAt).not.toBe(body.silentSince);
+
+    // Answered since, by hand: MMGate was not silent any more, so that answer is the last one (review 5).
+    balance.mockImplementation(async () => ({ kind: 'solde', amount: 0 }));
+    await compare().expect(200);
+    const since = (await view().expect(200)).body;
+    expect(since.byHand).toMatchObject({ verdict: 'MATCH' });
+    expect(since.answeredNight).toEqual(since.byHand);
+    expect(since.silentSince).toBe(since.byHand.at);
+    expect(since.lastComparedAt).toBe(since.byHand.at);
+  });
+
+  it.each([
+    ['a gap it no longer saw', 0, 20_000, { verdict: 'MATCH', differenceXaf: 0 }],
+    ['a gap it saw', 20_000, 15_000, { verdict: 'DRIFT', differenceXaf: -5_000 }],
+  ])('keeps, beside a failed night, the last answer by hand when a later comparison gets none: %s (review 5)', async (_, monday, tuesday, kept) => {
+    const provider = app.get<PaymentProvider>(PAYMENT_PROVIDER);
+    const balance = vi.spyOn(provider, 'balance');
+    const answers = (amount: number | null) =>
+      balance.mockImplementation(async () => {
+        if (amount === null) throw new ProviderUnreachable('timeout');
+        return { kind: 'solde', amount };
+      });
+    const nightOf = (day: number) => reconciliation.night(() => new Date(Date.UTC(2026, 10, day, 1)));
+    const byHandAt = async (hour: number, verdict: null | object) => {
+      await compare().expect(200);
+      const at = new Date(Date.UTC(2026, 10, 3, hour));
+      await prisma.reconciliationRun.updateMany({ where: { kind: 'BY_HAND', ...verdict }, data: { createdAt: at, updatedAt: at } });
+      return at.toISOString();
+    };
+    await collected(shops[0]!, 20_000);
+    answers(monday);
+    await nightOf(2);
+    answers(null);
+    await nightOf(3);
+    // After the silent night: 10:00 in Douala answers, 11:00 does not.
+    answers(tuesday);
+    const ten = await byHandAt(9, {});
+    answers(null);
+    const eleven = await byHandAt(10, { verdict: null });
+
+    const { body } = await view().expect(200);
+    expect(body).toMatchObject({ night: { verdict: null }, byHand: { verdict: null, at: eleven }, answeredNight: { ...kept, at: ten } });
+    expect(body.silentSince).toBe(ten);
+    expect(body.lastComparedAt).toBe(ten);
   });
 
   it.each([

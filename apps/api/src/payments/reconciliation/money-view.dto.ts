@@ -48,8 +48,8 @@ export class MoneyViewDto {
   @ApiProperty({ type: MoneyRunDto, nullable: true, description: 'The last night’s comparison' }) night: MoneyRunDto | null;
   @ApiProperty({ type: MoneyRunDto, nullable: true, description: 'A comparison by hand newer than the night’s' }) byHand: MoneyRunDto | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'The last comparison MMGate answered' }) lastComparedAt: Date | null;
-  @ApiProperty({ type: MoneyRunDto, nullable: true, description: 'When the night has no verdict: the last comparison that had one before it, a night’s or one by hand' }) answeredNight: MoneyRunDto | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'When the night has no verdict: the last comparison MMGate answered before it' }) silentSince: Date | null;
+  @ApiProperty({ type: MoneyRunDto, nullable: true, description: 'When the night has no verdict: the last comparison that had one, a night’s or one by hand, made before or after it' }) answeredNight: MoneyRunDto | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'When the night has no verdict: when MMGate last answered a comparison' }) silentSince: Date | null;
   @ApiProperty({ type: MoneyTotalsDto }) totals: MoneyTotalsDto;
   @ApiProperty({ type: MoneyCountsDto }) counts: MoneyCountsDto;
 }
