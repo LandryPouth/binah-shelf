@@ -29,7 +29,7 @@ export default async function SellerReliabilityPage() {
   // An admin (the layout lets one in, the API's @Roles('SELLER') does not): an honest state, never a blank page.
   if (read.kind === "forbidden") {
     const refused = await getTranslations("reliability.forbidden");
-    return <EmptyState linkAs={Link} level={1} label={refused("label")} title={refused("title")} description={refused("description")} />;
+    return <EmptyState linkAs={Link} level={1} title={refused("title")} description={refused("description")} />;
   }
   if (read.kind === "notApproved") {
     const none = await getTranslations("storefront.none");

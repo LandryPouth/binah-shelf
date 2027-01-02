@@ -191,18 +191,18 @@ No board exists for reliability in `docs/design/maquette`. Take the page's frame
 | Dates | Le {date}. Ne comptera plus après le {until}. | On {date}. Stops counting after {until}. |
 | Link | Voir la commande | See the order |
 | How, title | Comment c'est compté | How it is counted |
-| How, 1 | Une commande remise compte 24 h après la remise, s'il n'y a pas de litige ouvert. | An order counts 24 hours after the handover, if no dispute is open. |
-| How, 2 | Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres. | Between the same reader and the same shop, one order counts every 30 days, from 1,000 F of books. |
+| How, 1 | Une commande remise peut compter à partir de 24 h après la remise, une fois ses litiges terminés. Si un litige est tranché contre vous, elle ne compte pas pour vous. | An order handed over can count from 24 hours after the handover, once its disputes are over. If a dispute is decided against you, the order does not count for you. |
+| How, 2 | Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres, la plus ancienne d'abord : la suivante attend que la première soit jugée. | Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books, the oldest first: the next one waits until the first is judged. |
 | How, 3 | Une commande remboursée en entier ne compte pas. Une commande dont le destinataire a le numéro de la boutique non plus. | An order refunded in full does not count. Nor does an order whose recipient has the shop's number. |
 | How, 4 | La règle est la même pour les lecteurs et les boutiques. Tout cesse de compter après 12 mois. | The rule is the same for readers and shops. Everything stops counting after 12 months. |
 | Improve, title | Comment progresser | How to improve |
 | Improve, reader | Donnez le code seulement quand vous avez les livres en main. Signalez un souci avec des photos fidèles. | Give the code only once you hold the books. Report a problem with honest photos. |
 | Improve, shop | Acceptez les commandes à temps. Décrivez l'état réel des livres et montrez vos propres photos. | Accept orders on time. Describe the real condition of the books and show your own photos. |
-| Empty, title | Votre historique commence à la première commande remise. | Your history starts with your first order handed over. |
+| Empty, title | Votre historique commence à la première commande comptée. | Your history starts with your first counted order. |
 | Error | Votre fiabilité n'a pas pu être lue. | Your reliability could not be read. |
 | Owner's tick, side shop | La boutique a fait une fausse déclaration (compte double) | The shop made a false statement (counts double) |
 | Owner's tick, side reader | Le lecteur a fait une fausse déclaration (compte double) | The reader made a false statement (counts double) |
-| Admin on the shop's page, label and title | Fiabilité ; Cette page est réservée aux libraires. | Reliability; This page is for booksellers. |
+| Admin on the shop's page, title | Cette page est réservée aux libraires. | This page is for booksellers. |
 | Same, description | Elle montre la fiabilité d'une boutique, à son libraire seulement. | It shows a shop's reliability, to its bookseller only. |
 | Decided dispute, when ticked | Fausse déclaration retenue : la faute compte double. | False statement upheld: the fault counts double. |
 
@@ -266,6 +266,7 @@ The owner agreed to every recommendation of `order-18-01.md` « Questions for th
 | Report a rival's listing | counts only if the owner removes it; one fault per removal, however many reports |
 | Leave a dispute open to hide a bad level | the fault comes with the decision; no point is gained meanwhile |
 | Delete the account to erase faults | works, and the count starts at zero too. Kept for 18-06 |
+| Delete the account before its order is judged, to hide a number shared with the shop | works: the deletion erases the verified number, so the comparison finds nothing and the shop gets the point. Left to 18-06 |
 | Press the routes twice, two tabs | read only |
 | Send `badFaith: true` with `NONE` | 400, and the CHECK |
 | Move one's clock | every date is the server's |
@@ -333,3 +334,11 @@ Everything in the spec's « Out of Scope »; a message when a fault is written; 
 - [~] P3-7 A listing already removed, its leftover report then closed with « Retirer », gives a late fault. Set aside: follows the spec (a report closed `REMOVED`); noted for 18-05 (appeal).
 - [x] P3-8 The spec's criteria are numbered, not boxes: the proof scan does not see them. Fixed: boxes, numbers and text kept (P3-2 and P3-3 reword AC 4 and « What counts »).
 - [~] P3-9 A platform outage still charges shops a missed deadline. Set aside: noted for 18-05 (appeal).
+
+### Round 2 — FAIL (Opus, whole diff)
+
+- [x] P2-1 « Une commande remise compte 24 h après la remise, s’il n’y a pas de litige ouvert » is false when an earlier order of the same pair is not judged yet, and when a dispute was decided against the person. Fixed: « peut compter », the disputes over, the party decided against; the pair sentence says the oldest first; fr, en and rule F2, checked against `settle` and `handoverCounts`.
+- [x] P3-1 « Votre historique commence à la première commande remise » is untrue for an order just handed over, under 1 000 F, refunded or in dispute. Fixed: « la première commande comptée », fr and en.
+- [~] P3-2 Deleting the account before the judgement erases its verified number, so the shop gets the point. Set aside: the number must go with the account; in « Read again as a dishonest person » and the 18-06 list.
+- [x] P3-3 `settle`'s look at later facts of the pair (`lt: row.at + PAIR_MS`) is held by no test; the mutation row of tasks.md is stale. Fixed: guard kept; e2e « a later order already judged… », red with `lt: row.at`; row corrected.
+- [x] P3-4 The `forbidden` state of the shop's page draws its label in capitals. Fixed: no label, its two message keys removed.

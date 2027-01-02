@@ -5498,8 +5498,8 @@
     "seeOrder": "Voir la commande",
     "how": {
       "title": "Comment c’est compté",
-      "handover": "Une commande remise compte 24 h après la remise, s’il n’y a pas de litige ouvert.",
-      "pair": "Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres.",
+      "handover": "Une commande remise peut compter à partir de 24 h après la remise, une fois ses litiges terminés. Si un litige est tranché contre vous, elle ne compte pas pour vous.",
+      "pair": "Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres, la plus ancienne d’abord : la suivante attend que la première soit jugée.",
       "refund": "Une commande remboursée en entier ne compte pas. Une commande dont le destinataire a le numéro de la boutique non plus.",
       "same": "La règle est la même pour les lecteurs et les boutiques. Tout cesse de compter après 12 mois."
     },
@@ -5509,11 +5509,10 @@
       "shop": "Acceptez les commandes à temps. Décrivez l’état réel des livres et montrez vos propres photos."
     },
     "forbidden": {
-      "label": "Fiabilité",
       "title": "Cette page est réservée aux libraires.",
       "description": "Elle montre la fiabilité d’une boutique, à son libraire seulement."
     },
-    "emptyTitle": "Votre historique commence à la première commande remise.",
+    "emptyTitle": "Votre historique commence à la première commande comptée.",
     "error": "Votre fiabilité n’a pas pu être lue."
   }
 }

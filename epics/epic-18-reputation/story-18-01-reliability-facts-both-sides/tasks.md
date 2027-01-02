@@ -65,7 +65,7 @@ Built as planned; what differs is in `plan.md` « Taken while implementing ».
 | Mutation | Red |
 |---|---|
 | 24 h 10 margin at 24 h | e2e AC 1 |
-| pair looked for before only | e2e AC 4 (settled out of order) |
+| pair looked for before only (`lt: row.at`) | e2e AC 4 (a later order already judged) |
 | `forShop` left true after a lost dispute | unit `handover-rule`, e2e AC 7 |
 | `judgedAt` returns `acceptBy` | 3 unit, 3 e2e AC 8 |
 | unique origin index dropped (scratch DB, recreated) | 4 e2e, AC 9 and 10 |

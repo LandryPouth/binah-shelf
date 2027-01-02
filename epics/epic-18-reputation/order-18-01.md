@@ -72,7 +72,7 @@ All are added lines. Two need eyes: `owner-dispute.tsx` (08-07 and 18-01 both ch
 
 - **08-20**: its cancellations and refunds become faults (a step in `ReliabilityJob.run()`), never twice for an order that already has a dispute fault; its refunds without a dispute join `fullRefundsAmong`.
 - **18-05**: « Contester », and the pickup-missed declaration.
-- **18-06**: several accounts of one person, payout numbers, network addresses if the owner wants them kept, abusive reports, friends' ratings after a whole refund, an account deleted and opened again.
+- **18-06**: several accounts of one person, payout numbers, network addresses if the owner wants them kept, abusive reports, friends' ratings after a whole refund, an account deleted and opened again, an account deleted before its order is judged (its verified number is erased, so a number shared with the shop goes unseen and the shop gets the point).
 
 ## Questions for the owner
 

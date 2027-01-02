@@ -98,11 +98,15 @@ describe("« Ma fiabilité » (story 18-01)", () => {
     const said = {
       fr: [
         "Ce qui compte contre vous pèse lourd face à vos commandes comptées. Vous seul voyez ce niveau.",
+        "Une commande remise peut compter à partir de 24 h après la remise, une fois ses litiges terminés. Si un litige est tranché contre vous, elle ne compte pas pour vous.",
+        "Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres, la plus ancienne d’abord : la suivante attend que la première soit jugée.",
         "Une commande remboursée en entier ne compte pas. Une commande dont le destinataire a le numéro de la boutique non plus.",
         "La règle est la même pour les lecteurs et les boutiques. Tout cesse de compter après 12 mois.",
       ],
       en: [
         "What counts against you weighs heavily against your counted orders. Only you can see this level.",
+        "An order handed over can count from 24 hours after the handover, once its disputes are over. If a dispute is decided against you, the order does not count for you.",
+        "Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books, the oldest first: the next one waits until the first is judged.",
         "An order refunded in full does not count. Nor does an order whose recipient has the shop’s number.",
         "The rule is the same for readers and shops. Everything stops counting after 12 months.",
       ],
@@ -139,7 +143,9 @@ describe("« Ma fiabilité » (story 18-01)", () => {
     for (const locale of ["fr", "en"] as const) {
       const { unmount, container } = shown(<ReliabilityView reliability={facts({ level: "NEW", handedOver: 0 })} side="reader" />, locale);
       const words = locale === "fr" ? messages.reliability : enMessages.reliability;
-      expect(screen.getByRole("heading", { level: 2, name: words.emptyTitle })).toBeInTheDocument();
+      // Counted, not only handed over: an order just handed over, small, refunded or disputed is not.
+      const starts = locale === "fr" ? "Votre historique commence à la première commande comptée." : "Your history starts with your first counted order.";
+      expect(screen.getByRole("heading", { level: 2, name: starts })).toBeInTheDocument();
       expect(screen.getByText(words.sentences.NEW)).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 2, name: words.how.title })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { level: 2, name: words.faults.title })).toBeNull();
@@ -183,6 +189,8 @@ describe("« Fiabilité de la boutique » (story 18-01)", () => {
     renderWithIntl((await SellerPage())!);
     expect(screen.getByRole("heading", { level: 1, name: "Cette page est réservée aux libraires." })).toBeInTheDocument();
     expect(screen.getByText("Elle montre la fiabilité d’une boutique, à son libraire seulement.")).toBeInTheDocument();
+    // No label drawn in capitals above it.
+    expect(document.querySelector("section span.uppercase")).toBeNull();
   });
 
   it("one line on « Ma vitrine » with the level and the way to the detail; absent when it cannot be read", async () => {

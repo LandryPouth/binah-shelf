@@ -221,6 +221,26 @@ describe('reliability facts (story 18-01)', () => {
       expect(await counted(refunded.reader, refunded.shop)).toEqual([1, 1]);
     });
 
+    it('a later order already judged when an earlier one of the pair is not: the earlier counts for nobody', async () => {
+      const shop = await world.shop('ac4-after');
+      const reader = await world.reader('ac4-after-reader');
+      await world.order(shop.id, reader.id, { handedOverAt: ago(5 * DAY) });
+      await run();
+      expect(await counted(reader, shop)).toEqual([1, 1]);
+
+      // Written by hand: the job notes from the latest fact on, and would not look this far back.
+      const at = ago(25 * DAY);
+      const earlier = await world.order(shop.id, reader.id, { handedOverAt: at });
+      await prisma.reliabilityFact.create({ data: { orderId: earlier.id, readerId: reader.id, storeId: shop.id, at } });
+      await run();
+      expect(await prisma.reliabilityFact.findUniqueOrThrow({ where: { orderId: earlier.id }, select: { settledAt: true, forReader: true, forShop: true } })).toEqual({
+        settledAt: expect.any(Date),
+        forReader: false,
+        forShop: false,
+      });
+      expect(await counted(reader, shop)).toEqual([1, 1]);
+    });
+
     it('the shop’s owner as the buyer, the shop’s number as the recipient’s, or a number the buyer verified: nothing counts', async () => {
       const own = await world.shop('ac4-own');
       await world.order(own.id, own.owner.id, { handedOverAt: ago(30 * HOUR) });

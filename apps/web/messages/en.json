@@ -5498,8 +5498,8 @@
     "seeOrder": "See the order",
     "how": {
       "title": "How it is counted",
-      "handover": "An order counts 24 hours after the handover, if no dispute is open.",
-      "pair": "Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books.",
+      "handover": "An order handed over can count from 24 hours after the handover, once its disputes are over. If a dispute is decided against you, the order does not count for you.",
+      "pair": "Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books, the oldest first: the next one waits until the first is judged.",
       "refund": "An order refunded in full does not count. Nor does an order whose recipient has the shop’s number.",
       "same": "The rule is the same for readers and shops. Everything stops counting after 12 months."
     },
@@ -5509,11 +5509,10 @@
       "shop": "Accept orders on time. Describe the real condition of the books and show your own photos."
     },
     "forbidden": {
-      "label": "Reliability",
       "title": "This page is for booksellers.",
       "description": "It shows a shop’s reliability, to its bookseller only."
     },
-    "emptyTitle": "Your history starts with your first order handed over.",
+    "emptyTitle": "Your history starts with your first counted order.",
     "error": "Your reliability could not be read."
   }
 }
