@@ -24,10 +24,12 @@ pnpm dev            # web :3000, api :8000
 Puis <http://localhost:3000/books/les-impatientes>. Après un changement de route
 de l'API : `pnpm generate:api` (régénère `apps/api/openapi.json` et le client typé).
 `pnpm test` lance aussi les tests d'intégration de l'API sur des bases de test
-créées à côté de la base de dev. Deux groupes de fichiers tournent en même temps,
-un fichier à la fois dans chaque groupe, chacun sur sa base : `binah_test` et
-`binah_g2_test` (en général `<nom>_test` et `<nom>_g2_test` pour la base donnée par
-`TEST_DATABASE_URL`). Un seul fichier nommé n'utilise que la première. La
+créées à côté de la base de dev. Des groupes de fichiers tournent en même temps,
+un fichier à la fois dans chaque groupe, chacun sur sa base : `binah_test`,
+`binah_g2_test`, puis `binah_g3_test` (en général `<nom>_test` et `<nom>_g<n>_test`
+pour la base donnée par `TEST_DATABASE_URL`). Leur nombre est `E2E_GROUPS`, de 1
+à 4 : 2 par défaut, 3 en CI et pour `ai-flow verify`. Un seul fichier nommé
+n'utilise que la première base. La
 recherche (`search.e2e-spec.ts`, et son p95 mesuré en CI) passe ensuite, seule,
 puis les temps d'écriture (`works-speed.e2e-spec.ts`), seuls aussi : à côté d'un
 autre groupe, ils dépassent leurs budgets.

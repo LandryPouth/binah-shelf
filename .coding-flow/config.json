@@ -11,7 +11,7 @@
     "timeoutMs": 2700000,
     "commands": [
       "pnpm run typecheck",
-      "pnpm run test"
+      "E2E_GROUPS=3 pnpm run test"
     ],
     "quality": [
       "pnpm run lint",

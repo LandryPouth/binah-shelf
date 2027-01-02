@@ -15,6 +15,17 @@ export function testDatabaseUrl(): string {
 }
 
 /**
+ * How many groups of e2e files run at the same time, each on its own database: `E2E_GROUPS`, a
+ * whole number from 1 to 4, 2 when unset. Read here only.
+ */
+export function e2eGroups(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.E2E_GROUPS;
+  if (raw === undefined || raw === '') return 2;
+  if (!/^[1-4]$/.test(raw)) throw new Error(`E2E_GROUPS must be a whole number from 1 to 4, not "${raw}"`);
+  return Number(raw);
+}
+
+/**
  * The database of one parallel group of the suite: group 1 keeps the URL of `testDatabaseUrl()`,
  * group n gets `<name>_g<n>_test`, so two runs given different databases never meet.
  */

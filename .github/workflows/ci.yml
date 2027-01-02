@@ -52,6 +52,9 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run lint:deps
       - run: pnpm run test
+        env:
+          # Three groups of API e2e files, each on its own database (apps/api/vitest.config.e2e.ts).
+          E2E_GROUPS: "3"
       # Prisma's generics let a column the schema no longer has pass the typecheck: only a run on a
       # fresh database catches it in the demo seed. The second run takes its « already there » paths.
       - name: Seed the demo data on a fresh database, twice
