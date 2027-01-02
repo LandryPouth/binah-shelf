@@ -7392,6 +7392,8 @@ export interface components {
             decidedAt: string | null;
             decisionReason: string | null;
             decidedAgainst: components["schemas"]["DisputeDecidedAgainst"] | null;
+            /** @description Story 18-01: the owner ticked a false statement against that side */
+            badFaith: boolean;
             /** @description Every line of the order, with the listing’s photo and the copy’s photos today */
             items: components["schemas"]["DisputeItemDto"][];
             entries: components["schemas"]["DisputeEntryDto"][];

@@ -19,5 +19,5 @@ async function read(get: () => Promise<Answer>): Promise<ReliabilityRead> {
 /** « Ma fiabilité » (story 18-01), with the visitor's cookies: their own facts only. */
 export const getMyReliability = (client: ApiClient) => read(() => client.GET("/v1/me/reliability", { cache: "no-store" }));
 
-/** « Fiabilité de la boutique », from `@Roles('SELLER', 'ADMIN')` with the visitor's cookies: their own shop only. */
+/** « Fiabilité de la boutique », from `@Roles('SELLER')` with the visitor's cookies: their own shop only. */
 export const getShopReliability = (client: ApiClient) => read(() => client.GET("/v1/seller/reliability", { cache: "no-store" }));

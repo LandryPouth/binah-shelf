@@ -54,7 +54,9 @@ export class ReliabilityFacts {
 
   /**
    * Judges one waiting order, in one transaction: its row locked, every dispute of the order read at
-   * once (one still open: left for the next run), whom it counts for, and the pair's 30 days.
+   * once (one still open: left for the next run), whom it counts for, and the pair's 30 days. A pair is
+   * judged oldest first: an order waits while an earlier one of the pair, less than 30 days before it,
+   * is not judged, so a dispute decided late changes nothing of which orders count.
    */
   async settle({ orderId, readerId, storeId }: Waiting, now: Date): Promise<void> {
     // The shop's number against the ones the reader verified: compared, never kept. A reader's
@@ -65,11 +67,22 @@ export class ReliabilityFacts {
       const [row] = await tx.$queryRaw<{ at: Date }[]>`
         SELECT "at" FROM "ReliabilityFact" WHERE "orderId" = ${orderId}::uuid AND "settledAt" IS NULL FOR UPDATE`;
       if (!row) return;
+      const earlierWaiting = await tx.reliabilityFact.count({
+        where: {
+          readerId,
+          storeId,
+          settledAt: null,
+          at: { gt: new Date(row.at.getTime() - PAIR_MS), lte: row.at, gte: this.config.since },
+          // Two handovers at the same instant: the smaller id first, as the job reads them.
+          OR: [{ at: { lt: row.at } }, { orderId: { lt: orderId } }],
+        },
+      });
+      if (earlierWaiting > 0) return;
       const { open, verdicts } = await disputeVerdicts(tx, orderId);
       if (open) return;
       const order = await reliabilityOrder(tx, orderId);
       if (!order) return;
-      // Before as much as after: an order that waited for its dispute is judged after later ones.
+      // After as much as before: never two of a pair within 30 days, in whatever order they were judged.
       const pairTaken =
         (await tx.reliabilityFact.count({
           where: {

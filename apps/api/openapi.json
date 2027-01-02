@@ -25539,6 +25539,10 @@
               }
             ]
           },
+          "badFaith": {
+            "type": "boolean",
+            "description": "Story 18-01: the owner ticked a false statement against that side"
+          },
           "items": {
             "description": "Every line of the order, with the listing’s photo and the copy’s photos today",
             "type": "array",
@@ -25573,6 +25577,7 @@
           "decidedAt",
           "decisionReason",
           "decidedAgainst",
+          "badFaith",
           "items",
           "entries",
           "history"

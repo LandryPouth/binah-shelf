@@ -94,6 +94,26 @@ describe("« Ma fiabilité » (story 18-01)", () => {
       }
   });
 
+  it("says no more than is true: what lowered the level, what is checked of a shared number, what happens after 12 months", () => {
+    const said = {
+      fr: [
+        "Ce qui compte contre vous pèse lourd face à vos commandes comptées. Vous seul voyez ce niveau.",
+        "Une commande remboursée en entier ne compte pas. Une commande dont le destinataire a le numéro de la boutique non plus.",
+        "La règle est la même pour les lecteurs et les boutiques. Tout cesse de compter après 12 mois.",
+      ],
+      en: [
+        "What counts against you weighs heavily against your counted orders. Only you can see this level.",
+        "An order refunded in full does not count. Nor does an order whose recipient has the shop’s number.",
+        "The rule is the same for readers and shops. Everything stops counting after 12 months.",
+      ],
+    } as const;
+    for (const locale of ["fr", "en"] as const) {
+      const { unmount, container } = shown(<ReliabilityView reliability={facts({ level: "TO_WATCH", handedOver: 1 })} side="reader" />, locale);
+      for (const sentence of said[locale]) expect(container.textContent!.replaceAll("'", "’")).toContain(sentence);
+      unmount();
+    }
+  });
+
   it("each fault: what, when and until when, and a link to its order; a removed listing with its book and no link; older ones counted", () => {
     const faults = [
       fault("DISPUTE_LOST"),
@@ -154,13 +174,15 @@ describe("« Fiabilité de la boutique » (story 18-01)", () => {
     expect(screen.getByRole("link", { name: "Ma vitrine" })).toHaveAttribute("href", "/seller");
   });
 
-  it("no shop: the way to its application; not a seller: nothing of the page", async () => {
+  it("no shop: the way to its application; an admin (the API keeps this route to sellers): said, never a blank page", async () => {
     reply = { status: 403, body: { error: { code: "SHOP_NOT_APPROVED" } } };
     const { unmount } = renderWithIntl((await SellerPage())!);
     expect(screen.getByRole("link", { name: messages.storefront.none.action })).toHaveAttribute("href", "/sell/onboarding");
     unmount();
     reply = { status: 403, body: { error: { code: "FORBIDDEN" } } };
-    expect(await SellerPage()).toBeNull();
+    renderWithIntl((await SellerPage())!);
+    expect(screen.getByRole("heading", { level: 1, name: "Cette page est réservée aux libraires." })).toBeInTheDocument();
+    expect(screen.getByText("Elle montre la fiabilité d’une boutique, à son libraire seulement.")).toBeInTheDocument();
   });
 
   it("one line on « Ma vitrine » with the level and the way to the detail; absent when it cannot be read", async () => {

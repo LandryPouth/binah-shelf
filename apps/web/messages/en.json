@@ -4886,6 +4886,7 @@
       },
       "reason": "Reason: {reason}",
       "decided": {
+        "badFaith": "False statement upheld: the fault counts double.",
         "title": "Decision",
         "on": "Decided on {day} at {time}",
         "against": {
@@ -5448,7 +5449,7 @@
       "NEW": "Not enough orders for a level yet. It does not count against you.",
       "VERY_RELIABLE": "Your orders go very well.",
       "RELIABLE": "Your orders go well.",
-      "TO_WATCH": "Several orders went wrong. Only you can see this level."
+      "TO_WATCH": "What counts against you weighs heavily against your counted orders. Only you can see this level."
     },
     "count": "{count, plural, one {# order counted over 12 months} other {# orders counted over 12 months}}",
     "faults": {
@@ -5468,13 +5469,18 @@
       "title": "How it is counted",
       "handover": "An order counts 24 hours after the handover, if no dispute is open.",
       "pair": "Between the same reader and the same shop, one order counts every 30 days, from 1,000 FCFA of books.",
-      "refund": "An order refunded in full does not count. Nor does an order between two accounts that share a number.",
-      "same": "The rule is the same for readers and shops. Everything expires after 12 months."
+      "refund": "An order refunded in full does not count. Nor does an order whose recipient has the shop’s number.",
+      "same": "The rule is the same for readers and shops. Everything stops counting after 12 months."
     },
     "improve": {
       "title": "How to improve",
       "reader": "Give the code only once you hold the books. Report a problem with honest photos.",
       "shop": "Accept orders on time. Describe the real condition of the books and show your own photos."
+    },
+    "forbidden": {
+      "label": "Reliability",
+      "title": "This page is for booksellers.",
+      "description": "It shows a shop’s reliability, to its bookseller only."
     },
     "emptyTitle": "Your history starts with your first order handed over.",
     "error": "Your reliability could not be read."

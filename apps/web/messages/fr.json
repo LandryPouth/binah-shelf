@@ -4886,6 +4886,7 @@
       },
       "reason": "Motif : {reason}",
       "decided": {
+        "badFaith": "Fausse déclaration retenue : la faute compte double.",
         "title": "Décision",
         "on": "Tranché le {day} à {time}",
         "against": {
@@ -5448,7 +5449,7 @@
       "NEW": "Pas encore assez de commandes pour un niveau. Cela ne vous pénalise pas.",
       "VERY_RELIABLE": "Vos commandes se passent très bien.",
       "RELIABLE": "Vos commandes se passent bien.",
-      "TO_WATCH": "Plusieurs commandes se sont mal passées. Vous seul voyez ce niveau."
+      "TO_WATCH": "Ce qui compte contre vous pèse lourd face à vos commandes comptées. Vous seul voyez ce niveau."
     },
     "count": "{count, plural, one {# commande comptée sur 12 mois} other {# commandes comptées sur 12 mois}}",
     "faults": {
@@ -5468,13 +5469,18 @@
       "title": "Comment c’est compté",
       "handover": "Une commande remise compte 24 h après la remise, s’il n’y a pas de litige ouvert.",
       "pair": "Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres.",
-      "refund": "Une commande remboursée en entier ne compte pas. Une commande entre deux comptes qui partagent un numéro non plus.",
-      "same": "La règle est la même pour les lecteurs et les boutiques. Tout s’efface après 12 mois."
+      "refund": "Une commande remboursée en entier ne compte pas. Une commande dont le destinataire a le numéro de la boutique non plus.",
+      "same": "La règle est la même pour les lecteurs et les boutiques. Tout cesse de compter après 12 mois."
     },
     "improve": {
       "title": "Comment progresser",
       "reader": "Donnez le code seulement quand vous avez les livres en main. Signalez un souci avec des photos fidèles.",
       "shop": "Acceptez les commandes à temps. Décrivez l’état réel des livres et montrez vos propres photos."
+    },
+    "forbidden": {
+      "label": "Fiabilité",
+      "title": "Cette page est réservée aux libraires.",
+      "description": "Elle montre la fiabilité d’une boutique, à son libraire seulement."
     },
     "emptyTitle": "Votre historique commence à la première commande remise.",
     "error": "Votre fiabilité n’a pas pu être lue."

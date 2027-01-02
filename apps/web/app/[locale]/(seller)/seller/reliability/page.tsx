@@ -18,16 +18,19 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * `/seller/reliability`, « Fiabilité de la boutique » (story 18-01): the seller's own shop, approved
- * or suspended, read from `@Roles('SELLER', 'ADMIN')` with the visitor's cookies (the layout's gate is
- * UX only, RULES.md). No shop → the way to its application.
+ * or suspended, read from `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only,
+ * RULES.md). No shop → the way to its application.
  */
 export default async function SellerReliabilityPage() {
   if (await awaitsTerms("seller")) return <TermsPending />;
   const read = await getShopReliability(await visitorApi());
   if (read.kind === "signedOut") return <SessionRefresh next={routes.sellerReliability} />;
-  // Not a seller: the layout shows « réservé » in place of this page.
-  if (read.kind === "forbidden") return null;
   if (read.kind === "ready") return <ReliabilityView reliability={read.reliability} side="shop" />;
+  // An admin (the layout lets one in, the API's @Roles('SELLER') does not): an honest state, never a blank page.
+  if (read.kind === "forbidden") {
+    const refused = await getTranslations("reliability.forbidden");
+    return <EmptyState linkAs={Link} level={1} label={refused("label")} title={refused("title")} description={refused("description")} />;
+  }
   if (read.kind === "notApproved") {
     const none = await getTranslations("storefront.none");
     return <EmptyState linkAs={Link} level={1} title={none("title")} description={none("description")} actions={[{ href: routes.sellOnboarding, label: none("action"), variant: "ink" }]} />;

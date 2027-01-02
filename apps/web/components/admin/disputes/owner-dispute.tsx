@@ -176,6 +176,7 @@ function Decided({ dispute }: { dispute: OwnerDispute }) {
         {dispute.outcome ? t(`decision.outcomes.${dispute.outcome}`) : null}
         {dispute.decidedAgainst ? ` · ${t(`detail.decided.against.${dispute.decidedAgainst}`)}` : null}
       </p>
+      {dispute.badFaith ? <p className="mt-1 text-[15px] text-ink">{t("detail.decided.badFaith")}</p> : null}
       {dispute.decisionReason ? <p className="mt-1 text-[15px] whitespace-pre-line text-ink-2">{dispute.decisionReason}</p> : null}
       {dispute.decidedAt ? <p className="mt-2 font-mono text-[12.5px] text-muted">{t("detail.decided.on", { day: format.dayMonth(dispute.decidedAt), time: format.clockAt(dispute.decidedAt) })}</p> : null}
       <p className="mt-2 text-[14px] text-ink-2">{t("decision.noMoney")}</p>

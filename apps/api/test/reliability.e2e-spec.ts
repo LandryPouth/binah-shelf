@@ -179,18 +179,46 @@ describe('reliability facts (story 18-01)', () => {
       expect(await counted(reader, shop)).toEqual([2, 2]);
     });
 
-    it('settled out of order: an order that waited for its dispute is judged against the later one already counted', async () => {
+    it('an order waiting for its dispute holds the later one of the pair: one counts in the end, the earlier', async () => {
       const shop = await world.shop('ac4-late');
       const reader = await world.reader('ac4-late-reader');
       const first = await world.order(shop.id, reader.id, { handedOverAt: ago(25 * DAY) });
       await world.order(shop.id, reader.id, { handedOverAt: ago(5 * DAY) });
       const open = await prisma.dispute.create({ data: { orderId: first.id, reason: 'MISSING_BOOK', itemIds: first.items.map((i) => i.id) } });
       await run();
-      expect(await counted(reader, shop)).toEqual([1, 1]);
+      expect(await counted(reader, shop)).toEqual([0, 0]);
       await prisma.dispute.update({ where: { id: open.id }, data: { status: 'RESOLVED', outcome: 'NO_REFUND', outcomeBy: 'SHOP', resolvedAt: new Date() } });
       await run();
       expect(await counted(reader, shop)).toEqual([1, 1]);
-      expect(await prisma.reliabilityFact.count({ where: { readerId: reader.id, settledAt: { not: null } } })).toBe(2);
+      expect(await prisma.reliabilityFact.findMany({ where: { readerId: reader.id }, orderBy: { at: 'asc' }, select: { forReader: true, forShop: true } })).toEqual([
+        { forReader: true, forShop: true },
+        { forReader: false, forShop: false },
+      ]);
+    });
+
+    it('a dispute on day 0 changes nothing of days 20 and 40: the same two count as without it; refunded whole, day 20 counts alone', async () => {
+      // The same three orders, whatever the dispute ends with and whenever it ends.
+      const three = async (label: string) => {
+        const shop = await world.shop(label);
+        const reader = await world.reader(`${label}-reader`);
+        const first = await world.order(shop.id, reader.id, { handedOverAt: ago(45 * DAY) });
+        for (const days of [25, 5]) await world.order(shop.id, reader.id, { handedOverAt: ago(days * DAY) });
+        const items = first.items.map((i) => i.id);
+        const open = await prisma.dispute.create({ data: { orderId: first.id, reason: 'MISSING_BOOK', itemIds: items } });
+        return { shop, reader, items, open };
+      };
+      const kept = await three('ac4-held');
+      const refunded = await three('ac4-held-refunded');
+      await run();
+      // Nothing of either pair is judged while the first order waits: never more than the rule allows.
+      expect(await counted(kept.reader, kept.shop)).toEqual([0, 0]);
+      expect(await counted(refunded.reader, refunded.shop)).toEqual([0, 0]);
+
+      await prisma.dispute.update({ where: { id: kept.open.id }, data: { status: 'RESOLVED', outcome: 'NO_REFUND', outcomeBy: 'SHOP', resolvedAt: new Date() } });
+      await prisma.dispute.update({ where: { id: refunded.open.id }, data: { status: 'RESOLVED', outcome: 'REFUND_ALL', refundItemIds: refunded.items, outcomeBy: 'SHOP', resolvedAt: new Date() } });
+      await run();
+      expect(await counted(kept.reader, kept.shop)).toEqual([2, 2]);
+      expect(await counted(refunded.reader, refunded.shop)).toEqual([1, 1]);
     });
 
     it('the shop’s owner as the buyer, the shop’s number as the recipient’s, or a number the buyer verified: nothing counts', async () => {

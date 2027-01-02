@@ -53,6 +53,7 @@ const ESCALATED = {
     { id: "e2", side: "READER", kind: "ESCALATED", text: null, disagreeReason: null, itemIds: [], photos: [], createdAt: "2026-12-16T11:00:00.000Z", mine: false, authorDeleted: false },
   ],
   history: { reader: { opened: 2, refunded: 1, decidedAgainst: 0 }, shop: { received: 4, refunded: 1, decidedAgainst: 1 } },
+  badFaith: false,
 };
 const LIST = {
   total: 1,
@@ -313,6 +314,13 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(decided.textContent).toContain("Ne pas rembourser · En faveur de la boutique");
     expect(decided.textContent).toContain(REASON);
     expect(screen.queryByRole("button", { name: "Enregistrer la décision" })).toBeNull();
+    expect(decided.textContent).not.toContain("Fausse déclaration");
+  });
+
+  it("story 18-01: a decided dispute says the false statement, when it was ticked", async () => {
+    getReply = { status: 200, body: { ...ESCALATED, status: "DECIDED", outcome: "NO_REFUND", decidedAgainst: "READER", badFaith: true, decisionReason: REASON, decidedAt: "2026-12-17T09:00:00.000Z" } };
+    await page();
+    expect(within(screen.getByRole("region", { name: "Décision" })).getByText("Fausse déclaration retenue : la faute compte double.")).toBeInTheDocument();
   });
 
   it("an id that is not one, or DISPUTE_NOT_FOUND: said", async () => {

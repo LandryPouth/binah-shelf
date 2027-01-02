@@ -202,6 +202,7 @@ export class OwnerDisputes {
         decidedAt: true,
         decisionReason: true,
         decidedAgainst: true,
+        badFaith: true,
         messages: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: ENTRY_SELECT },
       },
     });
@@ -234,6 +235,7 @@ export class OwnerDisputes {
       decidedAt: dispute.decidedAt,
       decisionReason: dispute.decisionReason,
       decidedAgainst: dispute.decidedAgainst,
+      badFaith: dispute.badFaith,
       items: order.items.map((item) => ({
         id: item.id,
         title: item.title,

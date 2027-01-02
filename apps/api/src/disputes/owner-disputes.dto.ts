@@ -120,6 +120,7 @@ export class OwnerDisputeDto {
   @ApiProperty({ type: Date, nullable: true }) decidedAt: Date | null;
   @ApiProperty({ type: String, nullable: true }) decisionReason: string | null;
   @ApiProperty({ enum: DisputeDecidedAgainst, enumName: 'DisputeDecidedAgainst', nullable: true }) decidedAgainst: DisputeDecidedAgainst | null;
+  @ApiProperty({ description: 'Story 18-01: the owner ticked a false statement against that side' }) badFaith: boolean;
   @ApiProperty({ type: [DisputeItemDto], description: 'Every line of the order, with the listing’s photo and the copy’s photos today' }) items: DisputeItemDto[];
   @ApiProperty({ type: [DisputeEntryDto] }) entries: DisputeEntryDto[];
   @ApiProperty({ type: DisputeHistoryDto }) history: DisputeHistoryDto;

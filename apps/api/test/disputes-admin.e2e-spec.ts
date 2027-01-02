@@ -291,7 +291,9 @@ describe('disputes for the owner (story 09-05)', () => {
     expect(await disputeOf(against.o.id)).toMatchObject({ status: 'ESCALATED', badFaith: false });
     expect(await journal(against.o.id, 'DISPUTE_DECIDED')).toHaveLength(0);
 
-    await as.decide(against.id, { outcome: 'NO_REFUND', decidedAgainst: 'READER', reason: REASON, badFaith: true }).expect(200);
+    // The owner reads the tick back, on the answer and on the dispute read again.
+    expect((await as.decide(against.id, { outcome: 'NO_REFUND', decidedAgainst: 'READER', reason: REASON, badFaith: true }).expect(200)).body.badFaith).toBe(true);
+    expect((await http().get(`/v1/admin/disputes/${against.id}`).set('Cookie', against.admin.cookie).expect(200)).body.badFaith).toBe(true);
     expect(await disputeOf(against.o.id)).toMatchObject({ status: 'DECIDED', decidedAgainst: 'READER', badFaith: true });
     expect((await journal(against.o.id, 'DISPUTE_DECIDED'))[0]!.after).toMatchObject({ decidedAgainst: 'READER', badFaith: true });
     for (const view of [
@@ -302,7 +304,7 @@ describe('disputes for the owner (story 09-05)', () => {
 
     // Left out: false, on the row and in the journal.
     const plain = await escalatedFor('no-bad-faith');
-    await owner(plain.admin.cookie).decide(plain.id, { outcome: 'REFUND_ALL', decidedAgainst: 'SHOP', reason: REASON }).expect(200);
+    expect((await owner(plain.admin.cookie).decide(plain.id, { outcome: 'REFUND_ALL', decidedAgainst: 'SHOP', reason: REASON }).expect(200)).body.badFaith).toBe(false);
     expect(await disputeOf(plain.o.id)).toMatchObject({ badFaith: false });
     expect((await journal(plain.o.id, 'DISPUTE_DECIDED'))[0]!.after).toMatchObject({ badFaith: false });
   });

@@ -53,6 +53,12 @@ export default async function SellerStorefrontPage() {
           <ClientMessages segment="storefront">
             <SuspendedState since={suspension.since} reason={suspension.reason} />
           </ClientMessages>
+          {/* Story 18-01: a suspended shop still reads its reliability, and this is its way there. */}
+          <div className="pb-10 text-center">
+            <Suspense>
+              <ReliabilityLine />
+            </Suspense>
+          </div>
         </>
       );
   }

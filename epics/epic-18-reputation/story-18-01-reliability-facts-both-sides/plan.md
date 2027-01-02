@@ -112,7 +112,7 @@ These live in the API, not in `packages/shared`: the web may not compute a level
 `RELIABILITY_JOB`, `@Cron('0 25 * * * *')`, off in tests, under `CRON_LOCK.RELIABILITY_FACTS = 23`. Five steps in this order, each in its own try: a failure is reported by `reportCronError` and the next step runs. Every write transaction first takes `pg_advisory_xact_lock(821, 1)` (taken classes: 502, 606, 701, 801, 811), so a run past its cron timeout cannot overlap the next one.
 
 1. **Note.** `handedOverSince(db, from, cursor, 200)` (`orders/public`): orders `HANDED_OVER` with `handedOverAt ≥ from`, by (`handedOverAt`, `id`). `from` is the later of `RELIABILITY_SINCE` and our latest `at` less 1 h, the hour covering commits out of order. `createMany` with `skipDuplicates`, unsettled.
-2. **Settle.** Our unsettled rows with `at ≤ now − 24 h 10 min`, by (`at`, `orderId`), 200 at a time, cursor kept so that an open dispute does not block the page. One transaction each: the lock; the row `FOR UPDATE`; `disputeVerdicts(tx, orderId)` (`disputes/public`), one query for every dispute of the order, so open and decided are one snapshot; any open → left for the next run; the order's facts (`orders/public`); the pair check (a settled row of the pair with either flag and `|at − other| < 30 days`, before or after); then update where `settledAt IS NULL`.
+2. **Settle.** Our unsettled rows with `at ≤ now − 24 h 10 min`, by (`at`, `orderId`), 200 at a time, cursor kept so that an open dispute does not block the page. One transaction each: the lock; the row `FOR UPDATE`; `disputeVerdicts(tx, orderId)` (`disputes/public`), one query for every dispute of the order, so open and decided are one snapshot; any open → left for the next run; an earlier unsettled row of the pair less than 30 days before (by `at`, then `orderId`) → left too; the order's facts (`orders/public`); the pair check (a settled row of the pair with either flag and `|at − other| < 30 days`, before or after); then update where `settledAt IS NULL`.
 3. **Disputes lost.** `decisionsAgainst(db, since, cursor, 200)` (`disputes/public`): `DECIDED`, `decidedAgainst` SHOP or READER, `decidedAt ≥ since`. Few rows: read whole, 12 months at most. Insert on conflict do nothing.
 4. **Deadlines.** `missedDeadlines(db, from, now, cursor, 200)` (`orders/public`): `paidAt ≥ now − 9 days`, status from `PAID` on, `acceptBy ≤ now`, `acceptedAt` null or later than `acceptBy`. Served by the index (`status`, `paidAt`). Kept if `judgedAt(acceptBy) + 10 min ≤ now` and `acceptedAt` is null or after `judgedAt`. Skipped if the journal (`audit.history('Store', ids, [SHOP_SUSPENDED, SHOP_REINSTATED])`) says the shop was suspended at any time in [`paidAt`, `judgedAt`]. `at` is `acceptBy`. Nine days: 48 h is the longest deadline, the rest covers a job that was down; beyond, the miss is forgotten, in the shop's favour.
 5. **Listings.** `misleadingRemovals(db, since, cursor)` (`moderation/public`): reports closed `REMOVED` grouped by (`listingId`, `closedAt`), at least one of them `MISLEADING_CONDITION` or `OTHER_COPY_PHOTOS`; origin = the group's smallest report id. The shop and the title come from `reportedCopies`. Then void: for our unvoided faults of this origin, a `LISTING_RESTORED` line later than `at` → `voidedAt`, `voidReason = 'LISTING_RESTORED'`. The journal is read, not today's status: a listing restored then removed again between two runs still has its first fault voided.
@@ -180,7 +180,7 @@ No board exists for reliability in `docs/design/maquette`. Take the page's frame
 | Sentence, NEW | Pas encore assez de commandes pour un niveau. Cela ne vous pénalise pas. | Not enough orders for a level yet. It does not count against you. |
 | VERY_RELIABLE | Vos commandes se passent très bien. | Your orders go very well. |
 | RELIABLE | Vos commandes se passent bien. | Your orders go well. |
-| TO_WATCH | Plusieurs commandes se sont mal passées. Vous seul voyez ce niveau. | Several orders went wrong. Only you can see this level. |
+| TO_WATCH | Ce qui compte contre vous pèse lourd face à vos commandes comptées. Vous seul voyez ce niveau. | What counts against you weighs heavily against your counted orders. Only you can see this level. |
 | Count | {n} commande(s) comptée(s) sur 12 mois | {n} order(s) counted over 12 months |
 | Faults, title | Ce qui compte contre vous | What counts against you |
 | Faults, none | Rien ne compte contre vous. | Nothing counts against you. |
@@ -193,8 +193,8 @@ No board exists for reliability in `docs/design/maquette`. Take the page's frame
 | How, title | Comment c'est compté | How it is counted |
 | How, 1 | Une commande remise compte 24 h après la remise, s'il n'y a pas de litige ouvert. | An order counts 24 hours after the handover, if no dispute is open. |
 | How, 2 | Entre le même lecteur et la même boutique, une seule commande compte par 30 jours, à partir de 1 000 F de livres. | Between the same reader and the same shop, one order counts every 30 days, from 1,000 F of books. |
-| How, 3 | Une commande remboursée en entier ne compte pas. Une commande entre deux comptes qui partagent un numéro non plus. | An order refunded in full does not count. Nor does an order between two accounts that share a number. |
-| How, 4 | La règle est la même pour les lecteurs et les boutiques. Tout s'efface après 12 mois. | The rule is the same for readers and shops. Everything expires after 12 months. |
+| How, 3 | Une commande remboursée en entier ne compte pas. Une commande dont le destinataire a le numéro de la boutique non plus. | An order refunded in full does not count. Nor does an order whose recipient has the shop's number. |
+| How, 4 | La règle est la même pour les lecteurs et les boutiques. Tout cesse de compter après 12 mois. | The rule is the same for readers and shops. Everything stops counting after 12 months. |
 | Improve, title | Comment progresser | How to improve |
 | Improve, reader | Donnez le code seulement quand vous avez les livres en main. Signalez un souci avec des photos fidèles. | Give the code only once you hold the books. Report a problem with honest photos. |
 | Improve, shop | Acceptez les commandes à temps. Décrivez l'état réel des livres et montrez vos propres photos. | Accept orders on time. Describe the real condition of the books and show your own photos. |
@@ -202,6 +202,9 @@ No board exists for reliability in `docs/design/maquette`. Take the page's frame
 | Error | Votre fiabilité n'a pas pu être lue. | Your reliability could not be read. |
 | Owner's tick, side shop | La boutique a fait une fausse déclaration (compte double) | The shop made a false statement (counts double) |
 | Owner's tick, side reader | Le lecteur a fait une fausse déclaration (compte double) | The reader made a false statement (counts double) |
+| Admin on the shop's page, label and title | Fiabilité ; Cette page est réservée aux libraires. | Reliability; This page is for booksellers. |
+| Same, description | Elle montre la fiabilité d'une boutique, à son libraire seulement. | It shows a shop's reliability, to its bookseller only. |
+| Decided dispute, when ticked | Fausse déclaration retenue : la faute compte double. | False statement upheld: the fault counts double. |
 
 The tick is a `Checkbox`, shown only once a side is chosen, unticked again when the side changes, and said in the confirmation. « À surveiller » reads as private because it is, until 18-02, which keeps it so. Entries: reader, a link in the account's table of contents (wide), a row in the profile group (desktop) and a `TapRow` in « Acheter » (phone); shop, one line on « Ma vitrine », streamed in a `Suspense`, absent when its read fails.
 
@@ -239,6 +242,12 @@ The owner agreed to every recommendation of `order-18-01.md` « Questions for th
 - **The verified-number comparison needs the shop's number,** which `shopWhatsApp` gives for an approved or suspended shop only.
 - **`listings/public` exports `LISTING_RESTORED`** and a reported copy carries its `storeId`.
 
+### Taken after review round 1
+
+- **A pair is judged oldest first** (P3-3). An order waits while an earlier one of the same reader and shop, less than 30 days before it, is not judged. So an open dispute on day 0 holds the points of days 20 and 40 until it ends, and what counts is then what would have counted without waiting. Chosen over re-judging counted orders, which would take back a point already shown.
+- **Shared numbers** (P3-2). Checked: the buyer owns the shop; the order's recipient number is the shop's; the shop's number is one the buyer verified by code and still kept (purged after 30 days). The page now names the recipient's number only. Any other shared number goes to **18-06**.
+- **For 18-05 (appeal).** P3-7: a listing already removed, its leftover report then closed with « Retirer », gives the fault at that late date; it follows the spec (a report closed `REMOVED`), and the appeal is where the shop contests it. P3-9: a platform outage still charges shops a missed deadline; the appeal must be able to void it.
+
 ## Security Questions (for the STRICT review)
 
 - Can anyone read, guess or infer another person's faults, by a parameter, an error or a count?
@@ -253,7 +262,7 @@ The owner agreed to every recommendation of `order-18-01.md` « Questions for th
 | Order from my own shop | allowed by the checkout today; never counts |
 | Two accounts of mine, different numbers | 1 point per 30 days and per shop, fees paid each time. What is left goes to 18-06 |
 | Order, hand over, refund whole by agreement | no point |
-| Open many disputes to hurt a shop | only the owner's decision counts; an open dispute only delays one point |
+| Open many disputes to hurt a shop | only the owner's decision counts; an open dispute delays its order's point and those of the same pair behind it, no other |
 | Report a rival's listing | counts only if the owner removes it; one fault per removal, however many reports |
 | Leave a dispute open to hide a bad level | the fault comes with the decision; no point is gained meanwhile |
 | Delete the account to erase faults | works, and the count starts at zero too. Kept for 18-06 |
@@ -309,3 +318,18 @@ Revert, then the down file. Nothing else reads the tables. To stop the job alone
 ## Left out
 
 Everything in the spec's « Out of Scope »; a message when a fault is written; a history of levels; an admin page.
+
+## Review findings
+
+### Round 1 — FAIL (Sonnet, spec and access)
+
+- [x] P2-1 « Plusieurs commandes se sont mal passées » is false: one fault, or a removed listing, reaches « À surveiller ». Fixed: the sentence says what weighs, not how many; « Vous seul » kept, checked (the reader route reads self only, the shop route is the owner with role SELLER, no admin route reads the two tables).
+- [x] P3-1 « Tout s'efface après 12 mois »: the rows are kept, they stop counting. Fixed: « cesse de compter ».
+- [x] P3-2 The shared-number sentence and AC 4 say more than is checked. Fixed: the page and AC 4 say what is checked; the rest to 18-06 (Decisions).
+- [x] P3-3 The pair rule depends on the order in which facts arrive: an open dispute on day 0 lets day 20 count and loses day 40. Fixed: a pair is judged oldest first (Decisions); test with a dispute on day 0.
+- [x] P3-4 Comments say SELLER and ADMIN, the route is SELLER only; an admin who owns a shop gets a blank page. Fixed: as « Colis » and « Demandes », « réservé aux libraires ».
+- [x] P3-5 The owner's view of a decided dispute never shows the bad-faith tick. Fixed: `badFaith` in the owner's dispute answer, one line when ticked.
+- [x] P3-6 A suspended shop reaches its reliability page by URL only. Fixed: the line is under the suspension.
+- [~] P3-7 A listing already removed, its leftover report then closed with « Retirer », gives a late fault. Set aside: follows the spec (a report closed `REMOVED`); noted for 18-05 (appeal).
+- [x] P3-8 The spec's criteria are numbered, not boxes: the proof scan does not see them. Fixed: boxes, numbers and text kept (P3-2 and P3-3 reword AC 4 and « What counts »).
+- [~] P3-9 A platform outage still charges shops a missed deadline. Set aside: noted for 18-05 (appeal).
