@@ -59,6 +59,14 @@ Taken while implementing (01/01/2027):
 - Review 1: a row also carries `notPayable` (held, no « Relancer »; or refused by the operator and the shop cannot be paid on any number now) and `waiting` (queued, nothing leaves now), both computed by the API from the sender's `payableNumberNow`. The done toast of « Relancer » reads `waiting` from the row the action answers. No sentence of a decision names a day or an hour for the next payout: the batch passes every 10 min from 10:00 to 11:50. A refused row promises no next payout at all.
 - The API computes each row's buttons; the list also sends `attentionCount`, what « À traiter » counts: held, unknown, and a refused number still blocking (an unknown one offers no button here, 08-17 answers it).
 
+Review 2 (02/01/2027):
+
+- **« Relancer » is refused, not only warned about, while what is left does not fit in the 24 h.** A resumed payout that does not fit makes the next run stop the gate for everyone, refunds included: no sentence in a dialog makes that a good click, and refusing is one read of `roomXaf`, the figure the batch and the refunds already use. The row says from when it fits; « Annuler » stays.
+- One rule for `ABOVE_DAILY_LIMIT` too: refused while **what is left** is above the daily maximum. The next part is never above what is left, and a remainder above the maximum would stop the gate at a later part even when the next one fits.
+- The room is read without the gate's lock, as the batch and the refunds read it: something queued in the same instant can still take it, and the job then stops as before. No money is at risk, and `resume` never locks the gate (08-14's doors).
+- `laterStop` is for `RESTORE` only, the finding's case. It is read after the gate, so a stop committing in between is named but not covered by `stopId`: the restart is refused.
+- The merge of develop (08-07) keeps one registry of hooks and one set of doors, in `DisbursementDoorsModule`; an e2e counts the instances.
+
 ## Screens
 
 | Where | fr | en |
@@ -66,17 +74,19 @@ Taken while implementing (01/01/2027):
 | Title | Versements aux boutiques | Payouts to shops |
 | Band, open | L’argent sort normalement. | Money is going out normally. |
 | Band, off | Les sorties d’argent sont désactivées. Rien ne part. | Money going out is switched off. Nothing leaves. |
-| Band, stopped | Sorties d’argent arrêtées depuis le {date} à {time}. {count} envois attendent, {amount} en tout. | Money going out stopped since {date} at {time}. {count} transfers are waiting, {amount} in all. |
+| Band, stopped | Sorties d’argent arrêtées depuis le {date} à {time}. {count} envois attendent, versements et remboursements compris, {amount} en tout. | Money going out stopped since {date} at {time}. {count} transfers are waiting, payouts and refunds together, {amount} in all. |
 | Cause `CEILING` | Le plafond de notre compte MMGate est atteint. Relevez-le, puis relancez. | Our MMGate account’s ceiling is reached. Raise it, then restart. |
 | `BALANCE` | Il n’y a plus assez d’argent sur le compte MMGate. Approvisionnez-le, puis relancez. | There is not enough money on the MMGate account. Top it up, then restart. |
-| `DAILY_LIMIT` | 1 000 000 F sont partis en 24 h : c’est la limite. Vérifiez les envois, puis relancez. | 1,000,000 F left in 24 hours: that is the limit. Check the transfers, then restart. |
+| `DAILY_LIMIT` | La limite d’envoi en 24 h ({limit}) est atteinte. Vérifiez les envois chez MMGate, puis relancez. | The limit for 24 hours ({limit}) is reached. Check the transfers at MMGate, then restart. |
 | `DAILY_LIMIT`, no room yet | Avant le {at}, l’arrêt reviendra aussitôt. | Before {at}, it will stop again at once. |
 | `AUTH`, `IDENTIFICATION` | MMGate refuse notre accès. Vérifiez notre compte et sa clé avant de relancer. | MMGate refuses our access. Check our account and its key before restarting. |
 | `RESTORE` (written by hand, backups.md step 3) | La base a été restaurée depuis une sauvegarde : elle peut renvoyer de l’argent déjà parti. Ne relancez pas avant d’avoir comparé avec elle chaque envoi parti chez MMGate depuis la sauvegarde (étape 7 de la restauration). | The database was restored from a backup: it could send again money that has already left. Do not restart before checking against it every transfer that went to MMGate since the backup (step 7 of the restore). |
 | Stopped, no date: the gate's line is missing (no button) | L’état des sorties d’argent est introuvable dans la base : rien ne part, et cette page ne peut pas relancer. Suivez le guide d’exploitation, « L’argent ne sort plus » (MONEY_OUT_STOPPED_GATE_MISSING). | The record of money going out is missing from the database: nothing leaves, and this page cannot restart it. Follow the runbook, “L’argent ne sort plus” (MONEY_OUT_STOPPED_GATE_MISSING). |
-| `UNKNOWN_ANSWER`, `MISMATCH`, any other cause | Un envoi n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. ({code}) | A transfer got no certain answer. Check it at MMGate before restarting. ({code}) |
+| `UNKNOWN_ANSWER`, any other cause | Un versement ou un remboursement n’a pas eu de réponse sûre. Vérifiez-le chez MMGate avant de relancer. ({code}) | A payout or a refund got no certain answer. Check it at MMGate before restarting. ({code}) |
+| `MISMATCH` | Pour un versement ou un remboursement, MMGate a répondu avec un autre montant ou un autre numéro que celui demandé. Vérifiez-le chez MMGate avant de relancer. | For a payout or a refund, MMGate answered with another amount or another number than the one asked. Check it at MMGate before restarting. |
+| `RESTORE`, a later cause (then its sentence) | Une autre alerte s’est ajoutée le {date} à {time}, à régler aussi : | Another alert came in on {date} at {time}, to be dealt with too: |
 | Button | Relancer les sorties | Restart money going out |
-| Dialog | Relancer les sorties d’argent ? Les {count} envois en attente partiront, dans la limite des 24 h. | Restart money going out? The {count} waiting transfers will leave, within the 24-hour limit. |
+| Dialog | Relancer les sorties d’argent ? Les {count} versements et remboursements en attente partiront, dans la limite des 24 h. | Restart money going out? The {count} waiting payouts and refunds will leave, within the 24-hour limit. |
 | Reason | Votre raison (10 à 300 caractères) | Your reason (10 to 300 characters) |
 | `STOP_CHANGED` | Une nouvelle alerte est arrivée depuis. Lisez-la avant de relancer. | A new alert came in since. Read it before restarting. |
 | Done | Les sorties d’argent ont repris. | Money is going out again. |
@@ -86,17 +96,22 @@ Taken while implementing (01/01/2027):
 | States | En route / En attente / Sans réponse sûre / Versé / Refusé | On its way / Held / No certain answer / Paid / Refused |
 | State of a queued payout, gate stopped or `MONEY_OUT` off | Attend de partir | Waiting to leave |
 | Part | {paid} sur {amount} déjà envoyés | {paid} of {amount} already sent |
-| Why: `ORIGIN_REFUSED` | La boutique est suspendue, ou son numéro a changé. | The shop is suspended, or its number changed. |
+| Why: `ORIGIN_REFUSED` | La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi. | The shop could not be paid to this number when the transfer was due to leave. |
 | `ABOVE_DAILY_LIMIT` | L’envoi dépasse la limite de 24 h à lui seul. | This transfer alone is above the 24-hour limit. |
 | `IDENTIFICATION`, `INVALID_REQUEST` | MMGate refuse notre demande. Vérifiez notre compte avant de relancer. | MMGate refuses our request. Check our account before trying again. |
 | `TRIES_EXHAUSTED` | Trop de refus en 24 h. Attendez, ou relancez. | Too many refusals in 24 hours. Wait, or try again. |
-| `NOT_SENT` | Une partie n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez. | A part did not leave after a doubt. Check at MMGate, then try again. |
+| `NOT_SENT` | Tout ou partie de la somme n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez. | All or part of the amount did not leave after a doubt. Check at MMGate, then try again. |
 | `UNKNOWN` | Personne ne sait si cet argent est parti. Il ne sera jamais renvoyé sans votre réponse. | Nobody knows whether this money left. It will never be sent again without your answer. |
 | `BAD_NUMBER` | L’opérateur a refusé le {number}. La boutique est prévenue. | The operator refused {number}. The shop has been told. |
-| `REFUSED` | L’opérateur a refusé. L’argent est revenu dans le solde de la boutique. | The operator refused. The money went back to the shop’s balance. |
-| `REFUSED`, the shop cannot be paid now | L’opérateur a refusé. L’argent est revenu dans le solde de la boutique, qui ne peut pas être payée pour le moment. | The operator refused. The money went back to the shop’s balance, and the shop cannot be paid at the moment. |
+| `REFUSED` | L’opérateur a refusé. La part non envoyée est revenue dans le solde de la boutique. | The operator refused. What had not been sent is back in the shop’s balance. |
+| `REFUSED`, the shop cannot be paid now | L’opérateur a refusé. La part non envoyée est revenue dans le solde de la boutique, qui ne peut pas être payée pour le moment. | The operator refused. What had not been sent is back in the shop’s balance, and the shop cannot be paid at the moment. |
 | `CANCELLED` | Annulé. La part non envoyée est revenue à la boutique. | Cancelled. What had not been sent is back with the shop. |
 | Held, the shop cannot be paid now (no « Relancer ») | « Relancer » n’est pas proposé : la boutique ne peut pas être payée sur ce numéro pour le moment. | “Send again” is not offered: the shop cannot be paid to this number at the moment. |
+| Held, what is left above the 24 h limit (no « Relancer ») | « Relancer » n’est pas proposé : ce qui reste à envoyer dépasse à lui seul la limite de 24 h. | “Send again” is not offered: what is left to send is above the 24-hour limit on its own. |
+| Held, no room in the 24 h (no « Relancer ») | « Relancer » n’est pas proposé : la limite d’envoi en 24 h n’a pas assez de place. Elle se libère à partir du {at}. | “Send again” is not offered: the 24-hour limit has not enough room. It frees up from {at}. |
+| Held, the waiting transfers take the room | « Relancer » n’est pas proposé : la limite d’envoi en 24 h est prise par les envois en attente. | “Send again” is not offered: the waiting transfers take up the 24-hour limit. |
+| `PAYOUT_ABOVE_DAILY_LIMIT` | Ce qui reste à envoyer dépasse la limite de 24 h : relancé, ce versement arrêterait toutes les sorties d’argent. | What is left to send is above the 24-hour limit: sent again, this payout would stop all money going out. |
+| `PAYOUT_NO_ROOM` | La limite d’envoi en 24 h n’a pas assez de place : relancé maintenant, ce versement arrêterait toutes les sorties d’argent. Réessayez plus tard. | The 24-hour limit has not enough room: sent again now, this payout would stop all money going out. Try again later. |
 | Buttons | Relancer / Annuler / Le numéro est bon | Send again / Cancel / The number is good |
 | Dialog, send again | Renvoyer {amount} à {shop}, sur le {number} ? | Send {amount} again to {shop}, to {number}? |
 | Done, sent again while nothing leaves | Versement relancé : il attend, rien ne part pour le moment. | Payout queued again: it waits, nothing leaves for now. |
@@ -154,6 +169,10 @@ The implementer checks the stop codes against 08-14's `disbursement-rule.ts`: th
 11. `apps/web/__tests__/admin-money-payouts.test.tsx::says why it stopped: %s`, `::%s %s: the state and the reason in plain words, never the code`, `::at 390 px the dialog is a bottom drawer`, `::its sentences in %s`; `apps/api/test/payouts-desk.e2e-spec.ts::what needs a decision: held, unknown and a refused number still blocking; all of them otherwise, no whole number`. Horizontal overflow and the look at 390 and 1440 px, `/fr` and `/en`: checked in a browser after the review 1 fixes (tasks.md).
 Review 1: `apps/api/test/payouts-desk.e2e-spec.ts::held yesterday, cancelled today between two passes: the next pass, ten minutes later, pays it again`, `::a held payout of a shop that cannot be paid now offers no « Relancer », and says so`, `::a queued payout says it waits while the gate is stopped or MONEY_OUT is off, never while a part is under way`; `apps/web/__tests__/admin-money-payouts.test.tsx::no sentence of a decision names tomorrow or 10:00 (%s)`, `::says why it stopped: %s` (`RESTORE`), `::after a restore: says to compare every transfer, in English too`, `::the gate’s line missing: no restart button, which could only fail; the runbook instead`, `::restarted while MONEY_OUT is off: never says money leaves again`.
 
+Review 2: `apps/api/test/payouts-desk.e2e-spec.ts::one registry of hooks and one set of doors in the whole API: with two, « Annuler » would answer 500`, `::after a restore, a later serious stop is shown beside it and RESTORE stays; restarting needs the latest stop`, `::no « Relancer » while the 24 h have no room for what is left, by the page or the API: resumed, it would stop everything`, `::the room asked is for what is left only, D2: 4 001 F beside the 9 999 F already sent`, `::what is left above the whole daily limit: no « Relancer », by the page or the API, whatever the time`; `apps/web/__tests__/admin-money-payouts.test.tsx::after a restore, a later cause is named beside it, and the restart still names the latest stop`, `::a held payout %s: no « Relancer », and why`.
+
+`apps/api/test/refunds.e2e-spec.ts` (08-07's, merged) failed once: its paying numbers and its shops' payout numbers were each the clock plus the counter, and could be equal (`8 × counter − 89` ms apart; 279 ms in a run that measured 220). Both now come from the counter alone. Refunds read only `PaymentIntent.msisdn`.
+
 12. `apps/api/test/payouts-desk.e2e-spec.ts::« resume »` and `::« cancel »` under « criterion 12: a crash before the commit leaves nothing », `::« Le numéro est bon » and the restart`
 
 ## Commands
@@ -192,9 +211,9 @@ Open point for the reviewer (logic not changed): a later serious stop (unknown a
 
 Six P3, all fixed before close.
 
-- [ ] P3 `disbursement-book.ts:125`, `fr.json:3283`, `en.json:3311` — after `RESTORE`, a later serious stop changes the stop id (409 « Une nouvelle alerte est arrivée ») but is never shown; a page opened afterwards lifts both without naming the second — fix: keep `RESTORE` on screen and show the later cause, from the latest `MONEY_OUT_STOPPED` entry newer than `stoppedAt` with another cause. Restarting still needs the latest stop's id. Nothing that stops or sends money changes.
-- [ ] P3 `fr.json:5070`, `en.json:5070` (`REFUSED`, `REFUSED_NOT_PAYABLE`) — « L’argent est revenu » is false when a part was already paid — fix: « La part non envoyée est revenue dans le solde de la boutique. »
-- [ ] P3 `payout-desk.service.ts:156` — resuming a payout larger than the 24 h room makes the next run stop the gate for everyone (`DAILY_LIMIT`), refunds included — fix: say it in the dialog with the time room comes back, or refuse until there is room.
-- [ ] P3 `payout-desk.service.ts:257`, `fr.json:5063` — « Relancer » offered on `ABOVE_DAILY_LIMIT`, held again at once — fix: hide it while the next part exceeds the daily maximum, and refuse it on the server the same way.
-- [ ] P3 `fr.json:4976`, `en.json:4976` — `MISMATCH` says there was no sure answer; MMGate answered another amount or number — fix: its own sentence.
-- [ ] P3 `fr.json:5062` (`ORIGIN_REFUSED`), `fr.json:5067` (`NOT_SENT`) — reasons not always true — fix: « La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi » ; « Tout ou partie… ». Same in English.
+- [x] P3 `disbursement-book.ts:125`, `fr.json:3283`, `en.json:3311` — after `RESTORE`, a later serious stop changes the stop id (409 « Une nouvelle alerte est arrivée ») but is never shown; a page opened afterwards lifts both without naming the second — fix: keep `RESTORE` on screen and show the later cause, from the latest `MONEY_OUT_STOPPED` entry newer than `stoppedAt` with another cause. Restarting still needs the latest stop's id. Nothing that stops or sends money changes. — `laterStop` for `RESTORE`; e2e and web tests.
+- [x] P3 `fr.json:5070`, `en.json:5070` (`REFUSED`, `REFUSED_NOT_PAYABLE`) — « L’argent est revenu » is false when a part was already paid — fix: « La part non envoyée est revenue dans le solde de la boutique. » — « La part non envoyée est revenue… », both variants, both languages.
+- [x] P3 `payout-desk.service.ts:156` — resuming a payout larger than the 24 h room makes the next run stop the gate for everyone (`DAILY_LIMIT`), refunds included — fix: say it in the dialog with the time room comes back, or refuse until there is room. — Refused until there is room (`PAYOUT_NO_ROOM`), the row says from when. Why: Decisions.
+- [x] P3 `payout-desk.service.ts:257`, `fr.json:5063` — « Relancer » offered on `ABOVE_DAILY_LIMIT`, held again at once — fix: hide it while the next part exceeds the daily maximum, and refuse it on the server the same way. — Refused while what is left is above the daily maximum (`PAYOUT_ABOVE_DAILY_LIMIT`), which covers the next part.
+- [x] P3 `fr.json:4976`, `en.json:4976` — `MISMATCH` says there was no sure answer; MMGate answered another amount or number — fix: its own sentence. — Own sentence in fr and en.
+- [x] P3 `fr.json:5062` (`ORIGIN_REFUSED`), `fr.json:5067` (`NOT_SENT`) — reasons not always true — fix: « La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi » ; « Tout ou partie… ». Same in English. — Both sentences rewritten in fr and en.

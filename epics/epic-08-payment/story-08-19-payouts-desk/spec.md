@@ -14,7 +14,7 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 | Route | Does |
 |---|---|
-| `GET /v1/admin/money-out` | `{ enabled, stopped, stopCode, stopId, stoppedAt, roomAt, queued: { count, amountXaf } }`; `roomAt`: for `DAILY_LIMIT` only, when enough of the last 24 h has passed for the first waiting transfer, else null |
+| `GET /v1/admin/money-out` | `{ enabled, stopped, stopCode, stopId, stoppedAt, laterStop, roomAt, queued: { count, amountXaf } }`; `laterStop`: for `RESTORE` only, which stays on screen, the latest other cause journaled since (`{ code, at }`), else null; `roomAt`: for `DAILY_LIMIT` only, when enough of the last 24 h has passed for the first waiting transfer, else null |
 | `POST /v1/admin/money-out/restart` `{ reason, stopId }` | 08-14's `restart`, with the `stopId` the page showed |
 | `GET /v1/admin/payouts?state=&cursor=` | `state`: `attention` (`HELD`, `UNKNOWN`, and `FAILED` / `BAD_NUMBER` still blocking its shop) or `all`; 20 a page, newest first |
 | `POST /v1/admin/payouts/{id}/resume` `{ reason }` | « Relancer », on a `HELD` payout |
@@ -23,7 +23,7 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 - A reason of 10 to 300 characters on every action, journaled with the owner's id, in the action's own transaction.
 - **Restart** is the only way money leaves again after a stop (owner's decision, 31/12). It lifts the stop shown, and no other: a newer one answers 409 `STOP_CHANGED` and the page shows it. Nothing restarts by itself.
-- **Relancer**: refused 409 `PAYOUT_NOT_PAYABLE` when the shop cannot be paid now on that payout's number (suspended, number changed or blocked): it would only be held again. Else 08-14's `resume`, then the payout is `QUEUED`, same disbursement, same number, and only what was not paid leaves. While the gate is stopped or `MONEY_OUT` off, the page says it waits, not that it was sent.
+- **Relancer**: refused 409 `PAYOUT_NOT_PAYABLE` when the shop cannot be paid now on that payout's number (suspended, number changed or blocked): it would only be held again. Refused 409 `PAYOUT_ABOVE_DAILY_LIMIT` when what is left is above the 24 h limit, and 409 `PAYOUT_NO_ROOM` when it does not fit in the 24 h now (calls made and transfers waiting): the next run would stop every send, refunds included. The row offers no button and says why, with the time it fits from when time alone frees it. Else 08-14's `resume`, then the payout is `QUEUED`, same disbursement, same number, and only what was not paid leaves. While the gate is stopped or `MONEY_OUT` off, the page says it waits, not that it was sent.
 - **Annuler**: 08-14's `cancel`; its hook writes `PAYOUT_SETTLED` for a part already paid and `PAYOUT_RETURNED` for the rest. The batch pays it again if the shop is payable: at its next pass, ten minutes later at worst when the payout given up was of an earlier day.
 - **An unknown payout has no button**: nobody knows whether it left. The text says so. The answer is given in « À vérifier » (08-17); the row links to it once that page exists.
 - **Le numéro est bon** writes `numberClearedAt` once. It sends nothing: the batch does, at its next pass that may pay the shop.

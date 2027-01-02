@@ -39,6 +39,10 @@ Tests changed with the behaviour they describe (review 1), none weakened:
 | same | « every cause and reason the API writes… » | the exact list of causes gains `RESTORE`, checked against backups.md |
 | `apps/api/test/payouts-desk.e2e-spec.ts` | « what needs a decision… » | its held payout is a suspended shop's: « Relancer » is no longer offered there (it always answered 409) |
 | `apps/api/test/payouts.e2e-spec.ts` | « criterion 20: …the only payout route is a read », now « …a seller has one read, the desk decides on payouts that exist » | this story's four desk routes join the expected list; the POSTs that must answer 404 are unchanged |
+| `apps/web/__tests__/admin-money-payouts.test.tsx` (review 2) | « says why it stopped » (`DAILY_LIMIT`, `UNKNOWN_ANSWER`, `MISMATCH`, the counted line), « restarts the stop on screen… » | the band counts payouts and refunds and says so; no sentence sends to a list of this page; `MISMATCH` has its own sentence |
+| same | « HELD ORIGIN_REFUSED », « HELD NOT_SENT », « FAILED REFUSED », « a refused payout promises no next one… » | the old sentences were not always true (a part already paid, a reason that is neither) |
+| same | « every cause and reason the API writes… » | the exact list of causes gains `MISMATCH` |
+| `apps/api/test/payouts-desk.e2e-spec.ts` (review 2) | « the page says whether money leaves… », « what needs a decision… » | the exact answers gain `laterStop`, and `overDailyMax`, `noRoom`, `roomAt` |
 
 ## Human to-do
 
@@ -64,6 +68,8 @@ Implemented on 01/01/2027, not closed: no `ai-flow verify`, no review, no push.
 **Left open.** 08-09's `/admin/money` should link `/admin/money/payouts`.
 
 **Review 1 fixes (01/01/2027).** « Annuler » and « Le numéro est bon » name no day and no hour; `RESTORE` has its own sentence; no restart button when the gate's line is missing; the restart toast and dialog stay true with `MONEY_OUT` off and beyond the 24 h room; « Relancer » is not offered where it could only be refused (`notPayable`), by the sender's own rule, and `resume` refuses the same cases as before; a queued payout that cannot leave reads « Attend de partir » (`waiting`), and « Relancer » then says it waits; a refused row promises no next payout and says when the shop cannot be paid. After the fixes: `payouts-desk` and `privileged-routes` (2 files, 46 passed); before the last two of them, `payouts-desk` and `payouts` (2 files, 98 passed); the page's and the audit journal's web tests (56), the message and text files (315), typecheck and lint of `api`, `web` and `openapi-client`, and the message, token, native-element and project-name checks pass. The tests of these fixes were written with the code, not seen failing first.
+
+**Review 2 fixes (02/01/2027).** After a restore, a later cause is named under `RESTORE`, which stays (`laterStop`); « Relancer » is neither offered nor accepted while what is left is above the 24 h limit or does not fit in it now (`PAYOUT_ABOVE_DAILY_LIMIT`, `PAYOUT_NO_ROOM`), and the row says why, with the time when one frees it; `MISMATCH` has its sentence; the band says it counts refunds too; the sentences of a refused, unpayable or unsent payout are true with a part paid. `origin/develop` (08-07) merged: one registry of hooks and one set of doors (`DisbursementDoorsModule`), counted by an e2e.
 
 ### Rollback Notes
 
