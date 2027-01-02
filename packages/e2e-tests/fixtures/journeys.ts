@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { withE2eDb } from "./db-sql";
-import { API_DIR, assertE2eDatabase } from "./e2e-env";
+import { API_DIR } from "./e2e-env";
+import { isRemoteMode, journeyDatabaseUrl, remoteTarget } from "./remote-mode";
 import { BOOK, urls } from "./test-data";
 
 export type Locale = "fr" | "en";
@@ -48,6 +49,10 @@ export async function placePickupOrder(page: Page, locale: Locale, onPage: (page
   // so an earlier journey's book does not change what « Ajouter au panier » does.
   const emptied = await page.request.delete("/api/v1/cart", { headers: { Origin: urls.web } });
   expect(emptied.ok()).toBe(true);
+  // The run's accounts are made in French, and a signed-in browser's first page turns into the
+  // account's language (story 12-01): the reader takes the journey's before browsing in it.
+  const chosen = await page.request.patch("/api/v1/me", { data: { locale }, headers: { Origin: urls.web } });
+  expect(chosen.ok()).toBe(true);
 
   await page.goto(`/${locale}/search?q=${encodeURIComponent(BOOK.title)}`);
   // In the results: a computer's bar says the query too, in the name of the link that opens the search panel.
@@ -110,9 +115,9 @@ async function fillPickup(page: Page, locale: Locale): Promise<void> {
   await page.getByRole("textbox", { name: message(locale, "checkout.fields.pickupPhone") }).fill("+237 6 90 00 00 01");
 }
 
-/** The order's status and its hold, read in `binah_e2e`. */
+/** The order's status and its hold, read in the journeys' database. */
 export async function orderState(ref: string): Promise<{ status: string; hold: string | null; holdLeftMs: number | null }> {
-  return withE2eDb(assertE2eDatabase(), async (db) => {
+  return withE2eDb(journeyDatabaseUrl(), async (db) => {
     const { rows } = await db.query<{ status: string; hold: string | null; left: string | null }>(
       `SELECT o.status::text AS status, r.status::text AS hold,
               (EXTRACT(EPOCH FROM (r."expiresAt" - now())) * 1000)::bigint::text AS left
@@ -121,17 +126,21 @@ export async function orderState(ref: string): Promise<{ status: string; hold: s
       [ref],
     );
     const row = rows[0];
-    if (!row) throw new Error(`e2e: commande ${ref} introuvable dans binah_e2e`);
+    if (!row) throw new Error(`e2e: commande ${ref} introuvable dans la base des parcours`);
     return { status: row.status, hold: row.hold, holdLeftMs: row.left === null ? null : Number(row.left) };
   });
 }
 
-/** The dev fixture `order:mark-paid` (story 07-06) on `binah_e2e`: the only way an order is paid before epic 08. */
+/**
+ * The dev fixture `order:mark-paid` (story 07-06) on the journeys' database: no money moves. On the
+ * remote preview the script needs its own opt-in and the production host it must refuse.
+ */
 export function markPaid(ref: string): void {
+  const remote = isRemoteMode() ? { BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB: "1", PRODUCTION_DB_HOST: remoteTarget().productionHost } : {};
   execFileSync("pnpm", ["run", "order:mark-paid", "--", ref], {
     cwd: API_DIR,
     stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: assertE2eDatabase(), NODE_ENV: "development", RESEND_API_KEY: "", SENTRY_DSN: "" },
+    env: { ...process.env, ...remote, DATABASE_URL: journeyDatabaseUrl(), NODE_ENV: "development", RESEND_API_KEY: "", SENTRY_DSN: "" },
   });
 }
 

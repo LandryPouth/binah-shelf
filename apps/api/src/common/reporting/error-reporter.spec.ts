@@ -247,3 +247,46 @@ describe('reportableError', () => {
     );
   });
 });
+
+/** The frames the repository's @sentry/node sends for an error, innermost last. */
+async function sentFrames(error: Error): Promise<(string | undefined)[]> {
+  let frames: (string | undefined)[] = [];
+  const client = new Sentry.NodeClient({
+    dsn: 'https://public@o0.ingest.example.com/1',
+    integrations: [],
+    stackParser: Sentry.defaultStackParser,
+    transport: () => ({ send: async () => ({}), flush: async () => true }),
+    beforeSend: (event) => {
+      frames = event.exception?.values?.[0]?.stacktrace?.frames?.map((frame) => frame.function) ?? [];
+      return null;
+    },
+  });
+  client.init();
+  client.captureException(error);
+  await client.flush(1_000);
+  return frames;
+}
+
+describe('the frames Sentry reads from a reportable error', () => {
+  it.each<[string, new (message: string) => Error]>([
+    ['a library error', TypeError],
+    ['an HttpException', InternalServerErrorException],
+  ])('%s keeps its innermost frame, and no line of its message', async (_name, Thrown) => {
+    function innermost(): never {
+      throw new Thrown('refused for Aïcha Mballa\n    at leakedFromTheMessage (aicha@example.cm:1:1)');
+    }
+    function caller(): void {
+      innermost();
+    }
+    let thrown: unknown;
+    try {
+      caller();
+    } catch (error) {
+      thrown = error;
+    }
+    const safe = reportableError(thrown);
+    expect((await sentFrames(safe)).slice(-2)).toEqual(['caller', 'innermost']);
+    expect(safe.stack).not.toMatch(/aicha|Mballa|leakedFromTheMessage/i);
+    expect(safe.stack?.split('\n')[0]).toBe(Thrown.name);
+  });
+});

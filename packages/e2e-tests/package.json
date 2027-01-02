@@ -3,14 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Browser journeys (story 14-07): Playwright on its own local database binah_e2e, nightly in CI. `test` runs the fixtures' unit specs only.",
+  "description": "Browser journeys (story 14-07): Playwright on its own local database binah_e2e, nightly in CI, or on the hosted preview in remote mode (story 13-07). `test` runs the fixtures' unit specs only.",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware fixtures tests",
     "test": "vitest run",
     "test:e2e": "tsx fixtures/prepare-e2e-db.ts && playwright test",
     "test:e2e:csp": "tsx fixtures/prepare-e2e-db.ts && E2E_WEB=production playwright test",
-    "test:e2e:headed": "tsx fixtures/prepare-e2e-db.ts && playwright test --headed"
+    "test:e2e:headed": "tsx fixtures/prepare-e2e-db.ts && playwright test --headed",
+    "test:e2e:preview": "E2E_REMOTE=1 playwright test",
+    "test:e2e:preview:cleanup": "E2E_REMOTE=1 tsx fixtures/remote-cleanup.ts"
   },
   "dependencies": {
     "pg": "^8.23.1"
