@@ -36,6 +36,14 @@ describe('decisionOf (story 09-05: the owner’s decision)', () => {
     expect(decisionOf(ORDER, DISPUTE, { outcome: 'REFUND_ALL', itemIds: ['a', 'b', 'c'], decidedAgainst: 'SHOP' })?.outcome).toBe('REFUND_ALL');
   });
 
+  it('takes bad faith with a side only, and says nothing of it when not ticked (story 18-01)', () => {
+    expect(decisionOf(ORDER, DISPUTE, { outcome: 'REFUND_ALL', decidedAgainst: 'SHOP', badFaith: true })?.badFaith).toBe(true);
+    expect(decisionOf(ORDER, DISPUTE, { outcome: 'REFUND_ITEMS', itemIds: ['b'], decidedAgainst: 'SHOP', badFaith: true })?.badFaith).toBe(true);
+    expect(decisionOf(ORDER, DISPUTE, { outcome: 'NO_REFUND', decidedAgainst: 'READER', badFaith: true })?.badFaith).toBe(true);
+    for (const outcome of DECISION_OUTCOMES) expect(decisionOf(ORDER, ORDER, { outcome, itemIds: outcome === 'REFUND_ITEMS' ? ['b'] : undefined, decidedAgainst: 'NONE', badFaith: true })).toBeNull();
+    for (const badFaith of [false, undefined]) expect(decisionOf(ORDER, DISPUTE, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', badFaith })?.badFaith).toBeUndefined();
+  });
+
   it('has the same outcomes, sides and reason bounds as the web (packages/shared)', async () => {
     // A variable specifier: the API's build never compiles packages/shared.
     const specifier = '@binah/shared';

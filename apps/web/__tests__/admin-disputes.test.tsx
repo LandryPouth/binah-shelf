@@ -53,6 +53,7 @@ const ESCALATED = {
     { id: "e2", side: "READER", kind: "ESCALATED", text: null, disagreeReason: null, itemIds: [], photos: [], createdAt: "2026-12-16T11:00:00.000Z", mine: false, authorDeleted: false },
   ],
   history: { reader: { opened: 2, refunded: 1, decidedAgainst: 0 }, shop: { received: 4, refunded: 1, decidedAgainst: 1 } },
+  badFaith: false,
 };
 const LIST = {
   total: 1,
@@ -191,6 +192,38 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(calls).toEqual([]);
   });
 
+  it("story 18-01: the false-statement tick shows once a side is chosen, is unticked when the side changes, said in the confirmation and sent", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    await page();
+    const tick = () => screen.queryByRole("checkbox", { name: /fausse déclaration \(compte double\)/ });
+    await user.click(screen.getByRole("radio", { name: "Ne pas rembourser" }));
+    expect(tick()).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "De la boutique" }));
+    expect(tick()).toHaveAccessibleName("Le lecteur a fait une fausse déclaration (compte double)");
+    await user.click(tick()!);
+    // « Sans suite » is against no one: no tick; back to a side, it starts unticked.
+    await user.click(screen.getByRole("radio", { name: "Sans suite" }));
+    expect(tick()).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "De la boutique" }));
+    expect(tick()).not.toBeChecked();
+    await user.click(tick()!);
+    // The other outcome drops the side, and the tick with it.
+    await user.click(screen.getByRole("radio", { name: "Rembourser toute la commande" }));
+    expect(tick()).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Du lecteur" }));
+    expect(tick()).toHaveAccessibleName("La boutique a fait une fausse déclaration (compte double)");
+    expect(tick()).not.toBeChecked();
+    await user.click(tick()!);
+    await user.type(screen.getByRole("textbox", { name: "Raison" }), REASON);
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Fausse déclaration : la décision compte double.");
+    await user.click(within(dialog).getByRole("button", { name: "Trancher" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toEqual({ outcome: "REFUND_ALL", decidedAgainst: "SHOP", reason: REASON, badFaith: true });
+  });
+
   it("review 09-05 round 1: no outcome nor side is chosen at first; sending without an outcome is refused; « Rembourser toute la commande » names every book in the confirmation", async () => {
     setViewport(1440);
     const user = userEvent.setup();
@@ -288,6 +321,13 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(decided.textContent).toContain("Ne pas rembourser · En faveur de la boutique");
     expect(decided.textContent).toContain(REASON);
     expect(screen.queryByRole("button", { name: "Enregistrer la décision" })).toBeNull();
+    expect(decided.textContent).not.toContain("Fausse déclaration");
+  });
+
+  it("story 18-01: a decided dispute says the false statement, when it was ticked", async () => {
+    getReply = { status: 200, body: { ...ESCALATED, status: "DECIDED", outcome: "NO_REFUND", decidedAgainst: "READER", badFaith: true, decisionReason: REASON, decidedAt: "2026-12-17T09:00:00.000Z" } };
+    await page();
+    expect(within(screen.getByRole("region", { name: "Décision" })).getByText("Fausse déclaration retenue : la faute compte double.")).toBeInTheDocument();
   });
 
   it("an id that is not one, or DISPUTE_NOT_FOUND: said", async () => {

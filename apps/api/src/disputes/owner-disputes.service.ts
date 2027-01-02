@@ -153,6 +153,7 @@ export class OwnerDisputes {
           decidedById: adminId,
           decisionReason: input.reason,
           decidedAgainst: decision.decidedAgainst,
+          badFaith: decision.badFaith ?? false,
         },
       });
       await tx.disputeMessage.create({ data: { disputeId, authorId: adminId, side: 'OWNER', kind: 'DECIDED', itemIds: decision.refundItemIds, createdAt: now } });
@@ -163,7 +164,7 @@ export class OwnerDisputes {
         subjectId: order.id,
         reason: input.reason,
         before: { disputeId, status: 'ESCALATED', outcome: null },
-        after: { disputeId, status: 'DECIDED', outcome: decision.outcome, refundItemIds: decision.refundItemIds, decidedAgainst: decision.decidedAgainst, orderRef: order.ref },
+        after: { disputeId, status: 'DECIDED', outcome: decision.outcome, refundItemIds: decision.refundItemIds, decidedAgainst: decision.decidedAgainst, badFaith: decision.badFaith ?? false, orderRef: order.ref },
       });
       // Told: the reader unless their account is gone (the opener is detached by forgetAccount), the
       // shop's owner unless the shop is suspended (10-03) or has none (spec, edge cases).
@@ -201,6 +202,7 @@ export class OwnerDisputes {
         decidedAt: true,
         decisionReason: true,
         decidedAgainst: true,
+        badFaith: true,
         messages: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: ENTRY_SELECT },
       },
     });
@@ -233,6 +235,7 @@ export class OwnerDisputes {
       decidedAt: dispute.decidedAt,
       decisionReason: dispute.decisionReason,
       decidedAgainst: dispute.decidedAgainst,
+      badFaith: dispute.badFaith,
       items: order.items.map((item) => ({
         id: item.id,
         title: item.title,

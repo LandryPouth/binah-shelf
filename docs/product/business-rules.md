@@ -63,6 +63,14 @@ dans le dossier technique.
 | R3 | Le code prouve une confirmation enregistrée, pas l'état du colis ; un litige reste possible après. | §8.3, §8.4 |
 | R4 | **Raisons de remboursement : liste fermée.** Valables : pas reçu (sans code de remise), code saisi sans avoir eu les livres, mauvais livre ou mauvaise édition, état pire que décrit, abîmé ou pages manquantes, livre manquant. **Jamais** : changement d'avis, déjà lu, trouvé moins cher. Preuve proportionnée : rien pour « pas reçu » (le code fait foi) ni pour « livre manquant » ; une photo de la couverture ou de la page ISBN pour « mauvais livre » ; une à trois photos du défaut pour l'état. Fenêtre : 24 h après la remise (alignée sur la libération du séquestre). La boutique répond d'abord ; l'admin tranche en dernier recours. | propriétaire, 14/12/2026 ; stories 09-04, 09-05 |
 
+## Fiabilité
+
+| # | Règle | Source |
+|---|---|---|
+| F1 | Lecteurs et boutiques ont un niveau calculé à partir de faits : **Nouveau, Fiable, Très fiable, À surveiller**, avec la même règle pour les deux. Chacun ne voit que le sien. | epic 18, story 18-01 |
+| F2 | Une commande remise peut compter à partir de 24 h après la remise, une fois ses litiges terminés, jamais pour la partie contre qui un litige est tranché ; une seule par lecteur et boutique sur 30 jours glissants, la plus ancienne d'abord (une commande attend tant qu'une plus ancienne de la paire, de moins de 30 jours, n'est pas jugée), à partir de 1 000 F de livres gardés ; jamais une commande remboursée en entier, ni passée par le propriétaire de la boutique, ni avec le numéro de la boutique comme numéro du destinataire ou numéro vérifié du lecteur (gardé 30 jours). | story 18-01 |
+| F3 | Comptent contre : un litige tranché contre soi (1, ou 2 avec fausse déclaration cochée par le propriétaire) ; pour une boutique, une échéance d'acceptation manquée (0,5 ; une échéance de nuit est jugée à 10:00, aucune pendant une suspension) et une annonce retirée comme trompeuse (1). Tout cesse de compter après 12 mois. | story 18-01 ; échéance de nuit : propriétaire, 01/01/2027 |
+
 ## Administration
 
 | # | Règle | Source |
