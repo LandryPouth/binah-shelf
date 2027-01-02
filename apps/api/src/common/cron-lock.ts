@@ -42,6 +42,8 @@ export const CRON_LOCK = {
   PAYOUT_BATCH: 19,
   // Story 08-07's refunds that start by themselves.
   REFUNDS: 20,
+  // Story 08-09's comparison with MMGate's balance at night.
+  RECONCILIATION: 21,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

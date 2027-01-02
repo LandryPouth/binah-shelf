@@ -83,7 +83,7 @@ relance, celui qui a arrêté tout le monde repart le premier.
 | `MONEY_OUT_STOPPED_IDENTIFICATION` | MMGate ne reconnaît pas le partenaire ou le compte | voir avec MMGate |
 | `MONEY_OUT_STOPPED_UNKNOWN_ANSWER` | on ne sait pas si un envoi est parti | lire chez MMGate, puis l'inscrire (story 08-17) |
 | `MONEY_OUT_STOPPED_DAILY_LIMIT` | plafond de 24 h du site atteint | vérifier les demandes ; relever `MONEY_OUT_DAILY_MAX_XAF` seulement si elles sont justes. La variable ne remonte que jusqu’à 1 000 000 F (au-dessus, l’API ne démarre pas) ; au-delà, c’est `DAILY_MAX_XAF` qui change dans le code, sur décision du propriétaire. Une relance avant que les 24 h soient passées arrête de nouveau, tant que le même versement attend : relancer quand elles sont passées, ou annuler ce versement |
-| `MONEY_OUT_STOPPED_MISMATCH`, `DISBURSEMENT_MISMATCH` | MMGate a répondu un autre montant ou un autre numéro que demandé. L'envoi est suivi, puis reste « inconnu » même si MMGate le dit réussi : rien n'est compté payé, aucun morceau ni nouvel essai de ce versement ne part, même après une relance | lire l'opération chez MMGate et comparer avec la demande ; ne relancer (pour les autres) qu'une fois l'écart compris ; inscrire le résultat (story 08-09) |
+| `MONEY_OUT_STOPPED_MISMATCH`, `DISBURSEMENT_MISMATCH` | MMGate a répondu un autre montant ou un autre numéro que demandé. L'envoi est suivi, puis reste « inconnu » même si MMGate le dit réussi : rien n'est compté payé, aucun morceau ni nouvel essai de ce versement ne part, même après une relance | lire l'opération chez MMGate et comparer avec la demande ; ne relancer (pour les autres) qu'une fois l'écart compris ; inscrire le résultat (story 08-17) |
 | `MONEY_OUT_STOPPED_RESTORE` | la base a été restaurée : l'arrêt a été posé à la main | [backups.md](backups.md), « Restaurer à la main », étape 7, avant de relancer. Un arrêt arrivé depuis ne remplace pas celui-ci : « Versements aux boutiques » le nomme en dessous, à régler aussi |
 | `MONEY_OUT_STOPPED_GATE_MISSING` | la ligne `MoneyOutGate` manque : tout est arrêté | la base a été modifiée à la main : comprendre avant de la recréer |
 | `DISBURSEMENT_HELD` | un versement attend une décision ; les autres continuent | le relancer ou l'annuler : pour une boutique, « Versements aux boutiques » (story 08-19 ; un remboursement : story 08-20). « Relancer » n'est pas proposé non plus tant que ce qui reste ne tient pas dans les 24 h (il arrêterait toutes les sorties) : la page dit à partir de quand. Retenu pour `ABOVE_DAILY_LIMIT` (dit dans la ligne de log Render `Disbursement <id>: DISBURSEMENT_HELD (ABOVE_DAILY_LIMIT)`) : il dépasse à lui seul le plafond de 24 h ; « Relancer » n'est pas proposé tant que ce qui reste dépasse le plafond (l'annuler, ou, si le montant est juste, relever `MONEY_OUT_DAILY_MAX_XAF`, jamais au-dessus de 1 000 000 F : au-delà, `DAILY_MAX_XAF` change dans le code, sur décision du propriétaire). Retenu pour `NOT_SENT` : après une réponse restée douteuse, rien ne repart seul, même une fois une partie payée ; lire chez MMGate, puis le relancer (le reste part une fois) ou l'annuler |
@@ -164,6 +164,44 @@ suite, c’est rare (vu seulement avec des versements échoués ou retenus, ou u
 regarder alors l’envoi arrêté, les versements échoués ou retenus, puis `PAYOUT_BATCH_WAITING`.
 Un versement ne dépasse pas 500 000 F, ni 90 % de `MONEY_OUT_DAILY_MAX_XAF` :
 le reste part un jour suivant.
+
+## MMGate et le grand livre
+
+Chaque nuit à 02:00 (Douala), la tâche 21 compare le solde MMGate à `PROVIDER_CASH` du grand livre
+(story 08-09). Elle ne déplace aucun argent et ne corrige rien. L'email, l'alerte Sentry
+`source:payment` (`errorCode` en `RECONCILIATION_…`) et la ligne du « Journal » partent quand le
+problème commence ou change, puis tous les 7 jours tant qu'il reste le même ; « Argent » du guichet
+le dit chaque jour. « Change » : d'autres identifiants, une autre raison de silence, ou un autre
+écart. L'écart est le même tant que ce qui manquait à coup sûr à la dernière alerte (l'écart, moins
+les frais possibles et les sorties en cours) reste entre le moins et le plus qui peuvent manquer
+cette nuit : les frais pas encore enregistrés ne le rendent pas nouveau, et un manque de plus n'est
+tu que s'il tient dans la marge de la nuit. Tout ce qui réduit la marge peut faire redire une fois
+le même manque : des frais enregistrés (à chaque fois, même chaque jour), un envoi ou un paiement en
+cours qui se termine ou passe 48 h. Une comparaison à la main faite depuis la dernière alerte et qui
+ne trouve rien (`MATCH`, `IN_FLIGHT` ou `FEES`, aucun trou) clôt le problème : le suivant est dit
+tout de suite. Limite connue : une nuit `FEES` ou `IN_FLIGHT` sans trou le clôt aussi, donc chaque
+retour à `DRIFT` est redit (un manque proche de la marge ; votre propre argent ajouté sur MMGate, les
+nuits où assez de paiements sont en cours puis ne le sont plus). La règle est gardée : taire de
+l'argent est pire qu'un email de trop. Une nuit sans réponse garde le dernier écart vu, dans
+« À traiter » et sous la nuit dans « Argent » ; une comparaison à la main qui obtient une réponse,
+avant ou après cette nuit muette, prend leur place. La comparaison n'est « dite » qu'une fois un email parti :
+aucun, et la nuit suivante la redit. Quand la comparaison de la nuit ne se fait plus, « À traiter » le dit : vérifier
+que l'API tournait entre 02:00 et 08:00. Avec le fournisseur simulé, la tâche ne tourne pas.
+
+**Ne jamais corriger un solde ni une écriture à la main** (règle A5). Comparer d'abord avec le relevé
+MMGate, puis faire corriger la cause dans le code.
+
+| Ce que dit la comparaison | Ce que c'est | Quoi faire |
+|---|---|---|
+| `MATCH` | les deux disent la même chose | rien |
+| `IN_FLIGHT` | l'écart tient dans les opérations en cours, entrées et sorties, de moins de 48 h | rien ; revoir le lendemain |
+| `FEES` | MMGate a moins, d'au plus `RECONCILIATION_FEE_MAX_BPS` de chaque opération réussie, envois en cours mis à part : sans doute ses frais, pas encore enregistrés | rien d'urgent (« À traiter », sans email) ; n'enregistrer que le montant dit comme frais, pas les envois en cours ; les relever chez MMGate et les enregistrer dans « Argent » → « Frais et retraits » (`/admin/money/entries`). La marge ne couvre que les jours dont les frais ne sont pas enregistrés ; sur ces jours-là elle couvre aussi une perte plus petite qu'elle |
+| `DRIFT` (`RECONCILIATION_DRIFT`) | rien n'explique l'écart | d'abord les envois en cours, que « Argent » nomme sous l'écart : attendre qu'ils se terminent avant d'enregistrer quoi que ce soit. Puis votre propre argent. Un retrait fait chez MMGate, ou des frais, s'enregistrent dans « Argent » → « Frais et retraits » : l'écart disparaît. Un ajout ou un retour ne peut pas encore être enregistré (story 08-18) et se lit comme un écart, du même montant, chaque nuit. Sinon, relevé MMGate contre les écritures : un paiement reçu que le site ne connaît pas, un envoi fait à la main, des frais au-dessus de la marge |
+| `RECONCILIATION_GAP` | une écriture manque ou est fausse, même quand les sommes tombent juste | les identifiants sont dans la ligne `ReconciliationRun` (colonne `gaps`) : `unbooked`, paiements reçus sans écriture (`ProviderOperation`) ; `stray`, écritures sans le paiement qu'elles disent (`originId`) ; `payouts`, envois terminés mal écrits (`Disbursement`) |
+| `RECONCILIATION_NO_ANSWER` | pas de solde lu à 02:00 ni à aucun essai jusqu'à 08:00 (`failure` : `UNREACHABLE`, pas de réponse ; `REFUSED`, MMGate refuse notre jeton ; `NOT_A_BALANCE`, une réponse sans solde, ou une lecture qui échoue d'une autre façon (alerte `PROVIDER_ERROR`) ; ou `MOVING` quand l'argent bougeait à chaque lecture) | MMGate répond-il ? sur `REFUSED`, le jeton (`MMGATE_API_TOKEN`) ; « Comparer maintenant » dans « Argent » quand il répond |
+
+La liste `old` (opérations pas terminées après 24 h) n'alerte pas seule. Les comparaisons sont
+gardées 400 jours, la dernière toujours.
 
 ## WhatsApp
 

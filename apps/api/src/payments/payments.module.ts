@@ -38,6 +38,7 @@ import { PayoutNotices } from './payouts/payout-notices.js';
 import { createHolderNames, HOLDER_NAMES } from './provider/holder-names.js';
 import { PaymentProviderModule } from './provider/payment-provider.module.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provider.js';
+import { ReconciliationModule } from './reconciliation.module.js';
 import { OrderRefundsController } from './refunds/order-refunds.controller.js';
 import { RefundHook } from './refunds/refund-hook.js';
 import { RefundNotices } from './refunds/refund-notices.js';
@@ -71,7 +72,7 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
  * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, PaymentProviderModule, DisbursementDoorsModule, RefundViewsModule],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, PaymentProviderModule, DisbursementDoorsModule, RefundViewsModule, ReconciliationModule],
   controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController, OrderRefundsController, SellerOrderRefundsController],
   providers: [
     PaymentsService,

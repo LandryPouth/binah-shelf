@@ -14,7 +14,7 @@ describe('webLink (story 12-02, R5)', () => {
   it('no email link is unprefixed: every key in every language, with a link built by webLink', () => {
     for (const locale of MAIL_LOCALES)
       for (const key of Object.keys(MAIL_CATALOGUES.fr) as (keyof typeof MAIL_CATALOGUES.fr)[]) {
-        const mail = composeMail('a@b.c', locale, { key, params: { provider: 'Google', shop: 'Le Baobab', note: 'n', hasNote: 'yes', number: '+237 6•• •• •• 21', date: '12 déc. 2026', count: '2', refs: 'BNH-1612-0042' }, link: webLink('/login', locale, { env }) });
+        const mail = composeMail('a@b.c', locale, { key, params: { provider: 'Google', shop: 'Le Baobab', note: 'n', hasNote: 'yes', number: '+237 6•• •• •• 21', date: '12 déc. 2026', count: '2', refs: 'BNH-1612-0042', amount: '2 000 F', solde: '13 690 F', cash: '15 690 F', gone: 'some', paid: '5 000 F', direction: 'less', way: 'out', underWay: '4 999 F', unbooked: 1, stray: 0, payouts: 2, failure: 'refused' }, link: webLink('/login', locale, { env }) });
         expect(mail.link.startsWith(`https://binah.cm/${locale}/`)).toBe(true);
         expect(mail.html).toContain(`<html lang="${locale}">`);
         expect(mail.text).toContain(mail.link);

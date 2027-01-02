@@ -7,6 +7,7 @@ import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { getOwnerDisputeCount } from "@/lib/admin-disputes";
+import { getDeskMoney } from "@/lib/admin-money";
 import { getOwnerPayoutNumbers } from "@/lib/admin-payouts";
 import { visitorApi } from "@/lib/api";
 import { getLateOrderCount } from "@/lib/escrow";
@@ -45,6 +46,8 @@ export default async function AdminPage() {
   const disputeCount = (await getOwnerDisputeCount(client)) ?? 0;
   // Story 08-13: « N commandes payées, pas encore remises après 7 jours », linked to « Commandes ».
   const lateCount = (await getLateOrderCount(client)) ?? 0;
+  // Story 08-09: what the night's comparison with MMGate wants of the owner, linked to « Argent ».
+  const money = await getDeskMoney(client);
   // Story 08-05: the payout numbers a shop could not confirm alone.
   const payouts = await getOwnerPayoutNumbers(client);
   // Story 08-19: money going out stopped, and the payouts that wait for a decision.
@@ -81,6 +84,21 @@ export default async function AdminPage() {
             </Link>
           </p>
         ) : null}
+        {money.map((said) => (
+          <p key={said.kind} className="mt-1 text-muted">
+            <Link href={routes.adminMoney} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+              {said.kind === "silent"
+                ? t("brief.moneySilent", { failure: said.failure, date: format.dateTime(said.since) })
+                : said.kind === "stopped"
+                  ? t("brief.moneyStopped", { date: format.dateTime(said.since) })
+                : said.kind === "gaps"
+                  ? t("brief.moneyGaps", { count: said.count })
+                  : said.kind === "drift"
+                    ? t("brief.moneyDrift", { amount: format.price(said.amountXaf) })
+                    : t("brief.moneyFees", { amount: format.price(said.amountXaf) })}
+            </Link>
+          </p>
+        ))}
         {disputeCount ? (
           <p className="mt-1 text-muted">
             <Link href={routes.adminDisputes} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">

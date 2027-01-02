@@ -65,6 +65,8 @@ export const routes = {
   adminMoneyPayouts: "/admin/money/payouts",
   /** « Litiges » of the guichet (story 09-05): the escalated disputes, one under it by id. */
   adminDisputes: "/admin/disputes",
+  // Story 08-09: « Argent », the money and the comparison with MMGate.
+  adminMoney: "/admin/money",
   /** « Catalogue » of the guichet (story 10-04): remove or restore a copy. */
   adminCatalogue: "/admin/catalogue",
 } as const;
