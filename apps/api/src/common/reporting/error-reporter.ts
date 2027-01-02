@@ -108,6 +108,15 @@ export class NoopErrorReporter extends ErrorReporter {
 }
 
 /**
+ * The frames, under a line naming the type alone (never the message): Sentry's parser skips a
+ * stack's first line as the message's, so a stack of frames only loses its innermost one.
+ */
+function headedStack(type: string, stack: unknown): string {
+  const frames = typeof stack === 'string' ? stack.split('\n').filter((line) => /^\s+at /.test(line)) : [];
+  return [type, ...frames].join('\n');
+}
+
+/**
  * An error as it may leave: an `HttpException` keeps its message (ours, scrubbed); anything
  * else keeps only its type, its library code and its stack frames, like the logs
  * (`describeError`): a Prisma or driver message prints the query's values, names included,
@@ -117,8 +126,8 @@ export function reportableError(error: unknown): Error {
   if (error instanceof HttpException) {
     const safe = new Error(scrubReportText(error.message));
     safe.name = error.name;
-    const { stack } = describeError(error);
-    safe.stack = typeof stack === 'string' ? stack : '';
+    const { errorType, stack } = describeError(error);
+    safe.stack = headedStack(String(errorType), stack);
     return safe;
   }
   if (!(error instanceof Error)) {
@@ -132,7 +141,7 @@ export function reportableError(error: unknown): Error {
     typeof reduced.errorCode === 'string' ? `${type} ${reduced.errorCode}` : type,
   );
   safe.name = type;
-  safe.stack = typeof reduced.stack === 'string' ? reduced.stack : '';
+  safe.stack = headedStack(type, reduced.stack);
   return safe;
 }
 

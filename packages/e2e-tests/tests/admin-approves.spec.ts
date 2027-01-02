@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { pendingShopSql, withE2eDb } from "../fixtures/db-sql";
-import { assertE2eDatabase } from "../fixtures/e2e-env";
 import { localeOf, message } from "../fixtures/journeys";
+import { journeyDatabaseUrl } from "../fixtures/remote-mode";
 import { authState } from "../fixtures/test-data";
 
 test.use({ storageState: authState("admin") });
@@ -15,7 +15,7 @@ test("the admin approves a pending shop and its page goes public", async ({ page
   const stamp = `${Date.now()}-${info.project.name}`;
   const slug = `librairie-e2e-${stamp}`;
   const name = `Librairie E2E ${stamp}`;
-  await withE2eDb(assertE2eDatabase(), (db) => db.query(pendingShopSql({ ownerEmail: `e2e.applicant.${stamp}@binah.local`, slug, name })));
+  await withE2eDb(journeyDatabaseUrl(), (db) => db.query(pendingShopSql({ ownerEmail: `e2e.applicant.${stamp}@binah.local`, slug, name })));
 
   // Not public while it waits.
   const visitor = await browser.newContext();

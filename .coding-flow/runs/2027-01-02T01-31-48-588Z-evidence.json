@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2027-01-02T01:31:47.016Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-07-preview-deployment",
+  "policyFingerprint": "c967e22f1f60ec9caa799bd4a3b30d2b224b79e4",
+  "provenance": {
+    "capturedAt": "2027-01-02T01:31:47.016Z",
+    "git": {
+      "commit": "330e4061f459fa6900cd5ddd1b48d24233940c78",
+      "shortCommit": "330e406",
+      "branch": "story-13-07-preview-deployment",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "859486e004d3becd3713c8cb35ec3cb3cea4d4a0"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-13-go-live/story-13-07-preview-deployment",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "9a08e0113e6912e79e13505e2185a0de4661bdc3",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "database"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [
+    "docs/deployment.md",
+    "docs/ops/alerts.md",
+    "epics/epic-13-go-live/story-13-01-deployable/story.md",
+    "epics/epic-13-go-live/story-13-07-preview-deployment/story.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

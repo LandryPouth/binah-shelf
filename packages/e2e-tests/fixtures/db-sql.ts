@@ -1,11 +1,11 @@
 /**
  * The few rows the journeys need that no route writes (story 14-07): a role, a verified email, a
- * shop's owner, pickup hours, stock for repeated runs, a pending application. Run on `binah_e2e`
- * only (`withE2eDb` checks it first). Every statement is idempotent: the database is reused from
- * run to run, never dropped.
+ * shop's owner, pickup hours, stock for repeated runs, a pending application. Run on `binah_e2e`,
+ * or on the allow-listed preview in remote mode (`withE2eDb` checks it first). Every statement is
+ * idempotent: the database is reused from run to run, never dropped.
  */
 import pg from "pg";
-import { e2eDatabaseRefusal } from "./e2e-env";
+import { databaseRefusal } from "./remote-mode";
 
 /** A SQL string literal. */
 export function sqlString(value: string): string {
@@ -23,6 +23,23 @@ WITH copy AS (
   SELECT l.id, l."storeId", l.quantity, l."reservedQuantity" + ${free} AS target
   FROM "Listing" l JOIN "Book" b ON b.id = l."bookId" JOIN "Store" s ON s.id = l."storeId"
   WHERE b.slug = ${sqlString(book)} AND s.slug = ${sqlString(shop)} AND l.quantity < l."reservedQuantity" + ${free}
+), moved AS (
+  INSERT INTO "StockMovement" (id, "listingId", "storeId", type, reason, delta, "quantityAfter")
+  SELECT gen_random_uuid(), id, "storeId", 'MANUAL_ADJUSTMENT', 'COUNT_ERROR', target - quantity, target FROM copy
+)
+UPDATE "Listing" SET quantity = copy.target, "updatedAt" = now() FROM copy WHERE "Listing".id = copy.id;`;
+}
+
+/**
+ * Puts one copy back to `quantity` on hand (never below what is held), writing the movement, as
+ * `topUpStockSql` does.
+ */
+export function restoreStockSql({ listingId, quantity }: { listingId: string; quantity: number }): string {
+  if (!Number.isInteger(quantity) || quantity < 0) throw new Error("restoreStockSql: quantity must be a natural number");
+  return `
+WITH copy AS (
+  SELECT id, "storeId", quantity, GREATEST(${quantity}, "reservedQuantity") AS target
+  FROM "Listing" WHERE id = ${sqlString(listingId)} AND quantity <> GREATEST(${quantity}, "reservedQuantity")
 ), moved AS (
   INSERT INTO "StockMovement" (id, "listingId", "storeId", type, reason, delta, "quantityAfter")
   SELECT gen_random_uuid(), id, "storeId", 'MANUAL_ADJUSTMENT', 'COUNT_ERROR', target - quantity, target FROM copy
@@ -67,9 +84,9 @@ ON CONFLICT ("storeId", weekday) DO UPDATE SET "opensAt" = 0, "closesAt" = 1440;
 UPDATE "Store" SET "ordersPausedFrom" = NULL, "ordersPausedUntil" = NULL, "ordersPausedNote" = NULL WHERE slug = ${sqlString(shop)};`;
 }
 
-/** Runs `fn` with a client on `url`, after checking it is the local `binah_e2e`. */
+/** Runs `fn` with a client on `url`, after checking the suite may write to it. */
 export async function withE2eDb<T>(url: string, fn: (db: pg.Client) => Promise<T>): Promise<T> {
-  const refusal = e2eDatabaseRefusal(url);
+  const refusal = databaseRefusal(url);
   if (refusal) throw new Error(refusal);
   const db = new pg.Client({ connectionString: url });
   await db.connect();

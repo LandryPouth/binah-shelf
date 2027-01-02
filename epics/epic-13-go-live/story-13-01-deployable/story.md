@@ -25,7 +25,7 @@ Avoid: changing any default behaviour in development; secrets in any committed f
 - [x] Given the seed run with `NODE_ENV=production`, or with a `DATABASE_URL` whose host equals `PRODUCTION_DB_HOST`, When started, Then it refuses.
 - [x] Given the CI, When a PR runs, Then both apps build in production mode.
 - [x] Given `docs/deployment.md`, When read, Then every variable of the lists appears once with its service, and the first deploy, migration, rollback and rotation sections exist.
-- [ ] (once the preview accounts exist) Given the preview deployed from `develop`, When opened over HTTPS, Then the home loads from the preview API and database. *(browser proof, run only after the owner's to-do below)*
+- [x] (once the preview accounts exist) Given the preview deployed from `develop`, When opened over HTTPS, Then the home loads from the preview API and database. *(browser proof, run only after the owner's to-do below)* Proven 01/01/2027: `https://<preview site>/fr` answers 200 over HTTPS with links to seeded books and a shop, `/api/v1/stores` answers the seeded shops from `binah-api-preview`, whose database (Neon branch `preview`, database `binah`) holds the seed's 28 books, 8 shops and 45 listings (story 13-07).
 
 ## Commands
 
@@ -102,15 +102,15 @@ pnpm run test
 4. `apps/api/test/seed-guard.e2e-spec.ts::never seeds the production database host, whatever flag is set` + `::refuses production even with SEED_ALLOW=1…` + `::refuses a remote database while PRODUCTION_DB_HOST is unset…` + `::never seeds production through its pooled host either` + `apps/api/src/common/config/database-host.spec.ts`
 5. `.github/workflows/ci.yml` job `production-build` (installs after sourcing the production example, as Render builds); proven locally before round 1 (out of the suite) by the same build under `heavy` with `--force`: 6/6 tasks built, start-up check passes. First run on GitHub when the PR opens.
 6. `apps/api/src/common/config/env-list.spec.ts::lists each API variable once in docs/deployment.md…` + `apps/web/__tests__/env-list.test.ts::lists each web variable once…`
-7. Not yet: waits for the owner's accounts (Human to-do below); browser proof by 13-06.
+7. Out of the suite, story 13-07 (01/01/2027): the home of `https://<preview site>` over HTTPS, its books and shops read from the preview API and database (`## Result` of 13-07).
 
 ## Human to-do
 
-- [ ] (before: deploy) Create the accounts: Vercel (project root `apps/web`), Render (blueprint from `render.yaml`), the database provider (production + preview), per Decisions; give the run access to the **preview** only.
+- [x] (before: deploy) Create the accounts: Vercel (project root `apps/web`), Render (blueprint from `render.yaml`), the database provider (production + preview), per Decisions; give the run access to the **preview** only. Done 01/01/2027 for the accounts; the production services are not created (the preview's Render service was made through the API, without the Blueprint).
 - [ ] (before: deploy) Set every production variable of `docs/deployment.md` in Render and Vercel (secrets generated randomly, copied to the password manager).
 - [ ] (before: deploy) Choose the `binah-api` plan (`docs/deployment.md`, « Mémoire de l'API »: 1 GB of memory or more, or scrypt logN 16 in the code first; `render.yaml` still says `starter`, 512 MB), then add a payment card to Render (`render blueprints validate` answers `need_payment_info` until then).
-- [ ] (before: next-story) For the preview: a Neon branch `preview`, then the Blueprint's preview variables (`DATABASE_URL` of the branch, `PRODUCTION_DB_HOST`, `FRONTEND_URL` = Vercel's develop URL, `EDGE_PROXY_SECRET`, `CLOUDINARY_CLOUD_NAME`, `OPEN_LIBRARY_CONTACT`) and Vercel's Preview variables (`API_URL` of `binah-api-preview`, `EDGE_PROXY_SECRET`); then give the run access to the preview only (criterion 7).
-- [ ] (before: next-story) Note the production database host (without `-pooler`) and set `PRODUCTION_DB_HOST` on every machine that seeds or runs a dev script against a remote base, and in the preview service on Render (its start refuses to run without it).
+- [x] (before: next-story) For the preview: a Neon branch `preview`, then the Blueprint's preview variables (`DATABASE_URL` of the branch, `PRODUCTION_DB_HOST`, `FRONTEND_URL` = Vercel's develop URL, `EDGE_PROXY_SECRET`, `CLOUDINARY_CLOUD_NAME`, `OPEN_LIBRARY_CONTACT`) and Vercel's Preview variables (`API_URL` of `binah-api-preview`, `EDGE_PROXY_SECRET`); then give the run access to the preview only (criterion 7).
+- [x] (before: next-story) Note the production database host (without `-pooler`) and set `PRODUCTION_DB_HOST` on every machine that seeds or runs a dev script against a remote base, and in the preview service on Render (its start refuses to run without it). Done for the preview service (01/01/2027); on this machine the run reads it from `neonctl` for each command, nothing is stored.
 - [ ] (later) When Meta has approved the ten message templates (seven, plus the two dispute ones of 09-04 and the decision one of 09-05), add all ten `WHATSAPP_TEMPLATE_*` to `binah-api` on Render together (until then WhatsApp messages other than codes are « SKIPPED · NOT_CONFIGURED »).
 
 ## Result
@@ -121,7 +121,7 @@ pnpm run test
 - Tests run (targeted): `vitest run src/common/config` (api, 17), `vitest run --config vitest.config.e2e.ts test/seed-guard.e2e-spec.ts` (8), web `vitest run __tests__/env-list.test.ts` (10), `node --test scripts/*.test.mjs` (121); typecheck of api and web; oxlint of the touched files; production build of both apps under `heavy` with the example variables.
 - Review: round 1 FAIL (2 P1, 4 P2, 2 P3) fixed in aaea6726; round 2 PASS by a fresh reviewer, its 2 P2 and 4 P3 fixed in 645c028a.
 - Verify (closure, 18/12): `heavy ai-flow verify --story` green — typecheck, test, lint, lint:deps (≈24 min), evidence `.coding-flow/runs/2026-12-18T06-27-12-797Z-verify.json`; review captured (pass), harness check passed.
-- Not run: criterion 7 (preview online over HTTPS), which waits for the owner's accounts (Human to-do); browser proof in 13-06.
+- Not run at closure: criterion 7 (preview online over HTTPS), which waited for the owner's accounts; proven on 01/01/2027 by story 13-07.
 - Risk: the scanner is pattern-based (see Decisions); the preview runs in development mode.
 
 ### Rollback Notes
