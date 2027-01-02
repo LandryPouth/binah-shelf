@@ -75,7 +75,7 @@ export class RatingsService {
     return this.view(order, 'SHOP', null);
   }
 
-  /** `POST /v1/seller/orders/{ref}/rating`: the shop rates the reader. The shop's row first, then the buyer's, as a deletion takes them. */
+  /** `POST /v1/seller/orders/{ref}/rating`: the shop rates the reader. Locks the caller's account, then the shop, then the buyer's account; the first two in a deletion's order. */
   async rateReader(userId: string, ref: string, tags: RatingTag[]): Promise<OrderRatingDto> {
     await this.send(async (tx) => {
       if (!(await lockActiveAccount(tx, userId))) throw accountGone();

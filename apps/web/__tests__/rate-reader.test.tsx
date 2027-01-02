@@ -45,7 +45,7 @@ describe("the shop rating the reader (story 18-04)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "À l'heure" }));
     fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
-    expect(await screen.findByText("Avis envoyé.")).toBeInTheDocument();
+    expect(await screen.findByText("Avis envoyé.")).toHaveFocus();
     expect(screen.getByText("À l'heure")).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/v1/seller/orders/BNH-0101-0001/rating", expect.objectContaining({ method: "POST", body: JSON.stringify({ tags: ["ON_TIME"] }) }));
   });

@@ -25,3 +25,10 @@ Points are worth nothing if they can be faked: orders between one's own accounts
 ## Out of Scope
 
 Identity verification of shops (not planned).
+
+## Notes from earlier stories
+
+From 18-04's review, set aside there:
+
+- An abusive shop reply can only be removed by hiding the reader's comment with it.
+- The public signature of a rating lets through a number spelled in words, and a variant of the email's local part (a dot turned into a space).

@@ -66,9 +66,31 @@ describe("a shop's public ratings (story 18-04)", () => {
   // 0, 1 or 2 published ratings without a comment look the same from here: the sentence is true of each.
   it("no comment and under 3 readers: the title, an empty shelf and one sentence that stays true", () => {
     const { container } = show({ summary: null, tags: [], items: [], next: null });
-    expect(screen.getByText("Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs.")).toBeInTheDocument();
+    expect(screen.getByText("Aucun commentaire à afficher. Les étoiles s'affichent à partir de 3 lecteurs.")).toBeInTheDocument();
     expect(screen.queryByText(/Pas encore d'avis/)).toBeNull();
     expect(container.querySelector("[aria-hidden=true]")).not.toBeNull();
+  });
+
+  it("3 readers and no visible comment: the summary and one sentence, no empty list", () => {
+    const { container } = show({ ...RATED, items: [] });
+    expect(screen.getByText("4,4 sur 5 · 3 lecteurs")).toBeInTheDocument();
+    expect(screen.getByText("Aucun commentaire à afficher.")).toBeInTheDocument();
+    expect(container.querySelector("ul:empty")).toBeNull();
+  });
+
+  it.each([
+    ["3 readers", RATED.summary, "Aucun commentaire à afficher."],
+    ["under 3 readers", null, "Aucun commentaire à afficher. Les étoiles s'affichent à partir de 3 lecteurs."],
+  ])("%s, the last comment hidden: says so at once", async (_, summary, sentence) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(200, { id: row().id, hiddenAt: NOW }));
+    const { container } = show({ summary, tags: [], items: [row()], next: null }, true);
+    fireEvent.click(screen.getByRole("button", { name: "Masquer" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Raison, gardée au journal"), { target: { value: "Injure" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Masquer" }));
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(container.querySelector("ul:empty")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Avis des lecteurs" })).toHaveFocus());
   });
 
   it("says « aujourd'hui » on the day of publication, never « dans 0 jour »", () => {
@@ -120,6 +142,8 @@ describe("a shop's public ratings (story 18-04)", () => {
     fireEvent.change(within(dialog).getByLabelText("Raison, gardée au journal"), { target: { value: "Injure" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Masquer" }));
     await waitFor(() => expect(screen.queryByText("Livre bien emballé.")).toBeNull());
+    // The button that opened the dialog is gone with its comment.
+    expect(screen.getByRole("heading", { level: 2, name: "Avis des lecteurs" })).toHaveFocus();
     expect(fetch).toHaveBeenCalledWith(`/api/v1/admin/ratings/${RATED.items[0]!.id}/hide`, expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "Injure" }) }));
   });
 

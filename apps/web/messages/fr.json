@@ -5219,7 +5219,7 @@
             "b": "Pourquoi : préparer et remettre vos commandes.",
             "c": "Base : votre accord.",
             "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée.",
-            "f": "Si vous notez une boutique, votre avis devient public une fois publié, signé de votre prénom et de l’initiale de votre nom, comme « Aïcha N. » (le prénom seul si le nom de votre compte tient en un mot, « Un lecteur » s’il ne peut pas être publié). Les mentions qu’une boutique donne sur vous ne sont montrées qu’à elle et à vous ; vous les voyez mêlées à celles d’autres boutiques."
+            "f": "Si vous notez une boutique, votre avis devient public une fois publié, signé de votre prénom et de l’initiale de votre nom, comme « Aïcha N. » (le prénom seul si le nom de votre compte tient en un mot, « Un lecteur » s’il ne peut pas être publié). Les mentions qu’une boutique donne sur vous ne sont montrées qu’à elle et à vous ; vous les voyez mêlées à celles d’autres boutiques. À la suppression du compte, vos avis pas encore publiés et les mentions reçues sont effacés avec lui ; les avis déjà publiés restent, signés « Compte supprimé »."
           }
         },
         "shops": {
@@ -5329,7 +5329,7 @@
             "d": "Vous pouvez saisir l’Autorité de protection des données à caractère personnel prévue par la loi.",
             "e": "Dans « Mon compte », vous changez votre nom et vos choix de messages, et vous pouvez supprimer votre compte. La suppression est aussi proposée sur l’écran d’acceptation des conditions.",
             "f": "La suppression efface le nom et l’email de votre compte, vos moyens de connexion, vos sessions, vos adresses enregistrées, votre panier, vos livres gardés, vos demandes et vos notifications.",
-            "g": "Elle conserve les commandes passées, avec le nom, le numéro et l’adresse de la personne qui reçoit, les messages de litige et une boutique déjà ouverte. La boutique d’une commande voit encore ce nom ; elle ne voit le numéro et l’adresse qu’entre son acceptation et la remise.",
+            "g": "Elle conserve les commandes passées, avec le nom, le numéro et l’adresse de la personne qui reçoit, les messages de litige, une boutique déjà ouverte et vos avis déjà publiés, signés « Compte supprimé ». La boutique d’une commande voit encore ce nom ; elle ne voit le numéro et l’adresse qu’entre son acceptation et la remise.",
             "h": "Pour toute autre demande, écrivez-nous au contact ci-dessous."
           }
         }
@@ -5485,7 +5485,7 @@
       "noStar": "Choisissez une note.",
       "waiting": "Public dès que la boutique aura donné son avis, au plus tard le {date}.",
       "published": "Publié le {date}.",
-      "hidden": "Votre commentaire a été masqué par Binah Shelf. Votre note compte toujours."
+      "hidden": "Votre commentaire a été masqué par Binah Shelf. Masquer le commentaire n'a pas changé votre note."
     },
     "shop": {
       "title": "Votre avis sur {name}",
@@ -5497,7 +5497,8 @@
       "title": "Avis des lecteurs",
       "summary": "{mean, number, ::.0} sur 5 · {count, plural, one {# lecteur} other {# lecteurs}}",
       "underThree": "Les étoiles s'affichent à partir de 3 lecteurs.",
-      "none": "Pas encore de commentaire. Les étoiles s'affichent à partir de 3 lecteurs.",
+      "none": "Aucun commentaire à afficher. Les étoiles s'affichent à partir de 3 lecteurs.",
+      "noComment": "Aucun commentaire à afficher.",
       "deleted": "Compte supprimé",
       "refund": "Remboursement accordé",
       "answer": "Réponse de {shop}",
@@ -5507,7 +5508,7 @@
     "seller": {
       "storefrontLine": "Voir les avis de vos lecteurs",
       "title": "Les avis de vos lecteurs",
-      "none": "Pas encore de commentaire.",
+      "none": "Aucun commentaire à afficher.",
       "noneDetail": "Les étoiles s'affichent à partir de 3 lecteurs.",
       "reply": "Répondre",
       "replyHint": "Votre réponse sera publique. Vous ne pouvez répondre qu'une fois.",

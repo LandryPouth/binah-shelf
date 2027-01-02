@@ -70,7 +70,7 @@ The window is `[handedOverAt, handedOverAt + 7 days]`, both ends in. Publication
 
 One transaction: reader `lockActiveAccount` (401 when gone) → `pg_advisory_xact_lock(822, hashtext(orderId))` → the clock read → `disputeOrder(tx, ref)` → checks → insert → the other side's row: if there, both `publishAt = now`.
 
-For the shop: `ownApprovedShop` (the shop's row, shared), then `lockActiveAccount` of the buyer, then the same. A buyer who is gone: 409 `RATING_WINDOW_CLOSED`. The order « shop, then account » is the one a deletion takes.
+For the shop: `lockActiveAccount` of the caller, `ownApprovedShop` (the shop's row, shared), then `lockActiveAccount` of the buyer, then the same. A buyer who is gone: 409 `RATING_WINDOW_CLOSED`. The caller's account then the shop is the order a deletion takes.
 
 Checks, in order: the order is the caller's (404 `ORDER_NOT_FOUND`, the same for unknown, another's and not paid); the buyer is not the shop's owner (409 `RATING_OWN_SHOP`); handed over and in the window (409 `RATING_WINDOW_CLOSED`); not sent yet (409 `RATING_ALREADY_SENT`, also from the unique key).
 
@@ -337,3 +337,14 @@ For 18-06: the 14-02 contact guard (`common/text-guard`) lets through `699 et 12
 - [x] P3-6 The spec's criteria are not boxes: the proof scan does not see them. Made boxes, left unticked until closure.
 - [~] P3-7 The older contact guard (14-02) lets some disguised numbers through. Set aside: not this story's guard; noted for 18-06 under « Left out ».
 - [x] Merge: the privacy item « e » is also 18-01's; the two boundary rules are not worded as 18-01's. Ours is « f »; the two rules are 18-01's text, at its place. **If 18-01 does not merge before this story, rename « f » to « e » at the merge** (and replace the legal hash).
+
+### Round 2 — FAIL (Opus, whole diff)
+
+- [x] P2-1 The privacy page's list of what account deletion keeps is false: published ratings stay. Fixed: checked against `forgetAccount` (unpublished ratings and received tags go, published ratings stay); both privacy sentences say so, TERMS_VERSION unchanged.
+- [x] P3-1 After a rating is sent, focus falls to the top and nothing is announced; same for « Masquer » and « Répondre » if their focus is lost. Fixed: « Avis envoyé. » takes the focus; after « Répondre » the posted answer, after « Masquer » the section's title.
+- [x] P3-2 A shop under 3 readers whose only comment was hidden reads « Pas encore de commentaire ». Fixed: « Aucun commentaire à afficher. ».
+- [x] P3-3 An empty bare list with 3 readers or more and no visible comment, also right after the last one is hidden. Fixed: computed from the comments shown, one sentence in place of the list.
+- [x] P3-4 « Votre note compte toujours » is false once the same reader has a later published rating there. Fixed: « Masquer le commentaire n'a pas changé votre note. »
+- [~] P3-5 An abusive shop reply can only be removed with the reader's comment. Set aside: it is what the spec says; noted for 18-06.
+- [x] P3-6 The lock comment and the plan give the wrong lock order. Fixed: comment and plan say account, shop, buyer; code unchanged.
+- [~] P3-7 A name without a letter (« !!! ??? ») is published; word-spelled numbers and local-part variants pass. A letter is now required (« Un lecteur » otherwise). Word-spelled numbers and local-part variants set aside, noted for 18-06.

@@ -27,6 +27,7 @@ export function ShopRatings({ initial, readOnly, now }: { initial: SellerRatings
   const [items, setItems] = useState(initial.items);
   const [next, setNext] = useState(initial.next);
   const [busy, setBusy] = useState(false);
+  const [answeredId, setAnsweredId] = useState<string | null>(null);
 
   async function more() {
     if (busy || !next) return;
@@ -38,7 +39,9 @@ export function ShopRatings({ initial, readOnly, now }: { initial: SellerRatings
     setNext(page.next);
   }
 
-  if (!initial.summary && initial.items.length === 0) return <EmptyState art="empty" level={1} title={t("none")} description={t("noneDetail")} />;
+  const empty = items.length === 0 && !next;
+
+  if (empty && !initial.summary) return <EmptyState art="empty" level={1} title={t("none")} description={t("noneDetail")} />;
 
   return (
     <div data-slot="shop-ratings" className="pb-16">
@@ -50,25 +53,37 @@ export function ShopRatings({ initial, readOnly, now }: { initial: SellerRatings
           <RatingSummary summary={initial.summary} tags={initial.tags} />
         </div>
         <div className="min-w-0">
-          <ul className="border-t border-line">
-            {items.map((rating) => (
-              <RatingRow key={rating.id} rating={rating} now={now} answerLabel={t("replyLabel")}>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
-                  <Link href={`${routes.sellerOrders}/${rating.orderRef}`} className="inline-flex min-h-11 items-center font-mono text-[12.5px] text-muted no-underline hover:text-ink">
-                    {rating.orderRef}
-                  </Link>
-                  {!rating.reply && !readOnly ? (
-                    <Reply rating={rating} onReplied={(answered) => setItems((shown) => shown.map((item) => (item.id === answered.id ? answered : item)))} />
-                  ) : null}
-                </div>
-              </RatingRow>
-            ))}
-          </ul>
-          {next ? (
-            <Button type="button" variant="outline" className="mt-6 h-11.5 rounded-full px-5.5" disabled={busy} onClick={more}>
-              {tRatings("store.more")}
-            </Button>
-          ) : null}
+          {empty ? (
+            <p className="text-[15px] text-ink-2">{t("none")}</p>
+          ) : (
+            <>
+              <ul className="border-t border-line">
+                {items.map((rating) => (
+                  <RatingRow key={rating.id} rating={rating} now={now} answerLabel={t("replyLabel")} focusReply={rating.id === answeredId}>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+                      <Link href={`${routes.sellerOrders}/${rating.orderRef}`} className="inline-flex min-h-11 items-center font-mono text-[12.5px] text-muted no-underline hover:text-ink">
+                        {rating.orderRef}
+                      </Link>
+                      {!rating.reply && !readOnly ? (
+                        <Reply
+                          rating={rating}
+                          onReplied={(answered) => {
+                            setItems((shown) => shown.map((item) => (item.id === answered.id ? answered : item)));
+                            setAnsweredId(answered.id);
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  </RatingRow>
+                ))}
+              </ul>
+              {next ? (
+                <Button type="button" variant="outline" className="mt-6 h-11.5 rounded-full px-5.5" disabled={busy} onClick={more}>
+                  {tRatings("store.more")}
+                </Button>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -84,7 +84,7 @@ describe("rating the shop (story 18-04)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bien emballé" }));
     fireEvent.change(screen.getByLabelText("Commentaire, si vous voulez"), { target: { value: "Livre bien emballé." } });
     send();
-    expect(await screen.findByText("Avis envoyé.")).toBeInTheDocument();
+    expect(await screen.findByText("Avis envoyé.")).toHaveFocus();
     expect(screen.getByText("4 sur 5")).toBeInTheDocument();
     expect(screen.getByText("Public dès que la boutique aura donné son avis, au plus tard le vendredi 8 janvier.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Envoyer mon avis" })).toBeNull();
@@ -120,7 +120,7 @@ describe("rating the shop (story 18-04)", () => {
   it("once public, says since when; a hidden comment is said, and the stars stay", () => {
     renderWithIntl(<RateShop orderRef="BNH-0101-0001" storeName="Page 237" view={mine({ published: true, publishAt: "2027-01-03T09:00:00.000Z", hidden: true, comment: null })} />);
     expect(screen.getByText("Publié le dimanche 3 janvier.")).toBeInTheDocument();
-    expect(screen.getByText("Votre commentaire a été masqué par Binah Shelf. Votre note compte toujours.")).toBeInTheDocument();
+    expect(screen.getByText("Votre commentaire a été masqué par Binah Shelf. Masquer le commentaire n'a pas changé votre note.")).toBeInTheDocument();
     expect(screen.getByText("4 sur 5")).toBeInTheDocument();
   });
 

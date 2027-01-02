@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useTrackLoading } from "@/lib/loading";
 import { moreStoreRatings, type StoreRatings } from "@/lib/ratings";
 import { HideComment } from "./hide-comment";
-import { TagCounts } from "./rating-parts";
+import { TagCounts, useFocusWhen } from "./rating-parts";
 import { RatingRow } from "./rating-row";
 
 type Summary = Pick<StoreRatings, "summary" | "tags">;
@@ -39,7 +39,11 @@ export function StoreRatingsSection({ slug, storeName, initial, admin, now }: { 
   const [items, setItems] = useState(initial.items);
   const [next, setNext] = useState(initial.next);
   const [busy, setBusy] = useState(false);
-  const none = !initial.summary && initial.items.length === 0;
+  const [hidden, setHidden] = useState(0);
+  // « Masquer » leaves with its comment: the section's title takes the focus.
+  const title = useFocusWhen<HTMLHeadingElement>(hidden);
+  const empty = items.length === 0 && !next;
+  const none = empty && !initial.summary;
 
   async function more() {
     if (busy || !next) return;
@@ -53,7 +57,7 @@ export function StoreRatingsSection({ slug, storeName, initial, admin, now }: { 
 
   return (
     <section data-slot="store-ratings" aria-labelledby="store-ratings" className="pt-16 desktop:pt-[70px]">
-      <h2 id="store-ratings" className="font-serif text-[30px] leading-tight font-normal text-ink desktop:text-[40px]">
+      <h2 ref={title} id="store-ratings" tabIndex={-1} className="outline-none font-serif text-[30px] leading-tight font-normal text-ink desktop:text-[40px]">
         {t("title")}
       </h2>
       {none ? (
@@ -67,18 +71,32 @@ export function StoreRatingsSection({ slug, storeName, initial, admin, now }: { 
             <RatingSummary summary={initial.summary} tags={initial.tags} />
           </div>
           <div className="min-w-0">
-            <ul className="border-t border-line">
-              {items.map((rating) => (
-                <RatingRow key={rating.id} rating={rating} now={now} answerLabel={t("answer", { shop: storeName })}>
-                  {admin ? <HideComment ratingId={rating.id} onHidden={() => setItems((shown) => shown.filter((item) => item.id !== rating.id))} /> : null}
-                </RatingRow>
-              ))}
-            </ul>
-            {next ? (
-              <Button type="button" variant="outline" className="mt-6 h-11.5 rounded-full px-5.5" disabled={busy} onClick={more}>
-                {t("more")}
-              </Button>
-            ) : null}
+            {empty ? (
+              <p className="text-[15px] text-ink-2">{t("noComment")}</p>
+            ) : (
+              <>
+                <ul className="border-t border-line">
+                  {items.map((rating) => (
+                    <RatingRow key={rating.id} rating={rating} now={now} answerLabel={t("answer", { shop: storeName })}>
+                      {admin ? (
+                        <HideComment
+                          ratingId={rating.id}
+                          onHidden={() => {
+                            setItems((shown) => shown.filter((item) => item.id !== rating.id));
+                            setHidden((count) => count + 1);
+                          }}
+                        />
+                      ) : null}
+                    </RatingRow>
+                  ))}
+                </ul>
+                {next ? (
+                  <Button type="button" variant="outline" className="mt-6 h-11.5 rounded-full px-5.5" disabled={busy} onClick={more}>
+                    {t("more")}
+                  </Button>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
       )}

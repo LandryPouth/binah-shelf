@@ -43,6 +43,9 @@ describe('the signature of a public rating (story 18-04, review 1 P2-1)', () => 
     '',
     '   ',
     '\u200B',
+    '!!! ???',
+    '...',
+    '★ ★',
   ])('%j is not published', (name) => {
     expect(publicSignature(name, EMAIL)).toBeNull();
   });

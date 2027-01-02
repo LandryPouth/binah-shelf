@@ -8,7 +8,7 @@ import { sendRoom } from "@/components/disputes/dispute-reply";
 import { useTrackLoading } from "@/lib/loading";
 import { type OrderRating, sendReaderRating } from "@/lib/ratings";
 import { SentTags } from "./rate-shop";
-import { ratingTitleClass, TagChips, useFirstRating, useRatingRefusal } from "./rating-parts";
+import { ratingTitleClass, SentLine, TagChips, useFirstRating, useRatingRefusal } from "./rating-parts";
 
 /**
  * The shop's rating of the reader, on its handed-over parcel (story 18-04): tags only, never a star
@@ -16,12 +16,12 @@ import { ratingTitleClass, TagChips, useFirstRating, useRatingRefusal } from "./
  */
 export function RateReader({ orderRef, buyerName, view: initial }: { orderRef: string; buyerName: string; view: OrderRating }) {
   const t = useTranslations("ratings.shop");
-  const tRatings = useTranslations("ratings");
   const refusal = useRatingRefusal();
   const firstRating = useFirstRating(orderRef, "shop");
   const trackLoading = useTrackLoading();
   const id = useId();
   const [view, setView] = useState(initial);
+  const [loaded] = useState(initial);
   const [tags, setTags] = useState<ShopRatingTag[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,9 @@ export function RateReader({ orderRef, buyerName, view: initial }: { orderRef: s
         </h2>
         {view.mine ? (
           <>
-            <p className="mt-3 text-[15px] font-medium text-ink">{tRatings("sent")}</p>
+            <div className="mt-3">
+              <SentLine justSent={view !== loaded} />
+            </div>
             <SentTags tags={view.mine.tags as RatingTagName[]} />
           </>
         ) : (

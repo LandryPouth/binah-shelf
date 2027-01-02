@@ -7,7 +7,7 @@ import { RATING_RULES, type RatingTagName, tidyRatingText } from "@binah/shared"
 import { cn } from "@binah/ui/lib/utils";
 import { StarIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, type ReactNode } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { type OrderRating, type RatingOutcome, type RatingSide, type RatingTagCount, rereadOrderRating } from "@/lib/ratings";
 import { useRefreshWithLoading } from "@/lib/loading";
@@ -19,6 +19,29 @@ export const ratingTitleClass = "font-serif text-[26px] leading-[1.1] font-norma
 /** One star, filled up to the note: ink, never the accent colour. */
 export function Star({ filled, className }: { filled: boolean; className?: string }) {
   return <StarIcon aria-hidden="true" strokeWidth={1.6} className={cn("size-4 text-ink", filled && "fill-ink", className)} />;
+}
+
+/**
+ * For a line to focus (`tabIndex={-1}`) once `when` becomes true: the button that had the focus has
+ * just left the page, and the focus would fall back to its top with nothing read.
+ */
+export function useFocusWhen<T extends HTMLElement>(when: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (when) ref.current?.focus();
+  }, [when]);
+  return ref;
+}
+
+/** « Avis envoyé. », focused when it has just been sent. */
+export function SentLine({ justSent }: { justSent: boolean }) {
+  const t = useTranslations("ratings");
+  const ref = useFocusWhen<HTMLParagraphElement>(justSent);
+  return (
+    <p ref={ref} tabIndex={-1} className="text-[15px] font-medium text-ink outline-none">
+      {t("sent")}
+    </p>
+  );
 }
 
 /** A note as icons, always with its words (« 4 sur 5 »). */

@@ -76,6 +76,14 @@ Findings and their outcome are in `plan.md`, « Review findings ». `origin/deve
 - Not checked: a suspended shop in the browser; a real phone; a real social sign-in without a name.
 - Seen, not changed: after sending, keyboard focus goes back to the page's start (the button leaves the screen).
 
+### Review round 2 (fixed 02/01/2027)
+
+Findings and their outcome are in `plan.md`, « Review findings ». It replaces what round 1 said of the focus after sending.
+
+- Unit and web tests of the touched files; API `common`, `reputation`, `identity/public`, the legal register and roles coverage specs 795/795; web rating, legal, storefront and shop files 114/114. `tsc` (api, web), `oxlint` on the touched folders, the message, token, native-element, project-name and API checks.
+- Browser (built app, `binah_s1804f2_test`, `cdt`, own context), fr, 390 or 1440: focus after sending (reader, shop), after « Répondre » and after « Masquer »; the sentences with no visible comment, public and shop's own page; the hidden-comment sentence on the order; the privacy page fr and en at both widths.
+- Not checked: a screen reader; a real phone; not every state at both widths.
+
 ### Rollback Notes
 
 Revert the branch’s commits, then apply `apps/api/prisma/rollbacks/20270102020000_ratings.down.sql` (the ratings are lost; nothing else reads the table). The hidden-comment journal lines stay. `RATING_ACCOUNT_LIMIT` is optional.

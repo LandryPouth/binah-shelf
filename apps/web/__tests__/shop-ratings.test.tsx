@@ -40,6 +40,8 @@ describe("the shop's ratings (story 18-04)", () => {
     expect(screen.getByText("Votre réponse")).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Réponse publiée.");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Répondre" })).toBeNull());
+    // The button is gone: the posted answer takes the focus.
+    expect(screen.getByText("Merci !").closest("[tabindex]")).toHaveFocus();
     expect(fetch).toHaveBeenCalledWith(`/api/v1/seller/ratings/${ROW.id}/reply`, expect.objectContaining({ body: JSON.stringify({ text: "Merci !" }) }));
   });
 
@@ -62,8 +64,15 @@ describe("the shop's ratings (story 18-04)", () => {
 
   it("no rating: the drawn empty state", () => {
     renderWithIntl(<ShopRatings initial={{ summary: null, tags: [], items: [], next: null }} readOnly={false} now={NOW} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Pas encore de commentaire." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Aucun commentaire à afficher." })).toBeInTheDocument();
     expect(screen.getByText("Les étoiles s'affichent à partir de 3 lecteurs.")).toBeInTheDocument();
+  });
+
+  it("3 readers and no visible comment: the summary and one sentence, no empty list", () => {
+    const { container } = renderWithIntl(<ShopRatings initial={{ ...RATED, summary: { mean: 4.4, raters: 3 }, items: [] }} readOnly={false} now={NOW} />);
+    expect(screen.getByText("4,4 sur 5 · 3 lecteurs")).toBeInTheDocument();
+    expect(screen.getByText("Aucun commentaire à afficher.")).toBeInTheDocument();
+    expect(container.querySelector("ul:empty")).toBeNull();
   });
 
   it("a reply over 500 characters is said and cannot be sent", async () => {

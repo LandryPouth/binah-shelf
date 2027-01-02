@@ -11,7 +11,7 @@ import { sendRoom } from "@/components/disputes/dispute-reply";
 import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
 import { type OrderRating, sendShopRating } from "@/lib/ratings";
-import { RatingText, ratingTitleClass, Star, Stars, TagChips, textTooLong, useFirstRating, useRatingRefusal } from "./rating-parts";
+import { RatingText, ratingTitleClass, SentLine, Star, Stars, TagChips, textTooLong, useFirstRating, useRatingRefusal } from "./rating-parts";
 
 const STARS = Array.from({ length: RATING_RULES.starsMax }, (_, index) => index + RATING_RULES.starsMin);
 
@@ -23,6 +23,7 @@ const STARS = Array.from({ length: RATING_RULES.starsMax }, (_, index) => index 
 export function RateShop({ orderRef, storeName, view: initial }: { orderRef: string; storeName: string; view: OrderRating }) {
   const t = useTranslations("ratings.reader");
   const [view, setView] = useState(initial);
+  const [loaded] = useState(initial);
   const titleId = useId();
   if (!view.mine && !view.open) return null;
   return (
@@ -31,7 +32,7 @@ export function RateShop({ orderRef, storeName, view: initial }: { orderRef: str
         <h2 id={titleId} className={ratingTitleClass}>
           {t("title", { shop: storeName })}
         </h2>
-        {view.mine ? <Sent mine={view.mine} /> : <RateForm orderRef={orderRef} view={view} onSent={setView} />}
+        {view.mine ? <Sent mine={view.mine} justSent={view !== loaded} /> : <RateForm orderRef={orderRef} view={view} onSent={setView} />}
       </div>
     </section>
   );
@@ -112,13 +113,12 @@ function RateForm({ orderRef, view, onSent }: { orderRef: string; view: OrderRat
 }
 
 /** What the reader sent, and when it is public. */
-function Sent({ mine }: { mine: NonNullable<OrderRating["mine"]> }) {
+function Sent({ mine, justSent }: { mine: NonNullable<OrderRating["mine"]>; justSent: boolean }) {
   const t = useTranslations("ratings.reader");
-  const tRatings = useTranslations("ratings");
   const format = useFormat();
   return (
     <div className="mt-3">
-      <p className="text-[15px] font-medium text-ink">{tRatings("sent")}</p>
+      <SentLine justSent={justSent} />
       {mine.stars !== null ? (
         <div className="mt-3">
           <Stars value={mine.stars} />

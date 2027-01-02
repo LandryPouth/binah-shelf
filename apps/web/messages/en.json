@@ -5219,7 +5219,7 @@
             "b": "Why: to prepare and hand over your orders.",
             "c": "Basis: your consent.",
             "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet.",
-            "f": "If you rate a bookshop, your rating becomes public once published, signed with your first name and the initial of your last name, like “Aïcha N.” (the first name alone if your account name is a single word, “A reader” if it cannot be published). What a bookshop says about you is shown only to that shop and to you; you see it mixed with what other shops say."
+            "f": "If you rate a bookshop, your rating becomes public once published, signed with your first name and the initial of your last name, like “Aïcha N.” (the first name alone if your account name is a single word, “A reader” if it cannot be published). What a bookshop says about you is shown only to that shop and to you; you see it mixed with what other shops say. When the account is deleted, your ratings not yet published and what bookshops said about you are erased with it; published ratings stay, signed “Deleted account”."
           }
         },
         "shops": {
@@ -5329,7 +5329,7 @@
             "d": "You may take a complaint to the personal data protection authority provided for by the law.",
             "e": "In “My account”, you change your name and message choices, and you can delete your account. Deletion is also offered on the screen where the terms are accepted.",
             "f": "Deletion erases your account’s name and email, ways to sign in, sessions, saved addresses, cart, kept books, requests and notifications.",
-            "g": "It keeps past orders, with the name, number and address of the person receiving, dispute messages and a shop already open. The shop of an order still sees that name; it sees the number and address only between its acceptance and the handover.",
+            "g": "It keeps past orders, with the name, number and address of the person receiving, dispute messages, a shop already open and your ratings already published, signed “Deleted account”. The shop of an order still sees that name; it sees the number and address only between its acceptance and the handover.",
             "h": "For anything else, write to us at the contact below."
           }
         }
@@ -5485,7 +5485,7 @@
       "noStar": "Choose a rating.",
       "waiting": "Public as soon as the shop has rated you, by {date} at the latest.",
       "published": "Published on {date}.",
-      "hidden": "Binah Shelf has hidden your comment. Your rating still counts."
+      "hidden": "Binah Shelf has hidden your comment. Hiding the comment did not change your rating."
     },
     "shop": {
       "title": "Your rating of {name}",
@@ -5497,7 +5497,8 @@
       "title": "Readers' ratings",
       "summary": "{mean, number, ::.0} out of 5 · {count, plural, one {# reader} other {# readers}}",
       "underThree": "Stars appear from 3 readers.",
-      "none": "No comment yet. Stars appear from 3 readers.",
+      "none": "No comment to show. Stars appear from 3 readers.",
+      "noComment": "No comment to show.",
       "deleted": "Deleted account",
       "refund": "Refund granted",
       "answer": "{shop}'s reply",
@@ -5507,7 +5508,7 @@
     "seller": {
       "storefrontLine": "See your readers' ratings",
       "title": "Your readers' ratings",
-      "none": "No comment yet.",
+      "none": "No comment to show.",
       "noneDetail": "Stars appear from 3 readers.",
       "reply": "Reply",
       "replyHint": "Your reply will be public. You can reply only once.",

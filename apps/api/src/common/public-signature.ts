@@ -17,7 +17,7 @@ export function publicSignature(name: string, email: string): string | null {
   const checked = checkPlainText(name, { max: Number.POSITIVE_INFINITY });
   if (!checked.ok || checked.value === '') return null;
   const text = checked.value;
-  if (NOT_IN_A_NAME.test(text)) return null;
+  if (NOT_IN_A_NAME.test(text) || !/\p{L}/u.test(text)) return null;
   if (text.split(/\s+/).some((word) => DOT_BEFORE_A_LETTER.test(word) && !INITIALS.test(word))) return null;
   const localPart = email.slice(0, email.lastIndexOf('@')).normalize('NFKC');
   if (text.toLocaleLowerCase('fr') === localPart.toLocaleLowerCase('fr')) return null;
