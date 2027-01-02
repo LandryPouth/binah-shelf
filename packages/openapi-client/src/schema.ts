@@ -1136,6 +1136,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{ref}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RatingsController_read"];
+        put?: never;
+        post: operations["RatingsController_rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/ratings/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RatingsController_received"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerRatingsController_read"];
+        put?: never;
+        post: operations["SellerRatingsController_rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerRatingsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/ratings/{id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerRatingsController_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{slug}/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StoreRatingsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/ratings/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminRatingsController_hide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cart": {
         parameters: {
             query?: never;
@@ -4860,6 +4972,142 @@ export interface components {
             text: string;
             /** @description Ready uploads of the caller’s own, sent after the handover */
             photoIds?: string[];
+        };
+        /** @enum {string} */
+        RatingTag: "WELL_PACKED" | "ON_TIME" | "AS_DESCRIBED" | "COURTEOUS";
+        MyRatingDto: {
+            /** @description Null for the shop’s rating of a reader */
+            stars: number | null;
+            tags: components["schemas"]["RatingTag"][];
+            comment: string | null;
+            /** Format: date-time */
+            sentAt: string;
+            /** @description Public now: both sides rated, or the window is over */
+            published: boolean;
+            /**
+             * Format: date-time
+             * @description When it becomes (or became) public
+             */
+            publishAt: string;
+            /** @description Binah Shelf hid the comment; the stars stay */
+            hidden: boolean;
+            /** @description The shop’s answer to the comment */
+            reply: string | null;
+        };
+        OrderRatingDto: {
+            /** @description The caller may send a rating now */
+            open: boolean;
+            /**
+             * Format: date-time
+             * @description The end of the window; null before the handover
+             */
+            until: string | null;
+            /**
+             * @description The reader’s side: the name a public rating is signed with, null when their name cannot be published (« Un lecteur »); null for the shop
+             * @example Aïcha N.
+             */
+            signature: string | null;
+            mine: components["schemas"]["MyRatingDto"] | null;
+        };
+        SendShopRatingDto: {
+            stars: number;
+            tags: ("WELL_PACKED" | "ON_TIME" | "AS_DESCRIBED")[];
+            /** @description Public once published; empty is none */
+            comment?: string;
+        };
+        RatingTagCountDto: {
+            tag: components["schemas"]["RatingTag"];
+            count: number;
+        };
+        ReceivedTagsDto: {
+            /** @description Null under 3 shops */
+            tags: components["schemas"]["RatingTagCountDto"][] | null;
+        };
+        SendReaderRatingDto: {
+            tags: ("ON_TIME" | "COURTEOUS")[];
+        };
+        RatingSummaryDto: {
+            /**
+             * @description (Σ stars + 4 × 5) / (readers + 5), one decimal
+             * @example 4.4
+             */
+            mean: number;
+            /** @example 3 */
+            raters: number;
+        };
+        SellerRatingDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Null when deleted, or when the name cannot be published
+             * @example Aïcha N.
+             */
+            author: string | null;
+            authorDeleted: boolean;
+            /** @description Null under 3 readers */
+            stars: number | null;
+            comment: string;
+            /**
+             * Format: date
+             * @description The day of publication in Douala
+             * @example 2027-01-09
+             */
+            at: string;
+            reply: string | null;
+            /** @description A dispute refunded the whole order */
+            refundGranted: boolean;
+            /** @example BNH-0712-0001 */
+            orderRef: string;
+        };
+        SellerRatingsDto: {
+            summary: components["schemas"]["RatingSummaryDto"] | null;
+            tags: components["schemas"]["RatingTagCountDto"][];
+            items: components["schemas"]["SellerRatingDto"][];
+            next: string | null;
+        };
+        ReplyRatingDto: {
+            text: string;
+        };
+        PublicRatingDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Null when deleted, or when the name cannot be published
+             * @example Aïcha N.
+             */
+            author: string | null;
+            authorDeleted: boolean;
+            /** @description Null under 3 readers */
+            stars: number | null;
+            comment: string;
+            /**
+             * Format: date
+             * @description The day of publication in Douala
+             * @example 2027-01-09
+             */
+            at: string;
+            reply: string | null;
+            /** @description A dispute refunded the whole order */
+            refundGranted: boolean;
+        };
+        StoreRatingsDto: {
+            /** @description Null under 3 readers */
+            summary: components["schemas"]["RatingSummaryDto"] | null;
+            /** @description Empty under 3 readers */
+            tags: components["schemas"]["RatingTagCountDto"][];
+            /** @description Published comments, newest first, 10 a page */
+            items: components["schemas"]["PublicRatingDto"][];
+            /** @description Pass it as `cursor`; null on the last page */
+            next: string | null;
+        };
+        HideRatingDto: {
+            reason: string;
+        };
+        HiddenRatingDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            hiddenAt: string;
         };
         /** @enum {string} */
         CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
@@ -11795,6 +12043,517 @@ export interface operations {
             };
             /** @description TOO_MANY_REQUESTS */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RatingsController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader’s own rating of the shop, and whether one may still be sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRatingDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another reader's, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RatingsController_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendShopRatingDto"];
+            };
+        };
+        responses: {
+            /** @description Sent, final; public at once when the shop has already rated */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRatingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: 1 to 5 stars, the reader’s tags, a comment of 500 characters at most without contact details nor HTML */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another reader's, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATING_OWN_SHOP; RATING_WINDOW_CLOSED: not handed over, or more than 7 days ago; RATING_ALREADY_SENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RatingsController_received: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags shops gave the caller, from 3 shops on; read by the caller only */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedTagsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRatingsController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop’s own rating of the reader, and whether one may still be sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRatingDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRatingsController_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendReaderRatingDto"];
+            };
+        };
+        responses: {
+            /** @description Sent, final; public at once when the reader has already rated */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRatingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: at least one of the shop’s tags, nothing else */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATING_OWN_SHOP; RATING_WINDOW_CLOSED: not handed over, more than 7 days ago, or the reader’s account is gone; RATING_ALREADY_SENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRatingsController_list: {
+        parameters: {
+            query?: {
+                /** @description The previous page’s `next` */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the shop’s public page says, each comment with its order’s ref */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerRatingsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRatingsController_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyRatingDto"];
+            };
+        };
+        responses: {
+            /** @description The shop’s one answer, public */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerRatingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: 1 to 500 characters without contact details nor HTML */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATING_NOT_FOUND: unknown, another shop’s, without a comment, not published or hidden */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATING_ALREADY_ANSWERED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StoreRatingsController_list: {
+        parameters: {
+            query?: {
+                /** @description The previous page’s `next` */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments; the mean and tags from 3 readers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreRatingsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description STORE_NOT_FOUND: unknown, or not approved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminRatingsController_hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideRatingDto"];
+            };
+        };
+        responses: {
+            /** @description Hidden, journaled with the reason; already hidden: the same answer, no second line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenRatingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATING_NOT_FOUND: no published comment of this id */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

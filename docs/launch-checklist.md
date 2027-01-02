@@ -404,6 +404,10 @@ main :
 
 - [ ] (before: deploy) Apply `20261231090000_order_item_language` (`prisma migrate deploy`) before the new API and web go out. Rolling back: the old code first, then `apps/api/prisma/rollbacks/20261231090000_order_item_language.down.sql` (the languages kept since are lost).
 
+#### 18-04 · Les avis à l'aveugle après la remise ([story](../epics/epic-18-reputation/story-18-04-blind-ratings-after-handover/))
+
+- [ ] (before: deploy) At the site’s opening, raise `TERMS_VERSION` and `TERMS_DATE` once so that accounts accept the privacy sentence added here (owner’s decision of 01/01/2027: not before).
+
 ### Autres échéances
 
 #### 02-01 · Créer un compte et se connecter par email ([story](../epics/epic-02-accounts/story-02-01-sign-up-and-sign-in-with-email/))
@@ -593,6 +597,10 @@ main :
 
 - [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
 - [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1801`.
+
+#### 18-04 · Les avis à l'aveugle après la remise ([story](../epics/epic-18-reputation/story-18-04-blind-ratings-after-handover/))
+
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1804`.
 
 ### Sans échéance
 

@@ -5,6 +5,8 @@
  */
 export { DisputesModule } from '../disputes.module.js';
 export { type DisputeOutcomeOf, openOn, outcomeOf, outcomesOf, settledForGood } from '../dispute-outcome.js';
+// Story 18-04: the orders a dispute refunded whole, marked on their ratings.
+export { fullRefundsAmong } from '../full-refunds.js';
 // Story 08-13: until when a problem can be reported, for the line that says where the money stands.
 export { handoverWindowEnd } from '../dispute-window.js';
 // Story 09-05: the owner's « Litiges » (list, read, decide), for `admin/disputes.controller.ts`.

@@ -29,7 +29,8 @@ export type AccountOverlay =
   | "security"
   | "addresses"
   | "payment"
-  | "notifications";
+  | "notifications"
+  | "ratings";
 
 export const SOON_SECTIONS = ["payment"] as const;
 export type SoonSection = (typeof SOON_SECTIONS)[number];

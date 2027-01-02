@@ -49,6 +49,7 @@ export const routes = {
   /** « Ce que les lecteurs n'ont pas trouvé » (story 11-01). */
   sellerRequests: "/seller/requests",
   sellerMoney: "/seller/money",
+  sellerRatings: "/seller/ratings",
   sellerSettings: "/seller/settings",
   /** « Fiabilité de la boutique » (story 18-01), reached from « Ma vitrine ». */
   sellerReliability: "/seller/reliability",
@@ -123,7 +124,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
 ];
 
 const SELLER_TABS: Rule<SellerTab>[] = [
-  { key: "storefront", exact: [routes.seller], prefixes: [routes.sellerReliability] },
+  { key: "storefront", exact: [routes.seller], prefixes: [routes.sellerReliability, routes.sellerRatings] },
   { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks, routes.sellerStudio] },
   { key: "orders", prefixes: [routes.sellerOrders] },
   { key: "requests", prefixes: [routes.sellerRequests] },

@@ -40,8 +40,9 @@ import { allRefunded, type OrderRefund, refundedWhole } from "@/lib/refunds";
  * Story 08-07: what is given back (`ReaderRefundLines`), in place of the payment's notice; money
  * received and given back no longer holds the order, so « Remettre dans le panier » comes back.
  * An order refunded whole shows no handover code.
+ * `children`: « Votre avis sur <boutique> » (story 18-04), shown under the header.
  */
-export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, refunds = [] }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; refunds?: readonly OrderRefund[] }) {
+export function OrderView({ order, readerName, disputeEntry = null, escrow = null, payment = null, paymentUnread = false, refunds = [], children }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; escrow?: OrderEscrow | null; payment?: Payment | null; paymentUnread?: boolean; refunds?: readonly OrderRefund[]; children?: React.ReactNode }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
@@ -102,6 +103,8 @@ export function OrderView({ order, readerName, disputeEntry = null, escrow = nul
           ) : null}
         </div>
       </header>
+
+      {children}
 
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <div className="grid min-w-0 gap-8">

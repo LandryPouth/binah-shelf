@@ -100,3 +100,4 @@ export {
   type DisputeReason,
   type DisputeStatusName,
 } from './dispute-reasons.ts';
+export { RATING_RULES, READER_RATING_TAGS, SHOP_RATING_TAGS, tidyRatingText, type RatingTagName, type ReaderRatingTag, type ShopRatingTag } from './ratings.ts';

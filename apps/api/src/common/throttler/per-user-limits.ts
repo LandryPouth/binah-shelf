@@ -117,6 +117,11 @@ export const PER_USER_LIMITS = {
    * the codes have their own limits (3 an hour an account), this bounds the rest.
    */
   perUserPayoutNumber: { ttl: 3_600_000, limit: () => limitFrom('PAYOUT_NUMBER_ACCOUNT_LIMIT', 30) },
+  /**
+   * Ratings sent and answers to them (story 18-04: `POST …/rating`, `POST /v1/seller/ratings/{id}/reply`):
+   * 20 an hour, refused calls counted too, far above a shop rating the day's handovers one by one.
+   */
+  perUserRating: { ttl: 3_600_000, limit: () => limitFrom('RATING_ACCOUNT_LIMIT', 20) },
 } as const;
 
 /**
@@ -174,6 +179,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'PAYOUT_NUMBER_ACCOUNT_LIMIT',
   'PAYOUT_CANCEL_ACCOUNT_LIMIT',
   'PAYOUT_CANCEL_MISS_ACCOUNT_LIMIT',
+  'RATING_ACCOUNT_LIMIT',
 ] as const;
 
 /**

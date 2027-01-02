@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2027-01-02T07:49:04.615Z",
+  "story": "epics/epic-18-reputation/story-18-04-blind-ratings-after-handover",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2027-01-02T07:49:02.018Z",
+    "git": {
+      "commit": "60d38fa2a169f78456e520f799469a42490bfbb0",
+      "shortCommit": "60d38fa",
+      "branch": "story-18-04-blind-ratings-after-handover",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "34d5d511fa58c050cc8ccbaa122e2f616c51b7de"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

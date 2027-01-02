@@ -6,6 +6,13 @@
  */
 
 const APP_TIME_ZONE = 'Africa/Douala';
+/** Douala is UTC+1, with no summer time. */
+const APP_UTC_OFFSET_MS = 3_600_000;
+
+/** « 2027-01-02 »: the day it is in Douala at `at`. */
+export function doualaDay(at: Date): string {
+  return new Date(at.getTime() + APP_UTC_OFFSET_MS).toISOString().slice(0, 10);
+}
 const NARROW_NO_BREAK_SPACE = ' ';
 const NO_BREAK_SPACE = ' ';
 

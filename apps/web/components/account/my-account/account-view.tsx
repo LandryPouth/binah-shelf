@@ -20,6 +20,8 @@ import { signOut } from "@/lib/session-client";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
 import { NotificationSettings, useNotificationsSummary } from "@/components/account/notifications/notification-settings";
 import type { MyNotifications } from "@/lib/notifications-client";
+import { ReceivedTags } from "@/components/reputation/received-tags";
+import type { RatingTagCount } from "@/lib/ratings";
 import { DeleteOverlay, NameOverlay, PasswordOverlay } from "./account-forms";
 import { type AccountDevice, type AccountOverlay, type AccountProfile, SOON_SECTIONS, type SoonSection } from "./types";
 
@@ -28,11 +30,14 @@ import { type AccountDevice, type AccountOverlay, type AccountProfile, SOON_SECT
  * `sellLabel`: « Ouvrir ma boutique sur Binah Shelf » (board Compte), the page's words (story 03-03); for a
  * seller whose shop is approved, « Aller à mon espace vendeur » with `sellHref` the seller space (story 16-04).
  */
-/** `notifications`: « Ce qu'on vous envoie » (story 11-03), null when it could not be read. */
-type Props = { profile: AccountProfile; devices: AccountDevice[] | null; sellLabel: string; sellHref?: string; notifications: MyNotifications | null };
+/**
+ * `notifications`: « Ce qu'on vous envoie » (story 11-03), null when it could not be read.
+ * `received`: « Ce que disent les boutiques » (story 18-04), null under 3 shops, left out when unreadable.
+ */
+type Props = { profile: AccountProfile; devices: AccountDevice[] | null; sellLabel: string; sellHref?: string; notifications: MyNotifications | null; received?: RatingTagCount[] | null };
 
 /** The desktop sections, in page order: the ids the table of contents points at. */
-const SECTIONS = ["profile", "addresses", "payment", "notifications", "security"] as const;
+const SECTIONS = ["profile", "addresses", "payment", "notifications", "ratings", "security"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /** The forms the « Données & sécurité » drawer opens, which hand back to it when put away. */
@@ -55,7 +60,7 @@ function focusSoon(key: string) {
  * deletion. Delivery addresses are saved by the order, only said here; Mobile Money is « à venir »
  * until its epic; no figure is shown until real orders exist (no sentence of zeros).
  */
-export function AccountView({ profile, devices, sellLabel, sellHref = routes.sellOnboarding, notifications: initialNotifications }: Props) {
+export function AccountView({ profile, devices, sellLabel, sellHref = routes.sellOnboarding, notifications: initialNotifications, received }: Props) {
   const t = useTranslations("myAccount");
   const session = useTranslations("auth.session");
   const close = useTranslations("shell")("close");
@@ -65,6 +70,7 @@ export function AccountView({ profile, devices, sellLabel, sellHref = routes.sel
   // Shared by the desktop section and the mobile drawer: a switch moved in one shows in the other.
   const [notifications, setNotifications] = useState(initialNotifications);
   const notificationsTitle = useTranslations("notificationPrefs")("title");
+  const ratingsTitle = useTranslations("ratings.account")("title");
   // A form opened from the security drawer (mobile) goes back to it, on its row, when put away.
   const [returnTo, setReturnTo] = useState<SecurityChild | null>(null);
   // The security drawer reopened by such a form no longer knows the row that first opened it.
@@ -153,9 +159,10 @@ export function AccountView({ profile, devices, sellLabel, sellHref = routes.sel
         open={open}
         sellLabel={sellLabel}
         sellHref={sellHref}
+        received={received}
         notifications={<NotificationSettings value={notifications} onChange={setNotifications} emailVerified={profile.emailVerified} />}
       />
-      <MobileSections profile={profile} providers={providers} open={open} sellLabel={sellLabel} sellHref={sellHref} notifications={notifications} />
+      <MobileSections profile={profile} providers={providers} open={open} sellLabel={sellLabel} sellHref={sellHref} notifications={notifications} received={received} />
 
       <NameOverlay
         name={profile.name}
@@ -216,6 +223,11 @@ export function AccountView({ profile, devices, sellLabel, sellHref = routes.sel
       <Overlay open={overlay === "notifications"} onOpenChange={openChange("notifications")} title={notificationsTitle} closeLabel={close}>
         <NotificationSettings value={notifications} onChange={setNotifications} emailVerified={profile.emailVerified} compact />
       </Overlay>
+      {received === undefined ? null : (
+        <Overlay open={overlay === "ratings"} onOpenChange={openChange("ratings")} title={ratingsTitle} closeLabel={close}>
+          <ReceivedTags tags={received} />
+        </Overlay>
+      )}
       <Overlay open={overlay === "addresses"} onOpenChange={openChange("addresses")} title={t("addresses.title")} closeLabel={close}>
         <p className="pb-2 text-ink-2">{t("addresses.description")}</p>
       </Overlay>
@@ -243,7 +255,9 @@ function DesktopSections({
   sellLabel,
   sellHref,
   notifications,
+  received,
 }: {
+  received?: RatingTagCount[] | null;
   profile: AccountProfile;
   devices: AccountDevice[] | null;
   providers: string;
@@ -255,11 +269,12 @@ function DesktopSections({
 }) {
   const t = useTranslations("myAccount");
   const tNotifications = useTranslations("notificationPrefs");
+  const tRatings = useTranslations("ratings.account");
   const current = useCurrentSection();
   return (
     <div data-slot="account-desktop" className="hidden pt-7.5 desktop:grid desktop:grid-cols-[minmax(0,1fr)] desktop:gap-0 wide:grid-cols-[220px_minmax(0,1fr)] wide:gap-14">
       <nav aria-label={t("toc.label")} className="sticky top-24 hidden flex-col gap-0.5 self-start wide:flex">
-        {SECTIONS.map((section) => (
+        {SECTIONS.filter((section) => section !== "ratings" || received !== undefined).map((section) => (
           <a
             key={section}
             href={`#${section}`}
@@ -311,6 +326,11 @@ function DesktopSections({
         <Group id="notifications" title={tNotifications("title")}>
           {notifications}
         </Group>
+        {received === undefined ? null : (
+          <Group id="ratings" title={tRatings("title")}>
+            <ReceivedTags tags={received} />
+          </Group>
+        )}
         <Group id="security" title={t("security.title")}>
           <PasswordRow profile={profile} anyProvider={anyProvider} onOpen={open("password")} />
           <div className="border-b border-line py-4.5">
@@ -341,7 +361,9 @@ function MobileSections({
   sellLabel,
   sellHref,
   notifications,
+  received,
 }: {
+  received?: RatingTagCount[] | null;
   profile: AccountProfile;
   providers: string;
   open: (name: AccountOverlay) => () => void;
@@ -352,6 +374,7 @@ function MobileSections({
   const t = useTranslations("myAccount");
   const tNotifications = useTranslations("notificationPrefs");
   const summary = useNotificationsSummary(notifications);
+  const tRatings = useTranslations("ratings.account");
   return (
     <div data-slot="account-mobile" className="desktop:hidden">
       <MobileGroup title={t("groups.profile")}>
@@ -370,6 +393,7 @@ function MobileSections({
       <MobileGroup title={t("groups.preferences")}>
         <LanguageRow compact />
         <TapRow value={tNotifications("title")} hint={summary} onClick={open("notifications")} />
+        {received === undefined ? null : <TapRow value={tRatings("title")} onClick={open("ratings")} />}
       </MobileGroup>
       <MobileGroup title={t("groups.help")}>
         <TapRow value={t("security.help")} hint={t("security.helpHint")} href={routes.help} linkAs={Link} />

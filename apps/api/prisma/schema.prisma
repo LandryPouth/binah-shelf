@@ -106,6 +106,7 @@ model Store {
   titleAliasClaims  BookTitleAliasClaim[]
   /// Every title it ever vouched for (review round 3 of 15-03), kept when its claims go.
   aliasVouchers     BookTitleAliasVoucher[]
+  ratings           Rating[]
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   /// A suspended shop keeps its number (story 10-03), so reinstating it never clashes.
@@ -566,6 +567,7 @@ model User {
   /// Story 18-01, owned by `reputation`: the handed-over orders as a reader, and the faults against this account.
   reliabilityFacts        ReliabilityFact[]
   reliabilityFaults       ReliabilityFault[]
+  ratings                 Rating[]
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1161,6 +1163,7 @@ model Order {
   /// What is owed back to the reader (story 08-07), by order and by order and shop together.
   refunds                Refund[]
   shopRefunds            Refund[]              @relation("RefundShopOfOrder")
+  ratings                Rating[]
 
   @@unique([buyerId, idempotencyKey])
   /// What the ledger's and the escrow's composite keys point to (story 08-04).
@@ -2768,6 +2771,48 @@ model OwnerEntry {
   createdAt   DateTime
 
   @@index([createdAt, id])
+}
+
+/// Who wrote a rating (story 18-04).
+enum RatingSide {
+  READER
+  SHOP
+}
+
+enum RatingTag {
+  WELL_PACKED
+  ON_TIME
+  AS_DESCRIBED
+  COURTEOUS
+}
+
+/// One side's rating of one order (story 18-04), written by `reputation/ratings` only
+/// (`rating-writes.spec.ts`). CHECKs of migration …_ratings: stars on a reader's only, each side's
+/// own tags, the comment, the answer and the hiding. Who hid a comment, and why, is in the journal.
+/// @personal
+model Rating {
+  id        String      @id @default(uuid()) @db.Uuid
+  orderId   String      @db.Uuid
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  side      RatingSide
+  /// The order's buyer.
+  readerId  String      @db.Uuid
+  reader    User        @relation(fields: [readerId], references: [id], onDelete: Restrict)
+  storeId   String      @db.Uuid
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  stars     Int?
+  tags      RatingTag[]
+  comment   String?
+  createdAt DateTime    @default(now())
+  /// Public from this instant: 7 days and 5 minutes after the handover, or as soon as both have rated.
+  publishAt DateTime
+  reply     String?
+  repliedAt DateTime?
+  hiddenAt  DateTime?
+
+  @@unique([orderId, side])
+  @@index([storeId, side, readerId, createdAt])
+  @@index([readerId, side, publishAt])
 }
 
 // --- Reliability (story 18-01), owned by `reputation` ---
