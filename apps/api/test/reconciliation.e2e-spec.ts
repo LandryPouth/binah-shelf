@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Logger, type INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
-import { type MockInstance, vi } from 'vitest';
+import { onTestFinished, type MockInstance, vi } from 'vitest';
 import { configureApp } from '../src/app.setup.js';
 import { mailRetry } from '../src/common/mail/deliver-later.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
@@ -319,6 +319,45 @@ describe('the comparison of the ledger with MMGate (story 08-09)', () => {
       await night(2, 1);
       expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', inFlightOutXaf: 0n });
       expect(await told()).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'fr',
+        'Dans le grand livre : 15 690 F, dont 5 000 F déjà partis, pas encore écrits.',
+        'Jusqu’à 4 999 F de cet écart peuvent venir d’envois en cours, que MMGate a peut-être déjà payés : ne les comptez ni en frais ni en retrait.',
+      ],
+      [
+        'en',
+        'In the ledger: 15,690 FCFA, of which 5,000 FCFA already gone, not written yet.',
+        'Up to 4,999 FCFA of this gap may come from sendings under way, which MMGate may already have paid: do not record it as a fee or a withdrawal.',
+      ],
+    ] as const)('writes the ledger’s cash as « Argent » does, and names the money under way (review 4, %s)', async (locale, ledgerLine, underWay) => {
+      await received();
+      await disbursement('IN_PROGRESS', 9_999, [[5_000, 'SUCCEEDED'], [4_999, 'ACCEPTED']]);
+      await prisma.user.updateMany({ where: { email: adminEmail }, data: { locale } });
+      onTestFinished(async () => {
+        await prisma.user.updateMany({ where: { email: adminEmail }, data: { locale: null } });
+      });
+      answers(3_000);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', cashXaf: 15_690n, paidNotBookedXaf: 5_000n, inFlightOutXaf: 4_999n });
+      const [mail] = await told();
+      const text = mail!.text.replace(/[\u00a0\u202f]/g, ' ');
+      expect(text).toContain(ledgerLine);
+      expect(text).toContain(underWay);
+    });
+
+    it('names a payment under way a surplus may hold, in the email (review 4)', async () => {
+      await received();
+      await asks(await order('waiting'));
+      answers(L1 * 3);
+      await night();
+      expect(await lastRun()).toMatchObject({ verdict: 'DRIFT', inFlightInXaf: 15_690n });
+      const [mail] = await told();
+      const text = mail!.text.replace(/[\u00a0\u202f]/g, ' ');
+      expect(text).toContain('Dans le grand livre : 15 690 F.');
+      expect(text).toContain('Jusqu’à 15 690 F de cet écart peuvent venir de paiements en cours, que MMGate a peut-être déjà reçus.');
     });
 
     it('allows money under way in, for 48 hours and no more (AC 3)', async () => {

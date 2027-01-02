@@ -1,6 +1,6 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@binah/ui/components/accordion";
 import { useTranslations } from "next-intl";
-import { type MoneyRun, type MoneyView, moneyFailure } from "@/lib/admin-money";
+import { feesXaf, type MoneyRun, type MoneyView, moneyFailure, underWay } from "@/lib/admin-money";
 import { useFormat } from "@/lib/format";
 
 export const sectionTitle = "font-mono text-[11.5px] font-medium tracking-[0.05em] text-muted uppercase";
@@ -26,6 +26,15 @@ const DETAIL = [
 
 const GAPS = ["unbooked", "stray", "payouts"] as const;
 
+/** The money under way a gap may hold, said apart: under `FEES` it is outside the figure, under `DRIFT` inside it. */
+function UnderWay({ run }: { run: MoneyRun }) {
+  const t = useTranslations("adminMoney");
+  const format = useFormat();
+  const way = run.verdict === "FEES" || run.verdict === "DRIFT" ? underWay(run) : null;
+  if (!way) return null;
+  return <p className="mt-2 text-ink">{t(`run.underWay.${run.verdict === "FEES" ? "fees" : way.direction}`, { amount: format.price(way.amountXaf) })}</p>;
+}
+
 type RunProps = {
   run: MoneyRun;
   when: "night" | "byHand";
@@ -49,7 +58,7 @@ function Run({ run, when, lastComparedAt, kept }: RunProps) {
       case "IN_FLIGHT":
         return t("run.inFlight", { when: told, amount: format.price(Math.abs(difference)) });
       case "FEES":
-        return t("run.fees", { when: told, amount: format.price(-difference) });
+        return t("run.fees", { when: told, apart: underWay(run) ? "some" : "none", amount: format.price(feesXaf(run)) });
       case "DRIFT":
         return t("run.drift", { direction: difference > 0 ? "more" : "less", amount: format.price(Math.abs(difference)) });
       default:
@@ -76,6 +85,8 @@ function Run({ run, when, lastComparedAt, kept }: RunProps) {
           })}
         </p>
       ) : null}
+      <UnderWay run={run} />
+      {kept ? <UnderWay run={kept} /> : null}
       {GAPS.map((gap) =>
         run[gap] > 0 ? (
           <p key={gap} className="mt-2 text-ink">

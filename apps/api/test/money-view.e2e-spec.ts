@@ -281,6 +281,35 @@ describe('« Argent » (story 08-09)', () => {
     expect(body.lastComparedAt).not.toBe(body.silentSince);
   });
 
+  it.each([
+    ['adds up', 0, { verdict: 'MATCH', differenceXaf: 0 }],
+    ['sees another gap', 50, { verdict: 'DRIFT', differenceXaf: 50 }],
+    ['gets no answer', null, { verdict: 'DRIFT', differenceXaf: 100 }],
+  ])('keeps, beside a failed night, a comparison by hand made since the last answered night, which %s (review 4)', async (_, byHand, kept) => {
+    const provider = app.get<PaymentProvider>(PAYMENT_PROVIDER);
+    const balance = vi.spyOn(provider, 'balance');
+    const answers = (amount: number | null) =>
+      balance.mockImplementation(async () => {
+        if (amount === null) throw new ProviderUnreachable('timeout');
+        return { kind: 'solde', amount };
+      });
+    const nightOf = (day: number) => reconciliation.night(() => new Date(Date.UTC(2026, 10, day, 1)));
+    answers(100);
+    await nightOf(2);
+    answers(byHand);
+    await compare().expect(200);
+    // By day, between the two nights.
+    const since = new Date(Date.UTC(2026, 10, 2, 13));
+    await prisma.reconciliationRun.updateMany({ where: { kind: 'BY_HAND' }, data: { createdAt: since, updatedAt: since } });
+    answers(null);
+    await nightOf(3);
+
+    const { body } = await view().expect(200);
+    expect(body).toMatchObject({ night: { verdict: null }, byHand: null, answeredNight: kept });
+    // The silence is dated from the last answer, the one by hand when it got one.
+    expect(body.silentSince).toBe(byHand === null ? '2026-11-02T01:00:00.000Z' : since.toISOString());
+  });
+
   it('counts what waits on the owner', async () => {
     const sending = (status: 'HELD' | 'UNKNOWN' | 'QUEUED') =>
       prisma.disbursement.create({ data: { kind: 'SHOP', originId: randomUUID(), operator: 'MTN', msisdn: '671731450', amountXaf: 100, status, ...(status === 'HELD' ? { reason: 'NOT_SENT' } : {}), nextStepAt: new Date('2099-01-01'), triesFrom: new Date() } });

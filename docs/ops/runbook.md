@@ -180,8 +180,8 @@ tout de suite. Limite connue : une nuit `FEES` ou `IN_FLIGHT` sans trou le clôt
 retour à `DRIFT` est redit (un manque proche de la marge ; votre propre argent ajouté sur MMGate, les
 nuits où assez de paiements sont en cours puis ne le sont plus). La règle est gardée : taire de
 l'argent est pire qu'un email de trop. Une nuit sans réponse garde le dernier écart vu, dans
-« À traiter » et sous la nuit dans « Argent » ; une comparaison à la main qui obtient ensuite une
-réponse prend leur place. La comparaison n'est « dite » qu'une fois un email parti :
+« À traiter » et sous la nuit dans « Argent » ; une comparaison à la main qui obtient une réponse,
+avant ou après cette nuit muette, prend leur place. La comparaison n'est « dite » qu'une fois un email parti :
 aucun, et la nuit suivante la redit. Quand la comparaison de la nuit ne se fait plus, « À traiter » le dit : vérifier
 que l'API tournait entre 02:00 et 08:00. Avec le fournisseur simulé, la tâche ne tourne pas.
 
@@ -192,8 +192,8 @@ MMGate, puis faire corriger la cause dans le code.
 |---|---|---|
 | `MATCH` | les deux disent la même chose | rien |
 | `IN_FLIGHT` | l'écart tient dans les opérations en cours, entrées et sorties, de moins de 48 h | rien ; revoir le lendemain |
-| `FEES` | MMGate a moins, d'au plus `RECONCILIATION_FEE_MAX_BPS` de chaque opération réussie : sans doute ses frais, pas encore enregistrés | rien d'urgent (« À traiter », sans email) ; les relever chez MMGate et les enregistrer dans « Argent » → « Frais et retraits » (`/admin/money/entries`). La marge ne couvre que les jours dont les frais ne sont pas enregistrés ; sur ces jours-là elle couvre aussi une perte plus petite qu'elle |
-| `DRIFT` (`RECONCILIATION_DRIFT`) | rien n'explique l'écart | d'abord votre propre argent. Un retrait fait chez MMGate, ou des frais, s'enregistrent dans « Argent » → « Frais et retraits » : l'écart disparaît. Un ajout ou un retour ne peut pas encore être enregistré (story 08-18) et se lit comme un écart, du même montant, chaque nuit. Sinon, relevé MMGate contre les écritures : un paiement reçu que le site ne connaît pas, un envoi fait à la main, des frais au-dessus de la marge |
+| `FEES` | MMGate a moins, d'au plus `RECONCILIATION_FEE_MAX_BPS` de chaque opération réussie, envois en cours mis à part : sans doute ses frais, pas encore enregistrés | rien d'urgent (« À traiter », sans email) ; n'enregistrer que le montant dit comme frais, pas les envois en cours ; les relever chez MMGate et les enregistrer dans « Argent » → « Frais et retraits » (`/admin/money/entries`). La marge ne couvre que les jours dont les frais ne sont pas enregistrés ; sur ces jours-là elle couvre aussi une perte plus petite qu'elle |
+| `DRIFT` (`RECONCILIATION_DRIFT`) | rien n'explique l'écart | d'abord les envois en cours, que « Argent » nomme sous l'écart : attendre qu'ils se terminent avant d'enregistrer quoi que ce soit. Puis votre propre argent. Un retrait fait chez MMGate, ou des frais, s'enregistrent dans « Argent » → « Frais et retraits » : l'écart disparaît. Un ajout ou un retour ne peut pas encore être enregistré (story 08-18) et se lit comme un écart, du même montant, chaque nuit. Sinon, relevé MMGate contre les écritures : un paiement reçu que le site ne connaît pas, un envoi fait à la main, des frais au-dessus de la marge |
 | `RECONCILIATION_GAP` | une écriture manque ou est fausse, même quand les sommes tombent juste | les identifiants sont dans la ligne `ReconciliationRun` (colonne `gaps`) : `unbooked`, paiements reçus sans écriture (`ProviderOperation`) ; `stray`, écritures sans le paiement qu'elles disent (`originId`) ; `payouts`, envois terminés mal écrits (`Disbursement`) |
 | `RECONCILIATION_NO_ANSWER` | pas de solde lu à 02:00 ni à aucun essai jusqu'à 08:00 (`failure` : `UNREACHABLE`, pas de réponse ; `REFUSED`, MMGate refuse notre jeton ; `NOT_A_BALANCE`, une réponse sans solde, ou une lecture qui échoue d'une autre façon (alerte `PROVIDER_ERROR`) ; ou `MOVING` quand l'argent bougeait à chaque lecture) | MMGate répond-il ? sur `REFUSED`, le jeton (`MMGATE_API_TOKEN`) ; « Comparer maintenant » dans « Argent » quand il répond |
 

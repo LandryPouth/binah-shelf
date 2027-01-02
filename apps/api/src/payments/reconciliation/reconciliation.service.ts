@@ -278,10 +278,16 @@ function mailOf(outcome: Outcome, locale: 'fr' | 'en'): Pick<MailRequest, 'key' 
   const { unbooked, stray, payouts } = outcome.gaps;
   const gaps = { unbooked: unbooked.count, stray: stray.count, payouts: payouts.count };
   if (outcome.failure !== null) return { key: 'moneyNoAnswer', params: { ...gaps, failure: FAILURE_WORDS[outcome.failure] } };
-  const figures = { solde: formatPrice(locale, Number(outcome.soldeXaf)), cash: formatPrice(locale, Number(outcome.facts.cashXaf - outcome.facts.paidNotBookedXaf)) };
+  const price = (xaf: bigint) => formatPrice(locale, Number(xaf));
+  const { cashXaf, paidNotBookedXaf, inFlightInXaf, inFlightOutXaf } = outcome.facts;
+  // The ledger's cash as « Argent » and the journal say it; what has left MMGate and is not written yet is named.
+  const figures = { solde: price(outcome.soldeXaf), cash: price(cashXaf), gone: paidNotBookedXaf > 0n ? 'some' : 'none', paid: price(paidNotBookedXaf) };
   if (outcome.verdict !== 'DRIFT') return { key: 'moneyGaps', params: { ...figures, ...gaps } };
   const more = outcome.differenceXaf > 0n;
-  return { key: 'moneyDrift', params: { ...figures, ...gaps, amount: formatPrice(locale, Math.abs(Number(outcome.differenceXaf))), direction: more ? 'more' : 'less' } };
+  // The money under way the gap may hold, as « Argent » names it: the owner is asked to record fees, never a payout.
+  const underWay = more ? inFlightInXaf : inFlightOutXaf;
+  const way = underWay > 0n ? (more ? 'in' : 'out') : 'none';
+  return { key: 'moneyDrift', params: { ...figures, ...gaps, amount: price(more ? outcome.differenceXaf : -outcome.differenceXaf), direction: more ? 'more' : 'less', way, underWay: price(underWay) } };
 }
 
 export const gapCountOf = ({ unbooked, stray, payouts }: Gaps): number => unbooked.count + stray.count + payouts.count;

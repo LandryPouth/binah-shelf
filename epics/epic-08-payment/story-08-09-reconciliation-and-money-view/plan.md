@@ -178,6 +178,13 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - A refund's disbursement is counted as a payout's by the comparison (P, Fo, M, list 3): nothing to change; a test holds it.
 - « Envois en attente d’une décision » stays the `HELD` and `UNKNOWN` disbursements. A refund with no disbursement under way (`WAITING_OWNER`, `FAILED`) is not a sending: its money shows in « Remboursements à envoyer », 08-07 alerts the owner, and 08-20 brings its actions.
 
+### Taken after review round 4 (02/01/2027)
+
+- The fee figure is one function, `feesXaf` (`lib/admin-money.ts`), for « Argent » and « À traiter »: −d − Fo. The money under way out is said apart: it is no fee, and a fee booked for it would stay in an append-only ledger.
+- The same risk under `DRIFT`, whose figure is the whole gap and stays so: the money under way on the gap's side is named under it (out when MMGate has less, in when it has more), on the page and in the email, whose text asks to record a fee or a withdrawal. « À traiter » keeps the gap alone: it says no cause.
+- Beside a failed night, `answeredNight` is now the last comparison that had a verdict before it, a night's or one by hand: a gap a later comparison by hand no longer saw is not said again, and one it saw is said with its figure and date.
+- Not changed: under `FEES`, money under way in that MMGate already received would make the fee part read lower than it is; the verdict rules leave Fi out of a shortfall.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`. Namespace `adminMoney`.
@@ -188,7 +195,10 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 | Eyebrow / title | Guichet · Argent / L’argent, ligne par ligne | Desk · Money / The money, line by line |
 | Run, `MATCH` | Cette nuit, MMGate et notre grand livre disent la même chose : {amount}. | Last night, MMGate and our ledger said the same: {amount}. |
 | Run, `IN_FLIGHT` | Cette nuit, {amount} d’écart, expliqués par des opérations en cours. | Last night, a gap of {amount}, explained by operations under way. |
-| Run, `FEES` | Cette nuit, MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés. | Last night, MMGate had {amount} less than we do. These are probably its fees, not recorded yet. |
+| Run, `FEES` ({amount}: the fee part, −d − Fo, as « À traiter ») | Cette nuit, MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés. With Fo > 0: Cette nuit, sans compter les envois en cours, MMGate avait … | Last night, MMGate had {amount} less than we do. These are probably its fees, not recorded yet. With Fo > 0: Last night, leaving aside the sendings under way, MMGate had … |
+| Under a `FEES` run, Fo > 0 | Envois alors en cours, comptés à part : {amount}. MMGate les avait peut-être déjà payés : ce ne sont pas des frais. | Sendings then under way, counted apart: {amount}. MMGate may already have paid them: they are not fees. |
+| Under a `DRIFT` run (kept gap too), less and Fo > 0 | Jusqu’à {amount} de cet écart peuvent venir d’envois alors en cours, que MMGate avait peut-être déjà payés : ne les comptez ni en frais ni en retrait. | Up to {amount} of this gap may come from sendings then under way, which MMGate may already have paid: do not record it as a fee or a withdrawal. |
+| Under a `DRIFT` run (kept gap too), more and Fi > 0 | Jusqu’à {amount} de cet écart peuvent venir de paiements alors en cours, que MMGate avait peut-être déjà reçus. | Up to {amount} of this gap may come from payments then under way, which MMGate may already have received. |
 | Run, `DRIFT`, less | Écart à comprendre : MMGate a {amount} de moins que notre grand livre. | A gap to explain: MMGate has {amount} less than our ledger. |
 | Run, `DRIFT`, more | Écart à comprendre : MMGate a {amount} de plus que notre grand livre. | A gap to explain: MMGate has {amount} more than our ledger. |
 | Run, `FAILED` | MMGate n’a pas répondu cette nuit. Dernière comparaison : {date}. | MMGate did not answer last night. Last comparison: {date}. |
@@ -203,7 +213,9 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 | Shops | Par boutique / Gardé / Disponible / En route / Doit {amount} / Voir la suite / Aucune boutique n’a encore d’argent ici. | By shop / Held / Available / On its way / Owes {amount} / See more / No shop has money here yet. |
 | « À traiter » | L’argent de MMGate et le grand livre ne disent pas la même chose : {amount} d’écart. · Frais MMGate à enregistrer : environ {amount}. · MMGate ne répond plus depuis le {date}. | MMGate’s money and the ledger do not say the same: a gap of {amount}. · MMGate fees to record: about {amount}. · MMGate has not answered since {date}. |
 | Email, subject | Argent : un écart de {amount} à comprendre | Money: a gap of {amount} to explain |
-| Email, body | Chez MMGate : {solde}. Dans le grand livre : {cash}. {gaps} Rien n’a été changé. Ouvrez « Argent » dans le guichet. | At MMGate: {solde}. In the ledger: {cash}. {gaps} Nothing was changed. Open « Money » in the desk. |
+| Email, body ({cash}: the ledger's cash, as the page; P named when > 0) | Chez MMGate : {solde}. Dans le grand livre : {cash}, dont {paid} déjà partis, pas encore écrits. {gaps} Rien n’a été changé. Ouvrez « Argent » dans le guichet. | At MMGate: {solde}. In the ledger: {cash}, of which {paid} already gone, not written yet. {gaps} Nothing was changed. Open « Money » in the desk. |
+| Email of a `DRIFT`, less and Fo > 0 | Jusqu’à {amount} de cet écart peuvent venir d’envois en cours, que MMGate a peut-être déjà payés : ne les comptez ni en frais ni en retrait. | Up to {amount} of this gap may come from sendings under way, which MMGate may already have paid: do not record it as a fee or a withdrawal. |
+| Email of a `DRIFT`, more and Fi > 0 | Jusqu’à {amount} de cet écart peuvent venir de paiements en cours, que MMGate a peut-être déjà reçus. | Up to {amount} of this gap may come from payments under way, which MMGate may already have received. |
 | Email, gaps only / no answer | Argent : des écritures à comprendre / Argent : MMGate n’a pas répondu cette nuit | Money: entries to explain / Money: MMGate did not answer last night |
 | Journal `RECONCILIATION_DRIFT` | Écart trouvé entre MMGate et le grand livre | Gap found between MMGate and the ledger |
 
@@ -244,7 +256,7 @@ Plural forms from the catalogue. Loading, error and refused states as « Réglag
 11. `apps/api/test/money-view.e2e-spec.ts`::compares once a minute for everyone, by hand (AC 11)
 12. `apps/api/test/money-view.e2e-spec.ts`::shows the ledger’s totals (AC 12); ::pages the shops 50 at a time
 13. `apps/api/test/money-view.e2e-spec.ts`::who may (AC 13), the three routes
-14. `apps/web/__tests__/admin-money.test.tsx`::« Argent » (each verdict, empty states, fr and en). In a browser on 02/01/2027: 390 px and 1440 px, fr and en, no horizontal overflow; not compared with the board Admin-guichet.
+14. `apps/web/__tests__/admin-money.test.tsx`::« Argent » (each verdict, empty states, fr and en). In a browser on 02/01/2027: 390 px and 1440 px, fr and en, no horizontal overflow; against the board Admin-guichet, what tasks.md says under « AC 14, as checked ».
 15. `apps/api/test/reconciliation.e2e-spec.ts`::names no phone number, person nor token (AC 15)
 
 ## Commands
@@ -311,3 +323,11 @@ Independent, a fresh Opus, 01/01/2027. Six P3, all settled.
 - [x] P3-4 `money-view.tsx` « Argent » ignored `answeredNight` — fix: the kept gap and its date under the failed night, fr and en. Fixed. Tests: `admin-money.test.tsx`::keeps the last night’s gap, dated, under a failed night; ::keeps no gap under a failed night when ….
 - [x] P3-5 `admin-money.ts` « À traiter » ignored a newer comparison by hand — fix: with a verdict, no silence line, and its verdict replaces the kept one. Fixed, spec and runbook aligned. Tests: ::takes a comparison by hand since the silence …; ::keeps the gap and the silence when the comparison by hand got no answer either.
 - [x] P3-6 no test held `verdict in [MATCH, IN_FLIGHT, FEES]` — fix: ::says a loss again after a night that reads FEES; ::says a surplus of the owner’s again after a night that reads IN_FLIGHT. Each seen failing without its value.
+
+### Round 4 — FAIL (Opus, after the merge of develop)
+
+- [x] P2 `money-view.tsx` `Run`, case `FEES` — `run.fees` shows `-difference`, which holds the money under way out (Fo): the owner could record a payout as fees. « À traiter » says the fee part only — fix: one helper for both screens, the fee part (−d − Fo) and the money under way apart; check the other verdicts' sentences and figures, money under way in too. Fixed (`feesXaf`, `underWay` in `lib/admin-money.ts`). The other verdicts: `MATCH` and `IN_FLIGHT` put no figure down to a cause; `DRIFT` (the kept gap and the email too) now names the money under way it may hold. Tests seen failing first: `admin-money.test.tsx`::never calls money under way out fees; ::names the money under way a gap may hold; ::of the kept gap too; ::names no money under way of the other side.
+- [x] P3-1 `money-view.service.ts` `view()`, `deskMoney` — night `DRIFT`, then a comparison by hand `MATCH`, then a silent night: the solved gap is said again — fix: no kept gap when a later comparison by hand has a verdict. Fixed in the API: `answeredNight` is the last comparison with a verdict before the silence. Test seen failing first: `money-view.e2e-spec.ts`::keeps, beside a failed night, a comparison by hand made since the last answered night.
+- [x] P3-2 `## Human to-do` lacks the Sentry rule « MMGate et le grand livre » — fix: add it (before: deploy). Added; `docs/launch-checklist.md` written again.
+- [x] P3-3 `reconciliation.service.ts` `mailOf` — « Dans le grand livre » prints cash − P, the page and the journal print cash — fix: the same figure, and the part already gone named. Fixed, in `moneyDrift` and `moneyGaps`. Tests seen failing first: `reconciliation.e2e-spec.ts`::writes the ledger’s cash as « Argent » does; ::names a payment under way a surplus may hold.
+- [x] P3-4 `plan.md`, traceability 14 « not compared with the board » contradicts `tasks.md`. Fixed: line 14 points to `tasks.md`.

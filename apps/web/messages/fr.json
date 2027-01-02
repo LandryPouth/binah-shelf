@@ -5444,8 +5444,13 @@
       "none": "Aucune comparaison pour l’instant.",
       "match": "{when, select, night {Cette nuit, } other {À cette comparaison, }}MMGate et notre grand livre disent la même chose : {amount}.",
       "inFlight": "{when, select, night {Cette nuit, } other {À cette comparaison, }}{amount} d’écart, expliqués par des opérations en cours.",
-      "fees": "{when, select, night {Cette nuit, } other {À cette comparaison, }}MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés.",
+      "fees": "{when, select, night {Cette nuit, } other {À cette comparaison, }}{apart, select, some {sans compter les envois en cours, } other {}}MMGate avait {amount} de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés.",
       "drift": "Écart à comprendre : MMGate a {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre.",
+      "underWay": {
+        "fees": "Envois alors en cours, comptés à part : {amount}. MMGate les avait peut-être déjà payés : ce ne sont pas des frais.",
+        "out": "Jusqu’à {amount} de cet écart peuvent venir d’envois alors en cours, que MMGate avait peut-être déjà payés : ne les comptez ni en frais ni en retrait.",
+        "in": "Jusqu’à {amount} de cet écart peuvent venir de paiements alors en cours, que MMGate avait peut-être déjà reçus."
+      },
       "failed": "{failure, select, moving {L’argent bougeait pendant la comparaison.} refused {MMGate a refusé notre accès : le jeton est à vérifier.} invalid {MMGate n’a pas donné de solde.} other {{when, select, night {MMGate n’a pas répondu cette nuit.} other {MMGate n’a pas répondu.}}}} {last, select, some {Dernière comparaison : {date}.} other {Aucune comparaison réussie pour l’instant.}}",
       "stale": "La comparaison de la nuit n’a plus eu lieu depuis le {date}.",
       "kept": "Dernier écart vu, le {date} : MMGate avait {amount} {direction, select, more {de plus} other {de moins}} que notre grand livre."

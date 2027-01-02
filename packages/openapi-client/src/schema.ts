@@ -7805,7 +7805,7 @@ export interface components {
              * @description The last comparison MMGate answered
              */
             lastComparedAt: string | null;
-            /** @description When the night has no verdict: the last night that had one */
+            /** @description When the night has no verdict: the last comparison that had one before it, a night’s or one by hand */
             answeredNight: components["schemas"]["MoneyRunDto"] | null;
             /**
              * Format: date-time

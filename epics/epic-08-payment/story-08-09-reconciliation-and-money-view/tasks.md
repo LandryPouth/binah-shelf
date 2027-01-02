@@ -1,6 +1,6 @@
 # Tasks — Story 08-09
 
-## Status: done
+## Status: in-progress
 
 ## Pre-Implementation
 
@@ -31,6 +31,7 @@ One e2e file at a time through `binah-heavy`.
 
 - [ ] (before: deploy) Ask MMGate when `SOLDE` moves for a payout and for a collection (at the insertion or at the confirmation), and whether its fee leaves `SOLDE` at once.
 - [ ] (before: deploy) In the real-money test, note `SOLDE` before and after each operation, and set `RECONCILIATION_FEE_MAX_BPS` to the dearest fee seen, rounded up.
+- [ ] (before: deploy) Create the Sentry rule « MMGate et le grand livre »: `binah-api`, tag `source:payment`, `errorCode` starting with `RECONCILIATION_`, `environment:production`, every event (`docs/ops/alerts.md`).
 
 ## Result
 
@@ -52,6 +53,10 @@ One e2e file at a time through `binah-heavy`.
 **Closure** (02/01/2027). `ai-flow verify` green on `584812cd` (typecheck; the whole test suite in 26 min; lint; `lint:deps`). Web 149 files, 2 561 tests and ui 18 files, 159 tests, run just before. The two day's-limit tests named above passed in it, and alone under the normal 20 s (15.1 s and 15.7 s) once the machine was quieter. The independent review passed `8af36dc3`: the merge and the late-payment count came after it and were not reviewed apart. The local verify may now take 45 minutes (`validation.timeoutMs`, owner, 02/01/2027).
 
 AC 14, as checked: the board's eyebrow, serif title and ruled rows, with no lead paragraph of its own; components from `packages/ui` (`check-native-elements`); the link « Frais et retraits » shows even when nothing is recorded, being the way to record the first one.
+
+**After review round 4** (02/01/2027, own database `binah_s0809f4_test`). « Argent » and « À traiter » say the same fee figure, never the money under way; a gap names the money under way it may hold, on the page and in the email, whose ledger figure is now the page's; a gap a later comparison by hand no longer saw is not said again.
+- e2e `reconciliation` and `money-view`, 2 files, 67 tests; unit: API `payments`, `ledger`, `common/mail`, 31 files, 591 tests; web `admin-money`, the messages, journal, nav and owner entries, 6 files, 131 tests.
+- Typecheck of `api` and `web`, oxlint of the files touched, `lint:deps`, the `check-*` scripts.
 
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 

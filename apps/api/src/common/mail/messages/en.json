@@ -71,12 +71,12 @@
   },
   "moneyDrift": {
     "subject": "Money: a gap of {amount} to explain",
-    "line": "At MMGate: {solde}. In the ledger: {cash}. {direction, select, more {MMGate has more than the ledger. If you added your own money there, this may be the gap: it cannot be recorded yet.} other {MMGate has less than the ledger. If you took money out there, or MMGate took fees, this may be the gap: record them in « Money », « Fees and withdrawals ».}}{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
+    "line": "At MMGate: {solde}. In the ledger: {cash}{gone, select, some {, of which {paid} already gone, not written yet} other {}}. {direction, select, more {MMGate has more than the ledger. If you added your own money there, this may be the gap: it cannot be recorded yet.} other {MMGate has less than the ledger. If you took money out there, or MMGate took fees, this may be the gap: record them in « Money », « Fees and withdrawals ».}}{way, select, out { Up to {underWay} of this gap may come from sendings under way, which MMGate may already have paid: do not record it as a fee or a withdrawal.} in { Up to {underWay} of this gap may come from payments under way, which MMGate may already have received.} other {}}{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
     "button": "Open « Money »"
   },
   "moneyGaps": {
     "subject": "Money: entries to explain",
-    "line": "At MMGate: {solde}. In the ledger: {cash}.{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
+    "line": "At MMGate: {solde}. In the ledger: {cash}{gone, select, some {, of which {paid} already gone, not written yet} other {}}.{unbooked, plural, =0 {} one { # payment received with no entry.} other { # payments received with no entry.}}{stray, plural, =0 {} one { # entry with no payment.} other { # entries with no payment.}}{payouts, plural, =0 {} one { # sending written wrong.} other { # sendings written wrong.}} Nothing was changed. Open « Money » in the desk.",
     "button": "Open « Money »"
   },
   "moneyNoAnswer": {

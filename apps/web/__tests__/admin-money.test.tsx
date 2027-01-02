@@ -98,6 +98,50 @@ describe("« Argent » (story 08-09)", () => {
     expect(plain(container)).toContain(sentence);
   });
 
+  /** A refund of 15 690 F by pieces: 5 000 paid, 4 999 under way, and 300 F of fees taken. */
+  const feesBesideASending = { verdict: "FEES", soldeXaf: 5_391, paidNotBookedXaf: 5_000, inFlightOutXaf: 4_999, differenceXaf: -5_299 };
+
+  it.each([
+    [
+      "fr",
+      "Cette nuit, sans compter les envois en cours, MMGate avait 300 F de moins que nous. Ce sont sans doute ses frais, pas encore enregistrés.",
+      "Envois alors en cours, comptés à part : 4 999 F. MMGate les avait peut-être déjà payés : ce ne sont pas des frais.",
+      "5 299",
+    ],
+    [
+      "en",
+      "Last night, leaving aside the sendings under way, MMGate had 300 FCFA less than we do. These are probably its fees, not recorded yet.",
+      "Sendings then under way, counted apart: 4,999 FCFA. MMGate may already have paid them: they are not fees.",
+      "5,299",
+    ],
+  ] as const)("never calls money under way out fees (review 4, %s)", async (locale, sentence, apart, whole) => {
+    api.view = view({ night: run(feesBesideASending) });
+    const { container } = await show(MoneyPage, locale);
+    expect(plain(container)).toContain(sentence);
+    expect(plain(container)).toContain(apart);
+    expect(plain(container)).not.toContain(whole);
+  });
+
+  it.each([
+    ["fr", { differenceXaf: -7_000, inFlightOutXaf: 4_999 }, "Jusqu’à 4 999 F de cet écart peuvent venir d’envois alors en cours, que MMGate avait peut-être déjà payés : ne les comptez ni en frais ni en retrait."],
+    ["en", { differenceXaf: -7_000, inFlightOutXaf: 4_999 }, "Up to 4,999 FCFA of this gap may come from sendings then under way, which MMGate may already have paid: do not record it as a fee or a withdrawal."],
+    ["fr", { differenceXaf: 20_000, inFlightInXaf: 14_845 }, "Jusqu’à 14 845 F de cet écart peuvent venir de paiements alors en cours, que MMGate avait peut-être déjà reçus."],
+    ["en", { differenceXaf: 20_000, inFlightInXaf: 14_845 }, "Up to 14,845 FCFA of this gap may come from payments then under way, which MMGate may already have received."],
+  ] as const)("names the money under way a gap may hold (review 4, %s, %o)", async (locale, over, note) => {
+    api.view = view({ night: run({ verdict: "DRIFT", ...over }) });
+    const { container } = await show(MoneyPage, locale);
+    expect(plain(container)).toContain(note);
+  });
+
+  it.each([
+    ["money coming in beside a shortfall", { differenceXaf: -2_000, inFlightInXaf: 14_845 }],
+    ["money going out beside a surplus", { differenceXaf: 2_000, inFlightOutXaf: 4_999 }],
+  ])("names no money under way of the other side: %s (review 4)", async (_, over) => {
+    api.view = view({ night: run({ verdict: "DRIFT", ...over }) });
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).not.toContain("alors en cours");
+  });
+
   it("says a night MMGate did not answer, with the last comparison, and none yet", async () => {
     api.view = view({ night: run({ verdict: null, failure: "UNREACHABLE", final: true, soldeXaf: null, differenceXaf: null }) });
     const first = await show(MoneyPage);
@@ -136,6 +180,12 @@ describe("« Argent » (story 08-09)", () => {
     const { container } = await show(MoneyPage, locale);
     expect(plain(container)).toContain(date);
     expect(plain(container)).toContain(gap);
+  });
+
+  it("names the money under way of the kept gap too (review 4)", async () => {
+    api.view = silentAfterGap({ answeredNight: run({ verdict: "DRIFT", differenceXaf: -7_000, inFlightOutXaf: 4_999 }) });
+    const { container } = await show(MoneyPage);
+    expect(plain(container)).toContain("Jusqu’à 4 999 F de cet écart peuvent venir d’envois alors en cours");
   });
 
   it.each([

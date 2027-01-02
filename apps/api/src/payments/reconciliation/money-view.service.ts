@@ -27,11 +27,11 @@ export class MoneyView {
       const night = await tx.reconciliationRun.findFirst({ where: { kind: 'NIGHTLY' }, orderBy: { day: 'desc' } });
       const byHand = await tx.reconciliationRun.findFirst({ where: { kind: 'BY_HAND' }, orderBy: { createdAt: 'desc' } });
       const answered = await tx.reconciliationRun.findFirst({ where: { verdict: { not: null } }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } });
-      // A night with no verdict says nothing of the money: what the last one said stands, and the silence
-      // is dated from the last answer before it, not from a comparison by hand made since.
+      // A night with no verdict says nothing of the money: the last answer before it stands, a night's or
+      // one by hand made since (a gap it no longer saw is not said again), and dates the silence. An answer
+      // got after the night fell silent is `byHand`, which the page takes over both.
       const failed = night && night.verdict === null ? night : null;
-      const answeredNight = failed ? await tx.reconciliationRun.findFirst({ where: { kind: 'NIGHTLY', verdict: { not: null } }, orderBy: { day: 'desc' } }) : null;
-      const answeredBefore = failed ? await tx.reconciliationRun.findFirst({ where: { verdict: { not: null }, updatedAt: { lt: failed.updatedAt } }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }) : null;
+      const answeredBefore = failed ? await tx.reconciliationRun.findFirst({ where: { verdict: { not: null }, updatedAt: { lt: failed.updatedAt } }, orderBy: { updatedAt: 'desc' } }) : null;
       const ledger = await totals(tx);
       const owed = await owedByShops(tx);
       return {
@@ -39,7 +39,7 @@ export class MoneyView {
         night: night ? runOf(night, now) : null,
         byHand: byHand && (!night || byHand.updatedAt > night.updatedAt) ? runOf(byHand, now) : null,
         lastComparedAt: answered?.updatedAt ?? null,
-        answeredNight: answeredNight ? runOf(answeredNight, now) : null,
+        answeredNight: answeredBefore ? runOf(answeredBefore, now) : null,
         silentSince: answeredBefore?.updatedAt ?? null,
         totals: {
           heldXaf: ledger.ESCROW_HELD,

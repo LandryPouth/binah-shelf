@@ -34,7 +34,7 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 |---|---|---|
 | `MATCH` | −R ≤ d ≤ R | no |
 | `IN_FLIGHT` | R < d ≤ Fi + R, or −(Fo + R) ≤ d < −R | no |
-| `FEES` | −(Fo + M) ≤ d < −(Fo + R) | a sentence in « À traiter », no email |
+| `FEES` | −(Fo + M) ≤ d < −(Fo + R) | a sentence in « À traiter », no email; the fees said are −d − Fo, never the money under way |
 | `DRIFT` | anything else | email, Sentry, journal, « À traiter » |
 
 - MMGate unreachable, our token refused, an answer that is not a balance, or figures still moving: the run is `FAILED`, and says which of the four. A balance read that fails any other way is « not a balance », and reported (`PROVIDER_ERROR`). It is tried again each hour until 08:00, on the same row. After the 08:00 try (to 5 minutes: the database's clock may be behind the job's), still failed: the owner is told once.
@@ -48,7 +48,7 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 - A comparison by hand made since that email, which finds nothing wrong (`MATCH`, `IN_FLIGHT` or `FEES`, no hole), ends a difference or a hole as such a night does: the next one is said at once.
 - The same difference: with a = −d − (Fo + M), the least that is surely missing, and b = −d + Fi, the most, a `DRIFT` is the one last told while a(tonight) ≤ a(told) ≤ b(tonight). So fees not recorded yet do not make it new, and a loss added since stays unsaid only within tonight's margin. Whatever narrows the night's margin may make the same loss be said once more: fees recorded (each time, daily included), a payout or a payment under way that ends or passes 48 h.
 - Known limit: a `FEES` or `IN_FLIGHT` night with no hole ends the trouble, so each return to `DRIFT` is emailed again. A loss near the margin reads `FEES` some nights and `DRIFT` others; money of the owner's added on MMGate reads `IN_FLIGHT` on the nights enough money is under way in and `DRIFT` on the others (4 emails in 7 nights when they alternate). The rule is kept: silencing money is worse than one email more.
-- A night with no verdict takes no gap away: « À traiter » keeps the last night's `DRIFT`, and dates the silence from the last comparison MMGate answered before it; « Argent » shows that gap, with its date, under the failed night. A comparison by hand made since that got a verdict takes their place: no silence line, no kept gap, its own verdict is the one said.
+- A night with no verdict takes no gap away: « À traiter » keeps the `DRIFT` of the last comparison that had a verdict before it (a night's, or one by hand made since), and dates the silence from it; « Argent » shows that gap, with its date, under the failed night. A comparison by hand made since that got a verdict takes their place: no silence line, no kept gap, its own verdict is the one said.
 - A night comparison older than the last one due (its row is not there 3 h after 02:00) is said as such: « Argent » no longer says « Cette nuit » of it, and « À traiter » says the night comparison has stopped.
 - With the simulated provider, the nightly job is not scheduled and nobody is told: its balance is invented.
 
