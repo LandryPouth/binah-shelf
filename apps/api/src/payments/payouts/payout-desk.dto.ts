@@ -53,7 +53,7 @@ export class MoneyOutQueuedDto {
 }
 
 export class LaterStopDto {
-  @ApiProperty({ description: 'A cause journaled since the stop shown' }) code!: string;
+  @ApiProperty({ description: 'A cause journaled since the last restart' }) code!: string;
   @ApiProperty({ type: String, format: 'date-time' }) at!: string;
 }
 
@@ -63,7 +63,7 @@ export class MoneyOutDto {
   @ApiProperty({ type: String, nullable: true }) stopCode!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) stopId!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) stoppedAt!: string | null;
-  @ApiProperty({ type: LaterStopDto, nullable: true, description: '`RESTORE` only, which stays on screen: the latest other cause journaled since' }) laterStop!: LaterStopDto | null;
+  @ApiProperty({ type: LaterStopDto, nullable: true, description: '`RESTORE` only, which stays on screen: the latest other cause journaled since the last restart' }) laterStop!: LaterStopDto | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, description: '`DAILY_LIMIT` only: before then, a restart stops again at once' }) roomAt!: string | null;
   @ApiProperty({ type: MoneyOutQueuedDto }) queued!: MoneyOutQueuedDto;
   @ApiProperty({ description: 'The most that may leave in 24 h (`MONEY_OUT_DAILY_MAX_XAF`)' }) dailyMaxXaf!: number;

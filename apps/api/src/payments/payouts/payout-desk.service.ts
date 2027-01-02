@@ -83,7 +83,7 @@ export class PayoutDesk {
     const gate = await this.doors.gate();
     // Read after the gate: a stop that commits in between is named here but not covered by `stopId`, so
     // a restart from this answer is refused and the page reads again.
-    const laterStop = await this.laterStop(gate);
+    const laterStop = await this.laterStop(gate.stopCode);
     const waiting = await this.prisma.disbursement.findMany({
       where: { status: 'QUEUED' },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -115,15 +115,17 @@ export class PayoutDesk {
   }
 
   /**
-   * `RESTORE` is never replaced by a later cause (08-14): the restore's warning stays on screen, and
-   * the latest other cause journaled since the stop began is said beside it.
+   * `RESTORE` is never replaced by a later cause (08-14), and it takes the place of the one found
+   * there: the restore's warning stays on screen, and the latest other cause journaled since the last
+   * restart is said beside it. No date is compared: the restore's step keeps an older `stoppedAt`.
    */
-  private async laterStop({ stopCode, stoppedAt }: { stopCode: string | null; stoppedAt: Date | null }): Promise<MoneyOutDto['laterStop']> {
-    if (stopCode !== 'RESTORE' || !stoppedAt) return null;
-    const lines = await this.audit.history('MoneyOutGate', [MONEY_OUT_GATE_ID], ['MONEY_OUT_STOPPED']);
+  private async laterStop(stopCode: string | null): Promise<MoneyOutDto['laterStop']> {
+    if (stopCode !== 'RESTORE') return null;
+    const lines = await this.audit.history('MoneyOutGate', [MONEY_OUT_GATE_ID], ['MONEY_OUT_STOPPED', 'MONEY_OUT_RESTARTED']);
     const later = lines
+      .slice(lines.map(({ action }) => action).lastIndexOf('MONEY_OUT_RESTARTED') + 1)
       .map(({ createdAt, after }) => ({ at: createdAt, code: (after as { cause?: string } | null)?.cause }))
-      .filter(({ at, code }) => at > stoppedAt && code !== undefined && code !== 'RESTORE')
+      .filter(({ code }) => code !== undefined && code !== 'RESTORE')
       .at(-1);
     return later ? { code: later.code!, at: later.at.toISOString() } : null;
   }
@@ -178,7 +180,9 @@ export class PayoutDesk {
 
   /**
    * « Relancer »: a held payout goes again, the same disbursement and number, when the shop may be paid
-   * on it now and what is left fits in the 24 h: above them, the job stops every send, refunds too.
+   * on it now and what is left fits in the 24 h. Above the whole limit it could not leave: the job
+   * would hold it again or, sent in parts, stop at a later one. Without room, the job stops every
+   * send, refunds too.
    */
   async resume(adminId: string, payoutId: string, reason: string): Promise<DeskPayoutDto> {
     return this.act(adminId, payoutId, async (tx, { disbursementId }) => {

@@ -7784,7 +7784,7 @@ export interface components {
             total: number;
         };
         LaterStopDto: {
-            /** @description A cause journaled since the stop shown */
+            /** @description A cause journaled since the last restart */
             code: string;
             /** Format: date-time */
             at: string;
@@ -7804,7 +7804,7 @@ export interface components {
             stopId: string | null;
             /** Format: date-time */
             stoppedAt: string | null;
-            /** @description `RESTORE` only, which stays on screen: the latest other cause journaled since */
+            /** @description `RESTORE` only, which stays on screen: the latest other cause journaled since the last restart */
             laterStop: components["schemas"]["LaterStopDto"] | null;
             /**
              * Format: date-time

@@ -49,7 +49,7 @@ export function PayoutList({ items, label, onDecide }: { items: DeskPayout[]; la
               </span>
               {why ? (
                 <span className="mt-1 block text-[14px] break-words text-ink-2">
-                  <HeldReason reason={why} number={unbroken(item.numberMasked)} />
+                  <HeldReason reason={why} number={unbroken(item.numberMasked)} resumable={item.actions.includes("resume")} />
                 </span>
               ) : null}
               {item.status === "HELD" && notOffered ? <span className="mt-1 block text-[14px] break-words text-ink-2">{notOffered}</span> : null}

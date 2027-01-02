@@ -43,6 +43,8 @@ Tests changed with the behaviour they describe (review 1), none weakened:
 | same | « HELD ORIGIN_REFUSED », « HELD NOT_SENT », « FAILED REFUSED », « a refused payout promises no next one… » | the old sentences were not always true (a part already paid, a reason that is neither) |
 | same | « every cause and reason the API writes… » | the exact list of causes gains `MISMATCH` |
 | `apps/api/test/payouts-desk.e2e-spec.ts` (review 2) | « the page says whether money leaves… », « what needs a decision… » | the exact answers gain `laterStop`, and `overDailyMax`, `noRoom`, `roomAt` |
+| same (review 3) | « a held payout above the daily limit », « … no room until a time », « says a refusal: PAYOUT_ABOVE_DAILY_LIMIT » | the sentences were false (« arrêterait toutes les sorties ») or incomplete (a time that holds only if nothing else leaves, no way out named) |
+| `apps/api/test/payouts-desk.e2e-spec.ts` (review 3) | « after a restore, a later serious stop… » | its restore SQL moved to a helper shared with the new test; same statement |
 
 ## Human to-do
 
@@ -70,6 +72,8 @@ Implemented on 01/01/2027, not closed: no `ai-flow verify`, no review, no push.
 **Review 1 fixes (01/01/2027).** « Annuler » and « Le numéro est bon » name no day and no hour; `RESTORE` has its own sentence; no restart button when the gate's line is missing; the restart toast and dialog stay true with `MONEY_OUT` off and beyond the 24 h room; « Relancer » is not offered where it could only be refused (`notPayable`), by the sender's own rule, and `resume` refuses the same cases as before; a queued payout that cannot leave reads « Attend de partir » (`waiting`), and « Relancer » then says it waits; a refused row promises no next payout and says when the shop cannot be paid. After the fixes: `payouts-desk` and `privileged-routes` (2 files, 46 passed); before the last two of them, `payouts-desk` and `payouts` (2 files, 98 passed); the page's and the audit journal's web tests (56), the message and text files (315), typecheck and lint of `api`, `web` and `openapi-client`, and the message, token, native-element and project-name checks pass. The tests of these fixes were written with the code, not seen failing first.
 
 **Review 2 fixes (02/01/2027).** After a restore, a later cause is named under `RESTORE`, which stays (`laterStop`); « Relancer » is neither offered nor accepted while what is left is above the 24 h limit or does not fit in it now (`PAYOUT_ABOVE_DAILY_LIMIT`, `PAYOUT_NO_ROOM`), and the row says why, with the time when one frees it; `MISMATCH` has its sentence; the band says it counts refunds too; the sentences of a refused, unpayable or unsent payout are true with a part paid. `origin/develop` (08-07) merged: one registry of hooks and one set of doors (`DisbursementDoorsModule`), counted by an e2e.
+
+**Review 3 fixes (02/01/2027).** Above the 24 h limit, the refusal and the row say the payout cannot leave again and that « Annuler » gets it paid in several payouts; the « no room » time says it holds only if nothing else leaves; no « relancez » without the button; after a restore over a stop, its cause is still named (`laterStop` reads since the last restart). The restore test was seen failing with `laterStop: null`, the web sentences failing before their texts.
 
 ### Rollback Notes
 

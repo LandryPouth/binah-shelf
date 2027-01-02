@@ -67,6 +67,11 @@ Review 2 (02/01/2027):
 - `laterStop` is for `RESTORE` only, the finding's case. It is read after the gate, so a stop committing in between is named but not covered by `stopId`: the restart is refused.
 - The merge of develop (08-07) keeps one registry of hooks and one set of doors, in `DisbursementDoorsModule`; an e2e counts the instances.
 
+Review 3 (02/01/2027):
+
+- `laterStop` names the latest cause journaled **since the last restart**, and compares no date: the restore's step keeps an older `stoppedAt`. Chosen over a new date and a journal line written by hand in that step: the step is unchanged.
+- The order in which a resumed payout and an older waiting refund leave is not decided here: one rule for the batch and for « Relancer », in 08-20.
+
 ## Screens
 
 | Where | fr | en |
@@ -217,3 +222,15 @@ Six P3, all fixed before close.
 - [x] P3 `payout-desk.service.ts:257`, `fr.json:5063` — « Relancer » offered on `ABOVE_DAILY_LIMIT`, held again at once — fix: hide it while the next part exceeds the daily maximum, and refuse it on the server the same way. — Refused while what is left is above the daily maximum (`PAYOUT_ABOVE_DAILY_LIMIT`), which covers the next part.
 - [x] P3 `fr.json:4976`, `en.json:4976` — `MISMATCH` says there was no sure answer; MMGate answered another amount or number — fix: its own sentence. — Own sentence in fr and en.
 - [x] P3 `fr.json:5062` (`ORIGIN_REFUSED`), `fr.json:5067` (`NOT_SENT`) — reasons not always true — fix: « La boutique ne pouvait pas être payée sur ce numéro au moment de l’envoi » ; « Tout ou partie… ». Same in English. — Both sentences rewritten in fr and en.
+
+### Round 3 — PASS (Opus, check of the round 2 fixes)
+
+Six P3: five fixed, one set aside.
+
+- [x] P3 `fr.json:3303`, `en.json:3337` (`PAYOUT_ABOVE_DAILY_LIMIT`), `payout-desk.service.ts:179` — « relancé, ce versement arrêterait toutes les sorties d’argent » is false with no piece size: the payout alone is held again (`takeNext`) — fix: say it cannot leave again and that « Annuler » sends it back to be paid in several payouts; same hint on the row; comment corrected. — « Ce qui reste à envoyer dépasse la limite de 24 h : ce versement ne peut pas repartir. Annulez-le : l’argent revient à la boutique et repartira en plusieurs versements. » The batch queues 90 % of the limit at most, so what is above it leaves in two payouts or more.
+- [x] P3 `payout-desk.service.ts:299` (`notOfferedRoom`) — the time holds only if nothing else leaves before — fix: say so, and name « Annuler ». — « … Si rien d’autre ne part d’ici là, elle se libère à partir du {at}. « Annuler » rend à la boutique ce qui n’est pas parti. »
+- [x] P3 `payout-desk.service.ts:125`, `docs/ops/backups.md:212` — after a restore over a stop, `coalesce` keeps its older `stoppedAt`, and its cause is shown or hidden by chance (`at > stoppedAt`) — fix: name the latest cause journaled since the last restart, whatever the dates. The restore's SQL is not changed: it stays safe to run twice. — e2e « restored over a stop already there », the step run twice.
+- [~] P3 a resumed payout can pass an older refund that waits for room — set aside: one rule for what passes first, for the batch and for « Relancer », belongs to 08-20.
+- [x] P3 `heldReasons.why.TRIES_EXHAUSTED`, `NOT_SENT` — « relancez » above « « Relancer » n’est pas proposé » — fix: no instruction to send again without the button. — « Trop de refus en 24 h. » ; « Tout ou partie de la somme n’est pas partie après un doute. Vérifiez chez MMGate. »
+- [x] P3 `roomAt` — no test mixed transfers waiting and calls already made. — e2e « from when it fits counts the calls made and the transfers waiting together ».
+

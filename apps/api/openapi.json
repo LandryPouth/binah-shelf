@@ -26881,7 +26881,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "A cause journaled since the stop shown"
+            "description": "A cause journaled since the last restart"
           },
           "at": {
             "type": "string",
@@ -26936,7 +26936,7 @@
           },
           "laterStop": {
             "nullable": true,
-            "description": "`RESTORE` only, which stays on screen: the latest other cause journaled since",
+            "description": "`RESTORE` only, which stays on screen: the latest other cause journaled since the last restart",
             "type": "object",
             "allOf": [
               {

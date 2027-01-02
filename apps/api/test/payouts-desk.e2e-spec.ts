@@ -219,8 +219,7 @@ describe('the payouts desk (story 08-19)', () => {
       // An earlier stop, lifted since: not a later one.
       await book.stopGate('BALANCE', (time) => time);
       await restart((await moneyOut()).stopId).expect(200);
-      // Step 3 of the restore, as docs/ops/backups.md has it written by hand.
-      await world.prisma.$executeRaw`UPDATE "MoneyOutGate" SET "stoppedAt" = coalesce("stoppedAt", now() AT TIME ZONE 'UTC'), "stopCode" = 'RESTORE', "stopId" = gen_random_uuid(), "stopDisbursementId" = NULL, "alertedAt" = NULL`;
+      await restoreStep();
       const restored = await moneyOut();
       expect(restored).toMatchObject({ stopCode: 'RESTORE', laterStop: null });
 
@@ -233,6 +232,27 @@ describe('the payouts desk (story 08-19)', () => {
       await book.stopGate('MISMATCH', (time) => time);
       expect(await moneyOut()).toMatchObject({ stopCode: 'RESTORE', laterStop: { code: 'MISMATCH' } });
       expect((await restart((await moneyOut()).stopId).expect(200)).body).toMatchObject({ stopped: false, laterStop: null });
+    });
+
+    /** Step 3 of the restore, as docs/ops/backups.md has it written by hand. */
+    const restoreStep = () => world.prisma.$executeRaw`UPDATE "MoneyOutGate" SET "stoppedAt" = coalesce("stoppedAt", now() AT TIME ZONE 'UTC'), "stopCode" = 'RESTORE', "stopId" = gen_random_uuid(), "stopDisbursementId" = NULL, "alertedAt" = NULL`;
+
+    it('restored over a stop already there: its cause is still named, once the step is run once or twice', async () => {
+      const book = world.app.get(DisbursementBook);
+      // Lifted before the backup: not one to settle.
+      await book.stopGate('MISMATCH', (time) => time);
+      await restart((await moneyOut()).stopId).expect(200);
+      // `stoppedAt` is the job's clock, the journal's date the database's: here the cause reads older than its stop.
+      await book.stopGate('UNKNOWN_ANSWER', (time) => new Date(time.getTime() + 60_000));
+      const { stoppedAt } = await moneyOut();
+      await restoreStep();
+      expect(await moneyOut()).toMatchObject({ stopCode: 'RESTORE', stoppedAt, laterStop: { code: 'UNKNOWN_ANSWER' } });
+      const first = await moneyOut();
+      await restoreStep();
+      const second = await moneyOut();
+      expect(second).toMatchObject({ stopCode: 'RESTORE', stoppedAt, laterStop: first.laterStop });
+      expect(await codeOf(restart(first.stopId))).toBe('STOP_CHANGED');
+      expect((await restart(second.stopId).expect(200)).body).toMatchObject({ stopped: false, laterStop: null });
     });
 
     it('MONEY_OUT off: restarting stays possible and sends nothing', async () => {
@@ -435,6 +455,26 @@ describe('the payouts desk (story 08-19)', () => {
       await send();
       expect(await only(page.id)).toMatchObject({ status: 'PAID' });
       expect(await gate()).toMatchObject({ stopped: false });
+    });
+
+    it('from when it fits counts the calls made and the transfers waiting together', async () => {
+      const { page, payout } = await heldBeforeAnyCall('mixed');
+      await reinstate(page.id);
+      // 3 000 F then 5 000 F asked, 4 000 F still waiting, 21 000 F in 24 h.
+      world.money.dailyMaxXaf = 21_000;
+      for (const [label, xaf, minute] of [['mixed-a', 3_000, '10:10'], ['mixed-b', 5_000, '10:20'], ['mixed-c', 4_000, '10:30']] as const) {
+        const other = await shop(label);
+        await released(other.id, xaf);
+        await pass(0, minute);
+        if (label !== 'mixed-c') await send();
+      }
+      expect(amounts()).toEqual([3_000, 5_000]);
+      // Made two hours and one hour ago: the job's ticks date the calls a little ahead.
+      const ago = (hours: number) => new Date(Date.now() - (hours * DAY) / 24);
+      const second = ago(1);
+      for (const [amountXaf, createdAt] of [[3_000, ago(2)], [5_000, second]] as const) await world.prisma.providerOperation.updateMany({ where: { kind: 'DISBURSE', amountXaf }, data: { createdAt } });
+      // The first call leaving the window is not enough: 4 000 F wait beside the 14 000 F.
+      expect(await rowOf(payout.id)).toMatchObject({ actions: ['cancel'], noRoom: true, roomAt: new Date(second.getTime() + DAY).toISOString() });
     });
 
     it('the room asked is for what is left only, D2: 4 001 F beside the 9 999 F already sent', async () => {

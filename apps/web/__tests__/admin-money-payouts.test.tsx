@@ -236,9 +236,23 @@ describe("/admin/money/payouts: the rows", () => {
     expect(loose(container.textContent)).toContain("« Relancer » n’est pas proposé : la boutique ne peut pas être payée sur ce numéro pour le moment.");
   });
 
+  it.each<[string, string, string]>([
+    ["TRIES_EXHAUSTED", "Trop de refus en 24 h. Attendez, ou relancez.", "Trop de refus en 24 h."],
+    ["NOT_SENT", "Tout ou partie de la somme n’est pas partie après un doute. Vérifiez chez MMGate, puis relancez.", "Tout ou partie de la somme n’est pas partie après un doute. Vérifiez chez MMGate."],
+  ])("%s says to send again only when the button is there", async (reason, offered, notOffered) => {
+    const first = await show(OPEN, page([row({ reason, actions: ["resume", "cancel"] })]));
+    expect(loose(first.container.textContent)).toContain(offered);
+    first.unmount();
+    const { container } = await show(OPEN, page([row({ reason, actions: ["cancel"], noRoom: true })]));
+    expect(loose(container.textContent)).toContain(notOffered);
+    expect(loose(container.textContent)).not.toMatch(/relancez/);
+    expect(en.heldReasons.why.TRIES_EXHAUSTED_NO_RESUME).toBe("Too many refusals in 24 hours.");
+    expect(en.heldReasons.why.NOT_SENT_NO_RESUME).toBe("All or part of the amount did not leave after a doubt. Check at MMGate.");
+  });
+
   it.each<[string, Record<string, unknown>, RegExp]>([
-    ["above the daily limit", { overDailyMax: true }, /« Relancer » n’est pas proposé : ce qui reste à envoyer dépasse à lui seul la limite de 24 h\./],
-    ["no room until a time", { noRoom: true, roomAt: "2027-01-02T09:05:00.000Z" }, /« Relancer » n’est pas proposé : la limite d’envoi en 24 h n’a pas assez de place\. Elle se libère à partir du .*2 janv.*/],
+    ["above the daily limit", { overDailyMax: true }, /« Relancer » n’est pas proposé : ce qui reste à envoyer dépasse à lui seul la limite de 24 h\. Annulez ce versement : l’argent revient à la boutique et repartira en plusieurs versements\./],
+    ["no room until a time", { noRoom: true, roomAt: "2027-01-02T09:05:00.000Z" }, /« Relancer » n’est pas proposé : la limite d’envoi en 24 h n’a pas assez de place\. Si rien d’autre ne part d’ici là, elle se libère à partir du .*2 janv.*« Annuler » rend à la boutique ce qui n’est pas parti\./],
     ["no room, whatever the time", { noRoom: true }, /« Relancer » n’est pas proposé : la limite d’envoi en 24 h est prise par les envois en attente\./],
   ])("a held payout %s: no « Relancer », and why", async (_, overrides, sentence) => {
     const { container } = await show(OPEN, page([row({ actions: ["cancel"], ...overrides })]));
@@ -323,7 +337,7 @@ describe("/admin/money/payouts: the rows", () => {
   it.each<[string, number, string]>([
     ["PAYOUT_NOT_PAYABLE", 409, "Cette boutique ne peut pas être payée sur ce numéro. Annulez le versement, ou réglez la cause d’abord."],
     ["PAYOUT_NOT_HELD", 409, "Ce versement a changé entre-temps : la page se met à jour."],
-    ["PAYOUT_ABOVE_DAILY_LIMIT", 409, "Ce qui reste à envoyer dépasse la limite de 24 h : relancé, ce versement arrêterait toutes les sorties d’argent."],
+    ["PAYOUT_ABOVE_DAILY_LIMIT", 409, "Ce qui reste à envoyer dépasse la limite de 24 h : ce versement ne peut pas repartir. Annulez-le : l’argent revient à la boutique et repartira en plusieurs versements."],
     ["PAYOUT_NO_ROOM", 409, "La limite d’envoi en 24 h n’a pas assez de place : relancé maintenant, ce versement arrêterait toutes les sorties d’argent. Réessayez plus tard."],
     ["OWN_SHOP", 409, "C’est votre boutique : un autre administrateur s’en occupe."],
   ])("says a refusal: %s, then reads again", async (code, status, sentence) => {
