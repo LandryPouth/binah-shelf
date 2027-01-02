@@ -61,7 +61,9 @@ cœur » n'alerte quand la nuit ne passe plus (la story 13-05 n'en a pas posé) 
    npx wrangler r2 bucket lock list <bucket> --jurisdiction eu
    ```
 
-3. **Clés `age`** : `age-keygen -o binah-backup.key`. La ligne `public key: age1…` est le
+3. **Clés `age`** : `age-keygen -pq=false -o binah-backup.key`. `-pq=false` est nécessaire : age 1.4
+   produit sinon des clés post-quantiques (`age1pq1…`) que l'age 1.1.1 des workflows ne lit pas (un
+   age ancien, qui ne connaît pas `-pq`, se passe de l'option). La ligne `public key: age1…` est le
    destinataire ; le fichier est la clé privée. La ranger dans le gestionnaire de mots de passe
    **et** une copie hors ligne : sans elle, aucune sauvegarde ne s'ouvre. Puis effacer le fichier.
 4. **Rôle de lecture** sur la base (en production : action de production, sur votre accord). La
@@ -87,6 +89,10 @@ cœur » n'alerte quand la nuit ne passe plus (la story 13-05 n'en a pas posé) 
    témoignage, d'où l'essai sur la préview d'abord). Créer le rôle avec ce fichier, pas dans la
    console Neon (ses rôles sont administrateurs) : le fichier refuse un rôle qui a des droits
    d'administration, qui appartient à un autre rôle, qui possède un objet ou qui peut écrire.
+
+   Chez Neon, une fois ce rôle créé la base a deux rôles : `neonctl connection-string` exige alors
+   `--role-name` (`neonctl connection-string <branche> --role-name <rôle> --database-name <base>`,
+   sans `--pooled` : la chaîne directe).
 5. **Environnement GitHub `backup`** (*Settings → Environments*), à créer **avant** les secrets :
    *Deployment branches and tags → Selected branches* : `develop` et `main`. Ses secrets ne sont
    donnés à aucune autre branche poussée. Ne pas les mettre dans les secrets du dépôt.
@@ -110,7 +116,8 @@ cœur » n'alerte quand la nuit ne passe plus (la story 13-05 n'en a pas posé) 
 6. **Variables du dépôt**, pas de l'environnement `backup` : là, les horaires ne les voient pas
    (*Settings → Secrets and variables → Actions → Variables*) :
    - `BACKUP_ENABLED` = `true`, une fois les secrets en place : les horaires partent ;
-   - `PG_MAJOR` = la version majeure **de la base elle-même** (17 par défaut). La vérification
+   - `PG_MAJOR` = la version majeure **de la base elle-même** (17 par défaut ; **16 pour la préview**
+     chez Neon). La vérification
      restaure dans PostgreSQL 17, image figée par son empreinte : pour une base plus récente,
      changer l'image dans `backup-restore-test.yml` ;
    - `BACKUP_DEPLOYED_REF` = branche dont la base est déployée (`develop` par défaut : la
@@ -125,8 +132,9 @@ lancement à la main qui passe ne le prouve pas.
 
 1. *Backup → Run workflow* : le journal finit par `backup: uploaded binah/….dump.age`.
 2. *Backup restore test → Run workflow* : il finit par `backup: restore checked`.
-3. Objet abîmé : envoyer n'importe quel fichier sous `test/abime` (hors de `binah/`), relancer la
-   vérification avec `object_key` = `test/abime` : le job échoue et une issue s'ouvre. Effacer
+3. Objet abîmé : envoyer une **sauvegarde tronquée** (par exemple `head -c 100000` d'un fichier
+   `.dump.age` téléchargé) sous `test/abime` (hors de `binah/`), relancer la vérification avec
+   `object_key` = `test/abime` : le job échoue (« failed to decrypt ») et une issue s'ouvre. Effacer
    l'objet, fermer l'issue.
 
 ## Restaurer à la main
@@ -173,6 +181,20 @@ argent, et une libération ne se reprend pas. `ESCROW_RELEASE_ENABLED=false` lai
    (sans R2) : `export BACKUP_FILE=<fichier> EXPECTED_TABLES=<n>`, `n` étant la métadonnée `tables`
    de l'objet (aussi écrite dans le journal de la nuit), et si possible `EXPECTED_MIGRATION`, sa
    métadonnée `migration`.
+
+   Pour lire ces métadonnées (avec le jeton *Read only* et les variables ci-dessus) :
+
+   ```
+   AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto \
+     aws --endpoint-url "$R2_ENDPOINT" s3api head-object --bucket "$R2_BUCKET" --key binah/AAAA-MM-JJ.dump.age --query Metadata
+   ```
+
+   Sans l'objet (le fichier seul), compter les tables sur la base **source**, tant qu'elle répond et
+   n'a pas été migrée depuis la sauvegarde :
+
+   ```
+   psql "<chaîne de la base source>" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+   ```
 
    Si le journal dit que la sauvegarde a des migrations de retard, les passer sur la base **neuve**
    avant de basculer. Prisma lit `DATABASE_URL` : la donner sur la ligne, sinon il migre la base du

@@ -41,10 +41,25 @@ describe("the list of web variables (story 13-01)", () => {
   });
 
   it("hands turbo's web build every variable the build reads", () => {
-    const declared: string[] = JSON.parse(read("turbo.json")).tasks["@binah/web#build"].env;
+    const task = JSON.parse(read("turbo.json")).tasks["@binah/web#build"];
+    const declared: string[] = [...task.env, ...task.passThroughEnv];
     const reaches = (name: string) => declared.includes(name) || (name.startsWith("NEXT_PUBLIC_") && declared.includes("NEXT_PUBLIC_*"));
     const atBuild = names((variable) => (variable.atBuild || Boolean(variable.requiredOn)) && !["NODE_ENV", "CI"].includes(variable.name));
     expect(atBuild.filter((name) => !reaches(name))).toEqual([]);
+  });
+
+  it("keeps the Sentry token out of turbo's cache keys", () => {
+    const task = JSON.parse(read("turbo.json")).tasks["@binah/web#build"];
+    expect(task.passThroughEnv).toContain("SENTRY_AUTH_TOKEN");
+    expect(task.env).not.toContain("SENTRY_AUTH_TOKEN");
+  });
+
+  it("accounts for the site's variables on the library builds too, without hashing them", () => {
+    // Vercel warns for every task that does not name a variable set on its project; the libraries
+    // are built on the way to the site and read none of them.
+    const build = JSON.parse(read("turbo.json")).tasks.build;
+    for (const name of ["API_URL", "EDGE_PROXY_SECRET", "SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_PROJECT"]) expect(build.passThroughEnv, name).toContain(name);
+    expect(build.env).toBeUndefined();
   });
 
   it("builds on Vercel through turbo, next to the API (Frankfurt)", () => {
