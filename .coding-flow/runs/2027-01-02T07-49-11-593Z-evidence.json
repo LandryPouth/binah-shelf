@@ -1,0 +1,91 @@
+{
+  "generatedAt": "2027-01-02T07:49:09.372Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-18-04-blind-ratings-after-handover",
+  "policyFingerprint": "c967e22f1f60ec9caa799bd4a3b30d2b224b79e4",
+  "provenance": {
+    "capturedAt": "2027-01-02T07:49:09.373Z",
+    "git": {
+      "commit": "60d38fa2a169f78456e520f799469a42490bfbb0",
+      "shortCommit": "60d38fa",
+      "branch": "story-18-04-blind-ratings-after-handover",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "34d5d511fa58c050cc8ccbaa122e2f616c51b7de"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-18-reputation/story-18-04-blind-ratings-after-handover",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "b698f70596b7facf1bf36de506ac9d8cba3f06f9",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "token",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20270102020000_ratings/migration.sql",
+      "apps/api/prisma/rollbacks/20270102020000_ratings.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/ratings.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20270102020000_ratings/migration.sql, apps/api/prisma/rollbacks/20270102020000_ratings.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-18-reputation/story-18-04-blind-ratings-after-handover/spec.md",
+    "epics/epic-18-reputation/story-18-04-blind-ratings-after-handover/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the branch’s commits, then apply `apps/api/prisma/rollbacks/20270102020000_ratings.down.sql` (the ratings are lost; nothing else reads the table). The hidden-comment journal lines stay. `RATING_ACCOUNT_LIMIT` is optional.",
+  "remainingRisks": []
+}

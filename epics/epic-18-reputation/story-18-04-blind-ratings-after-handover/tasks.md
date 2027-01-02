@@ -1,6 +1,6 @@
 # Tasks — Story 18-04
 
-## Status: in-progress
+## Status: done
 
 Mode **STANDARD**, with a security pass. Nothing unmerged is needed, nor 18-01.
 
@@ -26,13 +26,14 @@ Tests first in each step.
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close)
+- [x] Commands green via `heavy` (one verify at close)
 - [x] Browser, 390 and 1440, fr and en, `cdt`: send, wait, published, refused phone number, 2 then 3 raters, answer, hide, empty states (the built app served outside `heavy`, as the coordinator asked, in place of `binah-serve`; not every screen at both widths in both languages, see Result)
-- [ ] The migration renamed after the last merged one
+- [x] The migration renamed after the last merged one
 
 ## Human to-do
 
 - [ ] (before: deploy) At the site’s opening, raise `TERMS_VERSION` and `TERMS_DATE` once so that accounts accept the privacy sentence added here (owner’s decision of 01/01/2027: not before).
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1804`.
 
 ## Result
 
@@ -87,3 +88,15 @@ Findings and their outcome are in `plan.md`, « Review findings ». It replaces 
 ### Rollback Notes
 
 Revert the branch’s commits, then apply `apps/api/prisma/rollbacks/20270102020000_ratings.down.sql` (the ratings are lost; nothing else reads the table). The hidden-comment journal lines stay. `RATING_ACCOUNT_LIMIT` is optional.
+
+### Close (02/01/2027)
+
+- Review round 2 (Opus, whole diff): FAIL on one P2 and six P3 (plan.md « Review findings »). The P2 and the P3 marked done are fixed and the fix was read by the orchestrator: pass once merged and green. P3-5 is set aside.
+- `origin/develop` merged at `b698f705` (18-01, 08-09). Both sides kept: the reputation module and its two boundary rules, the schema, « Ma vitrine » (the reliability line, then the ratings link), the seller tab, the privacy items « e » and « f », the legal text hash recomputed. No rating reads a fact 18-01 owns: the window runs from the order's `handedOverAt`, the refund mark from the disputes. Lock classes 821 and 822; `20270102020000_ratings` sorts last. An account deletion erasing both ratings and reliability faults is held by AC 11's test.
+- Tests on the merged tree, on `binah_s1804m_test`: ratings, reliability, every migration test, per-account limits, journal and cron lock e2e, 61 files, 261 tests. Unit: API 1106, web 539, `packages/shared` 69.
+- `ai-flow verify` on `60d38fa2`, fresh database `binah_s1804cv_test`: typecheck, test, lint, `lint:deps` green, no scan finding; its warning: the criteria then unticked. Web 155 files.
+- Browser (`cdt`, production build of the merged tree, 390 and 1440, fr and en): the order's block, the parcel's block, « Ma vitrine », `/seller/ratings` (with a reply to give, ratings without comment, no rating at all), the shop's page, the account and the privacy page: no sideways scroll, at least the height of the screen, no raw message key.
+- `origin/develop` moved during the verify (08-19, `0bec2d1a`): it merges without conflict and was not verified with this branch.
+- Not checked: a screen reader; a real phone; a suspended shop in the browser; a real social sign-in without a name; the Playwright journeys (`test:e2e:web`).
+- Seen, not changed: a suspended shop can read `/seller/ratings` but « Ma vitrine » gives it no link there (18-01's reliability line is shown to it).
+

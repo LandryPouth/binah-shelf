@@ -598,6 +598,10 @@ main :
 - [ ] (before: later) When the site opens, raise `TERMS_VERSION` and `TERMS_DATE` once, so that accounts accept the privacy page with its new sentences (owner's decision of 01/01/2027).
 - [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1801`.
 
+#### 18-04 · Les avis à l'aveugle après la remise ([story](../epics/epic-18-reputation/story-18-04-blind-ratings-after-handover/))
+
+- [ ] (before: later) Drop the story's throwaway databases: every database starting `binah_s1804`.
+
 ### Sans échéance
 
 #### 01-03 · L'overlay unique et les composants partagés ([story](../epics/epic-01-foundations/story-01-03-overlay-and-shared-components/))
