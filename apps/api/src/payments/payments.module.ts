@@ -5,10 +5,9 @@ import { LedgerModule } from '../ledger/public/index.js';
 import { NotificationsModule } from '../notifications/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
 import { DisbursementBook } from './disbursements/disbursement-book.js';
+import { DisbursementDoorsModule } from './disbursements/disbursement-doors.module.js';
 import { DisbursementHooks } from './disbursements/disbursement-hooks.js';
 import { DisbursementJob } from './disbursements/disbursement-job.service.js';
-import { Disbursements } from './disbursements/disbursements.service.js';
-import { MONEY_OUT_CONFIG, moneyOutConfig } from './disbursements/money-out.config.js';
 import { PhoneVerificationModule } from '../phone-verification/public/index.js';
 import { EscrowController } from './escrow.controller.js';
 import { EscrowRelease } from './escrow-release.service.js';
@@ -73,7 +72,7 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
  * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, RefundViewsModule, PaymentProviderModule, ReconciliationModule],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, PaymentProviderModule, DisbursementDoorsModule, RefundViewsModule, ReconciliationModule],
   controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController, OrderRefundsController, SellerOrderRefundsController],
   providers: [
     PaymentsService,
@@ -87,11 +86,8 @@ import { SellerOrderRefundsController } from './refunds/seller-order-refunds.con
     RefundSweeps,
     RefundHook,
     RefundNotices,
-    DisbursementHooks,
-    Disbursements,
     DisbursementBook,
     DisbursementJob,
-    { provide: MONEY_OUT_CONFIG, useFactory: (provider: PaymentProvider) => moneyOutConfig(provider.name), inject: [PAYMENT_PROVIDER] },
     PayoutNumbers,
     PayoutCancelLimit,
     PayoutHolderChecks,

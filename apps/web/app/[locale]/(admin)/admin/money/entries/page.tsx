@@ -3,7 +3,9 @@ import { OwnerEntriesPanel } from "@/components/admin/money/owner-entries";
 import { eyebrowClass } from "@/components/home/section-head";
 import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
+import { Link } from "@/i18n/navigation";
 import { visitorApi } from "@/lib/api";
+import { routes } from "@/lib/navigation";
 import { getOwnerEntries } from "@/lib/owner-entries";
 import { awaitsTerms } from "@/lib/terms-page";
 
@@ -26,6 +28,11 @@ export default async function AdminMoneyEntriesPage() {
           {t("title")}
         </h1>
         <p className="mt-4 max-w-[640px] text-muted">{t("lead")}</p>
+        <p className="mt-4">
+          <Link href={routes.adminMoneyPayouts} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+            {t("payouts")}
+          </Link>
+        </p>
       </div>
       <ClientMessages segment="adminMoneyEntries">
         <OwnerEntriesPanel initial={read.entries} />

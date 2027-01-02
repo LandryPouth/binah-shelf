@@ -86,6 +86,10 @@ export type PublicPricing = components['schemas']['PublicPricingDto'];
 export type OwnerEntries = components['schemas']['OwnerEntriesDto'];
 export type OwnerEntry = components['schemas']['OwnerEntryDto'];
 export type OwnerEntryPreview = components['schemas']['OwnerEntryPreviewDto'];
+/** « Le bureau des versements » (story 08-19). */
+export type MoneyOut = components['schemas']['MoneyOutDto'];
+export type DeskPayout = components['schemas']['DeskPayoutDto'];
+export type DeskPayoutList = components['schemas']['DeskPayoutListDto'];
 export type ExpectedFee = components['schemas']['ExpectedFeeDto'];
 /** Story 10-01: an idea of the help page, as the desk reads it, and the desk's list. */
 export type Idea = components['schemas']['IdeaDto'];

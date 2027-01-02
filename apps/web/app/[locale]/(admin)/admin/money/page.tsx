@@ -29,8 +29,11 @@ export default async function AdminMoneyPage() {
         <h1 id="money-title" tabIndex={-1} className="mt-4 max-w-[900px] font-serif text-[clamp(32px,4vw,54px)] leading-[1.08] font-normal text-ink">
           {t("title")}
         </h1>
-        {/* What MMGate took and what the owner withdrew are written on their own page (story 08-16). */}
-        <p className="mt-4">
+        {/* What MMGate took and what the owner withdrew are written on their own page (story 08-16); what leaves for the shops is decided on another (story 08-19). */}
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          <Link href={routes.adminMoneyPayouts} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+            {t("payouts")}
+          </Link>
           <Link href={routes.adminMoneyEntries} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
             {t("entries")}
           </Link>

@@ -1025,9 +1025,16 @@ describe('the 10:00 payouts to the shops (story 08-06)', () => {
     for (const page of pages) expect(said).not.toContain(page.msisdn);
   });
 
-  it('criterion 20: no route queues a payout or takes an amount or a number: the only payout route is a read', async () => {
+  it('criterion 20: no route queues a payout or takes an amount or a number: a seller has one read, the desk decides on payouts that exist', async () => {
     const routes = servedRoutes(world.app).filter(({ path }) => /payout/i.test(path) && !/payout-number/.test(path));
-    expect(routes).toEqual([{ method: 'GET', path: '/v1/seller/payouts/next' }]);
+    // Story 08-19's desk acts on a payout the batch queued, with a reason and nothing else (its own file refuses the rest).
+    expect(routes.map(({ method, path }) => `${method} ${path}`).sort()).toEqual([
+      'GET /v1/admin/payouts',
+      'GET /v1/seller/payouts/next',
+      'POST /v1/admin/payouts/:id/cancel',
+      'POST /v1/admin/payouts/:id/clear-number',
+      'POST /v1/admin/payouts/:id/resume',
+    ]);
     const page = await shop('c20');
     for (const path of ['/v1/seller/payouts', '/v1/seller/payouts/next', '/v1/admin/payouts']) await world.cart.http().post(path).set('Cookie', page.owner.cookie).send({ amountXaf: 1_000, msisdn: '671731400' }).expect(404);
   });

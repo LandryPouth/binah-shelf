@@ -14,7 +14,7 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 | Route | Does |
 |---|---|
-| `GET /v1/admin/money-out` | `{ enabled, stopped, stopCode, stopId, stoppedAt, roomAt, queued: { count, amountXaf } }`; `roomAt`: for `DAILY_LIMIT` only, when enough of the last 24 h has passed for the first waiting transfer, else null |
+| `GET /v1/admin/money-out` | `{ enabled, stopped, stopCode, stopId, stoppedAt, laterStop, roomAt, queued: { count, amountXaf } }`; `laterStop`: for `RESTORE` only, which stays on screen, the latest other cause journaled since (`{ code, at }`), else null; `roomAt`: for `DAILY_LIMIT` only, when enough of the last 24 h has passed for the first waiting transfer, else null |
 | `POST /v1/admin/money-out/restart` `{ reason, stopId }` | 08-14's `restart`, with the `stopId` the page showed |
 | `GET /v1/admin/payouts?state=&cursor=` | `state`: `attention` (`HELD`, `UNKNOWN`, and `FAILED` / `BAD_NUMBER` still blocking its shop) or `all`; 20 a page, newest first |
 | `POST /v1/admin/payouts/{id}/resume` `{ reason }` | « Relancer », on a `HELD` payout |
@@ -23,13 +23,13 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 - A reason of 10 to 300 characters on every action, journaled with the owner's id, in the action's own transaction.
 - **Restart** is the only way money leaves again after a stop (owner's decision, 31/12). It lifts the stop shown, and no other: a newer one answers 409 `STOP_CHANGED` and the page shows it. Nothing restarts by itself.
-- **Relancer**: refused 409 `PAYOUT_NOT_PAYABLE` when the shop cannot be paid now on that payout's number (suspended, number changed or blocked): it would only be held again. Else 08-14's `resume`, then the payout is `QUEUED`, same disbursement, same number, and only what was not paid leaves.
-- **Annuler**: 08-14's `cancel`; its hook writes `PAYOUT_SETTLED` for a part already paid and `PAYOUT_RETURNED` for the rest. The next day's batch pays it again if the shop is payable.
+- **Relancer**: refused 409 `PAYOUT_NOT_PAYABLE` when the shop cannot be paid now on that payout's number (suspended, number changed or blocked): it would only be held again. Refused 409 `PAYOUT_ABOVE_DAILY_LIMIT` when what is left is above the 24 h limit, and 409 `PAYOUT_NO_ROOM` when it does not fit in the 24 h now (calls made and transfers waiting): the next run would stop every send, refunds included. The row offers no button and says why, with the time it fits from when time alone frees it. Else 08-14's `resume`, then the payout is `QUEUED`, same disbursement, same number, and only what was not paid leaves. While the gate is stopped or `MONEY_OUT` off, the page says it waits, not that it was sent.
+- **Annuler**: 08-14's `cancel`; its hook writes `PAYOUT_SETTLED` for a part already paid and `PAYOUT_RETURNED` for the rest. The batch pays it again if the shop is payable: at its next pass, ten minutes later at worst when the payout given up was of an earlier day.
 - **An unknown payout has no button**: nobody knows whether it left. The text says so. The answer is given in « À vérifier » (08-17); the row links to it once that page exists.
-- **Le numéro est bon** writes `numberClearedAt` once. It sends nothing: the next day's batch does.
+- **Le numéro est bon** writes `numberClearedAt` once. It sends nothing: the batch does, at its next pass that may pay the shop.
 - An admin who owns the shop cannot act on its payouts: 409 `OWN_SHOP`. The gate's restart is not concerned.
 - « À traiter » has one sentence when money is stopped, one for the payouts that need a decision, each linking to the page.
-- A row shows: shop, day, amount, amount sent, masked number, state, reason in plain words, and the disbursement's parts (amount, state, time). Never a whole number, never a raw code alone.
+- A row shows: shop, day, amount, amount sent, masked number, state, reason in plain words, and the disbursement's parts (amount, state, time). Never a whole number, never a raw code alone. A payout the operator refused promises no next one: its money went back to the shop’s balance, and the row says when the shop cannot be paid now.
 
 ## Numbers
 
@@ -41,25 +41,25 @@ The owner sees on one page whether money is leaving, what is stuck and why, and 
 
 ## Acceptance Criteria
 
-- [ ] 1. Given the gate stopped by a 307, When the owner restarts with a reason and the shown `stopId`, Then it is open, one journal line names them and the reason, and each queued payout leaves once. Given the button clicked twice, Then one restart; the second answers the page's fresh state, not an error.
-- [ ] 2. Given a newer stop than the one shown, Then 409 `STOP_CHANGED`, nothing restarts, and the page shows the new cause.
-- [ ] 3. Given D3, When « Relancer » is clicked, twice, in two tabs, Then one `resume`, one call of 4 001 F, one journal line.
-- [ ] 4. Given a held payout of a suspended shop, or whose number changed, Then « Relancer » answers 409 and changes nothing; « Annuler » works.
-- [ ] 5. Given D1 and D2, When cancelled, Then those entries, the payout `FAILED` with `CANCELLED`, the shop's figure is right. Twice: the second answers 409 `PAYOUT_NOT_CANCELLABLE`, nothing more is written.
-- [ ] 6. Given « Annuler » and the job at once, Then either it is cancelled and nothing leaves, or it left and the button is refused. « Annuler » and « Relancer » at once: one wins.
-- [ ] 7. Given an unknown payout, Then the three actions answer 409 and the page offers none.
-- [ ] 8. Given a payout refused with 310, When « Le numéro est bon » is clicked, Then the next batch pays the shop on the same number, in a new payout; refused again, it blocks again.
-- [ ] 9. Given a shop, a reader or signed out, Then 404 on the six routes, signed out too (rule D2); an admin without the second factor, 403; and nothing is written. Given an admin who owns the shop, Then 409 `OWN_SHOP`.
-- [ ] 10. Given no reason, 9 or 301 characters, Then 400 and nothing changes.
-- [ ] 11. Given the page, its states and dialogs at 390 px and 1440 px, `/fr` and `/en`, Then every text of plan.md, shadcn components only, no horizontal overflow, no whole number anywhere.
-- [ ] 12. Given a crash before the commit of any action, Then nothing of it remains, journal included.
+- [x] 1. Given the gate stopped by a 307, When the owner restarts with a reason and the shown `stopId`, Then it is open, one journal line names them and the reason, and each queued payout leaves once. Given the button clicked twice, Then one restart; the second answers the page's fresh state, not an error.
+- [x] 2. Given a newer stop than the one shown, Then 409 `STOP_CHANGED`, nothing restarts, and the page shows the new cause.
+- [x] 3. Given D3, When « Relancer » is clicked, twice, in two tabs, Then one `resume`, one call of 4 001 F, one journal line.
+- [x] 4. Given a held payout of a suspended shop, or whose number changed, Then « Relancer » answers 409 and changes nothing; « Annuler » works.
+- [x] 5. Given D1 and D2, When cancelled, Then those entries, the payout `FAILED` with `CANCELLED`, the shop's figure is right. Twice: the second answers 409 `PAYOUT_NOT_CANCELLABLE`, nothing more is written.
+- [x] 6. Given « Annuler » and the job at once, Then either it is cancelled and nothing leaves, or it left and the button is refused. « Annuler » and « Relancer » at once: one wins.
+- [x] 7. Given an unknown payout, Then the three actions answer 409 and the page offers none.
+- [x] 8. Given a payout refused with 310, When « Le numéro est bon » is clicked, Then the next batch pays the shop on the same number, in a new payout; refused again, it blocks again.
+- [x] 9. Given a shop, a reader or signed out, Then 404 on the six routes, signed out too (rule D2); an admin without the second factor, 403; and nothing is written. Given an admin who owns the shop, Then 409 `OWN_SHOP`.
+- [x] 10. Given no reason, 9 or 301 characters, Then 400 and nothing changes.
+- [x] 11. Given the page, its states and dialogs at 390 px and 1440 px, `/fr` and `/en`, Then every text of plan.md, shadcn components only, no horizontal overflow, no whole number anywhere.
+- [x] 12. Given a crash before the commit of any action, Then nothing of it remains, journal included.
 
 ## Edge Cases
 
 - `MONEY_OUT=off`: the page says so first; restarting stays possible and sends nothing.
 - The gate stops again on the first call after a restart: the page shows the new cause; the owner is alerted as for any stop (08-14).
 - Restarted after `DAILY_LIMIT` while the last 24 h are still full: it stops again at once, and nothing is lost. The page says from when there is room.
-- A cancelled payout is paid again the next morning. To keep the money from leaving: block the number (08-05) or suspend the shop (10-03). The dialog says it.
+- A cancelled payout is paid again by the next pass of the batch that may pay the shop, maybe within minutes (one payout per shop per day, passes every 10 min from 10:00 to 11:50). To keep the money from leaving: block the number (08-05) or suspend the shop (10-03). The dialog says it.
 
 ## UX
 

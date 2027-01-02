@@ -1,0 +1,97 @@
+{
+  "generatedAt": "2027-01-02T06:47:22.163Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-19-payouts-desk",
+  "policyFingerprint": "c967e22f1f60ec9caa799bd4a3b30d2b224b79e4",
+  "provenance": {
+    "capturedAt": "2027-01-02T06:47:22.163Z",
+    "git": {
+      "commit": "432c81903c8ff623f054bd9d0f17c4fd83d367c5",
+      "shortCommit": "432c819",
+      "branch": "story-08-19-payouts-desk",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f2e89c0abd3e7f406979c0a4e8ad7e443cb6c9a2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-19-payouts-desk",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "b698f70596b7facf1bf36de506ac9d8cba3f06f9",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "role",
+      "admin",
+      "token",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/src/payments/disbursements/disbursement-doors.module.ts",
+      "apps/api/src/payments/disbursements/money-out.config.spec.ts",
+      "apps/api/src/payments/payments.module.ts",
+      "apps/api/src/payments/payouts/payout-desk.dto.ts",
+      "apps/api/src/payments/payouts/payout-desk.module.ts",
+      "apps/api/src/payments/payouts/payout-desk.service.ts",
+      "apps/api/src/payments/public/index.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/src/payments/disbursements/disbursement-doors.module.ts, apps/api/src/payments/disbursements/money-out.config.spec.ts, apps/api/src/payments/payments.module.ts, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-08-payment/story-08-19-payouts-desk/plan.md",
+    "epics/epic-08-payment/story-08-19-payouts-desk/spec.md",
+    "epics/epic-08-payment/story-08-19-payouts-desk/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the code: no table, no migration. Queued payouts go on, held ones wait, `numberClearedAt` already written stays true. Journal lines `PAYOUT_RETRIED`, `PAYOUT_CANCELLED` and `PAYOUT_NUMBER_CLEARED` would then show as raw codes.",
+  "remainingRisks": []
+}

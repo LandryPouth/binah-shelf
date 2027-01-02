@@ -119,3 +119,19 @@ describe("historical codes and codes the scan cannot read (story 10-02, review 1
     expect(found).toEqual(known);
   });
 });
+
+/** The codes of `type <name> = 'A' | 'B'` in a file of the API. */
+function unionCodes(file: string, name: string): string[] {
+  const body = new RegExp(`\\btype ${name} = ([^;]+);`).exec(readText(API, file))?.[1];
+  if (!body) throw new Error(`no type ${name} in ${file}`);
+  return [...body.matchAll(/'([A-Z_]+)'/g)].map((found) => found[1]!);
+}
+
+describe("the journal says why money stopped, waited or failed, never as a raw code (story 08-19)", () => {
+  it("every cause of the money going out has journal.values.cause.<CODE> in fr.json and en.json", () => {
+    const rule = "src/payments/disbursements/disbursement-rule.ts";
+    const codes = [...unionCodes(rule, "GateStopCode"), ...unionCodes(rule, "HeldReason"), ...unionCodes(rule, "FailedReason")];
+    for (const code of ["CEILING", "UNKNOWN_ANSWER", "ORIGIN_REFUSED", "BAD_NUMBER"]) expect(codes).toContain(code);
+    expect(missing(codes.map((code) => `values.cause.${code}`))).toEqual([]);
+  });
+});

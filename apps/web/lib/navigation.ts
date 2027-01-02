@@ -65,6 +65,8 @@ export const routes = {
   adminOrders: "/admin/orders",
   /** « Argent » of the guichet (story 08-16): MMGate’s fees and the owner’s withdrawals. */
   adminMoneyEntries: "/admin/money/entries",
+  /** « Versements aux boutiques » of « Argent » (story 08-19): the gate and the payouts that wait. */
+  adminMoneyPayouts: "/admin/money/payouts",
   /** « Litiges » of the guichet (story 09-05): the escalated disputes, one under it by id. */
   adminDisputes: "/admin/disputes",
   // Story 08-09: « Argent », the money and the comparison with MMGate.
