@@ -58,7 +58,7 @@ Cut on 01/01/2027 from a larger 08-09 (plan.md, « Cut »): 08-16 books MMGate's
 - `POST /v1/admin/money/compare`: one comparison by hand, kind `BY_HAND`, at most one a minute for everyone. It tells nobody: the owner is looking. It does not replace the night's.
 - Totals, each on its natural side: held, set aside, available to shops (the sum of the balances above 0), owed by shops (the sum of those below 0), on its way to shops, refunds to send, our fees earned, MMGate's fees booked, withdrawn. An amount no story writes yet is not shown until it is not 0, except held, available and our fees.
 - « À vous » = earned − MMGate's fees − withdrawn − what shops owe (and − `LOSSES` once 08-17 exists), never shown below 0.
-- Counts: payouts and refunds `HELD` or `UNKNOWN`, operations to check, payments arrived too late this month (`orderOutcome` `EXPIRED` or `PAYMENT_EXPIRED`). A count of 0 is not shown.
+- Counts: payouts and refunds `HELD` or `UNKNOWN`, operations to check, payments arrived too late this month (the outcomes 08-07 refunds as `LATE_PAYMENT`: any but `PAID`, `ALREADY_PAID` and `SHOP_SUSPENDED`). A count of 0 is not shown.
 - Anyone else gets 404, signed out included (rule D2); an admin without the second factor of the last 12 h is refused (rule D3).
 
 ## Numbers

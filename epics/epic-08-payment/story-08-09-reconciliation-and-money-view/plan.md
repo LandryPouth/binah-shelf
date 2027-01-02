@@ -172,6 +172,12 @@ Locks: none on money rows. « One a minute »: an advisory lock, then the time o
 - « Argent » and « À traiter » take a comparison by hand with a verdict, newer than a failed night, over what was kept: no silence line, no kept gap. A night that has its own verdict is said as before, whatever is compared by hand after it.
 - The kept gap in « Argent » is one sentence under the failed night (`adminMoney.run.kept`), styled as the « stale » line.
 
+### Taken at the merge of 08-07 (02/01/2027)
+
+- « Paiements arrivés trop tard » counts the outcomes 08-07 refunds as `LATE_PAYMENT` (`EXPIRED`, `RELEASED`, `PAYMENT_EXPIRED`, `CANCELLED`, `NOT_FOUND`), from its own rule, and no longer `EXPIRED` and `PAYMENT_EXPIRED` alone: the reader of each is told it arrived after expiry.
+- A refund's disbursement is counted as a payout's by the comparison (P, Fo, M, list 3): nothing to change; a test holds it.
+- « Envois en attente d’une décision » stays the `HELD` and `UNKNOWN` disbursements. A refund with no disbursement under way (`WAITING_OWNER`, `FAILED`) is not a sending: its money shows in « Remboursements à envoyer », 08-07 alerts the owner, and 08-20 brings its actions.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`. Namespace `adminMoney`.
@@ -238,7 +244,7 @@ Plural forms from the catalogue. Loading, error and refused states as « Réglag
 11. `apps/api/test/money-view.e2e-spec.ts`::compares once a minute for everyone, by hand (AC 11)
 12. `apps/api/test/money-view.e2e-spec.ts`::shows the ledger’s totals (AC 12); ::pages the shops 50 at a time
 13. `apps/api/test/money-view.e2e-spec.ts`::who may (AC 13), the three routes
-14. `apps/web/__tests__/admin-money.test.tsx`::« Argent » (each verdict, empty states, fr and en). Not checked in a browser: 390 px and 1440 px, overflow, the board.
+14. `apps/web/__tests__/admin-money.test.tsx`::« Argent » (each verdict, empty states, fr and en). In a browser on 02/01/2027: 390 px and 1440 px, fr and en, no horizontal overflow; not compared with the board Admin-guichet.
 15. `apps/api/test/reconciliation.e2e-spec.ts`::names no phone number, person nor token (AC 15)
 
 ## Commands

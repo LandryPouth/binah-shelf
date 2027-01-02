@@ -21,6 +21,9 @@ export const SET_ASIDE_CAUSE = {
   NOT_FOUND: 'LATE_PAYMENT',
 } as const satisfies Record<Exclude<PaymentOrderOutcome, 'PAID'>, RefundCause>;
 
+/** The outcomes of a payment that came too late: what « Argent » counts (08-09) is what is refunded as late. */
+export const LATE_OUTCOMES = (Object.keys(SET_ASIDE_CAUSE) as (keyof typeof SET_ASIDE_CAUSE)[]).filter((outcome) => SET_ASIDE_CAUSE[outcome] === 'LATE_PAYMENT');
+
 /** Who settled the dispute says which cause it is. */
 export const DISPUTE_CAUSE = { SHOP: 'DISPUTE_AGREED', OWNER: 'DISPUTE_DECIDED' } as const satisfies Record<DisputeOutcomeBy, RefundCause>;
 

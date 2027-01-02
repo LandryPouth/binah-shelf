@@ -43,9 +43,15 @@ One e2e file at a time through `binah-heavy`.
 - Typecheck of `api` and `web`, `pnpm run lint`, `pnpm run lint:deps`.
 - After review round 3: e2e `reconciliation` and `money-view` on a fresh `binah_s0809f3_test`, 2 files, 60 tests; web `admin-money` (38) and the messages tests (43); typecheck of `api` and `web`, oxlint of the files touched. P3-1 seen failing first; without `FEES`, without `IN_FLIGHT`, or with any comparison by hand counted, its test fails.
 
+**At the merge of 08-06 and 08-07** (02/01/2027, simulated provider, own databases `binah_s0809close_*`).
+- Both sides kept in every conflict; OpenAPI and client generated again. Typecheck, lint, boundaries, launch checklist; unit: API `payments`, `ledger`, `admin`, `common` 64 files, 1 276 tests; web desk, messages and journal 25 files, 366 tests.
+- e2e: `reconciliation`, `money-view`, the migration, `refunds`, `payouts`, 157 of 159. The two others (`payouts`: a large shop is paid within days; `refunds`: the refund that has waited longest goes first) passed 20 s on the shared, loaded machine, also alone; with 120 s on the command line both pass. CI ran them in 4 to 7 s before this merge.
+- New: a refund sent by 08-07 is counted as a payout is by the comparison; « arrivés trop tard » counts what 08-07 refunds as late (seen failing first: 2 for 5).
+- Browser (`cdt`, runs written by SQL, ledger from two paid orders and entries written by hand): « Argent » at 390 and 1440 px, fr and en, with a gap and its holes, by shop and totals; at 390 px every other verdict, each failure, a stale night, a comparison by hand and no run; « Comparer maintenant » twice (the second says to wait a minute). No horizontal overflow.
+
 **Broken on purpose, each seen by a test:** Fo left out, Fi on the negative side, each bound made strict, `FEES` without limit, told without the last difference (rule spec); P left out, list 2 reading the operation only, the second snapshot skipped (e2e).
 
-**Not checked.** « Argent » in a browser at 390 and 1440 px, `/fr` and `/en` (AC 14: overflow and the board). `ai-flow verify`, the full e2e suite, `ai-flow harness preflight --story`.
+**Not checked.** « Argent » against the board Admin-guichet (AC 14: the look; overflow is checked). The sentences of « À traiter » in a browser (hidden with the simulated provider; held by `admin-money.test.tsx`). `ai-flow harness preflight --story`. Never MMGate.
 
 **Left open.**
 - A day whose fee is not recorded yet keeps 3 % of its successes in M: a loss under it reads `FEES` until the fee is written.

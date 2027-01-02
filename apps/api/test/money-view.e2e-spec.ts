@@ -295,8 +295,11 @@ describe('« Argent » (story 08-09)', () => {
     await operation(a, 'MTN', { state: 'REQUIRES_REVIEW' });
     // An Orange code nobody dialed: not to be checked.
     await operation(b, 'ORANGE', { state: 'REQUIRES_REVIEW', raw: { kind: 'pending' } });
-    await operation(c, 'MTN', { state: 'SUCCEEDED', idoper: `TEST-${randomUUID()}`, orderOutcome: 'EXPIRED', settledAt: new Date() });
+    // Late is what 08-07 refunds as late; a second payment or a suspended shop is not.
+    const intent = await prisma.paymentIntent.create({ data: { orderId: c.orderId, purpose: 'COLLECTION', amountXaf: 100, operator: 'MTN', msisdn: '671731450' } });
+    for (const orderOutcome of ['EXPIRED', 'RELEASED', 'PAYMENT_EXPIRED', 'CANCELLED', 'NOT_FOUND', 'ALREADY_PAID', 'SHOP_SUSPENDED'] as const)
+      await prisma.providerOperation.create({ data: { intentId: intent.id, kind: 'COLLECT', state: 'SUCCEEDED', idoper: `TEST-${randomUUID()}`, orderOutcome, settledAt: new Date() } });
     const { body } = await view().expect(200);
-    expect(body.counts).toEqual({ sendingsWaiting: 2, operationsToCheck: 1, latePayments: 1 });
+    expect(body.counts).toEqual({ sendingsWaiting: 2, operationsToCheck: 1, latePayments: 5 });
   });
 });

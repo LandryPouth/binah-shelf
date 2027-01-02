@@ -5,6 +5,7 @@ import { owedByShops, type ShopCursor, shopBalances, totals } from '../../ledger
 import { shopLabels } from '../../shops/public/index.js';
 import { databaseNow } from '../database-clock.js';
 import { ownerShareXaf } from '../owner-share.js';
+import { LATE_OUTCOMES } from '../refunds/refund-rule.js';
 import type { MoneyComparedDto, MoneyCountsDto, MoneyRunDto, MoneyViewDto, ShopMoneyListDto } from './money-view.dto.js';
 import { doualaDay, doualaHour, type Failure, gapsOf, LAST_TRY_HOUR, Reconciliation } from './reconciliation.service.js';
 
@@ -128,6 +129,6 @@ async function counts(tx: Prisma.TransactionClient, now: Date): Promise<MoneyCou
   return {
     sendingsWaiting: await tx.disbursement.count({ where: { status: { in: ['HELD', 'UNKNOWN'] } } }),
     operationsToCheck: Number(check!.count),
-    latePayments: await tx.providerOperation.count({ where: { kind: 'COLLECT', state: 'SUCCEEDED', orderOutcome: { in: ['EXPIRED', 'PAYMENT_EXPIRED'] }, settledAt: { gte: month } } }),
+    latePayments: await tx.providerOperation.count({ where: { kind: 'COLLECT', state: 'SUCCEEDED', orderOutcome: { in: LATE_OUTCOMES }, settledAt: { gte: month } } }),
   };
 }
