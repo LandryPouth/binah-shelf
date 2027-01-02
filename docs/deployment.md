@@ -222,7 +222,10 @@ deux côtés.
 
 Dans cet ordre, une seule fois (le propriétaire) :
 
-1. **Neon** : créer le projet (région Frankfurt), la base `binah`, et une branche `preview`. Noter
+1. **Neon** : créer le projet (région Frankfurt) en **PostgreSQL 16**, la version du dépôt
+   (`compose.yaml`, CI), et non la 18 proposée par défaut ; la version ne se change plus ensuite, et
+   les sauvegardes la demandent (`PG_MAJOR=16`, [ops/backups.md](ops/backups.md)). Puis la base
+   `binah` et une branche `preview`. Noter
    l'hôte de production (`ep-….eu-central-1.aws.neon.tech`, sans `-pooler`) : c'est
    `PRODUCTION_DB_HOST` sur toute machine qui lance le seed ou un script de développement contre
    une base distante, et dans la préview Render. Le seed et ces scripts refusent toute base
@@ -242,10 +245,20 @@ Dans cet ordre, une seule fois (le propriétaire) :
    `WHATSAPP_TEMPLATE_*` ne sont pas dans `render.yaml` : tant qu'ils manquent, chaque message
    WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les dix à la
    main dans `binah-api` quand Meta a approuvé les modèles (étape 7), jamais une partie.
+
+   **Préview seule, sans carte** (ce qui a été fait le 01/01/2027) : un workspace Render séparé, à
+   l'offre gratuite « Hobby », sans carte de paiement, et le service `binah-api-preview` créé par
+   l'API de Render (`POST /v1/services`) avec les réglages de `render.yaml` (branche `develop`,
+   commandes, `/v1/health`, variables). Sans Blueprint, personne ne génère les clés : les générer à
+   la main, au format exact. `SECOND_FACTOR_KEY` = 32 octets en **base64**
+   (`openssl rand -base64 32` ; en hexadécimal, l'API refuse de démarrer) ; `JWT_SECRET`,
+   `PHONE_CODE_PEPPER` et `HANDOVER_CODE_SECRET` = `openssl rand -base64 48`.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
    `vercel.json`). **L'import déploie aussitôt, et ce premier déploiement est toujours en
    production**, même s'il échoue (documentation Vercel, *Environments*) : publier `develop` vers
-   `main` avant, et ne brancher aucun domaine maintenant. Sans ses variables, le build échoue ;
+   `main` avant, et ne brancher aucun domaine maintenant. Avec le CLI (`vercel deploy`), c'est
+   pareil : le tout premier déploiement d'un projet part en production. Pour la préview seule,
+   l'annuler aussitôt ; le suivant est une préview. Sans ses variables, le build échoue ;
    c'est normal. Puis deux réglages du projet, avant toute nouvelle fusion dans `main` :
    - *Settings* → *Environments* → *Production* → *Branch Tracking* : la branche est `main`
      (Vercel la choisit à l'import si elle existe) ;
@@ -271,7 +284,10 @@ Dans cet ordre, une seule fois (le propriétaire) :
    Tant que `CSP_ENFORCE` n'est pas posé, le premier build de production est rouge : c'est normal
    jusqu'à l'étape 5.
 4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle, en `https://` (le
-   domaine de production ; l'URL Vercel de la branche `develop` pour la préview). Le site a besoin
+   domaine de production ; pour la préview, une adresse courte : Vercel → *Settings* → *Domains* →
+   ajouter `<nom>.vercel.app` et le lier à la branche `develop` (*Git Branch*), puis la mettre en
+   **première** origine de `FRONTEND_URL`, celle des liens envoyés et des retours Google et
+   Facebook). Le site a besoin
    de l'adresse de l'API (`API_URL`) et l'API de celle du site : créer d'abord le service Render
    (son adresse existe même si son premier démarrage échoue), puis le projet Vercel, puis poser
    `FRONTEND_URL`. Jusque-là l'API refuse de démarrer, c'est normal. Ensuite :
@@ -285,6 +301,8 @@ Dans cet ordre, une seule fois (le propriétaire) :
    1. Vercel → le projet → *Settings* → *General* → *Vercel Toolbar* → *Pre-Production
       Deployments* : **Off**, *Save*, puis redéployer la préview. La barre d'outils de Vercel est
       refusée par la CSP : allumée, elle remplit la console de fausses alertes.
+      Même effet avec la variable `VERCEL_PREVIEW_FEEDBACK_ENABLED` = `0`, **Preview** seulement,
+      depuis un terminal (posée ainsi le 01/01/2027).
    2. Ouvrir le site de préview dans Chrome, touche F12, onglet *Console*.
    3. En français puis en anglais, ouvrir l'accueil, une recherche, la fiche d'un livre, le panier,
       la commande, la connexion, l'espace vendeur et l'admin. Regarder la console sur chaque page.
@@ -380,7 +398,9 @@ Dans cet ordre, une seule fois (le propriétaire) :
 - Vercel protège les adresses de préview par sa connexion (*Deployment Protection*, réglage par
   défaut d'un nouveau projet) : un testeur extérieur, les parcours automatiques et les moniteurs
   n'y accèdent pas sans un contournement (*Protection Bypass for Automation*) ou sans couper la
-  protection. Décision du propriétaire (story 13-07).
+  protection. Décision du propriétaire (01/01/2027) : la protection est coupée, l'adresse de la
+  préview est ouverte aux amis qui ont le lien, sans indexation (hors production, `robots.txt`
+  interdit tout).
 - Les routes de développement (`/v1/dev/whatsapp`) y restent fermées : elles ne s'ouvrent qu'avec
   `BINAH_DEV_ROUTES=1` sur une machine de développeur, jamais posé sur Render (le contrôle au
   démarrage de la préview le refuse).
@@ -394,9 +414,61 @@ Dans cet ordre, une seule fois (le propriétaire) :
   DATABASE_URL=<URL directe de la branche preview> SEED_ALLOW=1 PRODUCTION_DB_HOST=<hôte de production> pnpm --filter @binah/api db:seed
   ```
 
+  Les migrations passent au démarrage de l'API sur Render. Lancées à la main depuis une machine à
+  la connexion lente (`pnpm --filter @binah/api exec prisma migrate deploy`), elles peuvent
+  s'arrêter en route : relancer la commande, les migrations déjà appliquées sont notées et ne sont
+  pas rejouées. Le seed vient après.
+
   Le seed refuse l'hôte nommé par `PRODUCTION_DB_HOST` (écrit direct ou `-pooler`) quels que
   soient les autres drapeaux, toute base distante tant que `PRODUCTION_DB_HOST` n'est pas posé,
   et `NODE_ENV=production` sans `SEED_ALLOW_PRODUCTION=1`.
+
+### Connexion Google et Facebook sur la préview
+
+- Adresse de redirection à déclarer chez chaque fournisseur :
+  `https://<site>/api/v1/auth/social/<provider>/callback`, avec `<provider>` = `google` ou
+  `facebook`, et `<site>` = la première origine de `FRONTEND_URL`.
+- Les deux applications restent en mode test : seuls les comptes déclarés testeurs peuvent se
+  connecter.
+
+### Les parcours automatiques contre la préview
+
+`test:e2e:preview` (story 13-07) lance les parcours de `packages/e2e-tests` contre la préview, sans
+démarrer de serveur, sans migrer ni seeder sa base. Il écrit des comptes, des commandes (payées par
+le script de développement, aucun argent) et une demande de boutique : il refuse avant toute
+écriture une base qui n'est pas dans `E2E_DB_HOSTS`, la base de `PRODUCTION_DB_HOST` (directe ou
+`-pooler`), une chaîne avec le paramètre `options`, une adresse qui n'est pas en `https` ou qui est
+celle de la production (`https://binah-api.onrender.com`, et celles que `PRODUCTION_WEB_URL` et
+`PRODUCTION_API_URL` nomment quand elles sont posées : nommer le site de production dès qu'il
+existe), et une API ou un site qui redirigent ou ne lisent pas cette base.
+
+```
+read -rsp 'URL directe de la branche preview : ' DATABASE_URL; echo; export DATABASE_URL
+export E2E_WEB_URL=https://<site> E2E_API_URL=https://<API de préview>
+export E2E_DB_HOSTS=<hôte de la branche preview> PRODUCTION_DB_HOST=<hôte de production>
+pnpm --filter @binah/e2e-tests test:e2e:preview
+unset DATABASE_URL
+```
+
+Après les parcours, réussis ou non, la boutique et le stock du seed reprennent leur état, la
+boutique de démonstration approuvée est supprimée, les commandes non payées expirent, et les comptes
+du run (`e2e.…@binah.local`) perdent mot de passe, sessions, rôle et second facteur ; les comptes,
+les commandes et le journal de l'admin restent. Pour regarder à la main les pages connectées :
+ajouter `E2E_KEEP_ACCOUNTS=1` (cookies dans `packages/e2e-tests/.auth/`), puis
+`pnpm --filter @binah/e2e-tests test:e2e:preview:cleanup`.
+
+**Après un arrêt brutal** (`kill -9`, terminal fermé, machine éteinte), le ménage n'a pas eu lieu :
+lancer `test:e2e:preview:cleanup`, avec les mêmes variables et la même `DATABASE_URL`, **avant de
+supprimer le worktree**. L'état à remettre est noté dans
+`packages/e2e-tests/.auth/remote-snapshot.json`, ignoré par git : il disparaît avec le dossier. Ce
+fichier nomme sa base (point d'accès et nom) ; le ménage refuse d'écrire dans une autre.
+
+**Faire le ménage le jour même** : il remet la boutique et le stock du seed tels qu'ils étaient avant
+les parcours. Une vente ou un propriétaire ajoutés entre-temps sur cette boutique seraient perdus.
+
+**Une branche Neon copiée d'une autre** porte les mêmes annonces : le contrôle avant écriture ne les
+distingue pas. Vérifier que l'API de préview et `DATABASE_URL` visent la même branche ; sinon des
+comptes `e2e.` sans usage resteraient dans la base de l'API.
 
 ## Surveillance
 
@@ -415,6 +487,9 @@ Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/op
 - La préview a sa propre clé DSN dans chaque projet, avec une limite de débit (Sentry → projet →
   *Settings* → *Client Keys (DSN)* → *Configure*) : la préview et la production partagent un
   quota, et la sonde du site, publique sur la préview, n'a pas de limite de requêtes.
+- Réglé chez Sentry le 01/01/2027 : « Prevent Storing of IP Addresses » activé sur `binah-api` et
+  `binah-web`. La limite de débit de la clé DSN a été demandée par l'API de Sentry et ignorée (elle
+  reste vide), sans doute absente de l'offre gratuite : à poser quand l'offre le permet.
 - Source maps : le site les envoie à Sentry au build et n'en garde aucune en ligne. L'API n'envoie
   rien : elle lit les siennes au démarrage (`--enable-source-maps`), ses piles nomment déjà les
   fichiers TypeScript. `SENTRY_AUTH_TOKEN` n'est donc pas à poser sur Render.

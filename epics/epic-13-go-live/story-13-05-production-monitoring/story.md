@@ -17,12 +17,12 @@ Avoid: changing 14-01's scrubbing (no personal data to Sentry).
 
 ## Acceptance Criteria
 
-- [~] Given the preview with its DSN, When an error is thrown on purpose (dev route of 14-01, preview only), Then it reaches Sentry tagged `preview` with the commit SHA and a readable stack (source maps). — waits for the owner: no Sentry account and no preview yet (Human to-do).
+- [x] Given the preview with its DSN, When an error is thrown on purpose (dev route of 14-01, preview only), Then it reaches Sentry tagged `preview` with the commit SHA and a readable stack (source maps). Proven 01/01/2027: `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` set on Vercel Preview only, the build log says « Successfully uploaded source maps to Sentry », and the web probe's event (BINAH-WEB-2) is `preview` with its stack on `apps/web/app/api/sentry-probe/route.ts:13`; the API's probe (BINAH-API-6) is `preview`, release `b90daa94`, and the API's events of the same release name TypeScript files and lines (`src/shelf/shelf-alerts.sweep.ts:57`). Limit seen then: an API event lost its innermost frame, the probe's own line included. Fixed in story 13-07 (review round 1, P3-6): `reportableError` heads each stack with a line naming the type (`apps/api/src/common/reporting/error-reporter.spec.ts::the frames Sentry reads from a reportable error`); not yet seen on the preview, which gets it once 13-07 is merged into `develop`.
 - [x] Given no DSN, When the API and the web run, Then nothing is sent (14-01's test still green).
 - [x] Given the database down, When `/health?deep=1` is called, Then 503 within 1.5 s; `/health` still 200.
 - [x] Given 200 health calls a minute, When made, Then none is refused by 14-03's limits and none is logged at info.
 - [x] Given `docs/ops/alerts.md` and `runbook.md`, When read, Then each alert has its rule and its first checks.
-- [~] Given the preview, When the run creates preview UptimeRobot monitors, Then they report up (proof in `## Result`). — waits for the owner: no UptimeRobot account and no preview yet (Human to-do).
+- [x] Given the preview, When the run creates preview UptimeRobot monitors, Then they report up (proof in `## Result`). Monitors 805240092, 805240093 and 805240094 report up (01/01/2027).
 
 ## Commands
 
@@ -45,13 +45,13 @@ pnpm run test
 
 ## Human to-do
 
-- [ ] (before: deploy) Create the Sentry organisation in the EU region with projects `binah-api` and `binah-web`; set the two DSNs in Render and Vercel, and `SENTRY_AUTH_TOKEN` (project:releases scope), `SENTRY_ORG`, `SENTRY_PROJECT` in Vercel only (`docs/deployment.md`, « Surveillance »).
-- [ ] (before: deploy) In Vercel, set `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`preview` on Preview, `production` on Production) and keep « Automatically expose System Environment Variables » ticked.
-- [ ] (before: deploy) In each Sentry project, create a second DSN key for the preview with a rate limit (*Client Keys (DSN)* → *Configure*), and use it on the preview only.
+- [ ] (before: deploy) Create the Sentry organisation in the EU region with projects `binah-api` and `binah-web`; set the two DSNs in Render and Vercel, and `SENTRY_AUTH_TOKEN` (project:releases scope), `SENTRY_ORG`, `SENTRY_PROJECT` in Vercel only (`docs/deployment.md`, « Surveillance »). Done for the preview (01/01/2027); production's values remain.
+- [ ] (before: deploy) In Vercel, set `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`preview` on Preview, `production` on Production) and keep « Automatically expose System Environment Variables » ticked. Done on Preview (01/01/2027); Production remains.
+- [ ] (before: deploy) In each Sentry project, create a second DSN key for the preview with a rate limit (*Client Keys (DSN)* → *Configure*), and use it on the preview only. The rate limit was asked through Sentry's API on 01/01/2027 and ignored (it stays empty), probably not offered on the free plan.
 - [ ] (before: deploy) On GitHub, *Watch* → *Custom* → *Issues* on this repository: the backup alert (13-04) arrives that way.
-- [ ] (before: deploy) Create the UptimeRobot account and its alert contact (your email), and give the run its API key for the `uptimerobot` CLI.
-- [ ] (before: deploy) On the preview, open both `sentry-probe` addresses and check in Sentry the environment `preview`, the commit SHA and a readable stack (criterion 1).
-- [ ] (before: deploy) Once the preview is up, have the run create the preview UptimeRobot monitors, or create them, from `docs/ops/alerts.md` (criterion 6); check Vercel's preview protection lets them in.
+- [x] (before: deploy) Create the UptimeRobot account and its alert contact (your email), and give the run its API key for the `uptimerobot` CLI.
+- [x] (before: deploy) On the preview, open both `sentry-probe` addresses and check in Sentry the environment `preview`, the commit SHA and a readable stack (criterion 1). Done 01/01/2027 by the run.
+- [x] (before: deploy) Once the preview is up, have the run create the preview UptimeRobot monitors, or create them, from `docs/ops/alerts.md` (criterion 6); check Vercel's preview protection lets them in. Done 01/01/2027: protection off, three monitors up.
 - [ ] (before: deploy) Go for the run to create the production UptimeRobot monitors and Sentry alert rules from the docs (or create them yourself).
 - [ ] (before: deploy) On the first deploy, check that Render's production health check path still ends with `?deep=1` and that no `.map` file is served by the Vercel build (neither could be checked without the accounts).
 
@@ -64,18 +64,18 @@ pnpm run test
 - Nothing was created at Sentry or UptimeRobot and nothing was sent to them.
 - Checks (30/12): targeted unit tests of both apps; `binah-heavy … vitest --config ./vitest.config.e2e.ts test/health.e2e-spec.ts test/conventions.e2e-spec.ts test/error-reporting.e2e-spec.ts` 17/17; `pnpm run lint` (0 errors, `api:check` up to date); typecheck by the pre-commit hook; API and web builds. A built web server answered `/api/health` 200 `no-store`, the probe 404, `/fr` 200 containing « Binah Shelf » (API not running). A built API module threw with a frame on `src/prisma/prisma.service.ts`.
 - Review round 1 (30/12): targeted unit tests of both apps, `health`, `conventions` and `error-reporting` e2e 17/17; the new or tightened tests were seen failing first (by breaking the code on purpose where the behaviour already existed).
-- Not proven: criteria 1 and 6 (no accounts, no preview); source map upload and deletion on Vercel (no token); Render's handling of `?deep=1`; a deep check against a Neon database waking from sleep, which may exceed 1 s and answer 503 once.
+- Not proven at closure: criteria 1 and 6 (no accounts, no preview); source map upload and deletion on Vercel (no token); Render's handling of `?deep=1`; a deep check against a Neon database waking from sleep, which may exceed 1 s and answer 503 once. On the preview (01/01/2027, story 13-07): criteria 1 and 6 proven (above).
 
 ## Acceptance Traceability
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | Preview error reaches Sentry with SHA and readable stack | Not proven: waits for the Sentry account and the preview. Parts only: `apps/api/test/health.e2e-spec.ts::the Sentry probe is a 404 outside the preview, a plain 500 on it`, `apps/web/__tests__/health-route.test.ts::the Sentry probe is a 404 unless the environment is the preview` |
+| 1 | Preview error reaches Sentry with SHA and readable stack | Out of the suite, on the preview (01/01/2027): BINAH-WEB-2 and BINAH-API-6, see the criterion. In the suite: `apps/api/test/health.e2e-spec.ts::the Sentry probe is a 404 outside the preview, a plain 500 on it`, `apps/web/__tests__/health-route.test.ts::the Sentry probe is a 404 unless the environment is the preview` |
 | 2 | No DSN, nothing sent | `apps/api/src/instrument.spec.ts::starts nothing without SENTRY_DSN, even in production`, `apps/api/test/error-reporting.e2e-spec.ts::without SENTRY_DSN: the usual 500 envelope and no call to Sentry`, `apps/web/__tests__/sentry-scrub.test.ts::none without NEXT_PUBLIC_SENTRY_DSN: Sentry is never started` |
 | 3 | Database down: deep 503 within 1.5 s, shallow 200 | `apps/api/test/health.e2e-spec.ts::database down: deep answers 503 within 1.5 s and says nothing of why, shallow stays 200`; hanging database: `apps/api/src/health/database-probe.spec.ts::answers down within 1.5 s when %s, on one connection however many calls` |
 | 4 | 200 health calls: none refused, none logged at info | `apps/api/test/health.e2e-spec.ts::200 calls in a minute, shallow and deep: none refused, none logged; a failure is logged` |
 | 5 | Each alert has its rule and first checks | Outside verify, by reading `docs/ops/alerts.md` and `runbook.md`; every section `alerts.md` points to exists (shell loop over its « … » references, 7/7 ok) |
-| 6 | Preview monitors report up | Not proven: no preview yet, none created |
+| 6 | Preview monitors report up | Out of the suite (01/01/2027): UptimeRobot 805240092, 805240093, 805240094 up |
 
 ### Rollback Notes
 
