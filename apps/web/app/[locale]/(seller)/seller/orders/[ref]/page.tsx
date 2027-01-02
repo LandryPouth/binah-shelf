@@ -12,6 +12,7 @@ import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { readDispute } from "@/lib/disputes";
 import { readEscrow } from "@/lib/escrow";
+import { readRefunds } from "@/lib/refunds";
 import { getMyParcel } from "@/lib/seller-parcel-server";
 import { getMySuspension } from "@/lib/shops";
 import { awaitsTerms } from "@/lib/terms-page";
@@ -29,12 +30,13 @@ export async function generateMetadata({ params }: { params: Promise<{ ref: stri
  * shop (story 10-03, review 2) reads its parcel under the suspension's band, with no action.
  * Story 09-04: the order's « Litige » (`ShopDispute`), from `/v1/seller/orders/{ref}/dispute`.
  * Story 08-13: where its money stands, from `/v1/seller/orders/{ref}/escrow`, under « Pour vous ».
+ * Story 08-07: what was refunded from it, from `/v1/seller/orders/{ref}/refunds`.
  */
 export default async function SellerParcelPage({ params }: { params: Promise<{ ref: string }> }) {
   if (await awaitsTerms("seller")) return <TermsPending />;
   const ref = (await params).ref.toUpperCase();
   const client = await visitorApi();
-  const [read, suspension, dispute, escrow] = await Promise.all([getMyParcel(client, ref), getMySuspension(client), readDispute(client, ref, "shop"), readEscrow(client, ref, "shop")]);
+  const [read, suspension, dispute, escrow, refunds] = await Promise.all([getMyParcel(client, ref), getMySuspension(client), readDispute(client, ref, "shop"), readEscrow(client, ref, "shop"), readRefunds(client, ref, "shop")]);
   if (read.kind === "signedOut") return <SessionRefresh next={`${routes.sellerOrders}/${ref}`} />;
   const t = await getTranslations("sellerParcels");
   if (read.kind === "forbidden")
@@ -66,8 +68,8 @@ export default async function SellerParcelPage({ params }: { params: Promise<{ r
   return (
     <ClientMessages segment="sellerParcel">
       {suspension ? <SuspendedNotice since={suspension.since} reason={suspension.reason} /> : null}
-      <ParcelView key={`${read.parcel.status}-${read.parcel.readyAt ?? ""}`} parcel={read.parcel} escrow={escrow} readOnly={suspension !== null}>
-        {dispute.kind === "view" && dispute.view.dispute ? <ShopDispute view={dispute.view} readOnly={suspension !== null} /> : null}
+      <ParcelView key={`${read.parcel.status}-${read.parcel.readyAt ?? ""}`} parcel={read.parcel} escrow={escrow} refunds={refunds} readOnly={suspension !== null}>
+        {dispute.kind === "view" && dispute.view.dispute ? <ShopDispute view={dispute.view} refunds={refunds.refunds} readOnly={suspension !== null} /> : null}
       </ParcelView>
     </ClientMessages>
   );

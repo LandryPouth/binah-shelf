@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuditService, SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 import { operatorOf } from '../../common/phone/cameroon-phone.js';
@@ -9,6 +9,7 @@ import { databaseNow } from '../database-clock.js';
 import { lockGate, MONEY_OUT_GATE_ID } from './disbursement-book.js';
 import { DisbursementHooks } from './disbursement-hooks.js';
 import { DISBURSEMENT_MAX_XAF, paidOf } from './disbursement-rule.js';
+import { MONEY_OUT_CONFIG, type MoneyOutConfig } from './money-out.config.js';
 
 export type QueueRequest = {
   kind: DisbursementKind;
@@ -44,7 +45,13 @@ export class Disbursements {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly hooks: DisbursementHooks,
+    @Inject(MONEY_OUT_CONFIG) private readonly money: MoneyOutConfig,
   ) {}
+
+  /** The whole day's limit (08-14): a single amount above it never fits in any day. */
+  get dailyMaxXaf(): number {
+    return this.money.dailyMaxXaf;
+  }
 
   /**
    * One row, once per `(kind, originId)`: the same call again answers `already`, another number,
@@ -114,9 +121,11 @@ export class Disbursements {
   }
 
   /**
-   * What the 10:00 batch may still queue within `limitXaf` (story 08-06), at `now`: the limit, less
-   * what was asked from MMGate in the last 24 h, less what is queued or being sent and not asked yet,
-   * payouts and refunds alike. A held or unknown one is not taken off: none of it leaves by itself.
+   * What may still be queued within `limitXaf` at `now`, for the 10:00 batch (story 08-06, 90 % of the
+   * day's limit) and for a refund (08-07, the whole limit): the limit, less what was asked from MMGate
+   * in the last 24 h, less what is queued or being sent and not asked yet, payouts and refunds alike.
+   * Above the day's limit the job stops the gate for everyone: a caller who can wait queues only what
+   * fits. A held or unknown one is not taken off: none of it leaves by itself.
    * One statement, so one snapshot: a send committed meanwhile is counted as waiting or as asked,
    * never as neither. Reads only, no lock: the day's limit that counts is the job's, under the gate's.
    */

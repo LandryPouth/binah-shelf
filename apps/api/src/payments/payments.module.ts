@@ -38,6 +38,13 @@ import { PayoutNotices } from './payouts/payout-notices.js';
 import { createHolderNames, HOLDER_NAMES } from './provider/holder-names.js';
 import { PaymentProviderModule } from './provider/payment-provider.module.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provider.js';
+import { OrderRefundsController } from './refunds/order-refunds.controller.js';
+import { RefundHook } from './refunds/refund-hook.js';
+import { RefundNotices } from './refunds/refund-notices.js';
+import { RefundSweeps } from './refunds/refund-sweeps.service.js';
+import { RefundViewsModule } from './refunds/refund-views.module.js';
+import { Refunds } from './refunds/refunds.service.js';
+import { SellerOrderRefundsController } from './refunds/seller-order-refunds.controller.js';
 
 /**
  * Payments (epic 08): a reader's Mobile Money payment of an order, asked by « Payer » and confirmed
@@ -57,12 +64,15 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provi
  * the holder's name check, the notices, and what a deleted owner leaves (`forgetPayoutNumbers`);
  * with `phone-verification/public`, `notifications/public` and `shops/public`.
  *
+ * The refunds that start by themselves (story 08-07, `refunds/`): `RefundSweeps` every minute, their
+ * `DisbursementHooks`, and the reader's, the shop's and the owner's reading of them.
+ *
  * And the release of the money held (story 08-13): 24 h after the handover, unless `disputes/public`
  * says a dispute is open or a refund owed. `ESCROW_RELEASE_HOURS` is read at start too.
  */
 @Module({
-  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, PaymentProviderModule, DisbursementDoorsModule],
-  controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController],
+  imports: [AuditModule, OrdersModule, AccountDeletionHooksModule, LedgerModule, IdentityProofModule, PhoneVerificationModule, NotificationsModule, PayoutNumberOwnerModule, LateOrdersModule, PaymentProviderModule, DisbursementDoorsModule, RefundViewsModule],
+  controllers: [PaymentsController, SellerPayoutNumberController, EscrowController, SellerEscrowController, SellerPayoutsController, OrderRefundsController, SellerOrderRefundsController],
   providers: [
     PaymentsService,
     PayingNumberLimit,
@@ -71,6 +81,10 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from './provider/payment-provi
     PaymentPoller,
     EscrowRelease,
     EscrowViews,
+    Refunds,
+    RefundSweeps,
+    RefundHook,
+    RefundNotices,
     DisbursementBook,
     DisbursementJob,
     PayoutNumbers,
@@ -93,10 +107,12 @@ export class PaymentsModule implements OnModuleInit {
     private readonly payoutNotices: PayoutNumberNotices,
     private readonly disbursementHooks: DisbursementHooks,
     private readonly payoutHook: PayoutHook,
+    private readonly refundHook: RefundHook,
   ) {}
 
   onModuleInit(): void {
     this.disbursementHooks.register('SHOP', this.payoutHook);
+    this.disbursementHooks.register('REFUND', this.refundHook);
     this.hooks.register((tx, userId) => forgetPayer(tx, userId));
     this.hooks.registerLock((tx, userId) => lockPayoutNumbers(tx, userId));
     this.hooks.register((tx, userId) => forgetPayoutNumbers(tx, userId));

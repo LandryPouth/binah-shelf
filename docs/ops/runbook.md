@@ -112,6 +112,30 @@ Pour ne plus rien envoyer tout de suite : retirer `MONEY_OUT` et redémarrer l'A
 partis restent suivis. Une ligne `PAYMENT_ANSWER_LOST` porte le numéro d'opération
 (`providerRef`, `IDOPER-…`) : le noter avant que les journaux ne tournent.
 
+## Un remboursement attend ou a échoué
+
+Alerte Sentry `source:payment`, `errorCode` `REFUND_WAITING` (story 08-07), nommée par le tag
+`refundId` ; le tag `step` dit l'état et sa raison. Redite toutes les 24 h tant que rien ne change.
+L'argent reste dû au lecteur (`REFUNDS_PENDING`) : la boutique n'est pas touchée. Les gestes
+(envoyer, autre numéro, solder à la main) arrivent avec la story 08-20 ; d'ici là, ne rien corriger à
+la main dans la base.
+
+| `step` | Cause |
+|---|---|
+| `WAITING_OWNER:ORANGE_NUMBER` | le numéro qui a payé est Orange et `REFUND_TO_ORANGE` est `off` ; à `on`, il part à la minute suivante |
+| `WAITING_OWNER:NUMBER_UNKNOWN` | le numéro gardé n'est peut-être pas celui qui a payé (un essai plus récent), ou il est masqué |
+| `WAITING_OWNER:ABOVE_MAX` | plus de 500 000 F, le maximum d'un envoi |
+| `WAITING_OWNER:DAILY_LIMIT` | plus que ce qui reste sous le plafond de 24 h (`MONEY_OUT_DAILY_MAX_XAF`) : rien n'est arrêté, il est retenté chaque minute et part seul dès qu'il y a la place ; le plus ancien d'abord : tant qu'il attend, aucun plus récent ne part (ils disent aussi `DAILY_LIMIT`) ; plus grand que le plafond lui-même, il n'y aura jamais la place, et il ne retient personne |
+| `FAILED:…` | l'opérateur a refusé l'envoi ; une partie a pu partir (`paidXaf`) |
+
+`REFUND_FAILED_TO_START` (tags `orderId`, `operationId`) : un remboursement dû n'a pas pu être inscrit ;
+rien n'est écrit, la minute suivante réessaie. Si cela revient, la pile dans Sentry et les journaux
+Render (`Refund of order <id> not started: …`) ; `RefundRefused` : le grand livre ne retient pas ce
+que la commande dit (comparer ses écritures à son total).
+La même alerte peut porter sur un remboursement déjà inscrit qui attend (`DAILY_LIMIT` ou
+`ORANGE_NUMBER`) et dont l'envoi échoue à chaque essai : il reste dû et signalé, il est retenté en
+premier chaque minute, et il ne retient plus les plus récents tant que son dernier essai a échoué.
+
 ## Un versement à une boutique
 
 Les versements de 10 h (story 08-06) : un par boutique et par jour. Ce qui arrive est au journal

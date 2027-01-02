@@ -41,3 +41,9 @@ export { LateOrderCountDto, LateOrderListDto } from '../escrow.dto.js';
 export { PayoutDeskModule } from '../payouts/payout-desk.module.js';
 export { PayoutDesk } from '../payouts/payout-desk.service.js';
 export { DeskPayoutDto, DeskPayoutListDto, DeskReasonDto, MoneyOutDto, PayoutListQueryDto, RestartMoneyOutDto } from '../payouts/payout-desk.dto.js';
+// Story 08-07: what was refunded, for the admin desk; and the refunds' job, for its e2e (it runs it at a chosen time).
+export { RefundViewsModule } from '../refunds/refund-views.module.js';
+export { RefundViews } from '../refunds/refund-views.service.js';
+export { OrderRefundsDto } from '../refunds/refunds.dto.js';
+export { REFUNDS_JOB, RefundSweeps } from '../refunds/refund-sweeps.service.js';
+export { Refunds } from '../refunds/refunds.service.js';
